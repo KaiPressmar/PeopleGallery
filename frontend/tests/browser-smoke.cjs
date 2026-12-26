@@ -126,7 +126,7 @@ async function newPage(
   if (!persistentPreferences) {
     // Each flow starts with fresh presentation preferences unless it exercises
     // installation-wide persistence against the actual test backend.
-    const preferences = freshModelSetup ? {} : { model_setup_v2_dismissed: true };
+    const preferences = freshModelSetup ? {} : { model_setup_v3_dismissed: true };
     // Only the tile fixture exercises the online default. Other tests stay local.
     if (!defaultMapDetails) preferences.map_online_details = false;
     await page.route("**/api/ui-preferences", (route) => {
@@ -1627,6 +1627,10 @@ async function durablePreferencesFlow(browser, errors) {
   const reopened = await newPage(browser, 1440, 1000, errors, options);
   try {
     await reopened.addInitScript(() => Reflect.deleteProperty(window, "localStorage"));
+    // This preference check represents a fresh installation, without a pending model migration.
+    await reopened.route("**/api/setup/face-model", (route) =>
+      route.fulfill({ json: { installed: false } }),
+    );
     await reopened.goto(`${webBase}/#/weltkarte`);
     await reopened.locator(".gps-map__svg--landscape").waitFor();
     await openMapDisplay(reopened);
@@ -1637,7 +1641,7 @@ async function durablePreferencesFlow(browser, errors) {
       .click();
     const dismissed = waitForPreferenceWrite(reopened, 200);
     await reopened.getByRole("button", { name: "Später einrichten" }).click();
-    assert.equal((await (await dismissed).json()).model_setup_v2_dismissed, true);
+    assert.equal((await (await dismissed).json()).model_setup_v3_dismissed, true);
     await reopened.getByRole("button", { name: "Ansicht", exact: true }).click();
     assert.equal(
       await reopened

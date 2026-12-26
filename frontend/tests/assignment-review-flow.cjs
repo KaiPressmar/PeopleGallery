@@ -437,7 +437,7 @@ module.exports = async function assignmentReviewFlow(
     );
     await page.getByRole("button", { name: /Zu den Hinweisen/ }).press("Enter");
     await conflictOpener.and(page.locator(":focus")).waitFor();
-    const profileFaces = page.getByText("Gesichter im Profil", { exact: true });
+    const profileFaces = page.getByText("Gesichter im Profil und Referenzen", { exact: true });
     await profileFaces.click();
     const profileSelection = page.locator("details").filter({ has: profileFaces });
     await profileSelection

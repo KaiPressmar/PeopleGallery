@@ -435,9 +435,13 @@ export default function ManualFaceEditor({
             </div>
             <p id={instructionsId}>
               {correction
-                ? "Ziehe die Mitte oder eine Ecke. Die Zuordnung bleibt erhalten. Automatische Vergleiche entfallen für dieses Gesicht."
+                ? "Ziehe die Mitte oder eine Ecke. Die Zuordnung bleibt erhalten."
                 : "Ziehe einen Rahmen um das Gesicht oder tippe zwei Ecken an. Du kannst den Rahmen danach verschieben und an den Ecken anpassen."}{" "}
               Pfeiltasten verschieben den Rahmen. Mit Umschalt ändern sie die Größe.
+            </p>
+            <p>
+              Mit OpenCV prüft Face Manager den Ausschnitt nach dem Speichern lokal. Nur ein
+              eindeutig erkanntes Gesicht wird für Vergleiche verwendet.
             </p>
             <div className="manual-face-actions">
               <ActionButton

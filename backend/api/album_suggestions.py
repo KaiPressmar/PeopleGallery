@@ -7,6 +7,7 @@ from pydantic import Field
 
 from ..services.album_suggestions import MAX_YEAR, get_suggestion, list_suggestions, list_visits
 from ..services.library_epoch import get_library_epoch
+from ..services.photo_search_modes import SearchMode
 from ..services.visual_search import VisualSearchError, VisualSearchService
 from . import library
 from .photo_selection import _GeoSelectionBody
@@ -20,7 +21,7 @@ class _VisitBody(_GeoSelectionBody):
     year: int | None = Field(default=None, strict=True, ge=1, le=MAX_YEAR)
 
 
-def create_album_suggestions_router(visual_search: VisualSearchService | None = None):
+def create_album_suggestions_router(visual_search: SearchMode | VisualSearchService | None = None):
     router = APIRouter(prefix="/api")
 
     def similar(image_id: int, eligible: set[int]) -> set[int]:

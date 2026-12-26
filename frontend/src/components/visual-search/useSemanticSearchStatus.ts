@@ -82,6 +82,7 @@ function useSemanticSearchController() {
         retryDelay = STATUS_POLL_MS;
         if (
           trackingModel ||
+          next.migration_active ||
           next.model_operation ||
           (next.enabled && !next.paused && next.state !== "unavailable")
         ) {

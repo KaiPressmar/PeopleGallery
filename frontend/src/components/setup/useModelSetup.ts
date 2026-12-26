@@ -8,23 +8,19 @@ import {
 import { useSemanticSearchStatus } from "../visual-search/useSemanticSearchStatus";
 import { updateVisualSearchSettings } from "../visual-search/visualSearchApi";
 import { searchConfigured, setupSearch } from "./setupSearch";
-import { useModelPackage } from "./useModelPackage";
 
 export function useModelSetup() {
-  const visual = useModelPackage("visual");
   const index = useVisualIndexStatus();
   const semantic = useSemanticSearchStatus();
   const [actionError, setActionError] = useState("");
-  const readError = visual.readError || index.error || semantic.error;
-  const loading =
-    Boolean(readError) || visual.installed === undefined || !index.status || !semantic.status;
-  const busy = visual.busy || index.busy || semantic.busy;
+  const readError = index.error || semantic.error;
+  const loading = Boolean(readError) || !index.status || !semantic.status;
+  const busy = index.busy || semantic.busy;
+  const installed = semantic.status?.model_installed;
   const ready =
-    searchConfigured(visual.installed, index.status) &&
-    searchConfigured(semantic.status?.model_installed, semantic.status);
+    searchConfigured(installed, index.status) && searchConfigured(installed, semantic.status);
   const retry = () => {
     setActionError("");
-    visual.retry();
     index.refresh();
     semantic.retry();
   };
@@ -35,31 +31,27 @@ export function useModelSetup() {
     const library = getVerifiedWorkspaceLibraryId();
     const sameLibrary = () => library === getVerifiedWorkspaceLibraryId();
 
-    // A failed download must not prevent the other search from becoming usable.
-    // Reuse the shared controllers so progress remains visible in Activities.
     try {
+      // One download provides both encoders. Only an explicit request changes the library.
+      const download = installed
+        ? Promise.resolve(true)
+        : semantic.change(async () => {
+            const result = await downloadSemanticSearchModel();
+            if (!result.model_installed) throw new Error("Das gemeinsame Suchmodell fehlt noch.");
+            return result;
+          }, "download");
       await Promise.all([
         setupSearch(
-          visual.installed,
+          Boolean(installed),
           index.status,
-          async () => {
-            const installed = await visual.install();
-            if (installed) index.refresh();
-            return installed;
-          },
+          () => download,
           (change) => index.change(() => updateVisualSearchSettings(change)),
           sameLibrary,
         ),
         setupSearch(
-          semantic.status.model_installed,
+          Boolean(installed),
           semantic.status,
-          () =>
-            semantic.change(async () => {
-              const result = await downloadSemanticSearchModel();
-              if (!result.model_installed)
-                throw new Error("Das Modell für die Inhaltssuche fehlt noch.");
-              return result;
-            }, "download"),
+          () => download,
           (change) => semantic.change(() => updateSemanticSearch(change)),
           sameLibrary,
         ),
@@ -71,7 +63,6 @@ export function useModelSetup() {
     }
   };
 
-  const error =
-    readError || (!ready && (actionError || visual.error || semantic.actionError)) || "";
-  return { visual, index, semantic, ready, loading, busy, error, start, retry };
+  const error = readError || (!ready && (actionError || semantic.actionError)) || "";
+  return { index, semantic, ready, loading, busy, error, start, retry };
 }

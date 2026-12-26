@@ -75,8 +75,8 @@ def initialize_face_calibration(cur):
             CREATE TRIGGER IF NOT EXISTS face_calibration_{table}_{name}
             AFTER {event} ON {table} WHEN {clause}
             BEGIN
-                INSERT OR IGNORE INTO face_calibration_pending_capture(image_id)
-                SELECT image_id FROM face WHERE id = {face};
+                INSERT INTO face_calibration_pending_capture(image_id)
+                SELECT image_id FROM face WHERE id = {face} ON CONFLICT(image_id) DO NOTHING;
             END
         """)
 

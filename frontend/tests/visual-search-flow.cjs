@@ -19,6 +19,7 @@ module.exports = async function visualSearchFlow(browser, errors, newPage, webBa
   let priorityRequests = 0;
   let response;
   const status = () => ({
+    model_installed: modelInstalled,
     enabled,
     paused,
     state: !enabled ? "disabled" : paused ? "paused" : prepare ? "indexing" : "pending",
@@ -106,16 +107,20 @@ module.exports = async function visualSearchFlow(browser, errors, newPage, webBa
       }
       return route.fulfill({ json: { ...response, status: status() } });
     });
-    await page.route("**/api/setup/visual-model", (route) =>
-      route.fulfill({ json: { installed: modelInstalled } }),
-    );
-    await page.route("**/api/setup/visual-model/download", (route) => {
-      assert.equal(route.request().method(), "POST");
-      assert.equal(route.request().headers()["x-model-setup"], "1");
-      modelInstalled = true;
-      return route.fulfill({ json: { installed: true } });
+    const semanticStatus = () => ({
+      ...status(),
+      enabled: false,
+      model_bytes: 377366538,
+      model_installed: modelInstalled,
     });
-
+    await page.route("**/api/semantic-search/status", (route) =>
+      route.fulfill({ json: semanticStatus() }),
+    );
+    await page.route("**/api/semantic-search/model/download", (route) => {
+      assert.equal(route.request().method(), "POST");
+      modelInstalled = true;
+      return route.fulfill({ json: semanticStatus() });
+    });
     await page.goto(`${webBase}/#/bilder`);
     await page
       .getByRole("button", { name: `${source.filename} in Galerie öffnen`, exact: true })
@@ -136,7 +141,7 @@ module.exports = async function visualSearchFlow(browser, errors, newPage, webBa
     await openSimilarity.press("Enter");
     assert.equal(await enable.isDisabled(), true);
     await dialog
-      .getByRole("button", { name: "Modell für ähnliche Fotos herunterladen", exact: true })
+      .getByRole("button", { name: "Modell herunterladen und installieren", exact: true })
       .click();
     await enable.click();
     await dialog.getByText("Die Vorbereitung startet", { exact: false }).waitFor();

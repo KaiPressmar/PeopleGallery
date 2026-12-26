@@ -23,7 +23,7 @@ export const SETTINGS_NAV_ITEMS: (SettingsTask & {
     section: "modelle",
     label: "Modelle und Suche",
     keywords:
-      "einrichten herunterladen download installieren importieren paket gesichtserkennung gesichter bildähnlichkeit ähnliche fotos beispielbild bildsuche bildindex suchindex suchindizes bilder worte textsuche",
+      "opencv yunet sface insightface buffalo_l siglip 2 einrichten herunterladen download installieren importieren paket gesichtserkennung gesichter bildähnlichkeit ähnliche fotos beispielbild bildsuche bildindex suchindex suchindizes bilder worte textsuche",
   },
   {
     section: "dateinamen",

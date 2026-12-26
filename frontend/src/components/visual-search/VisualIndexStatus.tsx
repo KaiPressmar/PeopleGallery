@@ -13,7 +13,10 @@ import {
 } from "../../utils/events";
 import { fetchVisualSearchStatus, type VisualSearchStatus } from "./visualSearchApi";
 
+import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
+
 function useVisualIndex() {
+  const { status: semantic, retry: retrySemantic } = useSemanticSearchStatus(false);
   const identity = useRef(getVerifiedWorkspaceLibraryId());
   const request = useRef<AbortController>();
   const mutation = useRef(false);
@@ -87,6 +90,14 @@ function useVisualIndex() {
     };
   }, [busy, observed, revision, refresh]);
 
+  // A model install or a shared pause changes the other search as well.
+  useEffect(refresh, [
+    refresh,
+    semantic?.model_installed,
+    semantic?.paused,
+    semantic?.enabled,
+    semantic?.migration_required,
+  ]);
   const change = async (action: () => Promise<VisualSearchStatus>) => {
     if (mutation.current) return false;
     const startedIn = identity.current;
@@ -98,6 +109,7 @@ function useVisualIndex() {
       if (identity.current !== startedIn) return false;
       setStatus(next);
       setError("");
+      if (next.shared_index) retrySemantic();
       return true;
     } finally {
       mutation.current = false;

@@ -28,53 +28,23 @@ class VisualModelSetupTests(unittest.TestCase):
             install.assert_not_called()
             self.assertEqual(list(data.iterdir()), [])
 
-    def test_only_explicit_setup_starts_installation(self):
+    def test_retired_download_never_fetches_mobile_weights(self):
         app = FastAPI()
-        wake = Mock()
-        data = Path("visual-model-test")
-        app.include_router(create_visual_model_setup_router(data, wake))
-        client = TestClient(app)
+        app.include_router(create_visual_model_setup_router(Path("visual-model-test")))
         route = "/api/setup/visual-model"
-        request_id = "a" * 32
-        observed_ids = []
-
-        def download(root, progress):
-            self.assertEqual(root, data)
-            self.assertEqual(client.get(route).json()["operation"]["phase"], "preparing")
-            for phase in ("connecting", "downloading", "verifying", "installing"):
-                progress(phase)
-                response = client.get(route)
-                self.assertEqual(response.headers["Cache-Control"], "no-store")
-                operation = response.json()["operation"]
-                self.assertEqual((operation["state"], operation["phase"]), ("running", phase))
-                self.assertEqual(operation["request_id"], request_id)
-                observed_ids.append(operation["id"])
-
         with (
-            patch("backend.api.visual_model_setup.visual_model_installed", return_value=False),
-            patch(
-                "backend.api.visual_model_setup.download_visual_model",
-                side_effect=download,
-            ) as install,
+            TestClient(app) as client,
+            patch("backend.api.visual_model_setup.semantic_model_health", return_value="missing") as health,
+            patch.object(visual_model, "download_visual_model") as download,
         ):
             self.assertEqual(client.get(route).json(), {"installed": False})
-            self.assertEqual(client.post(f"{route}/download").status_code, 400)
-            install.assert_not_called()
-            response = client.post(
-                f"{route}/download",
-                headers={
-                    "X-Model-Setup": "1",
-                    "X-Model-Setup-Request-Id": request_id,
-                },
-            )
+            self.assertEqual(client.post(route + "/download").status_code, 410)
+            self.assertEqual(client.post(route + "/download", headers={"X-Model-Setup": "1"}).status_code, 410)
+            download.assert_not_called()
+            health.return_value = "ready"
+            response = client.get(route)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
             self.assertEqual(response.json(), {"installed": True})
-            install.assert_called_once()
-            wake.assert_called_once_with()
-            receipt = client.get(route).json()["operation"]
-            self.assertEqual(receipt["state"], "completed")
-            self.assertEqual(receipt["request_id"], request_id)
-            self.assertNotEqual(receipt["id"], request_id)
-            self.assertEqual(observed_ids, [receipt["id"]] * 4)
 
     def test_completion_during_status_probe_checks_installation_again(self):
         activity = ModelPackageActivity()

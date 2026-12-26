@@ -771,15 +771,64 @@ const scenes = {
         const response = await route.fetch();
         await route.fulfill({
           response,
-          json: { ...(await response.json()), model_setup_v2_dismissed: false },
+          json: { ...(await response.json()), model_setup_v3_dismissed: false },
         });
       });
       await page.route("**/api/setup/face-model", (route) =>
         route.fulfill({ json: { installed: false, operation: null } }),
       );
       await open(page, "#/bilder");
-      const dialog = page.getByRole("dialog", { name: "Modelle einrichten" });
+      const dialog = page.getByRole("dialog", { name: "Fotosuche einrichten" });
       await dialog.getByRole("button", { name: "Später einrichten" }).waitFor();
+      await capture(page, name);
+    }
+  },
+  async "model-upgrade"(browser) {
+    for (const [name, viewport] of [
+      ["model-upgrade", DESKTOP],
+      ["model-upgrade-compact", COMPACT],
+    ]) {
+      const page = await newPage(browser, viewport);
+      await page.route("**/api/ui-preferences", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), model_setup_v3_dismissed: false },
+        });
+      });
+      await page.route("**/api/setup/face-model", (route) =>
+        route.fulfill({
+          json: {
+            installed: false,
+            opencv_installed: false,
+            buffalo_installed: true,
+            legacy_cleanup_available: true,
+            migration: { required: true, complete: false, pending: 1250, unavailable: 0 },
+          },
+        }),
+      );
+      for (const mode of ["visual", "semantic"]) {
+        await page.route("**/api/" + mode + "-search/status", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: {
+              ...(await response.json()),
+              enabled: true,
+              paused: false,
+              migration_required: true,
+              migration_active: false,
+              model_installed: true,
+              model_health: "ready",
+              model_bytes: 377366538,
+              shared_index: true,
+            },
+          });
+        });
+      }
+      await open(page, "#/bilder");
+      const dialog = page.getByRole("complementary", { name: "Modelle aktualisieren" });
+      await dialog.getByRole("button", { name: "Automatisch aktualisieren" }).waitFor();
       await capture(page, name);
     }
   },
@@ -812,7 +861,7 @@ const scenes = {
   async "settings-models"(browser) {
     const page = await newPage(browser, DESKTOP);
     await open(page, "#/einstellungen/modelle");
-    await page.getByRole("button", { name: "Suchmodelle laden und aktivieren" }).waitFor();
+    await page.getByRole("button", { name: "Suchmodell laden und aktivieren" }).waitFor();
     await capture(page, "settings-models");
   },
   async "settings-tasks"(browser) {
@@ -1645,10 +1694,7 @@ const indexingScenes = {
       ["photo-index-activities-compact", COMPACT],
     ]) {
       const page = await newPage(browser, viewport);
-      for (const [kind, indexed] of [
-        ["visual", 89],
-        ["semantic", 76],
-      ]) {
+      for (const kind of ["visual", "semantic"]) {
         const status = await apiJson(`/${kind}-search/status`);
         await page.route(`**/api/${kind}-search/status`, (route) =>
           route.fulfill({
@@ -1658,7 +1704,10 @@ const indexingScenes = {
               paused: false,
               state: "indexing",
               phase: "indexing",
-              indexed,
+              indexed: 89,
+              shared_index: true,
+              model_installed: true,
+              model_health: "ready",
               total: 155,
               unavailable: 0,
               blocked_reason: null,
@@ -1670,8 +1719,7 @@ const indexingScenes = {
       }
       await open(page, "#/bilder");
       const panel = await openActivities(page);
-      await panel.getByText("Inhaltssuche", { exact: true }).waitFor();
-      await panel.getByText("Bildähnlichkeit", { exact: true }).waitFor();
+      await panel.getByText("Bildähnlichkeit und Inhaltssuche", { exact: true }).waitFor();
       await capture(page, name, { element: panel });
     }
   },

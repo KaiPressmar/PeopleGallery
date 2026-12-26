@@ -146,9 +146,20 @@ class SmallPhotoDetectionRetryTest(unittest.TestCase):
             self.assertEqual(cpu_signature, self.model.shared_pipeline_signature())
 
 
+def _load_historical_runtime(model):
+    """Exercise earlier accelerator and provider diagnostics without a production model selection path."""
+    from backend.services.face_model_setup import resolve_face_model_weights
+
+    with model._measure("model_assets"):
+        model._weights = resolve_face_model_weights()
+    model._remaining_providers = iter(model._accelerated_providers())
+    model._activate(model._load_next_provider())
+
+
 class ExecutionProviderTest(unittest.TestCase):
     def setUp(self):
         for target, options in (
+            ("FaceModel._load_runtime", {"new": _load_historical_runtime}),
             ("_active_model", {"new": None}),
             ("_last_provider_error", {"new": None}),
             (
@@ -157,7 +168,12 @@ class ExecutionProviderTest(unittest.TestCase):
             ),
             ("_find_intel_gpu", {"return_value": None}),
         ):
-            override = patch(f"backend.models.face_model.{target}", **options)
+            module = (
+                "backend.services.face_model_setup"
+                if target == "resolve_face_model_weights"
+                else "backend.models.face_model"
+            )
+            override = patch(f"{module}.{target}", **options)
             override.start()
             self.addCleanup(override.stop)
 
@@ -248,7 +264,7 @@ class ExecutionProviderTest(unittest.TestCase):
 
     def test_missing_model_never_starts_an_upstream_session_or_download(self):
         with (
-            patch("backend.models.face_model.resolve_face_model_weights", side_effect=FaceModelUnavailable),
+            patch("backend.services.face_model_setup.resolve_face_model_weights", side_effect=FaceModelUnavailable),
             patch("backend.models.face_model.FaceAnalysis") as upstream,
             patch("backend.models.face_model.get_model") as load,
             self.assertRaises(FaceModelUnavailable),
@@ -370,7 +386,7 @@ class ExecutionProviderTest(unittest.TestCase):
             recognizer = Mock(taskname="recognition", model_file=str(weights["recognition"]))
             with (
                 patch.dict(os.environ, {"FACE_MANAGER_CPU_ONLY": "1"}),
-                patch("backend.models.face_model.resolve_face_model_weights", return_value=weights),
+                patch("backend.services.face_model_setup.resolve_face_model_weights", return_value=weights),
                 patch("backend.models.face_model.get_model", side_effect=[detector, recognizer]) as load,
             ):
                 model = FaceModel()
@@ -396,7 +412,7 @@ class ExecutionProviderTest(unittest.TestCase):
         detector = Mock(taskname="detection", model_file=str(weights["detection"]))
         recognizer = Mock(taskname="recognition", model_file=str(weights["recognition"]))
         with (
-            patch("backend.models.face_model.resolve_face_model_weights", return_value=weights),
+            patch("backend.services.face_model_setup.resolve_face_model_weights", return_value=weights),
             patch("backend.models.face_model._find_intel_gpu", return_value=device),
             patch("backend.models.face_model.ort.get_available_providers", return_value=["CPUExecutionProvider"]),
             patch("backend.models.face_model.ort.SessionOptions") as make_options,

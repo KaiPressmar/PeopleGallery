@@ -119,7 +119,7 @@ export const helpTopics: Record<HelpTopic, Topic> = {
       {
         title: "Gesichtsrahmen korrigieren",
         text: "Wähle ein Gesicht und dann „Rahmen bearbeiten“. Ziehe den Rahmen in der Mitte oder verändere die Größe an den Ecken. Die Pfeiltasten verschieben ihn, mit Umschalt ändern sie die Größe.",
-        note: "„Rahmen speichern“ erhält die Personenzuordnung. Der korrigierte Ausschnitt bleibt beim nächsten Import erhalten und wird von automatischen Vergleichen ausgenommen.",
+        note: "„Rahmen speichern“ erhält die Personenzuordnung. Der Rahmen bleibt beim nächsten Import erhalten. Mit OpenCV prüft Face Manager neue und korrigierte Rahmen im Hintergrund am Original. Nur eindeutig erkannte Gesichter geeigneter Qualität werden für Vergleiche verwendet.",
         anchors: ["photo-filters"],
       },
       {
@@ -163,7 +163,7 @@ export const helpTopics: Record<HelpTopic, Topic> = {
       {
         title: "Gesichter prüfen",
         text: "Öffne „Personen“, um nach Namen zu suchen. Im Profil siehst du zuerst die Fotos. Unter „Zuordnungen prüfen“ korrigierst du die Gesichter dieser Person. „Weitere Prüfungen“ führt zu passenden Gesichtern, möglichen Fehlern und auffälligen Gesichtern. Unter dem Titel wechselst du zwischen „Alle Personen“ und den Prüfbereichen. „Vorschläge“ zeigt mögliche Namen, „Ohne Namen“ alle offenen Gruppen. Sortierung und Größe wählst du direkt über „Sortierung“ und „Ansicht“.",
-        note: "Unsichere Vorschläge kannst du vergleichen und bestätigen oder über „Andere Person wählen“ ändern. „Mögliche Fehler“ zählt offene Hinweise nach abgeschlossener Prüfung. Ein Strich bedeutet, dass die Gesamtzahl noch nicht feststeht. Bei einem eingeschränkten Vergleich erklärt „Vergleichsgrenzen“ den Grund.",
+        note: "Unsichere Vorschläge kannst du vergleichen und bestätigen oder über „Andere Person wählen“ ändern. Unter „Gesichter im Profil und Referenzen“ kannst du Aufnahmen aus verschiedenen Lebensphasen als Referenz bestätigen und die Auswahl später entfernen. „Mögliche Fehler“ zählt offene Hinweise nach abgeschlossener Prüfung. Ein Strich bedeutet, dass die Gesamtzahl noch nicht feststeht. Bei einem eingeschränkten Vergleich erklärt „Vergleichsgrenzen“ den Grund.",
         anchors: ["review-entry", "suggestions", "nav-people"],
         advance: { destination: "suggestions", label: "Vorschläge öffnen und weiter" },
       },
@@ -272,7 +272,7 @@ export const helpTopics: Record<HelpTopic, Topic> = {
     steps: [
       {
         title: "Daten und Wartung öffnen",
-        text: "„Einstellungen finden“ durchsucht die linke Bereichsliste. In kleinen Fenstern öffnet die Lupe die Suche. Unter „Daten und Wartung“ kannst du eine Sicherung erstellen oder wiederherstellen und die Speicherorte deiner Bibliothek prüfen. Unter „Modelle und Suche“ kannst du beide Suchmodelle gemeinsam laden und aktivieren und dein berechtigtes ZIP-Paket für die Gesichtserkennung importieren.",
+        text: "„Einstellungen finden“ durchsucht die linke Bereichsliste. In kleinen Fenstern öffnet die Lupe die Suche. Unter „Daten und Wartung“ kannst du eine Sicherung erstellen oder wiederherstellen und die Speicherorte deiner Bibliothek prüfen.",
         note: "„Gesichtsgruppen jetzt neu ordnen“ fragt vorher nach. Bei großen Bibliotheken kann es Minuten bis Stunden dauern. Du kannst währenddessen weiterarbeiten. Ordnest du Gesichter zu, unterbricht das die Neuordnung, und sie startet nicht von selbst neu.",
         anchors: ["maintenance"],
         advance: { destination: "maintenance", label: "Daten und Wartung öffnen und weiter" },
@@ -282,6 +282,12 @@ export const helpTopics: Record<HelpTopic, Topic> = {
         text: "Wähle in der Desktop-Anwendung im Dateidialog aus, wo du die Sicherung speichern möchtest. Anschließend springst du mit „Sicherungsordner öffnen“ direkt dorthin. Prüfe beim Wiederherstellen anhand der Vorschau, ob du die richtige Bibliothek gewählt hast.",
         note: "Die Sicherung enthält unter anderem Namen, Zuordnungen und Einstellungen. Sichere deine Fotodateien separat. Eine beschädigte Bibliothek wird im laufenden Betrieb nicht durch eine leere ersetzt.",
         anchors: ["backup"],
+      },
+      {
+        title: "Modelle und Suche",
+        text: "„Automatisch einrichten“ startet beide Sucharten und die Gesichtserkennung. „Nur Fotosuche“ richtet die Suche ohne Gesichtserkennung ein. Unter „Modelle und Suche“ kannst du automatisches Nachladen von GitHub ausschalten oder ZIP-Dateien installieren.",
+        note: "Nach dem Update ersetzt OpenCV die bisherige Erkennung. Die Fotosuche übernimmt passende Suchdaten automatisch. Namen und Zuordnungen bleiben erhalten. Alte Pakete kannst du nach Abschluss entfernen.",
+        anchors: ["models"],
       },
     ],
   },

@@ -23,6 +23,7 @@ from uuid import uuid4
 import numpy as np
 
 from ..db.schema import get_conn
+from ..models.embedding_space import SFACE_SPACE
 from .background_activities import ActivityStatus, BackgroundActivity
 from .comparable_embeddings import active_embedding_space
 from .face_geometry import detect_upright_faces
@@ -40,12 +41,45 @@ _RETRY_SECONDS = 15 * 60
 _FAILURE_RETRY_SECONDS = 5 * 60
 _CROP_MARGIN = 0.6
 _EMBEDDING_BYTES = 512 * 4
-# A vector without a space counts as comparable (see comparable_embeddings), not as pending.
-_PENDING = "embedding IS NOT NULL AND embedding_space IS NOT NULL AND embedding_space != ?"
+
+
+# Restrict missing-vector backfill to the explicitly selected OpenCV model.
+# Negative cache entries are discarded on any crop or source edit.
+def _pending(space):
+    eligible = "embedding IS NOT NULL AND embedding_space IS NOT NULL"
+    if space == SFACE_SPACE:
+        eligible = """(embedding IS NOT NULL OR is_manual = 1) AND review_status != 'not_face'"""
+    return f"""({eligible}) AND embedding_space IS NOT ?
+        AND NOT EXISTS (SELECT 1 FROM face_refresh_skip v
+                        WHERE v.face_id = face.id AND v.space = ?)"""
 
 
 def count_pending_faces(conn, space: str) -> int:
-    return conn.execute(f"SELECT COUNT(*) FROM face WHERE {_PENDING}", (space,)).fetchone()[0]
+    return conn.execute(f"SELECT COUNT(*) FROM face WHERE {_pending(space)}", (space, space)).fetchone()[0]
+
+
+def face_migration_status(*, installed: bool, legacy: bool) -> dict:
+    """Read the real backlog. Inaccessible originals stay pending until reconnected."""
+    from .face_model_profile import migration_required
+
+    try:
+        with closing(get_conn()) as conn:
+            conn.execute("BEGIN")
+            upgrading = legacy or migration_required(conn)
+            pending = count_pending_faces(conn, SFACE_SPACE)
+            unavailable = conn.execute(
+                "SELECT COUNT(*) FROM face_refresh_skip WHERE space=?", (SFACE_SPACE,)
+            ).fetchone()[0]
+    except sqlite3.Error:
+        return {"required": legacy, "pending": 0, "unavailable": 0, "complete": False}
+    complete = installed and pending == 0
+    return {
+        "existing": upgrading,
+        "required": upgrading and not complete,
+        "pending": pending,
+        "unavailable": unavailable,
+        "complete": complete,
+    }
 
 
 def pending_image_ids(conn, space: str, after_id: int, limit: int) -> list[int]:
@@ -53,8 +87,8 @@ def pending_image_ids(conn, space: str, after_id: int, limit: int) -> list[int]:
     return [
         row[0]
         for row in conn.execute(
-            f"SELECT DISTINCT image_id FROM face WHERE image_id > ? AND {_PENDING} ORDER BY image_id LIMIT ?",
-            (after_id, space, limit),
+            f"SELECT DISTINCT image_id FROM face WHERE image_id > ? AND {_pending(space)} ORDER BY image_id LIMIT ?",
+            (after_id, space, space, limit),
         )
     ]
 
@@ -103,8 +137,9 @@ def _valid_detections(faces) -> list[dict]:
     for face in faces:
         embedding = np.asarray(face.get("embedding"), dtype=np.float32).reshape(-1)
         bbox = face.get("bbox")
-        if embedding.size * 4 != _EMBEDDING_BYTES or not np.all(np.isfinite(embedding)):
-            continue
+        norm = np.linalg.norm(embedding)
+        if embedding.size * 4 != _EMBEDDING_BYTES or not np.isfinite(norm) or norm < 1e-8:
+            raise ValueError("Invalid face vector returned by the selected model")
         if bbox is None or len(bbox) != 4 or not all(math.isfinite(float(value)) for value in bbox):
             continue
         valid.append({"bbox": tuple(float(value) for value in bbox), "embedding": embedding})
@@ -115,18 +150,40 @@ def _crop_detections(model, pixels: np.ndarray, box, geometry) -> list[dict]:
     """Detect again around one stored box, where the whole photo found no match."""
     x, y, width, height = box
     image_height, image_width = pixels.shape[:2]
+    opencv = getattr(model, "embedding_space", None) == SFACE_SPACE
     margin = max(width, height) * _CROP_MARGIN
-    left, top = max(0, math.floor(x - margin)), max(0, math.floor(y - margin))
-    right = min(image_width, math.ceil(x + width + margin))
-    bottom = min(image_height, math.ceil(y + height + margin))
+    dx, dy = (width * 0.4, height * 0.4) if opencv else (margin, margin)
+    left, top = max(0, math.floor(x - dx)), max(0, math.floor(y - dy))
+    right = min(image_width, math.ceil(x + width + dx))
+    bottom = min(image_height, math.ceil(y + height + dy))
     if right - left < 2 or bottom - top < 2:
         return []
     crop = np.ascontiguousarray(pixels[top:bottom, left:right])
-    crop_geometry = None if geometry is None else (geometry[0], right - left, bottom - top)
+    scale = 1.0
+    if opencv:
+        import cv2
+
+        scale = 256 / max(crop.shape[:2])
+        crop = cv2.resize(crop, None, fx=scale, fy=scale)
+    crop_geometry = None if geometry is None else (geometry[0], crop.shape[1], crop.shape[0])
     return [
-        {**face, "bbox": (face["bbox"][0] + left, face["bbox"][1] + top, face["bbox"][2], face["bbox"][3])}
+        {
+            **face,
+            "bbox": (
+                face["bbox"][0] / scale + left,
+                face["bbox"][1] / scale + top,
+                face["bbox"][2] / scale,
+                face["bbox"][3] / scale,
+            ),
+        }
         for face in _valid_detections(detect_upright_faces(model, crop, crop_geometry))
     ]
+
+
+def _manual_match(box, candidate):
+    return box_iou(box, candidate) >= 0.4 and all(
+        abs((box[i] + box[i + 2] / 2) - (candidate[i] + candidate[i + 2] / 2)) <= 0.28 * box[i + 2] for i in (0, 1)
+    )
 
 
 class EmbeddingRefresh:
@@ -337,9 +394,9 @@ class EmbeddingRefresh:
                 )
             ]
             faces = conn.execute(
-                f"""SELECT id, bbox_x, bbox_y, bbox_w, bbox_h, video_time_ms, ({_PENDING}) AS pending
+                f"""SELECT id, bbox_x, bbox_y, bbox_w, bbox_h, video_time_ms, is_manual, review_status, embedding, embedding_space, comparison_quality, ({_pending(space)}) AS pending
                     FROM face WHERE image_id = ? ORDER BY id""",
-                (space, image_id),
+                (space, space, image_id),
             ).fetchall()
         return image, paths, faces
 
@@ -422,7 +479,7 @@ class EmbeddingRefresh:
             updates = self._frame_updates(state, faces, pixels, geometry)
             if updates is None:
                 return "busy"
-        return self._commit(state, image_id, image["content_hash"], updates, generation)
+        return self._commit(state, image_id, image, faces, updates, generation)
 
     def _frame_updates(self, state, faces, pixels, geometry):
         pending = {face["id"]: face for face in faces if face["pending"]}
@@ -430,14 +487,34 @@ class EmbeddingRefresh:
         with self._model_slot() as acquired:
             if not acquired:
                 return None
-            detections = _valid_detections(detect_upright_faces(state.model, pixels, geometry))
+            manual = {i for i, f in pending.items() if f["is_manual"] and state.space == SFACE_SPACE}
+            detections = (
+                []
+                if len(manual) == len(pending)
+                else _valid_detections(detect_upright_faces(state.model, pixels, geometry))
+            )
             matches = match_faces(stored, [face["bbox"] for face in detections])
+            for face_id in manual:
+                matches.pop(face_id, None)
             for face_id, box in stored.items():
                 if face_id not in pending or face_id in matches or self._stop.is_set():
                     continue
                 # A face found with the old detector can be missed in the
                 # whole photo, for example when it is small. Retry its area.
                 nearby = _crop_detections(state.model, pixels, box, geometry)
+                if face_id in manual:
+                    if len(nearby) != 1 or face_comparison_quality(pixels, box) is not None:
+                        continue
+                    candidate = nearby[0]["bbox"]
+                    if min(candidate[2:]) < 24 or face_comparison_quality(pixels, candidate) is not None:
+                        continue
+                    if not _manual_match(box, candidate) or any(
+                        other != face_id and box_iou(bounds, candidate) >= 0.4 for other, bounds in stored.items()
+                    ):
+                        continue
+                    matches[face_id] = len(detections)
+                    detections.extend(nearby)
+                    continue
                 nearby_match = match_faces(
                     {
                         other: other_box
@@ -466,7 +543,7 @@ class EmbeddingRefresh:
             updates.append((vector.tobytes(), quality, True, face_id, bounds, timestamp))
         return updates
 
-    def _commit(self, state, image_id, content_hash, updates, generation) -> int | str:
+    def _commit(self, state, image_id, image, faces, updates, generation) -> int | str:
         if not self._write_lock.acquire(blocking=False):
             return "busy"
         changed = 0
@@ -475,30 +552,52 @@ class EmbeddingRefresh:
             with closing(get_conn()) as conn, conn:
                 conn.execute("PRAGMA busy_timeout = 100")
                 conn.execute("BEGIN IMMEDIATE")
-                current = conn.execute("SELECT content_hash FROM image WHERE id = ?", (image_id,)).fetchone()
-                if current is None or current[0] != content_hash:
+                current = conn.execute(
+                    "SELECT content_hash, exif_orientation, raw_width, raw_height, media_type FROM image WHERE id = ?",
+                    (image_id,),
+                ).fetchone()
+                if current is None or tuple(current) != tuple(image) or state.model.embedding_space != state.space:
                     return 0
-                # Only a face unchanged since it was analyzed is updated.
-                guard = (
-                    f"id = ? AND {_PENDING} AND bbox_x IS ? AND bbox_y IS ? AND bbox_w IS ? AND bbox_h IS ? "
-                    "AND video_time_ms IS ?"
-                )
+                originals = {f["id"]: f for f in faces}
                 for vector, quality, matched, face_id, bounds, timestamp in updates:
-                    if matched:
-                        cursor = conn.execute(
-                            f"""UPDATE face SET embedding = ?, embedding_space = ?, comparison_quality = ?
-                                WHERE {guard}""",
-                            (vector, state.space, quality, face_id, state.space, *bounds, timestamp),
-                        )
+                    original = originals[face_id]
+                    if not conn.execute(
+                        f"""SELECT 1 FROM face WHERE id=? AND image_id=? AND {_pending(state.space)}
+                            AND bbox_x IS ? AND bbox_y IS ? AND bbox_w IS ? AND bbox_h IS ?
+                            AND video_time_ms IS ? AND review_status=? AND is_manual=?
+                            AND embedding_space IS ? AND embedding IS ?""",
+                        (
+                            face_id,
+                            image_id,
+                            state.space,
+                            state.space,
+                            *bounds,
+                            timestamp,
+                            original["review_status"],
+                            original["is_manual"],
+                            original["embedding_space"],
+                            original["embedding"],
+                        ),
+                    ).fetchone():
+                        continue
+                    prior = original["embedding_space"]
+                    if not matched and SFACE_SPACE in (state.space, prior):
+                        # Preserve the old, incompatible vector. The negative result prevents retry loops.
+                        conn.execute("INSERT OR REPLACE INTO face_refresh_skip VALUES (?,?)", (face_id, state.space))
                     else:
-                        # The active model cannot find this face. Like a
-                        # manually marked face it keeps its person and group
-                        # but takes part in no comparison.
-                        cursor = conn.execute(
-                            f"UPDATE face SET embedding = NULL, embedding_space = NULL WHERE {guard}",
-                            (face_id, state.space, *bounds, timestamp),
+                        conn.execute(
+                            "UPDATE face SET embedding=?,embedding_space=?,comparison_quality=? WHERE id=?",
+                            (
+                                vector,
+                                state.space if matched else None,
+                                quality if matched else original["comparison_quality"],
+                                face_id,
+                            ),
                         )
-                    changed += cursor.rowcount
+                        conn.execute(
+                            "DELETE FROM face_refresh_skip WHERE face_id=? AND space=?", (face_id, state.space)
+                        )
+                    changed += 1
         except sqlite3.OperationalError as error:
             if "locked" in str(error) or "busy" in str(error):
                 return "busy"

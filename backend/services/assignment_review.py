@@ -924,15 +924,11 @@ def _undismissed(conn, items, *, hide_confirmed_pairs=False):
         )
     }
     if hide_confirmed_pairs:
-        dismissed.update(
-            row[0]
-            for row in conn.execute(
-                """
-            SELECT fingerprint FROM face_pair_confirmation WHERE fingerprint IN (SELECT value FROM json_each(?))
-        """,
-                (json.dumps([item["id"] for item in items if item["kind"] == "weak_pair"]),),
-            )
-        )
+        for item in items:
+            if item["kind"] == "weak_pair" and _pair_confirmed(conn, item):
+                dismissed.add(item["id"])
+    for item in items:
+        item.pop("_crop_identity", None)
     return [item for item in items if item["id"] not in dismissed]
 
 
@@ -956,6 +952,50 @@ def list_profile_comparisons(
     }
 
 
+def _crop_identity(faces):
+    fields = [(f.id, f.image_id, f.row["content_hash"], f.box, f.capture.video_time_ms) for f in faces]
+    return sha256(json.dumps(fields).encode()).hexdigest()
+
+
+def transfer_pair_confirmations(conn):
+    """Transfer only still-valid, explicitly confirmed pairs before replacing the old vectors."""
+    profile = get_clustering_profile(conn)
+    query = _FACES.format(
+        person_join="LEFT JOIN",
+        origin="m.provenance",
+        trusted="COALESCE(m.trusted_person_id = p.id, 0)",
+        metadata="LEFT JOIN face_assignment_metadata m ON m.face_id=f.id",
+        embedding="f.embedding",
+    )
+    for fingerprint, a, b in conn.execute("SELECT * FROM face_pair_confirmation"):
+        faces = [_Face(row) for row in conn.execute(query + " AND f.id IN (?,?) ORDER BY f.id", (a, b))]
+        if len(faces) != 2:
+            continue
+        old = _item(
+            "weak_pair",
+            faces,
+            reason="weak_two_face_link",
+            profile=(profile["person_anchor_threshold"], profile["neighbor_threshold"]),
+        )
+        if old["id"] == fingerprint:
+            conn.execute(
+                "INSERT OR IGNORE INTO face_confirmation_transfer VALUES(?,?)", (fingerprint, _crop_identity(faces))
+            )
+
+
+def _pair_confirmed(conn, item):
+    return (
+        conn.execute(
+            """
+        SELECT 1 FROM face_pair_confirmation WHERE fingerprint=?
+        UNION ALL SELECT 1 FROM face_confirmation_transfer WHERE crop_identity=? LIMIT 1
+        """,
+            (item["id"], item["_crop_identity"]),
+        ).fetchone()
+        is not None
+    )
+
+
 def _weak_pair(faces, profile):
     """A review candidate with only one within-group comparison."""
     if len(faces) != 2:
@@ -965,7 +1005,9 @@ def _weak_pair(faces, profile):
         return None
     lower, upper = profile["person_anchor_threshold"], profile["neighbor_threshold"]
     if lower < _distance(first, second) <= upper:
-        return _item("weak_pair", faces, reason="weak_two_face_link", profile=(lower, upper))
+        item = _item("weak_pair", faces, reason="weak_two_face_link", profile=(lower, upper))
+        item["_crop_identity"] = _crop_identity(faces)
+        return item
     return None
 
 
@@ -1041,7 +1083,7 @@ def require_weak_pair(cur, case_id, face_ids):
         or set(face_ids) != {face.id for face in faces}
         or cur.execute("SELECT COUNT(*) FROM face WHERE cluster_id = ?", (cluster_id,)).fetchone()[0] != 2
         or cur.execute("SELECT 1 FROM assignment_review_dismissal WHERE fingerprint = ?", (case_id,)).fetchone()
-        or cur.execute("SELECT 1 FROM face_pair_confirmation WHERE fingerprint = ?", (case_id,)).fetchone()
+        or _pair_confirmed(cur, current)
     ):
         raise ValueError("Die Gesichtsgruppe wurde inzwischen geändert.")
     return cluster_id

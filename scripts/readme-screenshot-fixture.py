@@ -167,14 +167,13 @@ def download(url: str, target: Path) -> Path:
 
 
 def fetch_models(cache: Path) -> dict:
-    """Download the two search models the app itself offers (pinned URLs) into CACHE_DIR when missing."""
+    """Download the shared search model the app itself offers (pinned URL) into CACHE_DIR when missing."""
     sys.path.insert(0, str(ROOT))
-    from backend.models import semantic_model, visual_model
+    from backend.models import semantic_model
 
     cache.mkdir(parents=True, exist_ok=True)
     archive = download(semantic_model.SEMANTIC_ARCHIVE_URL, cache / "semantic-model.zip")
-    checkpoint = download(visual_model._CHECKPOINT_URL, cache / "visual-checkpoint.pth")
-    return {"semantic": archive, "visual": checkpoint}
+    return {"semantic": archive}
 
 
 def sources(cache: Path) -> dict:
@@ -308,14 +307,12 @@ def install_search_models(root: Path, models: Path | None) -> None:
         raise SystemExit("--models is required for this variant")
     os.environ["FACE_MANAGER_DATA_DIR"] = str(root)
     sys.path.insert(0, str(ROOT))
-    from backend.models import semantic_model, visual_model
+    from backend.models import semantic_model
 
     files = fetch_models(models.expanduser().resolve())
     with files["semantic"].open("rb") as archive:
         semantic_model.install_semantic_model(root, archive)
-    visual_model._CHECKPOINT_URL = files["visual"].as_uri()
-    visual_model.download_visual_model(root)
-    print(f"Installed the search models in {root}")
+    print(f"Installed the search model in {root}")
 
 
 def add_sync_folder(root: Path) -> None:
@@ -687,7 +684,7 @@ def main() -> int:
             "map_online_details": False,
             "help_introduction_seen": True,
             "help_introduction_v2": "completed",
-            "model_setup_v2_dismissed": True,
+            "model_setup_v3_dismissed": True,
         }
     )
     manifest.update(faces=face_id, images=image_id, persons={"eileen": 1, "grace": 2})

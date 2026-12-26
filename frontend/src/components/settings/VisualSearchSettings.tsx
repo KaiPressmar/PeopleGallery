@@ -8,14 +8,13 @@ import {
 
 import { useVisualIndexStatus } from "../visual-search/VisualIndexStatus";
 import LoadingStatus from "../shared/LoadingStatus";
-import { VisualModelSetup } from "../setup/ModelPackageControls";
-import { useModelPackage } from "../setup/useModelPackage";
+import { useSemanticSearchStatus } from "../visual-search/useSemanticSearchStatus";
 
 const number = new Intl.NumberFormat("de-DE");
 
 export default function VisualSearchSettings() {
   const { status, error, busy, change, refresh } = useVisualIndexStatus();
-  const model = useModelPackage("visual");
+  const semantic = useSemanticSearchStatus();
   const [actionError, setActionError] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -38,10 +37,9 @@ export default function VisualSearchSettings() {
         Bildähnlichkeit
       </h4>
       <p className="settings-card__copy">
-        Suche mit einem Beispielbild. Nach dem Download kannst du die Bildsuche einschalten. Die
-        Fotos und die Suchdaten bleiben auf diesem Gerät.
+        Suche mit einem Beispielbild. Die Bildsuche nutzt dasselbe Modell wie die Inhaltssuche.
       </p>
-      <VisualModelSetup model={model} onInstalled={refresh} />
+      {status?.shared_index && <p>Eine Pause gilt für beide Sucharten.</p>}
       {status ? (
         <>
           <p className="settings-card__copy">
@@ -54,7 +52,10 @@ export default function VisualSearchSettings() {
             <button
               type="button"
               className="secondary-button"
-              disabled={busy || (!status.enabled && !model.installed)}
+              disabled={
+                busy ||
+                (!status.enabled && !status.model_installed && !semantic.status?.model_installed)
+              }
               onClick={() =>
                 void save(() => updateVisualSearchSettings({ enabled: !status.enabled }))
               }
@@ -73,15 +74,19 @@ export default function VisualSearchSettings() {
                 {status.paused ? "Analyse fortsetzen" : "Analyse pausieren"}
               </button>
             )}
-            {!confirmClear && (
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy}
-                onClick={() => setConfirmClear(true)}
-              >
-                Bildindex löschen
-              </button>
+            {status.shared_index && semantic.status?.enabled ? (
+              <p>Deaktiviere zuerst die Inhaltssuche, um den gemeinsamen Index zu löschen.</p>
+            ) : (
+              !confirmClear && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  Bildindex löschen
+                </button>
+              )
             )}
           </div>
           {confirmClear && (

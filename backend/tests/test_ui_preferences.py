@@ -31,6 +31,13 @@ class UiPreferencesTest(unittest.TestCase):
     def update(self, values, **options):
         return app.api_update_ui_preferences({"values": values, **options})
 
+    def test_automatic_model_downloads_are_device_preferences(self):
+        key = "automatic_model_downloads"
+        self.assertNotIn(key, self.read())
+        for option in ("search", "face", "all", "off"):
+            self.update({key: option})
+            self.assertEqual(self.read()[key], option)
+
     def test_sparse_merge_and_legacy_import(self):
         self.assertEqual(self.read(), {})
         self.assertEqual(

@@ -4,7 +4,7 @@
 #   README_SCREENSHOTS_ONLY=appearance,photo-map ./scripts/readme-screenshots.sh
 # README_SCREENSHOT_SOURCES caches the downloaded public-domain originals between runs (default: a temp dir).
 # README_SCREENSHOT_OUT writes the WebP files elsewhere, for example to compare them first.
-# README_SCREENSHOT_MODELS caches the two search models (default: SOURCES/models), which the search scenes download.
+# README_SCREENSHOT_MODELS caches the shared search model (default: SOURCES/models), which the search scenes download.
 # The `wlan` phase needs a private IPv4 interface (set FACE_MANAGER_LAN_BIND when there are several).
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

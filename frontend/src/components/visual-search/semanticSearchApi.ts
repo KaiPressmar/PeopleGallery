@@ -134,3 +134,10 @@ export const setPhotoWorkBoost = (active: boolean) =>
       method: active ? "POST" : "DELETE",
     },
   );
+
+export const cleanupSearchModels = () =>
+  request<SemanticSearchStatus>(
+    `${base}/cleanup`,
+    "Die alten Suchdaten konnten nicht entfernt werden.",
+    { method: "POST", headers: { "X-Model-Setup": "1" } },
+  );

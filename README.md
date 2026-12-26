@@ -28,11 +28,19 @@ Ubuntu App Center zeigt beim Öffnen einer lokalen `.deb`-Datei den Paketnamen `
 sudo apt install ./face-manager_X.Y.Z_ubuntu-22.04_amd64.deb
 ```
 
-Öffne Face Manager im Anwendungsmenü. Fehlen Modelle, erscheint in **Bilder** einmal der Dialog **Modelle einrichten**. Das gilt nach dem Update auch für vorhandene Bibliotheken. Du kannst den Schritt überspringen und später unter **Einstellungen → Modelle und Suche** nachholen. Das Programm lässt sich auch ohne Internet installieren.
+Öffne Face Manager im Anwendungsmenü. Beim ersten Start erscheint in **Bilder** der Dialog **Fotosuche einrichten**. Wähle **Automatisch einrichten**, um ähnliche Fotos, Bilder zu Suchbegriffen und Personen zu finden. Face Manager lädt dafür rund 416 MB von GitHub, prüft die Dateien und startet die Suche und Indexierung automatisch. Mit **Nur Fotosuche** richtest du beide Sucharten ohne das Gesichtsmodell ein (rund 377 MB).
 
-Mit **Suchmodelle laden und aktivieren** lädst du nur die fehlenden Modelle für Bildähnlichkeit und Inhaltssuche. Face Manager aktiviert beide Suchen und setzt pausierte Analysen fort. Die Suchindizes entstehen lokal im Hintergrund. Unter **Aktivitäten → Fotoindizes** siehst du, wie viele Fotos bereits durchsuchbar sind. Wenn du nur eine Suche möchtest, wähle **Suchmodelle einzeln einrichten** und aktiviere die gewünschte Suche nach dem Download.
+Diese Auswahl gilt auch für spätere Starts. Unter **Einstellungen → Modelle und Suche → Fehlende Modelle beim Start laden** kannst du sie ändern oder **Nur manuell** wählen. Über **Einzeln auswählen oder offline einrichten** kannst du die Pakete auch als ZIP installieren. Die beiden Sucharten sind getrennt schaltbar. Eine Pause betrifft den gemeinsamen Index. Die Gesichtserkennung nutzt YuNet und SFace auf dem Prozessor (rund 39 MB).
 
-Für den Import neuer Fotos mit Gesichtsanalyse brauchst du ein eingerichtetes Gesichtsmodell. Face Manager lädt `buffalo_l` nicht herunter. Wenn du bereits ein Modellpaket und die erforderlichen Nutzungsrechte hast, kannst du das ZIP im Dialog prüfen und installieren. Vorhandene Bibliotheken und Zuordnungen bleiben auch ohne neues Modell einsehbar.
+### Nach einem Update
+
+1. Die Gesichtserkennung verwendet jetzt OpenCV. Beide Sucharten verwenden SigLIP 2. Die alten Modelle sind ab dieser Version nicht mehr nutzbar. Fehlen Dateien für bisher verwendete Funktionen, erscheint ein kurzer Hinweis. **Automatisch aktualisieren** lädt die fehlenden Dateien und erlaubt späteres Nachladen. Mit **Später** kannst du deine Fotos sofort weiter ansehen.
+2. Deine Suchdaten werden im Hintergrund zusammengeführt. Passende SigLIP-Merkmale und Bildfingerabdrücke bleiben erhalten. Nur fehlende oder unbrauchbare Suchdaten und die Gesichtsmerkmale müssen neu berechnet werden. Verbinde dazu die Laufwerke mit den Originalfotos. Namen, Zuordnungen und Korrekturen bleiben erhalten. Unter **Aktivitäten** siehst du den Fortschritt.
+3. Unter **Einstellungen → Modelle und Suche** kannst du nach dem Abgleich die bisherigen, von der App verwalteten Pakete und alten Suchindizes entfernen. Bestätige das Löschen separat. Selbst abgelegte Dateien und Sicherungen bleiben erhalten.
+
+![Hinweis auf den Pflichtumstieg nach dem Update](docs/screenshots/model-upgrade.webp)
+
+[Umstellung im schmalen Fenster](docs/screenshots/model-upgrade-compact.webp)
 
 Fotos kannst du auch ohne Gesichtsmodell importieren. Sie sind unter **Aktivitäten → Fotos ansehen** erreichbar und bleiben als **Gesichtsanalyse ausstehend** gekennzeichnet. Nach der Einrichtung des Modells wählst du beim Import **Gesichter analysieren**. Auch nach einem Neustart wird nur die noch ausstehende Analyse dieses Imports nachgeholt.
 
@@ -123,7 +131,7 @@ Der **Suchbereich** zeigt Album, Personen, Aufnahmezeitraum und Favoriten, die b
 
 Beim Einrichten eines Modells zeigt **In Aktivitäten ansehen** die Übertragung und anschließend die Prüfung und Installation. Eine Prozentzahl erscheint nur, wenn der Umfang der Übertragung bekannt ist. Die Aktivität führt zurück zur jeweiligen Modellsuche oder zu **Einstellungen → Modelle und Suche**. Du kannst innerhalb der App weiterarbeiten. Das Schließen der App kann die Übertragung unterbrechen.
 
-Unter **Aktivitäten → Fotoindizes** siehst du den Fortschritt beider Suchen, die aktuelle Phase und den Grund, falls eine Suche wartet. Du kannst den Aufbau der Indizes vorübergehend beschleunigen. Suchst du von einem noch nicht vorbereiteten Foto aus nach ähnlichen Bildern, bereitet Face Manager dieses Ausgangsfoto mit Vorrang vor.
+Unter **Aktivitäten → Fotoindizes** siehst du den gemeinsamen Fortschritt beider Suchen, die aktuelle Phase und den Grund, falls die Verarbeitung wartet. Du kannst den Aufbau des gemeinsamen Index vorübergehend beschleunigen. Suchst du von einem noch nicht vorbereiteten Foto aus nach ähnlichen Bildern, bereitet Face Manager dieses Ausgangsfoto mit Vorrang vor.
 
 Mit **Aktivitäten → Hintergrundoptionen → Bei Inaktivität automatisch beschleunigen** gibst du Hintergrundaufgaben nach 90 Sekunden ohne Eingabe in Face Manager mehr Rechenleistung. Bei der nächsten Eingabe plant die App neue Arbeit wieder mit dem normalen Umfang. Sie berücksichtigt dabei die verfügbaren Prozessorkerne und den freien Arbeitsspeicher.
 
@@ -333,11 +341,11 @@ Im **Änderungsverlauf** siehst du kürzlich ausgeführte Aktionen, darunter auc
 
 Sitzt eine Markierung falsch, wähle das Gesicht im Foto oder in den **Bilddetails** und dann **Rahmen bearbeiten**. Ziehe die Mitte zum Verschieben oder eine Ecke zum Vergrößern und Verkleinern. Mit den Pfeiltasten verschiebst du den Rahmen, mit Umschalt und Pfeiltasten änderst du die Größe. Über **Zurücksetzen** kannst du vor dem Speichern neu beginnen.
 
-**Rahmen speichern** behält die Zuordnung zur Person und zur Gruppe bei. Das Originalfoto bleibt unverändert. Der manuell korrigierte Ausschnitt bleibt beim erneuten Import erhalten. Da die bisherigen Erkennungsmerkmale zum alten Ausschnitt gehören, wird das Gesicht für automatische Ähnlichkeitsvergleiche nicht mehr verwendet.
+**Rahmen speichern** behält die Zuordnung zur Person und zur Gruppe bei. Das Originalfoto bleibt unverändert. Der manuell korrigierte Ausschnitt bleibt beim erneuten Import erhalten. Mit OpenCV prüft Face Manager den neuen Ausschnitt im Hintergrund. Wenn genau ein passendes Gesicht erkennbar ist, kann es zukünftige Vorschläge verbessern. Auch bei unklaren oder zu kleinen Gesichtern bleibt die manuelle Zuordnung erhalten.
 
 ![Gesichtsrahmen mit vier Griffen zum Anpassen des Ausschnitts](docs/screenshots/face-correction.webp)
 
-Fehlt ein Gesicht, öffne das Foto und wähle **Gesicht markieren**. Ziehe einen Rahmen auf oder wähle **Zwei Ecken antippen**. Wähle danach die passende Person.
+Fehlt ein Gesicht, öffne das Foto und wähle **Gesicht markieren**. Ziehe einen Rahmen auf oder wähle **Zwei Ecken antippen**. Wähle danach die passende Person. Markiere nur ein Gesicht pro Rahmen. Bei Kindern und älteren Fotos helfen bestätigte Beispiele aus unterschiedlichen Lebensphasen. Wenn nur der Name falsch ist, korrigiere die Person direkt am Foto. Der Bildausschnitt muss dazu nicht neu markiert werden.
 
 ![Ein manuell gesetzter Rahmen um das Gesicht von Eileen Collins](docs/screenshots/manual-face-marking.webp)
 
@@ -521,7 +529,7 @@ Warten Vorschläge eindeutig auf einen einzelnen laufenden Import, führt **Impo
 
 **Mögliche Fehler** zeigt in der Prüfansicht und in **Aktivitäten**, ob Face Manager auf die nächste Prüfung wartet oder gerade Gesichter prüft. Bereits vorhandene Hinweise bleiben zum Prüfen verfügbar.
 
-Unter **Aktivitäten** zeigt **Rechenleistung**, ob die Gesichtserkennung den Prozessor (**CPU**) oder die Grafikkarte (**GPU**) nutzt. Face Manager prüft die Gesichtsmodelldateien anhand fester Prüfsummen. Falls sie fehlen oder verändert sind, kannst du unter **Einstellungen → Modelle und Suche** ein berechtigtes Paket installieren. Einen Wechsel zum Prozessor zeigt die App als **CPU-Ersatzbetrieb** an. Unter Ubuntu zeigt Face Manager bereits vor der ersten Analyse den Prozessor und die erkannten PCI-Grafikgeräte. Mit **Hardware prüfen** startest du eine manuelle Prüfung der Gesichtserkennung.
+Die Gesichtserkennung mit OpenCV läuft auf dem Prozessor. Face Manager prüft die Gesichtsmodelldateien anhand fester Prüfsummen. Falls sie fehlen oder verändert sind, kannst du unter **Einstellungen → Modelle und Suche** das OpenCV-Paket neu herunterladen oder offline installieren.
 
 Wenn die Fotovorbereitung unerwartet unterbrochen wird, pausiert der Import mit einem Hinweis unter **Aktivitäten**. Dort kannst du ihn über **Fortsetzen** wieder aufnehmen.
 
@@ -531,7 +539,7 @@ Wenn die Fotovorbereitung unerwartet unterbrochen wird, pausiert der Import mit 
 
 ![Abgeschlossener Import in den Aktivitäten mit Fotozugriff und Hinweis auf ein übersprungenes Bildformat](docs/screenshots/activities.webp)
 
-![Aktivitäten mit der aktuellen Phase, dem Fortschritt und dem letzten Fortschrittszeitpunkt der beiden Fotoindizes beim Vorbereiten der Bibliothek](docs/screenshots/photo-index-activities.webp)
+![Aktivitäten mit der aktuellen Phase, dem Fortschritt und dem letzten Fortschrittszeitpunkt des gemeinsamen Suchindex beim Vorbereiten der Bibliothek](docs/screenshots/photo-index-activities.webp)
 
 [Fotoindizes im schmalen Fenster](docs/screenshots/photo-index-activities-compact.webp)
 
@@ -634,7 +642,7 @@ Fehlt die interne Rückrollkopie nach einer unterbrochenen Wiederherstellung, f�
 
 Unter **Aussortierte Gesichter prüfen** kannst du frühere Sicherungen vergleichen und eine eigene Sicherung derselben Bibliothek hinzufügen. Die gefundenen Hinweise erscheinen auch unter **Mögliche Fehler** bei der betroffenen Person. Die Sicherung zeigt den früheren Archivstatus. Wähle die Gesichter aus, für die er wieder gelten soll.
 
-Karte, Reiseverlauf und Fotobuch-Export verwenden lokal mitgelieferte Karten- und Satellitendaten. Für **Kartendetails online** fragt Face Manager beim Zoomen standardmäßig die benötigten Kartenkacheln bei EOX und OpenFreeMap ab. Du kannst das unter **Kartendarstellung** dauerhaft ausschalten. In der Fotobuchgestaltung werden Straßen- und Satellitenkacheln nach separater Aktivierung für den Druckausschnitt geladen. Die Anbieter erhalten den gewählten Kartenbereich und die IP-Adresse der Verbindung. Fotos, Foto-IDs und Aufnahmezeiten bleiben auf dem Gerät. Die separate Freigabe der Druckdetails gilt für die laufende Fotobuchsitzung. Die optionale Update-Suche fragt GitHub nach neuen Versionen. Das Modell für ähnliche Fotos kannst du ausdrücklich von PyTorch laden, das Modellpaket für die Inhaltssuche von GitHub oder aus einer lokalen Datei. Fotos, Beispielbilder und Suchindizes bleiben auf dem Gerät. [Kartendaten und Quellen](frontend/src/components/map/world-land.LICENSE.md) · [Datenaustausch in der Vorschau für gemeinsame Ordner](docs/shared-library-design.md)
+Karte, Reiseverlauf und Fotobuch-Export verwenden lokal mitgelieferte Karten- und Satellitendaten. Für **Kartendetails online** fragt Face Manager beim Zoomen standardmäßig die benötigten Kartenkacheln bei EOX und OpenFreeMap ab. Du kannst das unter **Kartendarstellung** dauerhaft ausschalten. In der Fotobuchgestaltung werden Straßen- und Satellitenkacheln nach separater Aktivierung für den Druckausschnitt geladen. Die Anbieter erhalten den gewählten Kartenbereich und die IP-Adresse der Verbindung. Fotos, Foto-IDs und Aufnahmezeiten bleiben auf dem Gerät. Die separate Freigabe der Druckdetails gilt für die laufende Fotobuchsitzung. Die optionale Update-Suche fragt GitHub nach neuen Versionen. Bei automatischer Einrichtung lädt die App fehlende Dateien für die ausgewählten Funktionen von GitHub. Dabei erhält GitHub Verbindungsdaten wie die [IP-Adresse](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Alternativ kannst du die Pakete lokal installieren. Fotos, Beispielbilder und Suchindizes bleiben auf dem Gerät. [Kartendaten und Quellen](frontend/src/components/map/world-land.LICENSE.md) · [Datenaustausch in der Vorschau für gemeinsame Ordner](docs/shared-library-design.md)
 
 <a id="license"></a>
 
@@ -642,7 +650,7 @@ Karte, Reiseverlauf und Fotobuch-Export verwenden lokal mitgelieferte Karten- un
 
 Der eigene Quellcode von Face Manager steht unter der [MIT-Lizenz](LICENSE). Für Bibliotheken, Modelle, Karten und Fotos von Dritten gelten eigene Bedingungen; sie sind in den [Drittanbieterhinweisen](THIRD_PARTY_NOTICES.md) beschrieben.
 
-**Gesichtserkennung:** Face Manager liefert `buffalo_l` nicht mit und lädt es nicht herunter. Die öffentliche Freigabe der Gewichte gilt laut [InsightFace für nichtkommerzielle Forschung](https://github.com/deepinsight/insightface#license), nicht allgemein für private, gemeinnützige oder geschäftliche Fotoverwaltung. Das gilt auch beim manuellen Download. Für andere Zwecke ist eine gesonderte Freigabe vom Rechteinhaber zu klären. Weder der lokale Import noch die MIT-Lizenz von Face Manager erteilen diese Freigabe.
+**Gesichtserkennung.** Für die Modelle aus dem OpenCV Zoo gelten MIT (YuNet) und Apache 2.0 (SFace). Face Manager liefert die früher verwendeten InsightFace-Gewichte weder mit noch lädt es sie herunter.
 
 <a id="run-from-source"></a>
 

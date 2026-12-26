@@ -220,6 +220,10 @@ def _sync_directory(path: Path) -> None:
 
 
 def _copy_verified_weights(archive: BinaryIO, destination: Path) -> None:
+    copy_weight_pair(archive, destination, "buffalo_l", BUFFALO_WEIGHTS, _WEIGHT_BYTES, PINNED_WEIGHT_SHA256)
+
+
+def copy_weight_pair(archive, destination, folder, filenames, sizes, hashes):
     archive.seek(0, os.SEEK_END)
     if not 0 < archive.tell() <= FACE_MODEL_ARCHIVE_MAX_BYTES:
         raise FaceModelImportError("Die ZIP-Datei des Gesichtsmodells hat eine unerwartete Größe.")
@@ -228,14 +232,14 @@ def _copy_verified_weights(archive: BinaryIO, destination: Path) -> None:
             members = source.infolist()
             if len(members) > 1024:
                 raise FaceModelImportError("Die ZIP-Datei enthält zu viele Einträge.")
-            for task, name in BUFFALO_WEIGHTS.items():
-                candidates = [info for info in members if info.filename in {name, f"buffalo_l/{name}"}]
+            for task, name in filenames.items():
+                candidates = [info for info in members if info.filename in {name, f"{folder}/{name}"}]
                 if len(candidates) != 1:
                     raise FaceModelImportError(
                         "Die ZIP-Datei muss beide unterstützten Modelldateien genau einmal enthalten."
                     )
                 (info,) = candidates
-                expected = _WEIGHT_BYTES[task]
+                expected = sizes[task]
                 if (
                     info.file_size != expected
                     or info.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
@@ -251,7 +255,7 @@ def _copy_verified_weights(archive: BinaryIO, destination: Path) -> None:
                             raise FaceModelImportError("Die ZIP-Datei enthält eine unerwartete Modelldatei.")
                         file.write(block)
                         digest.update(block)
-                    if remaining or digest.hexdigest() != PINNED_WEIGHT_SHA256[task]:
+                    if remaining or digest.hexdigest() != hashes[task]:
                         raise FaceModelImportError(
                             "Die Dateien für die Gesichtserkennung stimmen nicht mit dem unterstützten Modell überein."
                         )
@@ -294,3 +298,53 @@ def install_face_model(archive: BinaryIO, on_publish: Callable[[], None] | None 
                 shutil.rmtree(bundle, ignore_errors=True)
     finally:
         _install_lock.release()
+
+
+def _local_entry(path: Path):
+    """Do not follow symbolic links, Windows junctions or other reparse points."""
+    info = path.lstat()
+    return not stat.S_ISLNK(info.st_mode) and not (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def managed_legacy_bundles():
+    """Only complete, pinned packages in the app-owned layout qualify."""
+    root = _model_root()
+    try:
+        if not _local_entry(root.parent) or not _local_entry(root):
+            return
+        entries = list(root.iterdir())
+    except OSError:
+        return
+    for bundle in entries:
+        try:
+            if not _BUNDLE_NAME.fullmatch(bundle.name) or not _local_entry(bundle):
+                continue
+            files = list(bundle.iterdir())
+            if {file.name for file in files} != set(BUFFALO_WEIGHTS.values()):
+                continue
+            if all(_local_entry(file) and file.stat().st_nlink == 1 for file in files) and _verified_pack(bundle):
+                yield bundle
+        except (OSError, ModelWeightsInvalid):
+            continue
+
+
+def remove_managed_legacy_bundles():
+    """Use fresh digests for deletion, never remove arbitrary directory contents."""
+    removed = 0
+    with _install_lock:
+        for bundle in managed_legacy_bundles():
+            files = {task: bundle / name for task, name in BUFFALO_WEIGHTS.items()}
+            if any(_hash_weight_file(path)[0] != PINNED_WEIGHT_SHA256[task] for task, path in files.items()):
+                continue
+            root = bundle.parent
+            marker = root / "active"
+            if _published_pack(root) == bundle and _local_entry(marker) and marker.stat().st_size == len(bundle.name):
+                marker.unlink()
+            for path in files.values():
+                path.unlink()
+            bundle.rmdir()
+            _sync_directory(root)
+            removed += 1
+    return removed

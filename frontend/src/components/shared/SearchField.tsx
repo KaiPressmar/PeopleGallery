@@ -86,6 +86,7 @@ export default function SearchField({
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
       />
+      {pageSearch && !value && <kbd aria-hidden="true">{t("shortcut")}</kbd>}
       {value && (
         <button
           type="button"
@@ -97,7 +98,7 @@ export default function SearchField({
           aria-keyshortcuts="Escape"
           onClick={clear}
         >
-          <span aria-hidden="true">×</span>
+          <Icon name="close" size={16} />
         </button>
       )}
     </div>

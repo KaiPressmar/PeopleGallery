@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { type TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { Icon } from "../shared/Icon";
 import { ActionButton } from "../shared/ActionButton";
 import React, {
   Fragment,
@@ -1036,17 +1037,23 @@ const ImageRenamePage: React.FC<{
           </button>
           <button
             className="neon-card"
+            title={t("back")}
+            aria-label={t("back")}
             onClick={() => handlePageChange(Math.max(offset - pageSize, 0))}
             disabled={isLoading || currentPage <= 1}
           >
-            {t("back")}
+            <Icon name="back" />
+            <span>{t("back")}</span>
           </button>
           <button
             className="neon-card"
+            title={t("next")}
+            aria-label={t("next")}
             onClick={() => handlePageChange(offset + pageSize)}
             disabled={isLoading || (pageCount === null ? !hasMore : currentPage >= pageCount)}
           >
-            {t("next")}
+            <Icon name="forward" />
+            <span>{t("next")}</span>
           </button>
           <button
             className="neon-card"
@@ -1172,6 +1179,8 @@ const ImageRenamePage: React.FC<{
           icon="settings"
           variant="quiet"
           className="rename-settings-link"
+          aria-label={t("changeSchema")}
+          title={t("changeSchema")}
           data-help-anchor="rename-schema"
           type="button"
           onClick={onOpenFilenameSettings}

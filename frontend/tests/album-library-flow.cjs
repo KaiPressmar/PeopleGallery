@@ -492,9 +492,17 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await page.getByRole("button", { name: /^Mehr/ }).first().click();
     await page.getByRole("link", { name: "Alben", exact: true }).click();
     const albumSearch = page.getByRole("searchbox", { name: "Album suchen" });
+    await albumSearch.fill("Kein Album mit diesem Namen");
+    await page
+      .locator(".albums-empty")
+      .getByRole("button", { name: "Suche leeren" })
+      .press("Enter");
+    await albumSearch.and(page.locator(":focus")).waitFor();
+    assert.equal(await albumSearch.inputValue(), "");
     await albumSearch.fill("Nur ein Foto");
     const cover = page.getByRole("button", { name: "Album Nur ein Foto anzeigen" });
     await cover.waitFor();
+    assert.match(await cover.ariaSnapshot(), /1 Foto/);
     const sections = page.getByRole("navigation", { name: "Sammlungen" });
     const switcher = sections.locator("[data-section-switch]");
     const allAlbums = sections.getByRole("button", { name: "Alle Alben", exact: true });
@@ -580,12 +588,23 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     const type = page.getByRole("combobox", { name: "Vorschlagstyp" });
     await type.selectOption("event");
     await page.getByText("Keine passenden Albumvorschläge gefunden.").waitFor();
+    await page.getByRole("button", { name: "Filter zurücksetzen", exact: true }).press("Enter");
+    await page.locator(".albums-search input:focus").waitFor();
+    assert.equal(await type.inputValue(), "");
     await type.selectOption("vacation");
     await card.click();
     const review = page.getByRole("dialog", { name: "Testreise" });
     const extra = review.getByRole("checkbox", { name: /Mögliche Ergänzungen/ });
     await extra.waitFor();
     assert.equal(await extra.isChecked(), false);
+    await page.setViewportSize({ width: 320, height: 568 });
+    assert.ok(
+      await review
+        .locator(".album-suggestion-photos")
+        .evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
+      "Short windows must scroll the review as one surface",
+    );
+    await page.setViewportSize({ width: 320, height: 720 });
     await review.getByText("Warum dieses Foto?").click();
     await review.getByText(/−2:07/).waitFor();
     await review.getByText("Ort unbekannt").waitFor();

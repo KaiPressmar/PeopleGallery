@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { focusMenuEntry, moveMenuFocus, openWithArrow } from "../shared/menuKeyboard";
 import { Icon } from "../shared/Icon";
 import DialogFrame from "../shared/DialogFrame";
 import SearchField from "../shared/SearchField";
 import {
   MaintenanceLinks,
   SETTINGS_NAV_ITEMS,
+  settingsIcons,
   SettingsTasks,
   useSettingsTasks,
   type SettingsTarget,
@@ -31,8 +33,11 @@ export default function SettingsNavigation({
   const { t } = useTranslation("settings");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const indexSearch = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const lastResult = useRef<SettingsTarget>();
   const scrollTop = useRef(0);
+  const index = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const groups = useSettingsTasks(sharedAvailable, query);
   const isOpen = active && open;
@@ -77,7 +82,12 @@ export default function SettingsNavigation({
     choose(groups[0].tasks[0].section);
   };
   const results = groups.length ? (
-    <SettingsTasks groups={groups} current={current ?? section} onChoose={choose} />
+    <SettingsTasks
+      heading={isOpen ? "h3" : "h2"}
+      groups={groups}
+      current={current ?? section}
+      onChoose={choose}
+    />
   ) : (
     <p role="status">{t("nav.empty")}</p>
   );
@@ -85,50 +95,76 @@ export default function SettingsNavigation({
     <SearchField
       pageSearch
       initialFocus={compact}
+      inputRef={compact ? undefined : indexSearch}
       label={t("nav.find")}
       clearLabel={t("nav.clear")}
       placeholder={compact ? t("nav.placeholder") : undefined}
       value={query}
       onChange={changeQuery}
-      onKeyDown={chooseOnlyResult}
+      onKeyDown={(event) => {
+        chooseOnlyResult(event);
+        const targets = compact ? list.current : index.current;
+        if (targets?.querySelector("button:enabled"))
+          openWithArrow(event, (edge) => focusMenuEntry(targets, edge));
+      }}
     />
   );
   return (
-    <div className="settings-navigation">
+    <div
+      className="settings-navigation"
+      onBlur={(event) => {
+        // CSS replaced the focused navigation control at the compact breakpoint.
+        if (!active || isOpen || event.relatedTarget || event.target.getClientRects().length)
+          return;
+        const next = indexSearch.current?.getClientRects().length ? indexSearch : searchButton;
+        next.current?.focus({ preventScroll: true });
+      }}
+    >
       <div className="settings-index">
         {search(false)}
-        {query.trim() ? (
-          <nav className="settings-index__targets" aria-label={t("nav.results")}>
-            {results}
-          </nav>
-        ) : (
-          <div className="settings-index__targets">
-            <nav className="settings-nav" aria-label={t("nav.sections")}>
-              {SETTINGS_NAV_ITEMS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="settings-nav__link"
-                  data-help-anchor={id === "daten" ? "maintenance" : undefined}
-                  aria-current={section === id ? "location" : undefined}
-                  onClick={() => onChoose(id)}
-                >
-                  {t(`section.${id}`)}
-                  {id === "erkennung" && (
-                    <span className="settings-advanced-tag">{t("nav.advanced")}</span>
-                  )}
-                </button>
-              ))}
+        <div
+          className="settings-index__targets"
+          ref={index}
+          onKeyDown={(event) => moveMenuFocus(event)}
+        >
+          {query.trim() ? (
+            <nav className="settings-index__matches" aria-label={t("nav.results")}>
+              {results}
             </nav>
-            <MaintenanceLinks
-              sharedAvailable={sharedAvailable}
-              current={current}
-              onChoose={onChoose}
-            />
-          </div>
-        )}
+          ) : (
+            <>
+              <nav className="settings-nav" aria-label={t("nav.sections")}>
+                {SETTINGS_NAV_ITEMS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="settings-nav__link"
+                    data-help-anchor={id === "daten" ? "maintenance" : undefined}
+                    aria-current={section === id ? "location" : undefined}
+                    onClick={() => onChoose(id)}
+                  >
+                    <Icon name={settingsIcons[id]} size={17} />
+                    <span>
+                      {t(`section.${id}`)}
+                      {id === "erkennung" && (
+                        <span className="settings-advanced-tag">{t("nav.advanced")}</span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+              <MaintenanceLinks
+                heading="h2"
+                sharedAvailable={sharedAvailable}
+                current={current}
+                onChoose={onChoose}
+              />
+            </>
+          )}
+        </div>
       </div>
       <button
+        ref={searchButton}
         className="secondary-button settings-navigation__search"
         type="button"
         aria-label={t("nav.find")}
@@ -172,10 +208,15 @@ export default function SettingsNavigation({
             <DialogFrame
               title={t("nav.find")}
               className="settings-task-search"
+              returnFocusRef={indexSearch}
               onClose={() => setOpen(false)}
             >
               {search(true)}
-              <div className="settings-task-results" ref={list}>
+              <div
+                className="settings-task-results"
+                ref={list}
+                onKeyDown={(event) => moveMenuFocus(event)}
+              >
                 {results}
               </div>
               <footer>

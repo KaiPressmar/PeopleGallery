@@ -1286,7 +1286,7 @@ async function existingFlow(browser, errors) {
       await importTrigger.evaluate((element) => element === document.activeElement),
       "Import dialog did not restore its trigger",
     );
-    const changelogTrigger = page.getByTitle("Änderungsprotokoll anzeigen");
+    const changelogTrigger = page.getByTitle("Änderungsprotokoll anzeigen", { exact: true });
     await page.route("**/api/changelog", (route) => route.fulfill({ status: 503, json: {} }));
     await changelogTrigger.click();
     const changelog = page.getByRole("dialog", { name: "Änderungsprotokoll" });
@@ -2582,10 +2582,12 @@ async function liveWorkflowFlow(browser, errors) {
     await fileSelection.getByRole("button", { name: "Auswahl aufheben", exact: true }).click();
     await bulk.click();
     await selectPage.click();
-    await page.getByRole("button", { name: "Sortierung", exact: true }).click();
+    await page.getByRole("button", { name: /^Sortierung · .+/ }).click();
     await page.getByRole("button", { name: "Älteste zuerst", exact: true }).click();
     const pageSize = pagination.getByRole("combobox", { name: "Pro Seite", exact: true });
     await pageSize.selectOption("50");
+    await pagination.getByText("Seite 1 von 1").waitFor();
+    assert.ok(await pageSize.isVisible(), "Page size remains available when all files fit");
     await pageSize.selectOption("25");
     await page.getByRole("button", { name: "Umbenennung prüfen", exact: true }).click();
     const confirmRename = page.getByRole("dialog", { name: "Dateinamen prüfen" });
@@ -3087,7 +3089,7 @@ async function responsiveFlow(browser, errors) {
       name: "Filter",
       exact: true,
     });
-    await renameFilters.getByRole("button", { name: "Sortierung", exact: true }).waitFor();
+    await renameFilters.getByRole("button", { name: /^Sortierung · .+/ }).waitFor();
     const renameFolder = renameFilters.getByRole("button", { name: "Ordner", exact: true });
     await renameToggle.press("Enter");
     await renameFolder.waitFor();

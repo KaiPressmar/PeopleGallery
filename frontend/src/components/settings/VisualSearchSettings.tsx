@@ -30,9 +30,9 @@ export default function VisualSearchSettings() {
 
   return (
     <section className="settings-card" aria-labelledby="settings-visual-search">
-      <h4 id="settings-visual-search" tabIndex={-1} className="settings-card__title">
+      <h3 id="settings-visual-search" tabIndex={-1} className="settings-card__title">
         {t("search.title")}
-      </h4>
+      </h3>
       <p className="settings-card__copy">{t("search.description")}</p>
       {status?.shared_index && <p>{t("search.sharedPause")}</p>}
       {status ? (

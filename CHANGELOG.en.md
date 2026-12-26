@@ -15,7 +15,7 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 - After an update, open model setup from the top bar when you need it. Your photos stay in view.
 - See more of the map at once. Select a place to see its photos or open Trips directly.
-- Search settings to jump straight to matching options. Your search stays in place when you go back.
+- Icons and arrow keys make navigation easier. Find settings using phrases such as “dark mode” and “change language”. Your search stays in place when you go back.
 - Face Manager downloads and verifies models for you, including during repairs. Setup shows download sizes and lets you enable automatic downloads. You no longer need to import packages.
 - Face recognition needs a new model after the update. Photo search reuses compatible data in the background. Your photos and assignments stay intact. You can then remove old packages under “Models and search”.
 - Faces you mark or correct yourself can now help improve suggestions for other photos.
@@ -23,8 +23,10 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### Fixed
 
-- Tools stay within reach in narrow windows. Keyboard focus stays in place when section navigation switches to a compact menu.
-- Photo actions and profile reviews have clearer labels for voice control. Background task announcements follow the selected language.
+- When several people share a nickname, you choose the right person when searching or merging profiles.
+- In the compact gallery, Esc closes keyboard shortcuts first. After clearing an album search with no results, you can type again immediately.
+- Video frame controls, name editing and filename actions stay within reach in small windows. Trip review and photobook previews leave more room for photos. Keyboard focus stays in place when section navigation switches to a compact menu.
+- Photo actions and profile reviews have clearer labels for voice control. Background task announcements and unavailable folder notices follow the selected language.
 - On your phone, you can return from a photo to the profile you opened it from.
 - Closing the app now warns you about unsaved log level changes. If a view fails to load, you can reload the app.
 - You can confirm several people in the same photo as reliable examples.

@@ -1102,6 +1102,8 @@ const scenes = {
       await rows.nth(0).check();
       await rows.nth(1).check();
       await capture(page, "filenames");
+      await page.setViewportSize(COMPACT);
+      await capture(page, "filenames-compact");
     } finally {
       await putNameForm("full");
     }

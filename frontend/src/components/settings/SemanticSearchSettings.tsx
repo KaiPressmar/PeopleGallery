@@ -7,9 +7,9 @@ export default function SemanticSearchSettings() {
   const state = useSemanticSearchStatus();
   return (
     <section className="settings-card" aria-labelledby="settings-inhaltssuche">
-      <h4 id="settings-inhaltssuche" tabIndex={-1} className="settings-card__title">
+      <h3 id="settings-inhaltssuche" tabIndex={-1} className="settings-card__title">
         {t("setup.content")}
-      </h4>
+      </h3>
       <SemanticSearchControls state={state} allowClear />
     </section>
   );

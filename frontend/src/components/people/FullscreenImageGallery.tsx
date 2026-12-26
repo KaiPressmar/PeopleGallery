@@ -253,6 +253,9 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     setPreference,
   } = useUiPreferences();
   const [detailsOpen, setDetailsOpen] = useState(rememberDetails);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const hintsToggle = useRef<HTMLButtonElement>(null);
+  const hintsId = useId();
   useModalFocus(
     dialogRef,
     onClose,
@@ -260,6 +263,13 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     true,
     undefined,
     () => {
+      // Escape and native Back dismiss the compact overlay before the inspector
+      // or the current photo. Wide layouts always display the hints inline.
+      if (hintsOpen && hintsToggle.current?.getClientRects().length) {
+        setHintsOpen(false);
+        hintsToggle.current.focus({ preventScroll: true });
+        return true;
+      }
       if (closeActionMenu(faceArchiveActions.current, true)) return true;
       if (closeActionMenu(photoActions.current, true)) return true;
       if (!detailsOpen) return false;
@@ -351,7 +361,6 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
   const photoLocation = onOpenPhotoMap
     ? (knownLocations.current.get(image.id) ?? undefined)
     : undefined;
-  const [hintsOpen, setHintsOpen] = useState(false);
   const locationPaths =
     image.locations.length > 0
       ? image.locations.map((location) => location.path)
@@ -785,7 +794,14 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           }
           if (
             (event.key !== "ArrowLeft" && event.key !== "ArrowRight") ||
-            target.closest("select, .gallery-details, .gallery-motion")
+            event.ctrlKey ||
+            event.altKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing ||
+            target.closest(
+              'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .gallery-details, .gallery-motion',
+            )
           )
             return;
           event.preventDefault();
@@ -1384,17 +1400,22 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           )}
           <button
             type="button"
+            ref={hintsToggle}
             className="gallery-hints-toggle"
+            aria-controls={hintsId}
+            aria-describedby={hintsOpen ? hintsId : undefined}
             aria-expanded={hintsOpen}
+            onBlur={() => setHintsOpen(false)}
             aria-label={t("keyboardShortcuts")}
             onClick={() => setHintsOpen((open) => !open)}
           >
             ?
           </button>
-          <small className={hintsOpen ? "gallery-hints--open" : undefined}>
+          <small id={hintsId} className={hintsOpen ? "gallery-hints--open" : undefined}>
             ← →{" "}
             {sequence && sequence.itemKind !== "photo" ? copy("navigateGroup") : copy("navigate")}{" "}
-            {copy("fFavoriteEsc")} {detailsOpen ? t("closeDetails") : copy("closeGallery")}
+            {copy("fFavoriteEsc")}{" "}
+            {hintsOpen ? t("close") : detailsOpen ? t("closeDetails") : copy("closeGallery")}
           </small>
         </footer>
 

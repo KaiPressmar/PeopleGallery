@@ -3,8 +3,8 @@
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
-.albums-page header,
-.albums-page header > div,
+.albums-page > header,
+.albums-page > header > div,
 .albums-tools {
   display: flex;
   align-items: center;
@@ -112,13 +112,13 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
     gap: 16px 10px;
   }
-  .albums-page header > div {
-    width: 100%;
+  .albums-page > header > div {
+    margin-inline-start: auto;
   }
-  .albums-page header .action-button {
+  .albums-page > header .action-button {
     padding-inline: 6px;
   }
-  .albums-page header .action-button svg {
+  .albums-page > header .action-button svg {
     display: none;
   }
 }
@@ -326,6 +326,12 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
+  .album-suggestion-tools {
+    align-items: stretch;
+  }
+  .album-suggestion-tools [role="status"] {
+    align-self: center;
+  }
   .album-suggestion-tools .albums-search {
     flex-basis: 100%;
     max-inline-size: none;
@@ -341,7 +347,8 @@
     min-block-size: 44px;
   }
 }
-@media (max-height: 540px) {
+/* Let the entire dialog scroll when a fixed form footer would hide the first photos. */
+@media (max-height: 41rem), (max-width: 23rem) and (max-height: 46rem) {
   .photo-album-dialog.album-suggestion-dialog,
   .album-suggestion-form {
     grid-template-rows: auto;

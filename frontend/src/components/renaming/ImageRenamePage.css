@@ -699,3 +699,107 @@
   border-top: 1px solid var(--border);
   background: var(--panel-solid);
 }
+
+.rename-pagination__buttons svg {
+  display: none;
+}
+
+/* Keep the page size available even if increasing it leaves only one page.
+   The bottom pager still offers jumps and first/last on compact screens. */
+@container rename-workspace (max-width: 760px) {
+  .rename-page .rename-pagination--top {
+    display: flex;
+    column-gap: 6px;
+  }
+
+  .rename-page .rename-pagination--top .rename-pagination__field--jump,
+  .rename-page
+    .rename-pagination--top
+    .rename-pagination__buttons
+    button:is(:first-child, :last-child) {
+    display: none;
+  }
+}
+
+@container rename-workspace (max-width: 520px) {
+  .rename-page .rename-page-header {
+    flex-direction: row;
+    align-items: center;
+    padding-block-end: 8px;
+  }
+
+  .rename-page .rename-page-header .rename-settings-link {
+    inline-size: 44px;
+    min-block-size: 44px;
+    gap: 0;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .rename-page .rename-pagination--top .rename-pagination__buttons svg {
+    display: block;
+  }
+
+  .rename-page .rename-pagination--top .rename-pagination__buttons button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0;
+    justify-items: center;
+  }
+
+  .rename-page .rename-pagination--top .rename-pagination__buttons span {
+    display: none;
+  }
+
+  .rename-page
+    .rename-pagination--top:not(.rename-pagination--single)
+    .rename-pagination__summary
+    > span:last-child {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container rename-workspace (max-width: 340px) {
+  .rename-page .rename-name-form,
+  .rename-page .filter-bar__result {
+    font-size: var(--font-control);
+  }
+
+  .rename-page .filter-bar--files {
+    column-gap: 4px;
+  }
+
+  .rename-page
+    :is(.filter-bar--files, .rename-toolbar__controls)
+    > .review-action-popover
+    > button {
+    padding-inline: 7px;
+    min-block-size: 44px;
+  }
+
+  .rename-page .filter-bar__toggle-label {
+    display: none;
+  }
+
+  .rename-page .filter-bar__toggle {
+    min-inline-size: 44px;
+    justify-content: center;
+  }
+
+  .rename-page
+    .rename-pagination--top:not(.rename-pagination--single)
+    .rename-pagination__field
+    > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

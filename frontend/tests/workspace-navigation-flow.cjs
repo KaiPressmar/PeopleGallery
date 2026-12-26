@@ -280,9 +280,15 @@ module.exports = async function workspaceNavigationFlow(
     await page.setViewportSize({ width: 320, height: 740 });
     const fromCompactSettings = await marker(page);
     const more = sidebar.getByRole("button", { name: /^Mehr/ });
-    await more.press("Enter");
+    await more.press("ArrowDown");
+    await sidebar
+      .getByRole("link", { name: "Alben", exact: true })
+      .and(page.locator(":focus"))
+      .waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
     const settings = sidebar.getByRole("link", { name: "Einstellungen", exact: true });
-    await settings.waitFor();
+    await settings.and(page.locator(":focus")).waitFor();
     await settings.press("Escape");
     await more.and(page.locator(":focus")).waitFor();
     await settings.waitFor({ state: "hidden" });

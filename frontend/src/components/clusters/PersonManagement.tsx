@@ -115,9 +115,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
       target instanceof HTMLElement && target.matches('[role="combobox"][aria-expanded="true"]'),
   );
   useLayoutEffect(() => {
-    dialogRef.current
-      ?.querySelector<HTMLElement>("[data-initial-focus]")
-      ?.focus({ preventScroll: true });
+    dialogRef.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
   }, [mode, confirmation]);
   useLayoutEffect(() => {
     if (editingFullName) fullNameField.current?.focus();

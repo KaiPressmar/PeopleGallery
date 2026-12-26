@@ -216,6 +216,7 @@
   "importFrom": "Add photos from “{{folder}}”",
   "lastRun": "Last run · {{result}}",
   "checkLocation": "Check location",
+  "photoFolderUnavailable": "The photo folder is unavailable",
   "folderOffline": "Folder unavailable",
   "storageOffline": "Storage unavailable",
   "ready": "Ready",

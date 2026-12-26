@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { filterAlbums } from "../../utils/albumSearch";
 import SearchField from "../shared/SearchField";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { albumKindLabels, usePhotoAlbums, type AlbumKind } from "../../utils/photoAlbums";
 import { countWithLabel } from "../../utils/germanFormatting";
@@ -55,6 +55,8 @@ export default function AlbumsPage({
       close();
     },
   });
+  const search = useRef<HTMLInputElement>(null);
+  const typeFilter = useRef<HTMLSelectElement>(null);
   const term = query.trim();
   const matches = filterAlbums(albums, query).filter((album) => {
     const albumKind = album.kind === undefined && album.journey ? "trip" : album.kind;
@@ -118,11 +120,13 @@ export default function AlbumsPage({
               placeholder={t("albumTripOrYear")}
               clearLabel={t("clearAlbumSearch")}
               anchor="album-search"
+              inputRef={search}
               value={query}
               onChange={(query) => setFilters({ ...filters, query })}
             />
             {view !== "trips" && (
               <select
+                ref={typeFilter}
                 aria-label={t("albumType")}
                 value={kind}
                 onChange={(event) =>
@@ -169,12 +173,22 @@ export default function AlbumsPage({
                 <>
                   <p>{t("noMatchingAlbum")}</p>
                   {term && (
-                    <ActionButton onClick={() => setFilters({ ...filters, query: "" })}>
+                    <ActionButton
+                      onClick={() => {
+                        setFilters({ ...filters, query: "" });
+                        search.current?.focus();
+                      }}
+                    >
                       {t("clearSearch")}
                     </ActionButton>
                   )}
                   {kind && view !== "trips" && (
-                    <ActionButton onClick={() => setFilters({ ...filters, kind: "" })}>
+                    <ActionButton
+                      onClick={() => {
+                        setFilters({ ...filters, kind: "" });
+                        typeFilter.current?.focus();
+                      }}
+                    >
                       {t("showAllAlbumTypes")}
                     </ActionButton>
                   )}
@@ -197,6 +211,7 @@ export default function AlbumsPage({
                     className="albums-cover"
                     onClick={() => onOpen(album.id)}
                     aria-label={mapText("albums.showAlbum", { name: album.name })}
+                    aria-describedby={`album-details-${album.id}`}
                   >
                     <span>
                       {album.cover_image_id ? (
@@ -213,7 +228,7 @@ export default function AlbumsPage({
                       )}
                     </span>
                     <strong>{album.name}</strong>
-                    <small>
+                    <small id={`album-details-${album.id}`}>
                       {album.kind
                         ? `${mapText(album.kind)} · `
                         : album.kind === undefined && album.journey && t("tripAlbum")}

@@ -2,8 +2,9 @@ import { useTranslation } from "react-i18next";
 import { WinterScene } from "./WinterScene";
 import { useTheme } from "../../theme/ThemeContext";
 import { preloadWorkspace } from "./workspaceModules";
+import { focusMenuEntry, moveMenuFocus, openWithArrow } from "../shared/menuKeyboard";
 import { Icon } from "../shared/Icon";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AppPage } from "../../App";
 import { navigationHash } from "../../utils/navigation";
 import { useBoundedPanel } from "./useBoundedPanel";
@@ -32,6 +33,10 @@ const Sidebar: React.FC<{
   const secondaryRef = useRef<HTMLDivElement>(null);
   const additionalRef = useRef<HTMLDivElement>(null);
   useBoundedPanel(moreOpen, moreRef, additionalRef);
+  const menuEdge = useRef<"first" | "last">("first");
+  useLayoutEffect(() => {
+    if (moreOpen) focusMenuEntry(additionalRef.current, menuEdge.current);
+  }, [moreOpen]);
   const secondaryPage = SECONDARY_ITEMS.find((item) => item.page === page);
 
   useEffect(() => {
@@ -172,7 +177,13 @@ const Sidebar: React.FC<{
         </div>
       </div>
 
-      <nav className="sidebar__nav workflow-sidebar__nav" aria-label={t("nav")}>
+      <nav
+        className="sidebar__nav workflow-sidebar__nav"
+        aria-label={t("nav")}
+        onKeyDown={(event) => {
+          if (!moreOpen) moveMenuFocus(event, !!moreRef.current?.getClientRects().length);
+        }}
+      >
         <div className="sidebar__section-label">{t("library")}</div>
         {PRIMARY_ITEMS.map(renderItem)}
         <div
@@ -200,8 +211,21 @@ const Sidebar: React.FC<{
             className={`neon-card workflow-sidebar__more${secondaryPage ? " neon-card--active" : ""}`}
             aria-expanded={moreOpen}
             aria-controls="additional-navigation"
+            aria-keyshortcuts="ArrowDown ArrowUp"
+            onKeyDown={(event) =>
+              openWithArrow(event, (edge) => {
+                if (moreOpen) focusMenuEntry(additionalRef.current, edge);
+                else {
+                  menuEdge.current = edge;
+                  setMoreOpen(true);
+                }
+              })
+            }
             aria-label={secondaryPage ? t("current", { page: t(secondaryPage.page) }) : t("more")}
-            onClick={() => setMoreOpen((open) => !open)}
+            onClick={() => {
+              menuEdge.current = "first";
+              setMoreOpen((open) => !open);
+            }}
           >
             <span aria-hidden="true">
               <Icon name="more" />
@@ -212,6 +236,9 @@ const Sidebar: React.FC<{
             id="additional-navigation"
             className="workflow-sidebar__additional"
             ref={additionalRef}
+            onKeyDown={(event) => {
+              if (moreOpen) moveMenuFocus(event);
+            }}
           >
             {renderItem(COLLECTION_ITEM)}
             <div className="sidebar__section-label sidebar__management">{t("manage")}</div>

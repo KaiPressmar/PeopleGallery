@@ -44,14 +44,17 @@ async function waitFor(check, label, timeout = 120000) {
 }
 
 /** Wait until the background work the screenshots depend on has been published. */
-async function waitForLibrary() {
-  await waitFor(async () => {
-    const response = await fetch(`${api}/person-batch-suggestions?limit=10`);
-    return (
-      response.headers.get("x-person-batch-suggestions-reviewable") === "1" &&
-      (await response.json()).items.length > 0
-    );
-  }, "Pro Person suggestions");
+async function waitForLibrary(selected) {
+  if (selected.some((name) => name.startsWith("people-suggestion"))) {
+    await waitFor(async () => {
+      const response = await fetch(`${api}/person-batch-suggestions?limit=10`);
+      return (
+        response.headers.get("x-person-batch-suggestions-reviewable") === "1" &&
+        (await response.json()).items.length > 0
+      );
+    }, "Pro Person suggestions");
+  }
+  if (!selected.some((name) => name.startsWith("people-"))) return;
   await waitFor(
     async () => (await apiJson("/assignment-review/status")).complete,
     "assignment review",
@@ -584,6 +587,10 @@ const scenes = {
     await capture(page, "people-correction-overview");
   },
   async "photo-map"(browser) {
+    const overview = await newPage(browser, { width: 1366, height: 768 });
+    await open(overview, "#/weltkarte");
+    await overview.locator(".gps-map__terrain image").first().waitFor({ state: "attached" });
+    await capture(overview, "photo-map-overview");
     const page = await newPage(browser, { width: 1440, height: 940 });
     await open(page, `#/weltkarte/album/${fixture.album_id}`);
     await page.getByRole("button", { name: "Galerie öffnen", exact: true }).first().waitFor();
@@ -827,6 +834,7 @@ const scenes = {
         });
       }
       await open(page, "#/bilder");
+      await page.getByRole("button", { name: "Modelle aktualisieren", exact: true }).click();
       const dialog = page.getByRole("complementary", { name: "Modelle aktualisieren" });
       await dialog.getByRole("button", { name: "Automatisch aktualisieren" }).waitFor();
       await capture(page, name);
@@ -1866,7 +1874,7 @@ const phaseScenes = phases[phase];
   let failed = 0;
   try {
     const selected = wanted(phaseScenes);
-    if (selected.length && phase !== "recovery") await waitForLibrary();
+    if (selected.length && phase !== "recovery") await waitForLibrary(selected);
     for (const name of selected) {
       try {
         if (phase !== "recovery") await waitForIdle();

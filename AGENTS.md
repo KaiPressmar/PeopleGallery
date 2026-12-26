@@ -67,7 +67,30 @@ the idempotent baseline in `backend/db/schema.py`; never change an existing
 step. Algorithms never overwrite recorded human decisions (assignments,
 rejections, separations, confirmations).
 
+## Language
+
+Use English for repository content: code, comments, tests, skills, plans,
+developer documentation and pull requests. Preserve localized examples,
+fixtures, user data and the German release notes required below. Migrate
+existing German documentation as it is revised, preserving linked anchors.
+
+Design the application for **English and German**. Plan both languages for
+new and redesigned flows, including accessible names, errors and in-app help.
+Follow the [localization roadmap](docs/plans/app-design-and-layout.md#language-and-localization).
+Distinguish planned translations from behavior verified in the running app.
+
 ## User interface
+
+Prioritize task success, usability and consistency across Face Manager. Make
+the interface modern and visually coherent without hiding essential actions.
+Use the relevant local skills for the work at hand:
+
+- [face-manager-product-design](.agents/skills/face-manager-product-design/SKILL.md)
+  for workflows, complexity, navigation and design alternatives.
+- [face-manager-design-system](.agents/skills/face-manager-design-system/SKILL.md)
+  for interface composition, styling and component refactoring.
+- [face-manager-ui-review](.agents/skills/face-manager-ui-review/SKILL.md)
+  for the existing visual and usability review of changed interfaces.
 
 For new or changed interfaces, follow the [UI guidelines](docs/ui-guidelines.md)
 and apply them in the existing UI review.
@@ -117,12 +140,16 @@ In the pull request template, check exactly one change classification. For a
 mixed pull request choose **User-visible change**, maintain the curated
 changelog, and record the internal portion under **Developer notes**.
 
-Run `python3 scripts/changelog.py check` after editing the changelog and run
-`./scripts/check-all.sh` before handing off completed implementation work.
+Run `python3 scripts/changelog.py check` after editing the changelog. During
+development, use focused checks. For planning, documentation or skill text
+alone, check the changed text, links and skill metadata, not the application
+suite. Run `./scripts/check-all.sh` before handing off completed implementation
+work and before pushing as described in CONTRIBUTING.md. Reuse a passing run
+for the same unchanged tree and environment instead of repeating it at each step.
 
 For user-facing changes, check the README, its screenshots, and the affected
-in-app help in the same pull request. Keep examples, German instructions, and
-button labels aligned with the app. Repeat the check during release preparation.
+in-app help in the same pull request. Keep examples and localized instructions
+aligned with actual UI labels. Repeat the check during release preparation.
 
 The full development, changelog, and release process is documented in
 `CONTRIBUTING.md`.

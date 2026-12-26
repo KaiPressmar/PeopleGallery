@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ActionButton } from "./ActionButton";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -21,8 +22,10 @@ export default function ConfirmActionDialog({
   onConfirm,
   onClose,
   returnFocusRef,
-  errorMessage = "Die Aktion konnte nicht abgeschlossen werden.",
+  errorMessage,
 }: Props) {
+  const { t } = useTranslation("common");
+
   const id = useId();
   const running = useRef(false);
   const [pending, setPending] = useState(false);
@@ -36,7 +39,11 @@ export default function ConfirmActionDialog({
     try {
       await onConfirm();
     } catch (failure) {
-      setError(failure instanceof Error && failure.message ? failure.message : errorMessage);
+      setError(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : (errorMessage ?? t("actionFailed")),
+      );
       running.current = false;
       setPending(false);
       return;
@@ -69,10 +76,10 @@ export default function ConfirmActionDialog({
             {error}
           </p>
         )}
-        {pending && <p role="status">Aktion wird ausgeführt …</p>}
+        {pending && <p role="status">{t("running")}</p>}
         <div className="confirm-action-dialog__actions">
           <ActionButton data-initial-focus disabled={pending} onClick={onClose}>
-            Abbrechen
+            {t("cancel")}
           </ActionButton>
           <ActionButton
             variant="danger"

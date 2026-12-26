@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React from "react";
 import { identityColor } from "../../utils/colors";
 import { collapsedUnnamedFaces, faceLabelText, placeFaceLabels } from "../../utils/faceLabels";
@@ -49,6 +50,15 @@ export default function FaceOverlay({
   onOpenCrowd,
 }: FaceOverlayProps) {
   const labelOf = usePersonLabeler();
+  const { t } = useTranslation("media");
+  const displayName = React.useCallback(
+    (face: Face, short = false) => {
+      if (face.review_status === "unknown_person") return t("archived");
+      if (face.review_status === "not_face") return t("notFace");
+      return face.person_name ? faceLabelText(face, short ? labelOf : undefined) : t("unassigned");
+    },
+    [labelOf, t],
+  );
   const layer = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState({ width: 0, height: 0 });
   React.useLayoutEffect(() => {
@@ -70,7 +80,7 @@ export default function FaceOverlay({
     measure ??= document.createElement("canvas").getContext("2d");
     if (measure) measure.font = "600 12px system-ui, sans-serif";
     const rects = faces.map((face) => {
-      const label = faceLabelText(face, labelOf);
+      const label = displayName(face, true);
       return {
         id: face.id,
         x: (face.bbox_x / naturalWidth) * size.width,
@@ -83,7 +93,7 @@ export default function FaceOverlay({
     // Reserve room for the current review target without changing tab order.
     rects.sort((a, b) => Number(b.id === highlightedFaceId) - Number(a.id === highlightedFaceId));
     return placeFaceLabels(rects, size.width, size.height, labelHeight);
-  }, [faces, highlightedFaceId, labelOf, naturalWidth, naturalHeight, size]);
+  }, [faces, highlightedFaceId, displayName, naturalWidth, naturalHeight, size]);
 
   const crowd = onOpenCrowd && collapsedUnnamedFaces(faces);
   return (
@@ -100,8 +110,8 @@ export default function FaceOverlay({
         const canEdit = !disabled;
         // "Unbekannt" is the archived review status; a face that simply has no person
         // yet must not borrow that word — it reads as a different thing entirely.
-        const personLabel = faceLabelText(face, labelOf);
-        const fullLabel = faceLabelText(face);
+        const personLabel = displayName(face, true);
+        const fullLabel = displayName(face);
         // Same colour for box and badge, so it is obvious which label belongs to
         // which face. Keyed by person where known, so the colour also matches that
         // person's filter chip; otherwise faces of one cluster still share a colour.
@@ -111,7 +121,9 @@ export default function FaceOverlay({
         const faceColor = identityColor(colorKey);
         const spokenName = personAccessibleName(personLabel, fullLabel);
         const detailText =
-          face.cluster_id === null ? fullLabel : `${fullLabel} · Gesichtsgruppe ${face.cluster_id}`;
+          face.cluster_id === null
+            ? fullLabel
+            : t("groupLabel", { name: fullLabel, id: face.cluster_id });
         const center = ((left + width / 2) * size.width) / 100;
         const bottom = ((top + height) * size.height) / 100;
         const above = pos.top < (top * size.height) / 100;
@@ -146,7 +158,7 @@ export default function FaceOverlay({
                 height: `${height}%`,
               }}
               onClick={canEdit ? handleEdit : undefined}
-              title={canEdit ? "Dieses Gesicht bearbeiten" : undefined}
+              title={canEdit ? t("editThisFace") : undefined}
               aria-hidden="true"
             />
             {!crowd?.has(face.id) && end > start && (
@@ -164,8 +176,8 @@ export default function FaceOverlay({
                 data-compact={pos.compact || undefined}
                 onClick={handleEdit}
                 disabled={!canEdit}
-                aria-label={canEdit ? `${spokenName} – dieses Gesicht bearbeiten` : spokenName}
-                title={canEdit ? `${detailText} – Dieses Gesicht bearbeiten` : detailText}
+                aria-label={canEdit ? t("editFace", { name: spokenName }) : spokenName}
+                title={canEdit ? t("editFace", { name: detailText }) : detailText}
               >
                 <svg
                   viewBox="0 0 20 20"
@@ -198,10 +210,10 @@ export default function FaceOverlay({
           type="button"
           className="hologram-count-chip"
           disabled={disabled}
-          aria-label={`${crowd.size} Gesichter ohne Namen, Bild in Galerie öffnen`}
+          aria-label={t("crowd", { count: crowd.size })}
           onClick={onOpenCrowd}
         >
-          {crowd.size} Gesichter
+          {t("crowdCount", { count: crowd.size })}
         </button>
       )}
     </div>

@@ -1,10 +1,165 @@
-# Gemeinsamer Umsetzungsplan: Fotos, Personen und Fotokarte
+# Face Manager: photo, people and map workflows
 
-Einziger aktiver UI-Plan für Face Manager. Führt den bisherigen [Foto- und Prüfplan](#10-bereits-abgenommene-vorarbeiten-und-grenzen-der-experimente), den Folgeplan zur Gesichterprüfung und das Layoutkonzept für Personen und Fotokarte zusammen. Die [UI-Richtlinien](../ui-guidelines.md) gelten für alle Pakete. [Modell-, Gruppierungs- und Stapelversuche](face-model-combination.md) und die [ursprüngliche UI-Analyse](photo-workspace-ui.md) bleiben als Hintergrund und Nachweise erhalten, sind aber keine zusätzlichen Aufträge.
+See [implementation packages for maps and settings](ui-implementation.md) for pilot delivery and acceptance.
+
+## Localization implementation decision
+
+**Implemented for the [integrated workflows](../reviews/ui-integration.md).** Use i18next with react-i18next for the React
+surfaces, paired JSON files for copy and built-in Intl for formatting. Keep
+the [product scope and rollout](app-design-and-layout.md#language-and-localization)
+in the roadmap. This section describes the smallest implementation to pilot.
+
+### Why this fits this repository
+
+- [React bindings](https://react.i18next.com/latest/usetranslation-hook) let a
+  component subscribe to just the namespace it uses. [Plural handling](https://www.i18next.com/translation-function/plurals)
+  and [fallback](https://www.i18next.com/principles/fallback) are already defined.
+  The existing [TypeScript configuration](../../frontend/tsconfig.json) imports
+  JSON. No new extraction step, browser language detector or translation server
+  is needed for two bundled languages.
+- [Lingui](https://lingui.dev/tutorials/react) is a credible alternative when
+  source-text extraction and translator-managed catalogs are priorities. Its
+  macro workflow would also need to work in both Vite builds and the
+  [Node test loader](../../frontend/tests/load-typescript.cjs), which transpiles
+  TypeScript directly. Revisit it if maintaining explicit keys becomes the
+  dominant cost. Do not mix two message systems.
+- A custom dictionary looks shorter for buttons but leaves us responsible for
+  plural selection, fallback, interpolation and rerendering. Do not add our
+  own translation hook, per-language components or language branches in JSX.
+
+### What a feature author writes
+
+Proposed paths relative to the frontend source root:
+
+```text
+i18n/
+  init.ts             shared initialization and language changes
+  format.ts           locale-aware dates and numbers
+  i18next.d.ts        key types inferred from English resources
+  common/{en,de}.json shared actions only
+  map/{en,de}.json    places, visits and journeys
+  settings/{en,de}.json
+```
+
+For example, the two map files contain the same semantic keys. Use complete
+phrases with [built-in formatting](https://www.i18next.com/translation-function/formatting) and pass a **number** as `count`, not a preformatted string.
+
+English:
+
+```json
+{
+  "backToMap": "Back to map",
+  "showPhotos_one": "View {{count, number}} photo",
+  "showPhotos_other": "View {{count, number}} photos"
+}
+```
+
+German:
+
+```json
+{
+  "backToMap": "Zurück zur Karte",
+  "showPhotos_one": "{{count, number}} Foto ansehen",
+  "showPhotos_other": "{{count, number}} Fotos ansehen"
+}
+```
+
+Inside a React component with its existing count and action:
+
+```tsx
+const { t } = useTranslation("map");
+return (
+  <button type="button" onClick={openPhotos}>
+    {t("showPhotos", { count: photoCount })}
+  </button>
+);
+```
+
+For an ordinary label change, edit only the catalog pair. For a new action,
+add the pair and use a literal key in the component. Reuse a common key only
+when the meaning is identical, not just because two English words match.
+Register namespaces once. Use [i18next resource typing](https://www.i18next.com/overview/typescript)
+for key completion and verify a deliberately misspelled key fails in the
+project's actual compiler configuration. JSON key types alone do not guarantee
+placeholder parity. Check both catalogs separately.
+
+### Keep language at the edges
+
+- **Bootstrap:** initialize once before rendering [desktop](../../frontend/src/main.tsx),
+  [LAN](../../frontend/src/lan-main.tsx) or the [style guide](../../frontend/src/styleguide.tsx).
+  Pass each entry only its statically imported namespaces; the LAN build should
+  not import desktop settings or recovery screens. Bundle both languages for
+  offline use. Avoid lazy loading until measured bundle cost warrants it.
+  Keep the style guide independent of the backend and persistent preferences.
+- **Preference:** offer System, English and Deutsch. Resolve explicit choice
+  first, then the first supported system language, then English. Normalize
+  regional variants for catalog lookup. Keep regional formatting where
+  compatible. Set the document language and title on startup and change.
+  Change language in place, never remount the app by locale. Do not put
+  language in shared library state. LAN uses the visiting browser's own
+  preference, with a session fallback when storage is unavailable.
+- **Native startup:** the [desktop shell](../../backend/desktop_main.py) can
+  display recovery HTML before React runs and serves the app on a local port.
+  Browser storage alone cannot cover native startup or a changed origin.
+  Store the desktop preference in per-user application configuration outside
+  the library. Pass it to the UI on startup and update it via the desktop
+  boundary. Keep only native menu and startup messages in a small packaged
+  catalog readable without the server; escape values in generated HTML.
+  Verify Windows and Ubuntu packages, including startup failure. If a native
+  menu requires restart, state that explicitly.
+- **State:** keep IDs such as `locations` and `journey` in [map state](../../frontend/src/components/map/MapPage.tsx).
+  Resolve labels at render time, not at module import. Store facts rather than
+  translated sentences in pending notifications. Recompute translated search
+  indexes, options and memoized labels on language change. Never derive React
+  keys, routes, selection or sort identity from displayed copy.
+- **Formatting:** replace fixed locale formatters incrementally. Preserve the
+  existing UTC semantics of [album dates](../../frontend/src/components/albums/AlbumSuggestions.tsx)
+  and distinguish capture days from local timestamps. Do not localize persisted
+  timestamps, file naming rules or map coordinates used for calculations.
+- **Errors:** evolve [API error handling](../../frontend/src/utils/api.ts) to
+  accept stable codes and named parameters alongside existing detail messages.
+  Use the same mapping for blocked-operation events and ordinary requests.
+  Preserve conflict data. Unknown codes get a safe localized fallback, not
+  raw exception text. Keep legacy user-facing messages during migration;
+  never select behavior by matching a translated sentence.
+
+### Pilot and maintenance checks
+
+Start with language selection, one map photo count and one recoverable error.
+Run a small Node test comparing catalog keys, nonempty values, plural variants
+and placeholder names, including formatted placeholders. Test counts 0, 1, 2
+and 12,345 in both languages, unsupported system languages and missing keys
+without fallback masking catalog gaps. Check type errors and both production
+builds, including dependency notices. Exercise the workflows below with the
+Internet disconnected but local connections available. Verify a desktop restart and an independent LAN client.
+Expand by feature only after the pilot; no repository-wide string replacement.
+
+## Bilingual workflow checks
+
+Follow the [English repository and bilingual UI plan](app-design-and-layout.md#language-and-localization).
+The German examples below are reference states, not fixed strings or a
+German-only product requirement. Use these pairs as draft copy for review:
+
+| Task                | English                                       | German                                                      | Invariant                                           |
+| ------------------- | --------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
+| Explore a place     | View photos here                              | Fotos hier ansehen                                          | Same place, filter scope and photos                 |
+| Return from a visit | Back to map                                   | Zurück zur Karte                                            | Same marker, zoom and keyboard focus                |
+| Review a face       | Assign person                                 | Person zuweisen                                             | Same face and person; opening alone changes nothing |
+| Act on a selection  | Add 1 photo to album / Add 12 photos to album | 1 Foto zum Album hinzufügen / 12 Fotos zum Album hinzufügen | Only the explicitly selected photos                 |
+
+Exercise both locales with zero, one and many results, long names and narrow
+windows. Check tooltip, accessible name, confirmation, error and undo text
+against the actual action. Switch language mid-task and verify that selection,
+scroll position, pending decisions and return paths survive. Dates may look
+different; the selected day, visit and chronological order must not change.
+Use stable test identifiers for domain objects and assert localized names
+separately. Record which combinations were actually exercised.
+
+Fachplan und bisherige Nachweise. Für neue Entwürfe und die Reihenfolge gilt die [anwendungsweite Roadmap](app-design-and-layout.md). Die Anordnungen und Bezeichnungen unten sind Vergleichsvarianten, keine unveränderlichen Vorgaben. Führt den bisherigen [Foto- und Prüfplan](#10-bereits-abgenommene-vorarbeiten-und-grenzen-der-experimente), den Folgeplan zur Gesichterprüfung und das Layoutkonzept für Personen und Fotokarte zusammen. Die [UI-Richtlinien](../ui-guidelines.md) gelten für alle Pakete. [Modell-, Gruppierungs- und Stapelversuche](face-model-combination.md) und die [ursprüngliche UI-Analyse](photo-workspace-ui.md) bleiben als Hintergrund und Nachweise erhalten, sind aber keine zusätzlichen Aufträge.
 
 ## Unabhängiger Review: Bestand, Lücken und Entscheidungen
 
-- **Fotos, Importstatus und Einstellungen:** Suchumfang, Filter vor Ranking, kompakter Galerieeinstieg, laufende Vorschläge, Teilprüfung und Stichwortsuche sind bereits vorhanden. Nicht neu bauen. Offene Lücke: stabile, explizite Zielperson und Original in der Teilprüfung. Aktivitäten und Einstellungen dürfen nicht neben dem Inhalt eine zweite Navigation eröffnen.
+- **Fotos, Importstatus und Einstellungen:** Suchumfang, Filter vor Ranking, kompakter Galerieeinstieg, laufende Vorschläge, Teilprüfung und Stichwortsuche sind bereits vorhanden. Nicht neu bauen. Offene Lücke: stabile, explizite Zielperson und Original in der Teilprüfung. Bei Aktivitäten und Einstellungen genügt eine lokale Bereichsliste. Keine konkurrierende Navigation für dieselben Ziele daneben.
 - **Personen und Belege:** Leere Detailspalten und doppelte Aktionsleisten verschwenden Platz. Breite Fallübersichten, aktive Detailfläche und klare Zustandsübergänge sind wichtiger als schlicht engere Abstände. Ein kleiner Bestand muss nicht die ganze Fläche mit übergroßen Kacheln füllen; freie Fläche ist erlaubt, wenn sie nicht für ein leeres Panel reserviert ist. Verwaltung und Filter brauchen auffindbare, nicht gleich gewichtete Einstiege.
 - **Karte, Reisen und Dialoge:** Layout, Ergebnisansicht und geografischer Filter waren zu eng gekoppelt. Eine ruhige Karte mit Platz für Ergebnisse bringt mehr als animiertes Zoomen oder zusätzliche Karten. Die bestehende geschützte Auswahl, die Offline-Karte und die getrennten Fotobuchaktionen beibehalten, nicht ersetzen.
 - **Gestaltung und Bewegung:** [Apple: Motion](https://developer.apple.com/design/human-interface-guidelines/motion?changes=l_1) empfiehlt kurze, zweckgebundene Rückmeldung. In Face Manager dürfen Panelwechsel oder ein geöffnetes Foto kurz und ohne Layoutsprung erscheinen; Scrollanker und Fokus bleiben stabil, reduzierte Bewegung schaltet unnötige Animationen aus. Keine animierte Neuordnung von Prüffällen, kein Parallax, kein Zoom beim Laden. [Google Fotos: Fotostapel](https://support.google.com/photos/answer/14169846?co=GENIE.Platform%3DDesktop&hl=en-en) zeigt den Vorteil einer ruhigen Galerie, aber auch die Schwierigkeit, Deckfoto und ganzen Stapel sicher zu unterscheiden. Deshalb derzeit vorhandene Ähnlichkeitssuche behalten; kein Stapel- oder Zuordnungsautomatismus ohne getrennten Nachweis. Das ausdrücklich opt-in Weihnachts-Easter-Egg bleibt eine begrenzte Ausnahme.

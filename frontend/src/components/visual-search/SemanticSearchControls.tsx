@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Cleanup } from "../setup/ModelPackageControls";
 import { useVisualIndexStatus } from "./VisualIndexStatus";
 import LoadingStatus from "../shared/LoadingStatus";
@@ -15,8 +16,6 @@ import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
 import { visualSearchStatusLabel } from "./visualSearchApi";
 import "./visual-search.css";
 
-const number = new Intl.NumberFormat("de-DE");
-
 export default function SemanticSearchControls({
   state,
   allowClear = false,
@@ -28,16 +27,15 @@ export default function SemanticSearchControls({
   combined?: boolean;
   onLeave?: () => void;
 }) {
+  const { t, i18n } = useTranslation("settings");
+  const number = new Intl.NumberFormat(i18n.language);
   const { status, error, actionError, busy, change, retry, modelActivity } = state;
   const visual = useVisualIndexStatus(allowClear);
   const [confirmClear, setConfirmClear] = useState(false);
   const modelSize = status && number.format(Math.round(status.model_bytes / 1_000_000));
   const modelSetup = status && !combined && (
     <div className="visual-search-dialog__setup">
-      <p>
-        Einmalig {modelSize} MB für beide Sucharten. GitHub erhält deine IP-Adresse und Abrufdaten.
-        Die Fotos bleiben auf dem Face-Manager-Rechner.
-      </p>
+      <p>{t("search.firstDownload", { size: modelSize })}</p>
       <p>Google SigLIP 2 INT8 (Apache 2.0)</p>
       <div className="settings-actions">
         <button
@@ -46,7 +44,7 @@ export default function SemanticSearchControls({
           disabled={busy}
           onClick={() => void change(downloadSemanticSearchModel, "download")}
         >
-          Modell herunterladen und installieren
+          {t("search.install")}
         </button>
       </div>
     </div>
@@ -57,7 +55,7 @@ export default function SemanticSearchControls({
         <p role="alert">
           {error}{" "}
           <button type="button" className="secondary-button" onClick={retry}>
-            Status erneut laden
+            {t("setup.retryStatus")}
           </button>
         </p>
       )}
@@ -72,22 +70,22 @@ export default function SemanticSearchControls({
             showActivity("library:semantic-model");
           }}
         >
-          In Aktivitäten ansehen
+          {t("setup.activity")}
         </button>
       )}
-      {!status && !error && <LoadingStatus>Die Inhaltssuche wird geladen …</LoadingStatus>}
+      {!status && !error && <LoadingStatus>{t("search.wait")}</LoadingStatus>}
       {status && !status.model_installed && (
         <>
-          {status.model_health === "damaged" && (
-            <p role="alert">Das Suchmodell ist beschädigt. Installiere das Modellpaket erneut.</p>
-          )}
+          {status.model_health === "damaged" && <p role="alert">{t("search.damaged")}</p>}
           {modelSetup}
         </>
       )}
       {status?.model_installed && status.cleanup_available && (allowClear || combined) && (
         <Cleanup
-          label="Alte Suchdaten entfernen"
-          description={`Die alten Suchdateien (${number.format(Math.ceil((status.legacy_bytes ?? 0) / 1e6))} MB) werden gelöscht. Fotos und neuer Index bleiben erhalten.`}
+          label={t("search.old")}
+          description={t("search.oldHelp", {
+            size: number.format(Math.ceil((status.legacy_bytes ?? 0) / 1e6)),
+          })}
           busy={busy}
           remove={() => change(cleanupSearchModels)}
         />
@@ -95,11 +93,17 @@ export default function SemanticSearchControls({
       {status?.model_installed && !combined && (
         <>
           <p>
-            {modelSize} MB Modell ·{" "}
             {status.enabled
-              ? `${number.format(status.indexed)} von ${number.format(status.total)} Fotos erfasst`
-              : "Inhaltssuche ausgeschaltet"}
+              ? t("search.indexed", {
+                  size: modelSize,
+                  indexed: number.format(status.indexed),
+                  total: number.format(status.total),
+                })
+              : t("search.off", { size: modelSize })}
           </p>
+          {status.enabled && status.unavailable > 0 && (
+            <p>{t("search.unavailable", { count: status.unavailable })}</p>
+          )}
           {status.enabled && <p role="status">{visualSearchStatusLabel(status)}</p>}
           <div className="settings-actions">
             <button
@@ -108,7 +112,7 @@ export default function SemanticSearchControls({
               disabled={busy}
               onClick={() => void change(() => updateSemanticSearch({ enabled: !status.enabled }))}
             >
-              {status.enabled ? "Inhaltssuche deaktivieren" : "Inhaltssuche aktivieren"}
+              {status.enabled ? t("search.disableContent") : t("search.enableContent")}
             </button>
             {status.enabled && (
               <button
@@ -117,13 +121,13 @@ export default function SemanticSearchControls({
                 disabled={busy}
                 onClick={() => void change(() => updateSemanticSearch({ paused: !status.paused }))}
               >
-                {status.paused ? "Inhaltsanalyse fortsetzen" : "Inhaltsanalyse pausieren"}
+                {status.paused ? t("search.resumeContent") : t("search.pauseContent")}
               </button>
             )}
-            {status.shared_index && <p>Eine Pause gilt für beide Sucharten.</p>}
+            {status.shared_index && <p>{t("search.sharedPause")}</p>}
             {allowClear &&
               (status.shared_index && visual.status?.enabled ? (
-                <p>Deaktiviere zuerst die Bildsuche, um den gemeinsamen Index zu löschen.</p>
+                <p>{t("search.disableVisualFirst")}</p>
               ) : (
                 <button
                   type="button"
@@ -131,7 +135,7 @@ export default function SemanticSearchControls({
                   disabled={busy || status.indexed === 0}
                   onClick={() => setConfirmClear(true)}
                 >
-                  Inhaltsindex löschen
+                  {t("search.clearContent")}
                 </button>
               ))}
           </div>
@@ -139,15 +143,14 @@ export default function SemanticSearchControls({
       )}
       {confirmClear && (
         <ConfirmActionDialog
-          title="Inhaltsindex löschen?"
-          confirmLabel="Inhaltsindex löschen"
+          title={t("search.confirmContent")}
+          confirmLabel={t("search.clearContent")}
           onClose={() => setConfirmClear(false)}
           onConfirm={async () => {
-            if (!(await change(clearSemanticSearchIndex)))
-              throw new Error("Der Inhaltsindex konnte nicht gelöscht werden.");
+            if (!(await change(clearSemanticSearchIndex))) throw new Error(t("search.clearFailed"));
           }}
         >
-          Die lokal gespeicherten Merkmale für die Inhaltssuche werden gelöscht.
+          {t("search.clearMeaning")}
         </ConfirmActionDialog>
       )}
     </>

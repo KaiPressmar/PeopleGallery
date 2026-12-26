@@ -83,7 +83,7 @@ async function newPage(
     ...options
   } = {},
 ) {
-  const page = await browser.newPage({ viewport: { width, height }, ...options });
+  const page = await browser.newPage({ locale: "de-DE", viewport: { width, height }, ...options });
   page.setDefaultTimeout(Number(process.env.UI_SMOKE_TIMEOUT_MS) || 12000);
   page.on("pageerror", (error) => errors.push(error.message));
   guards.attachConsoleGuard(page, errors);

@@ -1,8 +1,35 @@
-# UI-Richtlinien für Face Manager
+# Face Manager UI guidelines
 
-Der [Styleguide mit Seitenvorlagen und Komponenten](design-system.md) ergänzt diese Kurzprüfung. Vor jeder neuen Unterseite den [Seitenplan und die Entscheidungshilfe für Suche, Filter und Menüs](information-architecture.md) verwenden. Die [Referenzanalyse](design-research.md) erklärt die Entscheidungen anhand von Immich, Google Fotos und Apple Fotos.
+Use the [page and component guide](design-system.md) and [information architecture](information-architecture.md)
+to choose where a task belongs. The [reference analysis](design-research.md)
+explains the patterns borrowed from Immich, Google Photos and Apple Photos.
 
-Diese Regeln gelten für neue und überarbeitete Oberflächen. Auf jeder Seite soll erkennbar sein: **Wo bin ich? Welche Fotos oder Gesichter sehe ich? Was ändert die nächste Aktion?** Die App behält ihre eigene Gestaltung. Der [UI-Plan](plans/photo-review-workspace.md) enthält Entwürfe, Reihenfolge und Messziele; diese Richtlinie enthält die dauerhaften Regeln.
+Every new or revised screen should answer **Where am I? Which items am I
+looking at? What will the next action change?** Apply these rules in English
+and German. The [roadmap](plans/app-design-and-layout.md) explains the design,
+the [implementation plan](plans/ui-implementation.md) sequences delivery and
+the [workflow plan](plans/photo-review-workspace.md) preserves earlier evidence.
+
+## Setup, background work and cleanup
+
+- **Explain both now and later.** Before an automatic download, name the affected
+  features, source, approximate remaining size, what stays on the device and
+  whether future starts will fetch missing files. Show where to turn that off.
+  Distinguish an initial setup that enables searches from an upgrade that
+  preserves disabled searches. A one-time upgrade never changes the future download policy. Keep the first-run opt-in unchecked. Opening a notice is not consent.
+- **Keep browsing available.** An upgrade notice must not cover or displace
+  photos. “Later” / “Später” defers the choice; “Hide” / “Ausblenden” leaves
+  work running. Keep progress reachable in Activities. When a button disappears,
+  preserve meaningful keyboard focus without interrupting unrelated work.
+- **Name the actual state.** Distinguish download, local processing, pause,
+  incomplete results, unavailable originals and failed status checks. Unknown
+  status is not a missing package. Separate search switches can share one
+  indexing job: explain what pausing it affects. A saved face correction is
+  not a guarantee that a new comparison is available.
+- **Separate cleanup from setup.** Only offer removal when the corresponding
+  replacement is ready. Say which obsolete files will be removed and what
+  remains. Cancel must remove nothing. Do not imply that disabling downloads
+  uninstalls a model or restores the previous one.
 
 ## Navigation und Werkzeuge
 

@@ -1,3 +1,5 @@
+import { LanguagePicker } from "../../i18n/LanguagePicker";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LoadingStatus from "../shared/LoadingStatus";
 import LanLibrary from "./LanLibrary";
@@ -27,6 +29,8 @@ type Connection =
   | { state: "live"; client: LanClient };
 
 function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
+  const { t } = useTranslation("lan");
+
   const supported = window.isSecureContext && typeof WebTransport === "function";
   const [connection, setConnection] = useState<Connection>({
     state: !invitation ? "ended" : supported ? "loading" : "unsupported",
@@ -211,9 +215,10 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
   return (
     <div className="lan-app">
       <header className="lan-header">
+        <LanguagePicker />
         <div>
           <strong>Face Manager</strong>
-          {connection.state === "live" && <span>Über WLAN verbunden</span>}
+          {connection.state === "live" && <span>{t("online")}</span>}
         </div>
         {connection.state === "live" && (
           <button
@@ -223,7 +228,7 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
             aria-busy={ending || undefined}
             onClick={() => void disconnect(connection.client)}
           >
-            Verbindung beenden
+            {t("disconnect")}
           </button>
         )}
       </header>
@@ -232,10 +237,10 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
           {(ending || endError) && (
             <div className="lan-feedback">
               {ending ? (
-                <LoadingStatus>WLAN-Verbindung wird beendet …</LoadingStatus>
+                <LoadingStatus>{t("disconnecting")}</LoadingStatus>
               ) : (
                 <p className="lan-error" role="alert">
-                  Die Verbindung konnte noch nicht beendet werden. Versuche es erneut.
+                  {t("disconnectFailed")}
                 </p>
               )}
             </div>
@@ -246,49 +251,39 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
         <main className="lan-status" aria-live="polite">
           {connection.state === "loading" && (
             <>
-              <h1>Verbindung wird geprüft …</h1>
-              <p>Erlaube den Zugriff auf das lokale Netzwerk, falls dein Browser danach fragt.</p>
+              <h1>{t("checking")}</h1>
+              <p>{t("allow")}</p>
             </>
           )}
           {connection.state === "unsupported" && (
             <>
-              <h1>WLAN-Zugriff im Browser nicht verfügbar</h1>
-              <p>
-                Für die verschlüsselte Verbindung braucht Face Manager einen Browser mit
-                WebTransport-Unterstützung. Öffne den Einladungslink in einem aktuellen Browser, der
-                WebTransport unterstützt.
-              </p>
+              <h1>{t("unsupported")}</h1>
+              <p>{t("requires")}</p>
             </>
           )}
           {connection.state === "waiting" && (
             <>
-              <h1>Gerät am Computer bestätigen</h1>
-              <p>Vergleiche den Code mit der Anzeige in Face Manager und wähle dort „Zulassen“.</p>
-              <p className="lan-code" aria-label={`Vergleichscode ${connection.code}`}>
+              <h1>{t("confirm")}</h1>
+              <p>{t("compare")}</p>
+              <p className="lan-code" aria-label={t("code", { code: connection.code })}>
                 {connection.code}
               </p>
             </>
           )}
           {connection.state === "offline" && (
             <>
-              <h1>Verbindung zum Computer wird gesucht …</h1>
-              <p>
-                Prüfe, ob Face Manager am Computer geöffnet ist und du mit dem gleichen Heimnetz
-                verbunden bist.
-              </p>
-              <p>
-                Erlaube den Zugriff auf das lokale Netzwerk in den Browsereinstellungen. Gast-WLAN,
-                VPN oder eine Firewall können direkte Verbindungen blockieren.
-              </p>
+              <h1>{t("connecting")}</h1>
+              <p>{t("network")}</p>
+              <p>{t("firewall")}</p>
               <button type="button" className="secondary-button" onClick={() => retry.current?.()}>
-                Erneut versuchen
+                {t("retry")}
               </button>
             </>
           )}
           {connection.state === "ended" && (
             <>
-              <h1>WLAN-Zugriff beendet</h1>
-              <p>Öffne am Computer einen neuen Link oder scanne einen neuen QR-Code.</p>
+              <h1>{t("ended")}</h1>
+              <p>{t("invite")}</p>
             </>
           )}
         </main>

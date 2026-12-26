@@ -1,6 +1,7 @@
 ## Summary
 
 Describe what changed and why.
+For UI modernization work, reference the relevant package from the [implementation plan](https://github.com/KaiPressmar/face-manager/blob/develop/docs/plans/ui-implementation.md) and name the user task.
 
 ## Change Classification
 
@@ -36,4 +37,7 @@ tests, and release or maintenance work here—not in the in-app changelog.
 
 ## Screenshots
 
-Add screenshots for visible UI changes, or remove this section.
+For visible UI changes, show the task with public example data in wide and
+compact layouts. Compare matching before/after states, or show entry and result
+for a new flow. Note focus and return behavior and what remains untested.
+Remove this section when not applicable.

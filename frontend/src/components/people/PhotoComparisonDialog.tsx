@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { imageDisplayUrl, imageThumbnailUrl } from "../../utils/api";
@@ -63,6 +64,8 @@ function ComparisonZoom({
   zoom: number;
   onZoom: (zoom: number) => void;
 }) {
+  const { t } = useTranslation("media");
+
   return (
     <div className="photo-comparison__zoom" role="group" aria-label={label}>
       {zoomLevels.map((level) => (
@@ -72,7 +75,7 @@ function ComparisonZoom({
           aria-pressed={zoom === level}
           onClick={() => onZoom(level)}
         >
-          {level === 1 ? "Einpassen" : `${level * 100} %`}
+          {level === 1 ? t("fit") : `${level * 100} %`}
         </button>
       ))}
     </div>
@@ -93,6 +96,8 @@ function PhotoPane({
   visibleInCompact,
   separateZoom,
 }: PhotoPaneProps) {
+  const { t } = useTranslation("media");
+
   const view = useRef<HTMLDivElement | null>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const position = useRef({ x: 0.5, y: 0.5 });
@@ -197,12 +202,12 @@ function PhotoPane({
         {media.kind !== "ready" && (
           <div className="photo-comparison__status">
             {media.kind === "unavailable" ? (
-              <p role="status">Original und Vorschau sind nicht verfügbar.</p>
+              <p role="status">{t("originalAndPreviewUnavailable")}</p>
             ) : (
               <LoadingStatus>
                 {media.source === "original"
-                  ? "Original wird geladen …"
-                  : "Original nicht verfügbar. Vorschau wird geladen …"}
+                  ? t("loadingOriginal")
+                  : t("originalUnavailableLoadingPreview")}
               </LoadingStatus>
             )}
           </div>
@@ -210,7 +215,7 @@ function PhotoPane({
       </div>
       {(canRetry || (retry !== undefined && media.kind === "loading")) && (
         <footer>
-          {previewReady && <span role="status">Original nicht verfügbar · Vorschau</span>}
+          {previewReady && <span role="status">{t("originalUnavailablePreview")}</span>}
           <button
             ref={retryButton}
             type="button"
@@ -222,7 +227,7 @@ function PhotoPane({
               setMedia({ kind: "loading", source: "original" });
             }}
           >
-            Original erneut laden
+            {t("reloadOriginal")}
           </button>
         </footer>
       )}
@@ -243,6 +248,8 @@ export default function PhotoComparisonDialog({
   /** Evidence groups are peers; neither is an established reference. */
   neutral?: boolean;
 }) {
+  const { t } = useTranslation("media");
+
   const dialog = useRef<HTMLDivElement>(null);
   const instanceId = useId();
   const hintId = `${instanceId}-hint`;
@@ -251,7 +258,7 @@ export default function PhotoComparisonDialog({
   const [zoom, setZoom] = useState<[number, number]>([1, 1]);
   const [sync, setSync] = useState(false);
   const [compactPane, setCompactPane] = useState(0);
-  const comparisonLabels = [neutral ? "A · Foto" : "A · Referenz", "B · Vergleich"] as const;
+  const comparisonLabels = [neutral ? t("aPhoto") : t("aReference"), t("bComparison")] as const;
   useModalFocus(dialog, onClose);
 
   const syncScroll = (index: number) => {
@@ -281,20 +288,20 @@ export default function PhotoComparisonDialog({
         className="photo-comparison"
         role="dialog"
         aria-modal="true"
-        aria-label="Fotos vergleichen"
+        aria-label={t("comparePhotos")}
       >
         <header className="photo-comparison__header">
           <div className="photo-comparison__title">
-            <h2>Fotos vergleichen</h2>
+            <h2>{t("comparePhotos")}</h2>
             <small id={hintId} className="photo-comparison__hint">
-              Pfeiltasten verschieben den Ausschnitt
+              {t("useArrowKeysToPan")}
             </small>
           </div>
           <button type="button" className="secondary-button" onClick={onClose} data-initial-focus>
-            Schließen
+            {t("close")}
           </button>
           <div className="photo-comparison__controls">
-            <div className="photo-comparison__switch" role="group" aria-label="Foto wählen">
+            <div className="photo-comparison__switch" role="group" aria-label={t("choosePhoto")}>
               {comparisonLabels.map((label, index) => (
                 <button
                   key={label}
@@ -323,11 +330,11 @@ export default function PhotoComparisonDialog({
                   }
                 }}
               />
-              Zoom und Ausschnitt koppeln
+              {t("linkZoomAndPosition")}
             </label>
             {sync && (
               <ComparisonZoom
-                label="Zoom für beide Fotos"
+                label={t("zoomForBothPhotos")}
                 zoom={zoom[0]}
                 onZoom={(value) => setZoom([value, value])}
               />

@@ -10,3 +10,7 @@ test("counts use German digit grouping whatever the process locale", () => {
   assert.equal(countWithLabel(1, "Gesicht", "Gesichter"), "1 Gesicht");
   assert.equal(countWithLabel(1493, "Gesicht", "Gesichter"), "1.493 Gesichter");
 });
+
+test("migrated callers can use a regional English locale", () => {
+  assert.equal(countWithLabel(12345, "photo", "photos", "en-GB"), "12,345 photos");
+});

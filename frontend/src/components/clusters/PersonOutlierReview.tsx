@@ -928,7 +928,7 @@ export default function PersonOutlierReview({
             activeIndex: 0,
             length: 1,
             onChange: () => undefined,
-            itemLabel: "Foto",
+            itemKind: "photo",
             highlightedFaceId: gallery.highlight,
           }}
         />

@@ -286,6 +286,7 @@ async function upgradeSetup(
         }),
       );
       await page.goto(webBase + "/#/bilder");
+      await page.getByRole("button", { name: "Fotosuche entdecken", exact: true }).press("Enter");
       const offer = page.getByRole("complementary", { name: "Fotosuche entdecken" });
       await offer.getByRole("button", { name: "Einrichten" }).click();
       await page.getByRole("dialog", { name: "Fotosuche einrichten" }).waitFor();
@@ -365,9 +366,15 @@ async function upgradeSetup(
         },
       );
     }
+    if (existingFace) {
+      await page.addInitScript(() => localStorage.setItem("face-manager.language", "en"));
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     await page.goto(`${webBase}/#/bilder`);
     if (fresh) {
-      const setup = page.getByRole("dialog", { name: "Fotosuche einrichten" });
+      const setup = page.getByRole("dialog", {
+        name: existingFace ? "Set up photo search" : "Fotosuche einrichten",
+      });
       await setup.waitFor();
       if (process.env.UI_SMOKE_SCREENSHOT_DIR)
         await page.screenshot({
@@ -376,14 +383,24 @@ async function upgradeSetup(
             process.env.UI_SMOKE_SCREENSHOT_DIR +
             (existingFace ? "/setup-search.png" : "/setup.png"),
         });
-      await setup.getByText(/GitHub deine IP-Adresse/).waitFor();
-      const repair = setup.getByLabel("Fehlende Dateien künftig automatisch laden");
+      await setup
+        .getByText(
+          existingFace ? /^When downloading, GitHub receives/ : /^Beim Download erhält GitHub/,
+        )
+        .waitFor();
+      const repair = setup.getByLabel(
+        existingFace
+          ? "Automatically download missing files in future"
+          : "Fehlende Dateien künftig automatisch laden",
+      );
       assert.equal(await repair.isChecked(), false);
-      const search = setup.getByRole("button", { name: "Fotosuche einrichten · 377 MB" });
+      const search = setup.getByRole("button", {
+        name: existingFace ? "Set up photo search · 377 MB" : "Fotosuche einrichten · 377 MB",
+      });
       await search.waitFor();
       if (existingFace) {
         assert.equal(await setup.getByText(/416 MB/).count(), 0);
-        await search.click();
+        await search.press("Enter");
         finish();
         await setup.waitFor({ state: "hidden" });
         assert.deepEqual(downloads, ["semantic"]);
@@ -408,14 +425,43 @@ async function upgradeSetup(
       await page.reload();
       await repaired;
       assert.deepEqual(downloads.sort(), ["face", "face", "semantic"]);
-      await page.goto(webBase + "/#/einstellungen/modelle");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(webBase + "/#/einstellungen");
+      const finder = page.getByRole("button", { name: "Einstellungen finden" });
+      await finder.press("Enter");
+      const query = page.getByRole("searchbox", { name: "Einstellungen finden" });
+      await query.fill("Automatische Downloads");
+      await query.press("Enter");
+      await page.locator("#model-download-policy:focus").waitFor();
+      await page.evaluate(() => {
+        const original = window.fetch;
+        window.fetch = function (input, init) {
+          if (
+            init?.method === "PATCH" &&
+            String(input).includes("/ui-preferences") &&
+            JSON.parse(init.body).values.automatic_model_downloads === "off"
+          ) {
+            window.fetch = original;
+            return Promise.reject(new TypeError("Fixture: unavailable preference storage"));
+          }
+          return original.call(window, input, init);
+        };
+      });
+      await page.getByLabel("Fehlende Modelle beim Start laden").selectOption("off");
+      await page
+        .getByText(/Die Auswahl für künftige Starts konnte nicht gespeichert werden/)
+        .waitFor();
+      assert.equal(preferences.automatic_model_downloads, "all");
       const saved = page.waitForResponse(
         (response) =>
           response.url().endsWith("/api/ui-preferences") && response.request().method() === "PATCH",
       );
-      await page.getByLabel("Fehlende Modelle beim Start laden").selectOption("off");
+      await page.getByRole("button", { name: "Auswahl erneut speichern" }).press("Enter");
       await saved;
       assert.equal(preferences.automatic_model_downloads, "off");
+      await finder.press("Enter");
+      assert.equal(await query.inputValue(), "Automatische Downloads");
+      await page.keyboard.press("Escape");
       migrated = false;
       await page.reload();
       await page.getByRole("button", { name: "OpenCV herunterladen" }).waitFor();
@@ -423,14 +469,21 @@ async function upgradeSetup(
       console.log("PASS automatic setup: both modes, missing files only on restart, opt out");
       return;
     }
+    const trigger = page.getByRole("button", { name: "Modelle aktualisieren", exact: true });
     const dialog = page.getByRole("complementary", { name: "Modelle aktualisieren" });
+    assert.equal(await dialog.count(), 0, "Resting notification must leave photos unobscured");
+    await trigger.press("Enter");
     await dialog.getByText(existingSearch ? /39 MB/ : /416 MB/).waitFor();
     assert.deepEqual(downloads, []);
+    await page.keyboard.press("Escape");
+    await trigger.and(page.locator(":focus")).waitFor();
+    await trigger.press("Enter");
     assert.equal(await dialog.getByText("Alte Gesichtsmodelle entfernen").count(), 0);
     await dialog.getByRole("button", { name: "Später" }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.notEqual(preferences.model_setup_v3_dismissed, true);
     await page.reload();
+    await trigger.press("Enter");
     await dialog.getByRole("button", { name: "Automatisch aktualisieren" }).click();
     if (existingSearch) {
       await dialog.waitFor({ state: "hidden" });
@@ -449,6 +502,9 @@ async function upgradeSetup(
     assert.equal(enabled.size, 2);
     for (const label of ["Alte Gesichtsmodelle entfernen", "Alte Suchdaten entfernen"]) {
       const button = page.getByRole("button", { name: label });
+      await button.click();
+      await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
+      assert.equal(label === "Alte Gesichtsmodelle entfernen" ? removed : cleaned, false);
       await button.click();
       await page.getByRole("button", { name: "Jetzt entfernen", exact: true }).click();
       await button.waitFor({ state: "hidden" });

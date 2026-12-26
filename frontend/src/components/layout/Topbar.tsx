@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { AppPage } from "../../App";
@@ -45,13 +46,10 @@ const ThemeIcon: Record<ThemeMode, React.ReactElement> = {
     </svg>
   ),
 };
-const THEME_META: Record<ThemeMode, { icon: React.ReactElement; label: string }> = {
-  system: { icon: ThemeIcon.system, label: "System" },
-  light: { icon: ThemeIcon.light, label: "Hell" },
-  dark: { icon: ThemeIcon.dark, label: "Dunkel" },
-};
 
 function ThemeMenu() {
+  const { t } = useTranslation("shell");
+
   const { mode, setMode, holidayLook, setHolidayLook } = useTheme();
   const today = new Date();
   const offerHolidayLook =
@@ -64,7 +62,6 @@ function ThemeMenu() {
   const popup = useRef<HTMLDivElement>(null);
   const choices = useRef<Array<HTMLButtonElement | null>>([]);
   const initialChoice = useRef(0);
-  const meta = THEME_META[mode];
   useBoundedPanel(open, trigger, popup);
 
   useEffect(() => {
@@ -98,11 +95,11 @@ function ThemeMenu() {
         ref={trigger}
         className="topbar-theme__trigger"
         type="button"
-        aria-label={`Farbschema der Anwendung: ${meta.label}`}
+        aria-label={`${t("scheme")}: ${t(mode)}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        title={`Darstellung: ${meta.label}`}
+        title={t("theme", { mode: t(mode) })}
         onClick={() => (open ? setOpen(false) : openMenu(THEME_MODES.indexOf(mode)))}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -113,7 +110,7 @@ function ThemeMenu() {
         }}
       >
         <span className="topbar-theme__icon" aria-hidden="true">
-          {meta.icon}
+          {ThemeIcon[mode]}
         </span>
       </button>
       {open && (
@@ -122,7 +119,7 @@ function ThemeMenu() {
           id={menuId}
           className="topbar-theme__menu"
           role="menu"
-          aria-label="Farbschema der Anwendung"
+          aria-label={t("scheme")}
           onKeyDown={(event) => {
             const index = choices.current.findIndex((choice) => choice === document.activeElement);
             switch (event.key) {
@@ -166,8 +163,8 @@ function ThemeMenu() {
                 closeMenu();
               }}
             >
-              <span aria-hidden="true">{THEME_META[choice].icon}</span>
-              {THEME_META[choice].label}
+              <span aria-hidden="true">{ThemeIcon[choice]}</span>
+              {t(choice)}
               {choice === mode && (
                 <span className="topbar-theme__check" aria-hidden="true">
                   ✓
@@ -194,7 +191,7 @@ function ThemeMenu() {
               }}
             >
               <span aria-hidden="true">❄</span>
-              {holidayLook ? "Weihnachtslook ausschalten" : "Weihnachtslook ausprobieren"}
+              {holidayLook ? t("holidayOff") : t("holidayOn")}
             </button>
           )}
         </div>
@@ -223,6 +220,8 @@ const Topbar: React.FC<{
   onImportStateChange,
   action,
 }) => {
+  const { t } = useTranslation("shell");
+
   const [runtime, setRuntime] = useState<RuntimeStatusInfo | null>(null);
   const [runtimeUnavailable, setRuntimeUnavailable] = useState(false);
   // Adding pictures is the one setup action that stays relevant forever, so it
@@ -470,28 +469,29 @@ const Topbar: React.FC<{
   return (
     <header className="topbar">
       <div className="topbar__actions">
-        <div className="topbar__workflow" role="group" aria-label="Fotos und Aktivitäten">
+        <div className="topbar__workflow" role="group" aria-label={t("workflow")}>
           <button
             ref={importButton}
             data-help-anchor="import"
             type="button"
             className="topbar-import-button"
-            aria-label="Bilder hinzufügen"
+            aria-label={t("add")}
             aria-keyshortcuts="Control+O"
             onClick={() => {
               setShowImport(true);
               onImportStateChange(true);
             }}
-            title="Bilder aus einem oder mehreren Ordnern hinzufügen (Strg+O)"
+            title={t("importTitle")}
           >
             <span className="topbar-import-button__icon" aria-hidden="true">
               <Icon name="plus" />
             </span>
             <span className="topbar-import-button__label" aria-hidden="true">
-              <span className="topbar-import-button__full-label">Bilder hinzufügen</span>
+              <span className="topbar-import-button__full-label">{t("add")}</span>
               <span className="topbar-import-button__short-label">Import</span>
             </span>
           </button>
+          <span id="model-upgrade-slot" />
           <BackgroundTasksStatus
             sharedLibrary={sharedLibrary}
             sharedLibraryReadError={sharedLibraryReadError}
@@ -512,7 +512,7 @@ const Topbar: React.FC<{
                     : `${importNotice.length} Ordner eingereiht`}
               </span>
               <button type="button" className="secondary-button" onClick={openImportActivity}>
-                Aktivitäten öffnen
+                {t("activities")}
               </button>
               <button
                 type="button"
@@ -525,7 +525,7 @@ const Topbar: React.FC<{
               <button
                 type="button"
                 className="modal-close-button"
-                aria-label="Importhinweis schließen"
+                aria-label={t("notice")}
                 onClick={() => {
                   cancelSourceLookup();
                   setImportNotice([]);
@@ -538,7 +538,7 @@ const Topbar: React.FC<{
           )}
         </div>
 
-        <div className="topbar__utilities" role="group" aria-label="Anwendung">
+        <div className="topbar__utilities" role="group" aria-label={t("application")}>
           <LanAccessButton />
           <button
             id="app-help-trigger"
@@ -546,14 +546,14 @@ const Topbar: React.FC<{
             className="theme-toggle"
             type="button"
             aria-haspopup="dialog"
-            aria-label="Hilfe"
-            title="Hilfe öffnen · Tastenkürzel mit Alt+K"
+            aria-label={t("help")}
+            title={t("helpTitle")}
             onClick={onShowHelp}
           >
             <span className="topbar-help-icon" aria-hidden="true">
               <Icon name="help" />
             </span>
-            <span className="topbar-help-label">Hilfe</span>
+            <span className="topbar-help-label">{t("help")}</span>
           </button>
           <ThemeMenu />
         </div>

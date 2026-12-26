@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { showActivity } from "../import/activityNavigation";
 import LoadingStatus from "../shared/LoadingStatus";
@@ -6,6 +7,7 @@ import type { ModelPackage } from "./useModelPackage";
 import "./model-setup.css";
 
 function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () => void }) {
+  const { t } = useTranslation("settings");
   const operation = model.operation;
   const progress =
     operation?.state === "running" && !model.readError
@@ -18,7 +20,7 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
           {model.error}{" "}
           {(model.installed === undefined || model.readError) && (
             <button type="button" className="secondary-button" onClick={model.retry}>
-              Status erneut laden
+              {t("setup.retryStatus")}
             </button>
           )}
         </p>
@@ -28,17 +30,17 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
           <LoadingStatus>{progress.label}</LoadingStatus>
           {progress.transfer && <p>{progress.transfer}</p>}
           {progress.percent !== null && (
-            <progress max={100} value={progress.percent} aria-label="Modellübertragung" />
+            <progress max={100} value={progress.percent} aria-label={t("setup.transfer")} />
           )}
         </>
       )}
       {model.pending && !operation && !model.error && (
-        <LoadingStatus>Modelleinrichtung wird gestartet …</LoadingStatus>
+        <LoadingStatus>{t("setup.starting")}</LoadingStatus>
       )}
       {model.installed === undefined && !model.busy && !model.error && (
-        <LoadingStatus>Modellstatus wird geprüft …</LoadingStatus>
+        <LoadingStatus>{t("setup.checking")}</LoadingStatus>
       )}
-      {model.installed && !model.busy && <p role="status">Modell installiert.</p>}
+      {model.installed && !model.busy && <p role="status">{t("setup.modelInstalled")}</p>}
       {operation?.state === "running" && (
         <button
           type="button"
@@ -48,7 +50,7 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
             showActivity(modelPackageActivityId(operation));
           }}
         >
-          In Aktivitäten ansehen
+          {t("setup.activity")}
         </button>
       )}
     </>
@@ -66,6 +68,7 @@ export function Cleanup({
   busy: boolean;
   remove: () => Promise<boolean>;
 }) {
+  const { t } = useTranslation("settings");
   const [confirm, setConfirm] = useState(false);
   return confirm ? (
     <div>
@@ -79,7 +82,7 @@ export function Cleanup({
             if (await remove()) setConfirm(false);
           }}
         >
-          Jetzt entfernen
+          {t("setup.remove")}
         </button>
         <button
           type="button"
@@ -87,7 +90,7 @@ export function Cleanup({
           disabled={busy}
           onClick={() => setConfirm(false)}
         >
-          Abbrechen
+          {t("restore.cancel")}
         </button>
       </div>
     </div>
@@ -114,53 +117,42 @@ export function FaceModelSetup({
   combined?: boolean;
   onLeave?: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const migration = model.migration;
   return (
     <>
       <PackageStatus model={model} onLeave={onLeave} />
       {model.installed !== undefined && (
         <>
-          <p>
-            {combined
-              ? "OpenCV · YuNet und SFace"
-              : "OpenCV erkennt Gesichter mit YuNet (MIT) und vergleicht sie mit SFace (Apache 2.0) lokal auf dem Prozessor."}
-          </p>
+          <p>{combined ? t("setup.faceModels") : t("setup.faceDetails")}</p>
           {!model.installed && !combined && (
             <div className="settings-actions">
               <button
                 type="button"
                 className="secondary-button"
-                disabled={model.busy}
+                disabled={model.busy || Boolean(model.readError)}
                 onClick={() => void model.install()}
               >
-                OpenCV herunterladen
+                {t("setup.getFace")}
               </button>
               <span>
-                ca. {Math.round(model.downloadBytes / 1e6)} MB · GitHub erhält deine IP-Adresse und
-                Abrufdaten.
+                {t("setup.downloadSize", { size: Math.round(model.downloadBytes / 1e6) })}
               </span>
             </div>
           )}
           {model.installed && migration?.required && !migration.complete && (
-            <p role="status">
-              Noch zu prüfen: {migration.pending.toLocaleString("de-DE")}{" "}
-              {migration.pending === 1 ? "Gesicht" : "Gesichter"}. Verbinde alle Speicherorte mit
-              Originalen.
-            </p>
+            <p role="status">{t("setup.pendingFaces", { count: migration.pending })}</p>
           )}
           {model.installed && migration && migration.unavailable > 0 && (
-            <p role="status">
-              Ohne eindeutigen Vergleich: {migration.unavailable.toLocaleString("de-DE")}. Die
-              Zuordnungen bleiben erhalten.
-            </p>
+            <p role="status">{t("setup.unavailable", { count: migration.unavailable })}</p>
           )}
           {model.legacy_cleanup_available &&
             model.installed &&
             migration?.complete &&
             !migration.pending && (
               <Cleanup
-                label="Alte Gesichtsmodelle entfernen"
-                description="Nur die bisherigen, von Face Manager verwalteten Modelldateien werden gelöscht. Deine Fotos und Zuordnungen bleiben erhalten."
+                label={t("setup.oldFace")}
+                description={t("setup.oldFaceHelp")}
                 busy={model.busy}
                 remove={model.cleanup}
               />

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import SearchField from "./SearchField";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -72,6 +73,8 @@ function FilterDialog<T>({
   onApply,
   onClose,
 }: FilterDialogProps<T>) {
+  const { t } = useTranslation("media");
+
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string>();
   const [notice, setNotice] = useState("");
@@ -166,31 +169,29 @@ function FilterDialog<T>({
         aria-labelledby={titleId}
       >
         <header className="saved-filters__heading">
-          <h2 id={titleId}>Gespeicherte Filter</h2>
+          <h2 id={titleId}>{t("savedFilters")}</h2>
           <button
             type="button"
             ref={closeButton}
             className="modal-close-button"
-            aria-label="Gespeicherte Filter schließen"
+            aria-label={t("closeSaved")}
             disabled={saving}
             onClick={onClose}
           >
             ×
           </button>
         </header>
-        {!entries && !failure && <p role="status">Gespeicherte Filter werden geladen …</p>}
+        {!entries && !failure && <p role="status">{t("loadingFilters")}</p>}
         {entries && (entries.length > 5 || query) && (
           <SearchField
-            label="Gespeicherte Filter suchen"
+            label={t("findFilters")}
             value={query}
             onChange={setQuery}
             disabled={saving}
           />
         )}
-        {entries && !entries.length && <p>Noch keine Filter gespeichert.</p>}
-        {matches && query.trim() && !matches.length && (
-          <p role="status">Kein passender Filter gefunden.</p>
-        )}
+        {entries && !entries.length && <p>{t("noSaved")}</p>}
+        {matches && query.trim() && !matches.length && <p role="status">{t("noMatch")}</p>}
         {matches && matches.length > 0 && (
           <ul className="saved-filters__list">
             {matches.map((entry) => (
@@ -220,7 +221,7 @@ function FilterDialog<T>({
                     requestAnimationFrame(() => nameInput.current?.focus());
                   }}
                 >
-                  Umbenennen
+                  {t("rename")}
                 </button>
                 <button
                   type="button"
@@ -229,7 +230,7 @@ function FilterDialog<T>({
                   disabled={saving}
                   onClick={() => setRemoving(entry)}
                 >
-                  Löschen …
+                  {t("deletePrompt")}
                 </button>
               </li>
             ))}
@@ -237,8 +238,8 @@ function FilterDialog<T>({
         )}
         {removing && (
           <ConfirmActionDialog
-            title="Gespeicherten Filter löschen?"
-            confirmLabel="Filter löschen"
+            title={t("deleteSaved")}
+            confirmLabel={t("deleteFilter")}
             returnFocusRef={closeButton}
             onClose={() => setRemoving(undefined)}
             onConfirm={async () => {
@@ -248,7 +249,7 @@ function FilterDialog<T>({
                 setEditing(undefined);
                 setName("");
               }
-              setNotice("Filter gelöscht.");
+              setNotice(t("deleted"));
             }}
           >
             <p>
@@ -259,9 +260,7 @@ function FilterDialog<T>({
         )}
         {(editing || canCreate) && (
           <form className="saved-filters__form" onSubmit={submit}>
-            <label htmlFor={nameId}>
-              {editing ? "Neuer Name" : "Name für den aktuellen Filter"}
-            </label>
+            <label htmlFor={nameId}>{editing ? t("newName") : t("filterName")}</label>
             <input
               ref={nameInput}
               id={nameId}
@@ -274,7 +273,7 @@ function FilterDialog<T>({
               }}
             />
             <button type="submit" className="primary-button" disabled={saving || !name.trim()}>
-              {editing ? "Namen speichern" : "Aktuellen Filter speichern"}
+              {editing ? t("saveName") : t("saveCurrent")}
             </button>
             {editing && (
               <button
@@ -286,7 +285,7 @@ function FilterDialog<T>({
                   setName("");
                 }}
               >
-                Abbrechen
+                {t("cancel")}
               </button>
             )}
           </form>
@@ -306,7 +305,7 @@ function FilterDialog<T>({
               setRetry((current) => current + 1);
             }}
           >
-            Erneut versuchen
+            {t("tryAgain")}
           </button>
         )}
       </section>
@@ -315,6 +314,8 @@ function FilterDialog<T>({
 }
 
 function FilterButton<T>(props: FilterProps<T> & FilterAvailability & { kind: FilterKind }) {
+  const { t } = useTranslation("media");
+
   const libraryId = useSyncExternalStore(
     subscribeToVerifiedLibraryIdentity,
     getVerifiedWorkspaceLibraryId,
@@ -326,11 +327,11 @@ function FilterButton<T>(props: FilterProps<T> & FilterAvailability & { kind: Fi
         type="button"
         className="secondary-button saved-filters-trigger"
         aria-haspopup="dialog"
-        aria-label={props.compact ? "Gespeicherte Filter" : undefined}
+        aria-label={props.compact ? t("savedFilters") : undefined}
         disabled={!libraryId}
         onClick={() => setOpenForLibrary(libraryId)}
       >
-        {props.compact ? "Filter" : "Gespeicherte Filter"}
+        {props.compact ? t("filter") : t("savedFilters")}
       </button>
       {libraryId &&
         libraryId === openForLibrary &&

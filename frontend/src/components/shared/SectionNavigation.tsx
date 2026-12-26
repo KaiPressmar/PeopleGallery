@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { focusMenuEntry, moveMenuFocus, openWithArrow, type MenuEntry } from "./menuKeyboard";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatCount } from "../../utils/germanFormatting";
@@ -34,6 +35,8 @@ export function SectionNavigation<T extends string>({
   className?: string;
   onChange: (value: T) => void;
 }) {
+  const { t } = useTranslation("common");
+
   const selected = options.find((option) => option.value === current);
   const nav = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -82,7 +85,7 @@ export function SectionNavigation<T extends string>({
           <>
             {" "}
             <b aria-hidden="true">…</b>
-            <span className="section-nav__busy">wird geladen</span>
+            <span className="section-nav__busy">{t("busy")}</span>
           </>
         ) : (
           count !== undefined && (
@@ -127,11 +130,7 @@ export function SectionNavigation<T extends string>({
       ref={nav}
       className={`section-nav ${className}`}
       aria-label={navLabel}
-      aria-description={
-        compact
-          ? "Mit Pfeil nach unten öffnen. Esc schließt die Liste."
-          : "Mit den Pfeiltasten links und rechts wechseln, mit Eingabe öffnen."
-      }
+      aria-description={compact ? t("narrowNavigation") : t("wideNavigation")}
       data-escape-layer={open ? "" : undefined}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);

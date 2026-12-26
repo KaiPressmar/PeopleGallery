@@ -1,4 +1,5 @@
-export function formatMapDate(iso: string) {
+export function formatMapDate(iso: string, locale = "de-DE") {
+  if (!locale.startsWith("de")) return iso;
   const [year, month, day] = iso.split("-");
   return year && month && day ? `${day}.${month}.${year}` : "";
 }

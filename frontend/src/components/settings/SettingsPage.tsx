@@ -1,8 +1,9 @@
 import { SettingsLoading } from "../shared/WorkspaceLoading";
-import SearchField from "../shared/SearchField";
-import { Icon } from "../shared/Icon";
+import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "../../i18n/LanguagePicker";
+import { useUnsavedSettings } from "./useUnsavedSettings";
+import SettingsNavigation from "./SettingsNavigation";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   AppSettings,
   type FilenamePersonNameForm,
@@ -18,11 +19,7 @@ import {
   updateSettings,
 } from "../../utils/api";
 import { useTheme } from "../../theme/ThemeContext";
-import SettingsTasks, {
-  SETTINGS_NAV_ITEMS,
-  settingsTasks,
-  type SettingsTarget,
-} from "./SettingsTasks";
+import { MaintenanceLinks, SETTINGS_NAV_ITEMS, type SettingsTarget } from "./SettingsTasks";
 import HolidayLookSettings from "./HolidayLookSettings";
 import { ThemeMode } from "../../utils/theme";
 import type { SettingsSection } from "../../utils/navigation";
@@ -54,9 +51,7 @@ import ImagePathCleanupPreviewDialog from "./ImagePathCleanupPreviewDialog";
 import { beginOperationActivity } from "../import/operationActivity";
 import OperationActivityLink from "../import/OperationActivityLink";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
-import DialogFrame from "../shared/DialogFrame";
 import GlossaryHint from "../shared/GlossaryHint";
-import { REVIEW_TERMS } from "../shared/reviewTerms";
 import ArchiveRepair from "./ArchiveRepair";
 import UbuntuUpdateOutcome from "../shared/UbuntuUpdateOutcome";
 import { publishWorkspaceLibraryId, subscribeToTopic } from "../../utils/events";
@@ -64,61 +59,25 @@ import "./settings-maintenance-navigation.css";
 import "./settings-advanced-tag.css";
 import "./settings-card-title-row.css";
 
-const THEME_OPTIONS: { value: ThemeMode; label: string; description: string }[] = [
-  {
-    value: "system",
-    label: "System",
-    description: "Übernimmt automatisch die Hell-/Dunkel-Einstellung des Betriebssystems.",
-  },
-  {
-    value: "light",
-    label: "Hell",
-    description: "Verwendet immer die helle Darstellung.",
-  },
-  {
-    value: "dark",
-    label: "Dunkel",
-    description: "Verwendet immer die dunkle Darstellung.",
-  },
-];
-
+const THEME_OPTIONS: ThemeMode[] = ["system", "light", "dark"];
 const PERSON_NAME_JOINER_PRESETS = [
-  { label: "Komma", value: ", " },
-  { label: "Punkt", value: " . " },
-  { label: "Und", value: " und " },
-  { label: "Plus", value: " + " },
-];
+  { label: "filename.comma", value: ", " },
+  { label: "filename.period", value: " . " },
+  { label: "filename.and", value: " und " },
+  { label: "filename.plus", value: " + " },
+] as const;
 const FILENAME_TO_NAMES_SEPARATOR_PRESETS = [
-  { label: "Leerzeichen", value: " " },
-  { label: "Bindestrich", value: " - " },
-  { label: "Unterstrich", value: "_" },
-  { label: "Doppelter Bindestrich", value: " -- " },
-];
-
+  { label: "filename.space", value: " " },
+  { label: "filename.hyphen", value: " - " },
+  { label: "filename.underscore", value: "_" },
+  { label: "filename.doubleHyphen", value: " -- " },
+] as const;
 const SAMPLE_BASENAME = "Sommerurlaub.jpg";
-/** Sample persons for the live preview of the file name pattern. */
 const SAMPLE_PEOPLE = [
   { name: "Anna Maria Müller", first: "Anna", nickname: "Anni" },
   { name: "Tom Schmidt", first: "Tom", nickname: null },
 ];
-const NAME_FORM_OPTIONS: { value: FilenamePersonNameForm; label: string; description: string }[] = [
-  {
-    value: "full",
-    label: "Vollständiger Name",
-    description:
-      "Der vollständige Name, wie er unter „Person verwalten“ steht. So benennt Face Manager bisher.",
-  },
-  {
-    value: "first",
-    label: "Vorname",
-    description: "Nur der Rufname, also der erste Vorname ohne Zweitnamen.",
-  },
-  {
-    value: "nickname",
-    label: "Spitzname, sonst Vorname",
-    description: "Der Spitzname, wenn die Person einen hat.",
-  },
-];
+const NAME_FORM_OPTIONS: FilenamePersonNameForm[] = ["full", "first", "nickname"];
 
 function sampleNames(form: FilenamePersonNameForm): string[] {
   return SAMPLE_PEOPLE.map((person) =>
@@ -129,28 +88,7 @@ function sampleNames(form: FilenamePersonNameForm): string[] {
         : person.name,
   );
 }
-const LOG_LEVEL_OPTIONS = [
-  {
-    label: "Nur Fehler",
-    value: "ERROR",
-    description: "Speichert nur Fehler und Abstürze. Für die normale Nutzung empfohlen.",
-  },
-  {
-    label: "Warnungen",
-    value: "WARNING",
-    description: "Speichert zusätzlich Warnungen zu möglichen Problemen.",
-  },
-  {
-    label: "Informationen",
-    value: "INFO",
-    description: "Speichert zusätzlich wichtige Arbeitsschritte für die Fehlersuche.",
-  },
-  {
-    label: "Sehr ausführlich",
-    value: "DEBUG",
-    description: "Speichert möglichst viele Details. Nur vorübergehend zur Fehlersuche verwenden.",
-  },
-] as const;
+const LOG_LEVEL_OPTIONS = ["ERROR", "WARNING", "INFO", "DEBUG"] as const;
 
 function saveDatabaseBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -196,26 +134,42 @@ function hasInvalidFilenameCharacters(value: string) {
   return /[<>:"/\\|?*\u0000-\u001f]/.test(value);
 }
 
-function visibleSeparator(value: string) {
-  if (!value) return "Kein Zeichen";
+function visibleSeparator(value: string, emptyLabel: string) {
+  if (!value) return emptyLabel;
   return value.replaceAll(" ", "·");
 }
 
-const ADVANCED_LABEL = "Für Fortgeschrittene";
+const localTargets = [
+  "shared-library-title",
+  "settings-diagnostics",
+  "model-download-policy",
+  "settings-language",
+] as const;
+function isLocalTarget(section: SettingsTarget): section is (typeof localTargets)[number] {
+  return localTargets.some((target) => target === section);
+}
+const sectionTargets: Partial<Record<SettingsSection, SettingsTarget[]>> = {
+  darstellung: ["settings-language"],
+  modelle: ["model-download-policy", "inhaltssuche"],
+  daten: [
+    "sicherung",
+    "shared-library-title",
+    "speicherorte",
+    "archivkorrektur",
+    "settings-diagnostics",
+  ],
+};
 
 type FeedbackArea = "erkennung" | "updates" | "protokoll";
 type StrictnessSave = { value: number; revision: number; libraryId?: string };
 type BackupStatus =
   { status: "loading" | "error" } | { status: "loaded"; generatedAt: string | null };
 
-const maintenanceDate = new Intl.DateTimeFormat("de-DE", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-function formatMaintenanceDate(value: string) {
+function formatMaintenanceDate(value: string, locale: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : maintenanceDate.format(date);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
 const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
@@ -227,6 +181,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
   pathCleanup: ReviewedImagePathCleanupStatus | null;
   setPathCleanup: (next: ReviewedImagePathCleanupStatus) => void;
 }) {
+  const { t, i18n } = useTranslation("settings");
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
@@ -292,16 +247,16 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
     }
   };
 
-  let summary = "Der Status der letzten Prüfung wird geladen…";
+  let summary = t("paths.loading");
   switch (pathCleanup?.status) {
     case "queued":
-      summary = "Die Prüfung wartet, bis keine wichtigeren Hintergrundaufgaben laufen.";
+      summary = t("paths.wait");
       break;
     case "running":
       summary = `${countWithLabel(pathCleanup.scanned_paths, "Speicherort", "Speicherorte")} geprüft…`;
       break;
     case "completed":
-      summary = `${countWithLabel(pathCleanup.scanned_paths, "Speicherort", "Speicherorte")} geprüft, ${pathCleanup.unavailable_paths.toLocaleString("de-DE")} nicht erreichbar.`;
+      summary = `${countWithLabel(pathCleanup.scanned_paths, "Speicherort", "Speicherorte")} geprüft, ${pathCleanup.unavailable_paths.toLocaleString(i18n.language)} nicht erreichbar.`;
       if (pathCleanup.reason === "manual") {
         summary += ` ${countWithLabel(pathCleanup.removed_paths, "Speicherort", "Speicherorte")} und ${countWithLabel(pathCleanup.removed_images, "Bild", "Bilder")} entfernt.`;
       }
@@ -309,26 +264,21 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
     case "failed":
       summary =
         pathCleanup.reason === "manual" || pathCleanup.reason === "manual_review"
-          ? "Die Bereinigung konnte nicht abgeschlossen werden. Prüfe die Auswirkungen erneut."
-          : "Die letzte Pfadprüfung konnte nicht abgeschlossen werden.";
+          ? t("paths.cleanupFailed")
+          : t("paths.failed");
       break;
     case "idle":
-      summary = "Noch keine Pfadprüfung in dieser Sitzung ausgeführt.";
+      summary = t("paths.idle");
       break;
   }
   if (pathCleanup?.scope) {
-    summary = running
-      ? "In der Ordnerverwaltung läuft eine Speicherortprüfung."
-      : "Die letzte Prüfung betraf nur einen Bilderordner.";
+    summary = running ? t("paths.folderBusy") : t("paths.oneFolder");
   }
 
   return (
     <section className="settings-card">
-      <h4 className="settings-card__title">Bildspeicherorte prüfen</h4>
-      <p className="settings-card__copy">
-        Prüfe, ob deine Originalfotos erreichbar sind. Verbinde dafür auch externe Laufwerke und
-        gemeinsame Ordner.
-      </p>
+      <h4 className="settings-card__title">{t("paths.title")}</h4>
+      <p className="settings-card__copy">{t("paths.about")}</p>
       <div className="settings-maintenance-status" aria-live="polite">
         {summary}
       </div>
@@ -339,7 +289,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
           onClick={() => void start("check")}
           disabled={running}
         >
-          {running ? "Pfadprüfung läuft…" : "Speicherorte prüfen"}
+          {running ? t("paths.running") : t("paths.check")}
         </button>
         {Boolean(
           pathCleanup?.last_check?.unavailable_paths ||
@@ -351,7 +301,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
             onClick={() => void start("review")}
             disabled={running}
           >
-            Bereinigung prüfen
+            {t("paths.review")}
           </button>
         )}
       </div>
@@ -362,7 +312,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
       )}
       {statusUnavailable && !error && (
         <p className="settings-feedback settings-feedback--error" role="alert">
-          Der Stand der Pfadprüfung konnte nicht geladen werden.
+          {t("paths.statusFailed")}
         </p>
       )}
       {active && confirmRemoval && (
@@ -387,6 +337,7 @@ const SettingsPage: React.FC<{
   sharedLibrary: SharedLibraryController;
   onNavigateSection: (section: SettingsSection) => void;
 }> = ({ active, activeSection, sharedLibrary, onNavigateSection }) => {
+  const { t, i18n } = useTranslation("settings");
   const {
     mode: themeMode,
     setMode: setThemeMode,
@@ -454,6 +405,7 @@ const SettingsPage: React.FC<{
   const [filenameFeedback, setFilenameFeedback] = useState<{ text: string; error: boolean } | null>(
     null,
   );
+  const restoreOpener = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const focusSection = useRef<SettingsSection>();
   const strictnessSaveTimerRef = useRef<number | null>(null);
@@ -476,6 +428,7 @@ const SettingsPage: React.FC<{
     (filenameBlockSeparatorInput !== settings.filename_person_block_separator ||
       personJoinerInput !== settings.filename_person_joiner ||
       nameFormInput !== (settings.filename_person_name_form ?? "full"));
+  useUnsavedSettings(filenameFormatChanged);
   const canSaveFilenameFormat =
     filenameFormatChanged && !invalidBlockSeparator && !invalidPersonJoiner && !isSaving;
   const [settingsLoadError, setSettingsLoadError] = useState<{
@@ -489,12 +442,10 @@ const SettingsPage: React.FC<{
   const [selectedSection, setSelectedSection] = useState<SettingsSection>(
     activeSection ?? "darstellung",
   );
-  const [taskSearch, setTaskSearch] = useState("");
-  const [taskSearchOpen, setTaskSearchOpen] = useState(false);
+  const [subsection, setSubsection] = useState<SettingsTarget>();
   const sharedMaintenanceAvailable =
     sharedLibrary.resource?.available !== false &&
     Boolean(sharedLibrary.resource || sharedLibrary.readError);
-  const taskMatches = settingsTasks(sharedMaintenanceAvailable, taskSearch);
   const logLevelChanged = settings !== null && fileLogLevelInput !== settings.file_log_level;
 
   const applyLoadedSettings = useCallback(
@@ -548,24 +499,15 @@ const SettingsPage: React.FC<{
     onNavigateSection(section);
   };
 
-  const closeTaskSearch = () => {
-    setTaskSearch("");
-    setTaskSearchOpen(false);
-  };
   const goToTask = (section: SettingsTarget) => {
     // These optional and diagnostic sections only have local anchors.
-    if (section === "shared-library-title" || section === "settings-diagnostics") {
+    if (isLocalTarget(section)) {
       const heading = document.getElementById(section);
       heading?.scrollIntoView({ block: "start" });
-      heading?.focus({ preventScroll: true });
+      (heading?.querySelector<HTMLElement>("select") ?? heading)?.focus({ preventScroll: true });
     } else {
       goToSection(section, true);
     }
-  };
-
-  const openTaskMatch = (section: SettingsTarget) => {
-    closeTaskSearch();
-    window.requestAnimationFrame(() => goToTask(section));
   };
 
   const report = (area: FeedbackArea, text?: string, error = false) => {
@@ -703,7 +645,7 @@ const SettingsPage: React.FC<{
     const page = settingsPageRef.current;
     const scroller = page?.closest<HTMLElement>(".page-content");
     if (!active || isLoading || !page || !scroller) return;
-    const sections = SETTINGS_NAV_ITEMS.flatMap(({ section }) => {
+    const sections = SETTINGS_NAV_ITEMS.flatMap((section) => {
       const element = page.querySelector<HTMLElement>(`#settings-${section}`);
       return element ? [{ section, element }] : [];
     });
@@ -726,6 +668,18 @@ const SettingsPage: React.FC<{
         visible = sections[sections.length - 1]?.section ?? visible;
       }
       setSelectedSection(visible);
+      const subsection = sectionTargets[visible]
+        ?.filter((target) => {
+          const node = document.getElementById(
+            isLocalTarget(target) ? target : `settings-${target}`,
+          );
+          if (!node) return false;
+          const top = node.getBoundingClientRect().top;
+          const margin = parseFloat(getComputedStyle(node).scrollMarginTop) || 0;
+          return top <= scrollerTop + Math.max(96, margin + 16);
+        })
+        .slice(-1)[0];
+      setSubsection(subsection);
     };
     const measure = () => {
       frame ??= window.requestAnimationFrame(update);
@@ -921,16 +875,13 @@ const SettingsPage: React.FC<{
       setPersonJoinerInput(next.filename_person_joiner);
       setNameFormInput(next.filename_person_name_form ?? "full");
       setFilenameFeedback({
-        text: "Einstellungen für Personennamen im Dateinamen gespeichert.",
+        text: t("filename.saved"),
         error: false,
       });
     } catch (saveError) {
       if (epoch !== settingsEpoch.current) return;
       setFilenameFeedback({
-        text:
-          saveError instanceof Error
-            ? saveError.message
-            : "Die Dateinamen-Einstellungen konnten nicht gespeichert werden.",
+        text: saveError instanceof Error ? saveError.message : t("filename.saveError"),
         error: true,
       });
     } finally {
@@ -953,14 +904,12 @@ const SettingsPage: React.FC<{
       if (epoch !== settingsEpoch.current) return;
       setSettings(next);
       setFileLogLevelInput(next.file_log_level);
-      report("protokoll", "Detailgrad des Fehlerprotokolls gespeichert.");
+      report("protokoll", t("logs.saved"));
     } catch (saveError) {
       if (epoch !== settingsEpoch.current) return;
       report(
         "protokoll",
-        saveError instanceof Error
-          ? saveError.message
-          : "Der Detailgrad des Fehlerprotokolls konnte nicht gespeichert werden.",
+        saveError instanceof Error ? saveError.message : t("logs.saveError"),
         true,
       );
     } finally {
@@ -983,19 +932,12 @@ const SettingsPage: React.FC<{
       window.dispatchEvent(
         new CustomEvent("face-manager:update-check-setting", { detail: enabled }),
       );
-      report(
-        "updates",
-        enabled
-          ? "Die stündliche Update-Prüfung ist aktiviert."
-          : "Die automatische Update-Prüfung ist deaktiviert.",
-      );
+      report("updates", enabled ? t("updates.enabled") : t("updates.disabled"));
     } catch (saveError) {
       if (epoch !== settingsEpoch.current) return;
       report(
         "updates",
-        saveError instanceof Error
-          ? saveError.message
-          : "Update-Einstellung konnte nicht gespeichert werden.",
+        saveError instanceof Error ? saveError.message : t("updates.saveError"),
         true,
       );
     } finally {
@@ -1014,13 +956,13 @@ const SettingsPage: React.FC<{
       report(
         "updates",
         update.update_available
-          ? `Face Manager ${update.latest_version} ist verfügbar. Der Hinweis erscheint oben in der Anwendung.`
-          : `Face Manager ${update.current_version} ist aktuell.`,
+          ? t("updates.available", { version: update.latest_version })
+          : t("updates.latest", { version: update.current_version }),
       );
     } catch (checkError) {
       report(
         "updates",
-        checkError instanceof Error ? checkError.message : "Update-Prüfung fehlgeschlagen.",
+        checkError instanceof Error ? checkError.message : t("updates.failed"),
         true,
       );
     } finally {
@@ -1160,7 +1102,7 @@ const SettingsPage: React.FC<{
     setPendingRestore(null);
     setIsImporting(true);
     const activity = beginOperationActivity({
-      title: "Bibliothek wiederherstellen",
+      title: t("restore.action"),
       summary: "Die Bibliothek wird wiederhergestellt …",
       target: { page: "settings", settingsSection: "sicherung" },
       linkLabel: "Wiederherstellung ansehen",
@@ -1227,12 +1169,13 @@ const SettingsPage: React.FC<{
 
   const restoreButton = (
     <button
+      ref={restoreOpener}
       className="secondary-button"
       type="button"
       onClick={handleImportClick}
       disabled={backupActionDisabled}
     >
-      {isImporting ? "Wird wiederhergestellt…" : "Sicherung wiederherstellen"}
+      {isImporting ? t("restore.work") : t("restore.button")}
     </button>
   );
   const restoreInput = (
@@ -1254,86 +1197,25 @@ const SettingsPage: React.FC<{
       >
         {backupFeedback.text}
       </p>
-      <OpenPathFolder path={backupFeedback.path} isFile label="Sicherungsordner öffnen" />
+      <OpenPathFolder path={backupFeedback.path} isFile label={t("restore.openBackupFolder")} />
       <OperationActivityLink activityId={backupFeedback.activityId} />
     </>
   );
-
-  const maintenanceLinks = (
-    <nav className="settings-maintenance-nav" aria-label="Daten und Wartung">
-      <SettingsTasks groups={settingsTasks(sharedMaintenanceAvailable)} onChoose={goToTask} />
-    </nav>
-  );
-  const searchResults = taskMatches.length ? (
-    <SettingsTasks groups={taskMatches} onChoose={openTaskMatch} />
-  ) : (
-    <p role="status">Keine passende Einstellung gefunden.</p>
-  );
-  const chooseOnlyResult = (event: React.KeyboardEvent) => {
-    if (
-      event.key === "Enter" &&
-      event.target instanceof HTMLInputElement &&
-      !event.nativeEvent.isComposing &&
-      taskSearch.trim() &&
-      taskMatches.length === 1 &&
-      taskMatches[0].tasks.length === 1
-    ) {
-      event.preventDefault();
-      openTaskMatch(taskMatches[0].tasks[0].section);
-    }
-  };
 
   return (
     <div className="settings-page" ref={settingsPageRef}>
       <div className="settings-page__header" id="settings-start">
         <div>
-          <h1 className="settings-page__title">Einstellungen</h1>
+          <h1 className="settings-page__title">{t("nav.page")}</h1>
         </div>
       </div>
-      {active &&
-        taskSearchOpen &&
-        createPortal(
-          <div
-            className="modal-backdrop"
-            onMouseDown={(event) => {
-              if (event.currentTarget === event.target) closeTaskSearch();
-            }}
-          >
-            <DialogFrame
-              title="Einstellungen finden"
-              className="settings-task-search"
-              onClose={closeTaskSearch}
-            >
-              <SearchField
-                pageSearch
-                label="Einstellungen finden"
-                placeholder="z. B. Sicherung oder Vorschau"
-                value={taskSearch}
-                initialFocus
-                onChange={setTaskSearch}
-                onKeyDown={chooseOnlyResult}
-              />
-              <div className="settings-task-results">{searchResults}</div>
-              <footer>
-                <button type="button" className="secondary-button" onClick={closeTaskSearch}>
-                  Schließen
-                </button>
-              </footer>
-            </DialogFrame>
-          </div>,
-          document.body,
-        )}
-
       {isLoading ? (
         <SettingsLoading />
       ) : settingsLoadError ? (
         <div className="settings-card">
           <p role="alert">{settingsLoadError.text}</p>
           {settingsLoadError.recoveryRequired && (
-            <p className="settings-card__copy">
-              Wähle eine intakte Bibliothekssicherung und prüfe die Vorschau, um die Bibliothek
-              wieder zu öffnen.
-            </p>
+            <p className="settings-card__copy">{t("restore.needGood")}</p>
           )}
           <div className="settings-actions">
             {settingsLoadError.recoveryRequired && restoreButton}
@@ -1342,7 +1224,7 @@ const SettingsPage: React.FC<{
               type="button"
               onClick={() => setSettingsLoadAttempt((value) => value + 1)}
             >
-              Erneut versuchen
+              {t("setup.retry")}
             </button>
           </div>
           {restoreFeedback}
@@ -1350,97 +1232,33 @@ const SettingsPage: React.FC<{
         </div>
       ) : (
         <div className="settings-layout">
-          <div className="settings-navigation">
-            <div className="settings-index" onKeyDown={chooseOnlyResult}>
-              <SearchField
-                pageSearch
-                label="Einstellungen finden"
-                value={taskSearch}
-                onChange={setTaskSearch}
-              />
-              {taskSearch.trim() ? (
-                <nav aria-label="Gefundene Einstellungen" className="settings-index__targets">
-                  {searchResults}
-                </nav>
-              ) : (
-                <div className="settings-index__targets">
-                  <nav className="settings-nav" aria-label="Bereiche">
-                    {SETTINGS_NAV_ITEMS.map((item) => (
-                      <button
-                        key={item.section}
-                        data-help-anchor={item.section === "daten" ? "maintenance" : undefined}
-                        type="button"
-                        className="settings-nav__link"
-                        aria-current={selectedSection === item.section ? "location" : undefined}
-                        onClick={() => goToSection(item.section, true)}
-                      >
-                        {item.label}
-                        {item.advanced && (
-                          <span className="settings-advanced-tag">{ADVANCED_LABEL}</span>
-                        )}
-                      </button>
-                    ))}
-                  </nav>
-                  {maintenanceLinks}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              className="secondary-button settings-navigation__search"
-              aria-label="Einstellungen finden"
-              aria-haspopup="dialog"
-              title="Einstellungen finden"
-              onClick={() => setTaskSearchOpen(true)}
-            >
-              <Icon name="search" />
-              <span>Einstellungen finden</span>
-            </button>
-            <label className="settings-compact-navigation">
-              <span>Einstellungsbereich</span>
-              <select
-                className="app-select settings-select-input"
-                data-help-anchor="maintenance"
-                value={selectedSection}
-                onChange={(event) => {
-                  const item = SETTINGS_NAV_ITEMS.find(
-                    ({ section }) => section === event.target.value,
-                  );
-                  if (item) goToSection(item.section, false);
-                }}
-              >
-                {SETTINGS_NAV_ITEMS.map(({ section, label, advanced }) => (
-                  <option key={section} value={section}>
-                    {advanced ? `${label} (${ADVANCED_LABEL.toLowerCase()})` : label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
+          <SettingsNavigation
+            active={active}
+            section={selectedSection}
+            current={subsection}
+            sharedAvailable={sharedMaintenanceAvailable}
+            onChoose={goToTask}
+          />
           <div className="settings-sections">
             <section className="settings-group" id="settings-darstellung">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Darstellung</h2>
+                <h2 tabIndex={-1}>{t("section.darstellung")}</h2>
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">Darstellung auswählen</h2>
-                  <p className="settings-card__copy">
-                    Wähle das Erscheinungsbild. Im Modus „System“ übernimmt Face Manager automatisch
-                    die Einstellung des Betriebssystems.
-                  </p>
+                  <h2 className="settings-card__title">{t("appearance.choose")}</h2>
+                  <p className="settings-card__copy">{t("appearance.description")}</p>
 
                   <div
                     className="settings-theme-options"
                     role="radiogroup"
-                    aria-label="Darstellung"
+                    aria-label={t("section.darstellung")}
                   >
                     {THEME_OPTIONS.map((option) => (
                       <label
-                        key={option.value}
+                        key={option}
                         className={
-                          themeMode === option.value
+                          themeMode === option
                             ? "settings-theme-option settings-theme-option--active"
                             : "settings-theme-option"
                         }
@@ -1448,33 +1266,32 @@ const SettingsPage: React.FC<{
                         <input
                           type="radio"
                           name="settings-theme"
-                          checked={themeMode === option.value}
-                          aria-label={option.label}
-                          aria-describedby={`settings-theme-${option.value}-description`}
-                          onChange={() => setThemeMode(option.value)}
+                          checked={themeMode === option}
+                          aria-label={t(`appearance.${option}`)}
+                          aria-describedby={`settings-theme-${option}-description`}
+                          onChange={() => setThemeMode(option)}
                         />
-                        <strong>{option.label}</strong>
-                        <span id={`settings-theme-${option.value}-description`}>
-                          {option.description}
+                        <strong>{t(`appearance.${option}`)}</strong>
+                        <span id={`settings-theme-${option}-description`}>
+                          {t(`appearance.${option}Description`)}
                         </span>
                       </label>
                     ))}
+                  </div>
+                  <div className="settings-language" id="settings-language">
+                    <LanguagePicker />
                   </div>
                   <HolidayLookSettings />
                   <AccentSettings />
                   {themeSaveFailed ? (
                     <div className="settings-feedback settings-feedback--error">
-                      <p role="alert">
-                        Die Darstellung wurde geändert. Die Auswahl konnte nicht gespeichert werden.
-                      </p>
+                      <p role="alert">{t("appearance.saveError")}</p>
                       <button className="secondary-button" type="button" onClick={retryThemeSave}>
-                        Erneut speichern
+                        {t("appearance.retry")}
                       </button>
                     </div>
                   ) : (
-                    <p className="settings-card__copy">
-                      Die Auswahl gilt sofort und wird automatisch gespeichert.
-                    </p>
+                    <p className="settings-card__copy">{t("appearance.immediate")}</p>
                   )}
                 </section>
               </div>
@@ -1482,7 +1299,7 @@ const SettingsPage: React.FC<{
 
             <section className="settings-group" id="settings-modelle" data-help-anchor="models">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Modelle und Suche</h2>
+                <h2 tabIndex={-1}>{t("section.modelle")}</h2>
               </header>
               {active && (
                 <div className="settings-group__cards">
@@ -1497,18 +1314,13 @@ const SettingsPage: React.FC<{
 
             <section className="settings-group" id="settings-dateinamen">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Dateinamen</h2>
-                <p>
-                  Lege fest, wie zugeordnete Personennamen in den Dateinamenvorschlägen erscheinen.
-                </p>
+                <h2 tabIndex={-1}>{t("section.dateinamen")}</h2>
+                <p>{t("filename.intro")}</p>
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">Benennungsschema</h2>
-                  <p className="settings-card__copy">
-                    Speichere die Regel für künftige Vorschläge. Welche Fotos du umbenennst,
-                    entscheidest du anschließend in der Dateinamen-Ansicht.
-                  </p>
+                  <h2 className="settings-card__title">{t("filename.title")}</h2>
+                  <p className="settings-card__copy">{t("filename.scope")}</p>
 
                   <section
                     className="filename-rule-card filename-rule-card--name"
@@ -1516,49 +1328,40 @@ const SettingsPage: React.FC<{
                   >
                     <header className="filename-rule-card__header">
                       <div>
-                        <h3 id="filename-rule-name">Welcher Name?</h3>
-                        <p>
-                          Wähle, welche Namensform in den Dateinamen steht. Jede Person behält dabei
-                          ihren vollständigen Namen.
-                        </p>
+                        <h3 id="filename-rule-name">{t("filename.chooseName")}</h3>
+                        <p>{t("filename.chooseHelp")}</p>
                       </div>
                     </header>
                     <div
                       className="settings-format-presets"
                       role="group"
-                      aria-label="Namensform im Dateinamen"
+                      aria-label={t("filename.nameForm")}
                     >
                       {NAME_FORM_OPTIONS.map((option) => (
                         <button
-                          key={option.value}
+                          key={option}
                           className={
-                            nameFormInput === option.value
+                            nameFormInput === option
                               ? "settings-format-preset settings-format-preset--active"
                               : "settings-format-preset"
                           }
                           type="button"
                           disabled={isSaving}
-                          aria-pressed={nameFormInput === option.value}
-                          aria-describedby={`filename-name-form-${option.value}`}
+                          aria-pressed={nameFormInput === option}
+                          aria-describedby={`filename-name-form-${option}`}
                           onClick={() => {
-                            setNameFormInput(option.value);
+                            setNameFormInput(option);
                             setFilenameFeedback(null);
                           }}
                         >
-                          <strong>{option.label}</strong>
-                          <code id={`filename-name-form-${option.value}`}>
-                            {sampleNames(option.value)[0]}
-                          </code>
+                          <strong>{t(`filename.${option}`)}</strong>
+                          <code id={`filename-name-form-${option}`}>{sampleNames(option)[0]}</code>
                         </button>
                       ))}
                     </div>
                     <small>
-                      {
-                        NAME_FORM_OPTIONS.find((option) => option.value === nameFormInput)
-                          ?.description
-                      }
-                      {nameFormInput !== "full" &&
-                        " Gleiche Namen im selben Foto werden mit dem Nachnamen unterschieden."}
+                      {t(`filename.${nameFormInput}Description`)}
+                      {nameFormInput !== "full" && t("filename.sameNames")}
                     </small>
                   </section>
 
@@ -1566,24 +1369,21 @@ const SettingsPage: React.FC<{
                     <section className="filename-rule-card" aria-labelledby="filename-rule-start">
                       <header className="filename-rule-card__header">
                         <div>
-                          <h3 id="filename-rule-start">Zwischen Dateiname und Namen</h3>
-                          <p>Wähle die Trennung zwischen dem Dateinamen und der ersten Person.</p>
+                          <h3 id="filename-rule-start">{t("filename.blockTitle")}</h3>
+                          <p>{t("filename.blockHelp")}</p>
                         </div>
                       </header>
                       <div
                         className="filename-rule-card__formula"
-                        aria-label="Position der Einstellung"
+                        aria-label={t("filename.position")}
                       >
-                        <span>Originalname</span>
-                        <strong title="Verwendete Trennung">
-                          {visibleSeparator(filenameBlockSeparatorInput)}
+                        <span>{t("filename.original")}</span>
+                        <strong title={t("filename.separator")}>
+                          {visibleSeparator(filenameBlockSeparatorInput, t("filename.noCharacter"))}
                         </strong>
                         <span>{sampleFirst}</span>
                       </div>
-                      <div
-                        className="settings-format-presets"
-                        aria-label="Beginn des Personen-Anhangs"
-                      >
+                      <div className="settings-format-presets" aria-label={t("filename.block")}>
                         {FILENAME_TO_NAMES_SEPARATOR_PRESETS.map((preset) => (
                           <button
                             key={`${preset.label}-${preset.value}`}
@@ -1600,13 +1400,13 @@ const SettingsPage: React.FC<{
                               setFilenameFeedback(null);
                             }}
                           >
-                            <strong>{preset.label}</strong>
+                            <strong>{t(preset.label)}</strong>
                             <code>{`Datei${preset.value}${sampleFirst}.jpg`}</code>
                           </button>
                         ))}
                       </div>
                       <label className="settings-field filename-rule-card__custom">
-                        <span>Eigenes Zeichen oder eigener Text</span>
+                        <span>{t("filename.custom")}</span>
                         <input
                           className="settings-number-input settings-text-input"
                           type="text"
@@ -1630,7 +1430,7 @@ const SettingsPage: React.FC<{
                               void handleSaveSuffixFormat();
                             }
                           }}
-                          placeholder="z. B.  - "
+                          placeholder={t("filename.blockPlaceholder")}
                         />
                         {invalidBlockSeparator && (
                           <small
@@ -1638,8 +1438,8 @@ const SettingsPage: React.FC<{
                             className="settings-save-state--error"
                           >
                             {missingBlockSeparator
-                              ? "Wähle mindestens ein Trennzeichen, etwa ein Leerzeichen."
-                              : "Verwende gültige Zeichen für einen Dateinamen, etwa einen Bindestrich."}
+                              ? t("filename.blockMissing")
+                              : t("filename.blockInvalid")}
                           </small>
                         )}
                       </label>
@@ -1648,27 +1448,21 @@ const SettingsPage: React.FC<{
                     <section className="filename-rule-card" aria-labelledby="filename-rule-people">
                       <header className="filename-rule-card__header">
                         <div>
-                          <h3 id="filename-rule-people">Mehrere Personen verbinden</h3>
-                          <p>
-                            Diese Verbindung steht zwischen den Namen, wenn mehrere Personen
-                            zugeordnet sind.
-                          </p>
+                          <h3 id="filename-rule-people">{t("filename.peopleTitle")}</h3>
+                          <p>{t("filename.peopleHelp")}</p>
                         </div>
                       </header>
                       <div
                         className="filename-rule-card__formula"
-                        aria-label="Position der Einstellung"
+                        aria-label={t("filename.position")}
                       >
                         <span>{sampleFirst}</span>
-                        <strong title="Verwendete Verbindung">
-                          {visibleSeparator(personJoinerInput)}
+                        <strong title={t("filename.join")}>
+                          {visibleSeparator(personJoinerInput, t("filename.noCharacter"))}
                         </strong>
                         <span>{sampleSecond}</span>
                       </div>
-                      <div
-                        className="settings-format-presets"
-                        aria-label="Verbindung zwischen Personennamen"
-                      >
+                      <div className="settings-format-presets" aria-label={t("filename.between")}>
                         {PERSON_NAME_JOINER_PRESETS.map((preset) => (
                           <button
                             key={`${preset.label}-${preset.value}`}
@@ -1685,13 +1479,13 @@ const SettingsPage: React.FC<{
                               setFilenameFeedback(null);
                             }}
                           >
-                            <strong>{preset.label}</strong>
+                            <strong>{t(preset.label)}</strong>
                             <code>{sampleNames(nameFormInput).join(preset.value)}</code>
                           </button>
                         ))}
                       </div>
                       <label className="settings-field filename-rule-card__custom">
-                        <span>Eigenes Zeichen oder eigener Text</span>
+                        <span>{t("filename.custom")}</span>
                         <input
                           className="settings-number-input settings-text-input"
                           type="text"
@@ -1715,14 +1509,14 @@ const SettingsPage: React.FC<{
                               void handleSaveSuffixFormat();
                             }
                           }}
-                          placeholder="z. B. ,  oder und"
+                          placeholder={t("filename.joinPlaceholder")}
                         />
                         {invalidPersonJoiner && (
                           <small
                             id="filename-rule-people-error"
                             className="settings-save-state--error"
                           >
-                            Wähle ein erlaubtes Zeichen oder Wort, etwa ein Komma oder „und“.
+                            {t("filename.joinInvalid")}
                           </small>
                         )}
                       </label>
@@ -1730,12 +1524,10 @@ const SettingsPage: React.FC<{
                   </div>
 
                   <div className="settings-format-preview filename-format-result">
-                    <span className="settings-format-preview__label">
-                      Vorgeschlagener Dateiname
-                    </span>
+                    <span className="settings-format-preview__label">{t("filename.preview")}</span>
                     <code>{suffixPreview}</code>
                     <small>
-                      Vorschau für den ursprünglichen Namen <code>{SAMPLE_BASENAME}</code>
+                      {t("filename.originalPreview")} <code>{SAMPLE_BASENAME}</code>
                     </small>
                   </div>
 
@@ -1745,8 +1537,23 @@ const SettingsPage: React.FC<{
                       onClick={handleSaveSuffixFormat}
                       disabled={!canSaveFilenameFormat}
                     >
-                      {isSaving ? "Speichern…" : "Dateinamen-Regeln speichern"}
+                      {isSaving ? t("filename.saving") : t("filename.save")}
                     </button>
+                    {filenameFormatChanged && (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => {
+                          setFilenameBlockSeparatorInput(settings.filename_person_block_separator);
+                          setPersonJoinerInput(settings.filename_person_joiner);
+                          setNameFormInput(settings.filename_person_name_form ?? "full");
+                          setFilenameFeedback(null);
+                        }}
+                      >
+                        {t("draft.discard")}
+                      </button>
+                    )}
                     <button
                       className="secondary-button"
                       disabled={isSaving}
@@ -1760,7 +1567,7 @@ const SettingsPage: React.FC<{
                         setFilenameFeedback(null);
                       }}
                     >
-                      Standardwerte in der Vorschau
+                      {t("filename.defaults")}
                     </button>
                   </div>
                   {filenameFormatChanged && !filenameFeedback && (
@@ -1768,7 +1575,7 @@ const SettingsPage: React.FC<{
                       className="settings-save-state settings-save-state--pending"
                       role="status"
                     >
-                      Ungespeicherte Änderung
+                      {t("filename.unsaved")}
                     </small>
                   )}
                   {filenameFeedback && (
@@ -1784,7 +1591,7 @@ const SettingsPage: React.FC<{
                     </p>
                   )}
                   <a className="rename-settings-link" href="#/dateinamen">
-                    Zu den Dateinamenvorschlägen <span aria-hidden="true">→</span>
+                    {t("filename.suggestions")} <span aria-hidden="true">→</span>
                   </a>
                 </section>
               </div>
@@ -1792,25 +1599,22 @@ const SettingsPage: React.FC<{
 
             <section className="settings-group" id="settings-erkennung">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Erkennung und Gruppierung</h2>
-                <span className="settings-advanced-tag">{ADVANCED_LABEL}</span>
-                <p>Wie vorsichtig Gesichter automatisch zu Gruppen zusammengefasst werden.</p>
+                <h2 tabIndex={-1}>{t("section.erkennung")}</h2>
+                <span className="settings-advanced-tag">{t("nav.advanced")}</span>
+                <p>{t("grouping.intro")}</p>
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card settings-card--clustering">
                   <div className="settings-card__title-row">
-                    <h2 className="settings-card__title">{REVIEW_TERMS.groupingPrecision.label}</h2>
+                    <h2 className="settings-card__title">{t("grouping.precision")}</h2>
                     <GlossaryHint term="groupingPrecision" />
                   </div>
-                  <p className="settings-card__copy">
-                    Genauer trennen vermeidet falsche Zuordnungen, erzeugt aber mehr kleine
-                    Gesichtsgruppen. Im Zweifel empfehlen wir die automatische Optimierung.
-                  </p>
+                  <p className="settings-card__copy">{t("grouping.about")}</p>
 
                   <div className="settings-clustering-control">
                     <label className="settings-field">
                       <span className="settings-clustering-control__label">
-                        <strong>Genauigkeit</strong>
+                        <strong>{t("grouping.accuracy")}</strong>
                         <output>{Math.round(Number(strictnessInput) * 100)} %</output>
                       </span>
                       <input
@@ -1823,12 +1627,12 @@ const SettingsPage: React.FC<{
                         onChange={(event) => scheduleStrictnessSave(event.target.value)}
                         onPointerUp={flushStrictnessSave}
                         onBlur={flushStrictnessSave}
-                        aria-label="Genauigkeit der Gruppierung"
+                        aria-label={t("grouping.slider")}
                         disabled={isAutoTuning}
                       />
                       <span className="settings-clustering-scale">
-                        <span>Mehr zusammenfassen</span>
-                        <span>Vorsichtiger trennen</span>
+                        <span>{t("grouping.looser")}</span>
+                        <span>{t("grouping.stricter")}</span>
                       </span>
                     </label>
 
@@ -1838,9 +1642,9 @@ const SettingsPage: React.FC<{
                         type="button"
                         onClick={handleAutoTuneThreshold}
                         disabled={isAutoTuning || isSavingClustering}
-                        title="Passende Einstellung aus deinen bestätigten Personen und stabilen Gesichtsgruppen bestimmen"
+                        title={t("grouping.optimizeHelp")}
                       >
-                        {isAutoTuning ? "Optimiere…" : "Automatisch optimieren"}
+                        {isAutoTuning ? t("grouping.optimizing") : t("grouping.optimize")}
                       </button>
                       <button
                         className="settings-text-button"
@@ -1848,7 +1652,7 @@ const SettingsPage: React.FC<{
                         onClick={handleResetStrictness}
                         disabled={isAutoTuning || isSavingClustering}
                       >
-                        Standard wiederherstellen
+                        {t("grouping.reset")}
                       </button>
                     </div>
 
@@ -1857,37 +1661,36 @@ const SettingsPage: React.FC<{
                       role="status"
                     >
                       {clusteringSaveState === "pending"
-                        ? "Änderung wird gespeichert…"
+                        ? t("grouping.pending")
                         : clusteringSaveState === "error"
-                          ? "Speichern fehlgeschlagen"
-                          : "Gespeichert · Änderungen werden automatisch übernommen"}
+                          ? t("grouping.failed")
+                          : t("grouping.saved")}
                     </span>
                   </div>
 
                   {settings && (
                     <details className="settings-clustering-details">
-                      <summary>Was wird dabei angepasst?</summary>
-                      <p>
-                        Face Manager stimmt mehrere Sicherheitsregeln gemeinsam ab: wie ähnlich
-                        Gesichter sein müssen, wann eine Gesichtsgruppe zu uneinheitlich ist und
-                        wann eine vorhandene Person vorgeschlagen werden darf. Unsichere Gesichter
-                        bleiben weiterhin nicht zugewiesen.
-                      </p>
+                      <summary>{t("grouping.details")}</summary>
+                      <p>{t("grouping.rules")}</p>
                       <div className="settings-clustering-details__values">
                         <span>
-                          Ähnlichkeit {settings.clustering_profile.neighbor_threshold.toFixed(2)}
+                          {t("grouping.similarity")}{" "}
+                          {settings.clustering_profile.neighbor_threshold.toFixed(2)}
                         </span>
                         <span>
-                          Einheitlichkeit der Gruppe{" "}
+                          {t("grouping.cohesion")}{" "}
                           {settings.clustering_profile.cohesion_threshold.toFixed(2)}
                         </span>
                         <span>
-                          Zuordnung zu Personen{" "}
+                          {t("grouping.assignment")}{" "}
                           {settings.clustering_profile.person_anchor_threshold.toFixed(2)}
                         </span>
                         <span>
-                          {Math.round(settings.clustering_profile.cluster_support_ratio * 100)} %
-                          erforderliche Übereinstimmung
+                          {t("grouping.required", {
+                            percent: Math.round(
+                              settings.clustering_profile.cluster_support_ratio * 100,
+                            ),
+                          })}
                         </span>
                       </div>
                     </details>
@@ -1895,11 +1698,8 @@ const SettingsPage: React.FC<{
 
                   <div className="settings-clustering-recluster">
                     <div>
-                      <h3>Bestehende Gesichtsgruppen neu ordnen</h3>
-                      <p>
-                        Die Einstellung oben gilt sofort für neue Gesichter. Bereits vorhandene
-                        Gruppen ändern sich erst bei einer neuen Sortierung.
-                      </p>
+                      <h3>{t("grouping.regroup")}</h3>
+                      <p>{t("grouping.when")}</p>
                     </div>
                     <button
                       ref={reclusterButtonRef}
@@ -1908,33 +1708,21 @@ const SettingsPage: React.FC<{
                       onClick={() => setConfirmRecluster(true)}
                       disabled={isReclustering || isAutoTuning || isSavingClustering}
                     >
-                      {isReclustering ? "Wird gestartet…" : "Gesichtsgruppen jetzt neu ordnen"}
+                      {isReclustering ? t("grouping.starting") : t("grouping.start")}
                     </button>
                   </div>
-                  <p className="settings-clustering-recluster__note">
-                    Dabei werden nicht zugewiesene Gesichter und die Untergruppen bestätigter
-                    Personen geprüft. Bestätigte Personen bleiben geschützt. Nach manuellen
-                    Zuordnungen läuft diese Prüfung ansonsten automatisch, sobald Face Manager
-                    gerade nichts anderes verarbeitet.
-                  </p>
+                  <p className="settings-clustering-recluster__note">{t("grouping.why")}</p>
                   {sectionFeedback("erkennung")}
                   {confirmRecluster && (
                     <ConfirmActionDialog
-                      title="Gesichtsgruppen jetzt neu ordnen?"
-                      confirmLabel="Jetzt neu ordnen"
+                      title={t("grouping.confirm")}
+                      confirmLabel={t("grouping.confirmButton")}
                       returnFocusRef={reclusterButtonRef}
                       onClose={() => setConfirmRecluster(false)}
                       onConfirm={handleRecluster}
                     >
-                      <p>
-                        Das kann bei großen Bibliotheken (mehrere zehntausend Fotos) mehrere Minuten
-                        bis Stunden dauern. Du kannst währenddessen weiterarbeiten. Bestätigte
-                        Personen bleiben geschützt.
-                      </p>
-                      <p>
-                        Wenn du die Neuordnung unterbrichst, indem du Gesichter zuordnest, wird sie
-                        nicht von selbst neu gestartet.
-                      </p>
+                      <p>{t("grouping.duration")}</p>
+                      <p>{t("grouping.stop")}</p>
                     </ConfirmActionDialog>
                   )}
                 </section>
@@ -1943,15 +1731,12 @@ const SettingsPage: React.FC<{
 
             <section className="settings-group" id="settings-updates">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Updates</h2>
+                <h2 tabIndex={-1}>{t("section.updates")}</h2>
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">Automatisch nach Updates suchen</h2>
-                  <p className="settings-card__copy">
-                    Face Manager prüft höchstens einmal pro Stunde auf GitHub, ob eine neue Version
-                    verfügbar ist. Es werden keine Bild- oder Personendaten übertragen.
-                  </p>
+                  <h2 className="settings-card__title">{t("updates.title")}</h2>
+                  <p className="settings-card__copy">{t("updates.intro")}</p>
                   <label className="settings-toggle-row">
                     <input
                       type="checkbox"
@@ -1960,8 +1745,8 @@ const SettingsPage: React.FC<{
                       disabled={isSaving}
                     />
                     <span>
-                      <strong>Stündliche Prüfung aktivieren</strong>
-                      <small>Bei einer neuen Version erscheint automatisch ein Hinweis.</small>
+                      <strong>{t("updates.enable")}</strong>
+                      <small>{t("updates.note")}</small>
                     </span>
                   </label>
                   <div className="settings-actions">
@@ -1971,7 +1756,7 @@ const SettingsPage: React.FC<{
                       onClick={handleManualUpdateCheck}
                       disabled={isCheckingUpdates}
                     >
-                      {isCheckingUpdates ? "Prüfe…" : "Jetzt nach Updates suchen"}
+                      {isCheckingUpdates ? t("updates.checking") : t("updates.doCheck")}
                     </button>
                   </div>
                   {sectionFeedback("updates")}
@@ -1982,46 +1767,57 @@ const SettingsPage: React.FC<{
 
             <section className="settings-group" id="settings-daten">
               <header className="settings-group__header">
-                <h2 tabIndex={-1}>Daten und Wartung</h2>
+                <h2 tabIndex={-1}>{t("section.daten")}</h2>
               </header>
-              <div className="settings-maintenance-compact">{maintenanceLinks}</div>
+              <div className="settings-maintenance-compact">
+                <MaintenanceLinks
+                  sharedAvailable={sharedMaintenanceAvailable}
+                  current={subsection}
+                  onChoose={goToTask}
+                />
+              </div>
               <section
                 className="settings-card settings-maintenance-overview"
                 aria-labelledby="library-maintenance-overview"
               >
                 <h3 id="library-maintenance-overview" className="settings-card__title">
-                  Bibliotheksstatus
+                  {t("restore.libraryStatus")}
                 </h3>
                 <dl>
                   <dt>
-                    <strong>Letzter Sicherungsexport</strong>
+                    <strong>{t("restore.lastExport")}</strong>
                   </dt>
                   <dd>
                     {backupStatus.status === "loaded" ? (
                       backupStatus.generatedAt ? (
                         <time dateTime={backupStatus.generatedAt}>
-                          {formatMaintenanceDate(backupStatus.generatedAt)}
+                          {formatMaintenanceDate(backupStatus.generatedAt, i18n.language)}
                         </time>
                       ) : (
-                        "Auf diesem Gerät ist noch kein Sicherungsexport vermerkt."
+                        t("restore.neverExported")
                       )
                     ) : backupStatus.status === "error" ? (
-                      "Der Zeitpunkt ist nicht verfügbar."
+                      t("restore.unknown")
                     ) : (
-                      "Der Zeitpunkt wird geladen…"
+                      t("restore.loading")
                     )}
                   </dd>
                   <dt>
-                    <strong>Letzte Prüfung der Originale</strong>
+                    <strong>{t("restore.lastCheck")}</strong>
                   </dt>
                   <dd>
                     {pathCleanup?.last_check ? (
                       <>
                         <time dateTime={pathCleanup.last_check.completed_at}>
-                          {formatMaintenanceDate(pathCleanup.last_check.completed_at)}
+                          {formatMaintenanceDate(
+                            pathCleanup.last_check.completed_at,
+                            i18n.language,
+                          )}
                         </time>
                         {" · "}
-                        {pathCleanup.last_check.unavailable_paths.toLocaleString("de-DE")} von{" "}
+                        {pathCleanup.last_check.unavailable_paths.toLocaleString(
+                          i18n.language,
+                        )} von{" "}
                         {countWithLabel(
                           pathCleanup.last_check.scanned_paths,
                           "Speicherort",
@@ -2030,34 +1826,27 @@ const SettingsPage: React.FC<{
                         waren nicht erreichbar.
                       </>
                     ) : (
-                      "In dieser Sitzung wurden die Speicherorte noch nicht geprüft."
+                      t("restore.noCheck")
                     )}
                   </dd>
                 </dl>
-                <p className="settings-card__copy">
-                  Der Sicherungsexport enthält Bibliotheksdaten wie Zuordnungen und Alben. Bewahre
-                  die Sicherungsdatei an einem Ort auf, den du wiederfindest. Sichere die
-                  Originalfotos separat. Vorschauen sind lokale Zwischendaten.
-                </p>
+                <p className="settings-card__copy">{t("restore.scope")}</p>
               </section>
               <div className="settings-group__cards">
                 <section className="settings-card">
                   <h3 id="settings-sicherung" tabIndex={-1} className="settings-card__title">
-                    Daten sichern und wiederherstellen
+                    {t("restore.heading")}
                   </h3>
-                  <p className="settings-card__copy">
-                    Erstelle eine Sicherung deiner Face-Manager-Daten oder stelle eine zuvor
-                    gespeicherte Sicherung wieder her.
-                  </p>
+                  <p className="settings-card__copy">{t("restore.headingHelp")}</p>
 
                   <details className="settings-meta settings-meta--details">
-                    <summary>Speicherort der Bibliothek</summary>
+                    <summary>{t("restore.location")}</summary>
                     <code>{settings?.database_path}</code>
                   </details>
                   <OpenPathFolder
                     path={settings?.database_path}
                     isFile
-                    label="Bibliotheksordner öffnen"
+                    label={t("restore.folder")}
                   />
 
                   <div className="settings-actions">
@@ -2068,9 +1857,8 @@ const SettingsPage: React.FC<{
                       onClick={() => void handleExport()}
                       disabled={backupActionDisabled}
                     >
-                      Sicherung erstellen
+                      {t("restore.create")}
                     </button>
-                    {restoreButton}
                     {restoreBackupAvailable && (
                       <button
                         className="secondary-button"
@@ -2079,10 +1867,15 @@ const SettingsPage: React.FC<{
                         disabled={backupActionDisabled}
                       >
                         {nativeBackup()?.save_library_backup
-                          ? "Vorherige Bibliothek speichern"
-                          : "Vorherige Bibliothek herunterladen"}
+                          ? t("restore.savePrevious")
+                          : t("restore.download")}
                       </button>
                     )}
+                  </div>
+                  <div className="settings-recovery">
+                    <h4>{t("restore.action")}</h4>
+                    <p className="settings-card__copy">{t("restore.choose")}</p>
+                    {restoreButton}
                   </div>
                   {restoreFeedback}
                   {restoreInput}
@@ -2092,7 +1885,7 @@ const SettingsPage: React.FC<{
 
                 <div className="settings-maintenance-group">
                   <h3 id="settings-speicherorte" tabIndex={-1}>
-                    Speicherorte und Vorschauen
+                    {t("section.speicherorte")}
                   </h3>
                   <ImagePathCleanupCard
                     key={settings?.library_id}
@@ -2114,16 +1907,12 @@ const SettingsPage: React.FC<{
 
                 <section className="settings-card">
                   <h3 id="settings-diagnostics" tabIndex={-1} className="settings-card__title">
-                    Fehlerprotokoll
+                    {t("logs.title")}
                   </h3>
-                  <p className="settings-card__copy">
-                    Lege fest, wie ausführlich Face Manager technische Ereignisse protokolliert. Für
-                    die normale Nutzung reicht „Nur Fehler“. Bei Problemen kann ein ausführlicherer
-                    Wert die Fehlersuche erleichtern.
-                  </p>
+                  <p className="settings-card__copy">{t("logs.about")}</p>
 
                   <label className="settings-field">
-                    <span>Detailgrad</span>
+                    <span>{t("logs.level")}</span>
                     <select
                       className="app-select settings-select-input"
                       value={fileLogLevelInput}
@@ -2135,31 +1924,22 @@ const SettingsPage: React.FC<{
                       }}
                     >
                       {LOG_LEVEL_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
+                        <option key={option} value={option}>
+                          {t(`logs.${option}`)}
                         </option>
                       ))}
                     </select>
                   </label>
 
                   <div className="settings-format-help">
-                    <span>
-                      {
-                        LOG_LEVEL_OPTIONS.find((option) => option.value === fileLogLevelInput)
-                          ?.description
-                      }
-                    </span>
+                    <span>{t(`logs.${fileLogLevelInput}Description`)}</span>
                   </div>
 
                   <details className="settings-meta settings-meta--details">
-                    <summary>Speicherort des Fehlerprotokolls</summary>
+                    <summary>{t("logs.location")}</summary>
                     <code>{settings?.error_log_path}</code>
                   </details>
-                  <OpenPathFolder
-                    path={settings?.error_log_path}
-                    isFile
-                    label="Protokollordner öffnen"
-                  />
+                  <OpenPathFolder path={settings?.error_log_path} isFile label={t("logs.open")} />
 
                   <div className="settings-actions">
                     <button
@@ -2167,7 +1947,7 @@ const SettingsPage: React.FC<{
                       onClick={handleSaveLogLevel}
                       disabled={isSaving || !logLevelChanged}
                     >
-                      {isSaving ? "Speichern…" : "Detailgrad speichern"}
+                      {isSaving ? t("filename.saving") : t("logs.save")}
                     </button>
                     <button
                       className="secondary-button"
@@ -2178,13 +1958,11 @@ const SettingsPage: React.FC<{
                         report("protokoll");
                       }}
                     >
-                      Auf Standard zurücksetzen
+                      {t("logs.reset")}
                     </button>
                   </div>
                   <p id="settings-log-save-policy" className="settings-card__copy">
-                    {logLevelChanged
-                      ? "Ungespeicherte Änderung. Wähle „Detailgrad speichern“, um sie zu übernehmen."
-                      : "Änderungen gelten nach dem Speichern."}
+                    {logLevelChanged ? t("logs.unsaved") : t("logs.policy")}
                   </p>
                   {sectionFeedback("protokoll")}
                 </section>
@@ -2201,6 +1979,7 @@ const SettingsPage: React.FC<{
           onClose={() => {
             pendingRestore.activity.dismiss();
             setPendingRestore(null);
+            requestAnimationFrame(() => restoreOpener.current?.focus());
           }}
           onConfirm={() => void confirmRestore()}
         />

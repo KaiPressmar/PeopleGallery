@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -59,6 +60,7 @@ export default function FaceActionHistory({
   onChanged: () => Promise<void>;
 }) {
   usePersonStore(); // re-render with the short names once they are loaded
+  const { t } = useTranslation("review");
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const dialog = useRef<HTMLElement>(null);
@@ -208,7 +210,7 @@ export default function FaceActionHistory({
       className="secondary-button face-action-history__replay"
       data-face-action="undo"
       disabled={busy || !history?.undo}
-      aria-label="Rückgängig"
+      aria-label={t("undo")}
       aria-describedby={described ? recentActionDescription : undefined}
       title={history?.undo ? `Rückgängig: ${describeFaceAction(history.undo)}` : "Rückgängig"}
       onClick={() => void replay("undo")}
@@ -225,7 +227,7 @@ export default function FaceActionHistory({
         className="secondary-button face-action-history__replay"
         data-face-action="redo"
         disabled={busy || !history.redo}
-        aria-label="Wiederholen"
+        aria-label={t("redo")}
         title={history.redo ? `Wiederholen: ${describeFaceAction(history.redo)}` : "Wiederholen"}
         onClick={() => void replay("redo")}
       >
@@ -234,7 +236,7 @@ export default function FaceActionHistory({
     </>
   );
   return (
-    <section className="face-action-history" aria-label="Änderungsverlauf">
+    <section className="face-action-history" aria-label={t("history")}>
       <div className="face-action-history__tools">
         {compact && !open && recentUndo && renderUndo(true)}
         {!compact && controls}
@@ -243,10 +245,10 @@ export default function FaceActionHistory({
             ref={historyButton}
             type="button"
             className="secondary-button face-action-history__open"
-            aria-label="Änderungsverlauf"
+            aria-label={t("history")}
             onClick={() => setOpen(true)}
           >
-            <Icon name="history" /> Verlauf
+            <Icon name="history" /> {t("historyShort")}
           </button>
         )}
       </div>
@@ -265,7 +267,7 @@ export default function FaceActionHistory({
             ref={dialog}
           >
             <header>
-              <h2 id={titleId}>Änderungsverlauf</h2>
+              <h2 id={titleId}>{t("history")}</h2>
               <button
                 className="secondary-button"
                 type="button"
@@ -327,7 +329,7 @@ export default function FaceActionHistory({
                 )}
               </>
             ) : (
-              <p>Noch keine umkehrbaren Änderungen.</p>
+              <p>{t("noHistory")}</p>
             )}
             {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
           </section>
@@ -337,7 +339,7 @@ export default function FaceActionHistory({
         <div className="review-workflow-feedback" role="alert">
           {loadError}{" "}
           <button type="button" className="secondary-button" onClick={() => void reload()}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}

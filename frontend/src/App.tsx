@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { workspaceModules } from "./components/layout/workspaceModules";
 import WorkspaceLoading from "./components/shared/WorkspaceLoading";
 import LoadingStatus from "./components/shared/LoadingStatus";
@@ -193,6 +194,8 @@ const PagePane: React.FC<{ active: boolean; page: AppPage; children: React.React
 };
 
 const App: React.FC = () => {
+  const { t } = useTranslation("shell");
+
   // Loads the person names (short display names) once; later changes arrive via `clusters` events.
   useEffect(() => {
     startPersonStore();
@@ -459,11 +462,7 @@ const App: React.FC = () => {
         void acknowledgeCurrentReleaseNotes()
           .then(() => setUnseenReleases([]))
           .catch((error: unknown) =>
-            setReleaseNotesSaveError(
-              error instanceof Error
-                ? error.message
-                : "Die Versionshinweise konnten nicht bestätigt werden.",
-            ),
+            setReleaseNotesSaveError(error instanceof Error ? error.message : t("releaseError")),
           )
           .finally(() => {
             releaseNotesSaveInFlight.current = false;
@@ -489,8 +488,7 @@ const App: React.FC = () => {
       .catch((error) =>
         setChangelog({
           status: "error",
-          message:
-            error instanceof Error ? error.message : "Das Änderungsprotokoll ist nicht verfügbar.",
+          message: error instanceof Error ? error.message : t("historyError"),
         }),
       )
       .finally(() => {
@@ -682,6 +680,12 @@ const App: React.FC = () => {
     next();
   };
 
+  const returnsToAlbums = Boolean(
+    mapAlbumId &&
+    navigation.backPage === "albums" &&
+    albumMapOrigin?.id === mapAlbumId &&
+    canReturnToOrigin(albumMapOrigin),
+  );
   const renderPage = (target: AppPage, active: boolean): React.ReactNode => {
     switch (target) {
       case "albums":
@@ -730,16 +734,15 @@ const App: React.FC = () => {
               onHelpTripSelected={finishHelpTripChoice}
               openPhotoId={mapPhotoId}
               onReturnToPhoto={returnFromPhotoMap}
+              returnsToAlbum={Boolean(mapAlbumId && !returnsToAlbums)}
               returnToPhotoLabel={
                 mapAlbumId
-                  ? navigation.backPage === "albums" &&
-                    albumMapOrigin?.id === mapAlbumId &&
-                    canReturnToOrigin(albumMapOrigin)
-                    ? "Zurück zu Alben"
-                    : "Zurück zum Album"
+                  ? returnsToAlbums
+                    ? t("returnAlbums")
+                    : t("returnAlbum")
                   : photoMapOrigin?.id === mapPhotoId
-                    ? "Zurück zum Foto"
-                    : "Zu den Bildern"
+                    ? t("returnPhoto")
+                    : t("toPhotos")
               }
               onNavigateToCluster={handleNavigateToCluster}
               onOpenImages={handleOpenImages}
@@ -776,7 +779,7 @@ const App: React.FC = () => {
         );
         const loading =
           personId !== undefined || !view ? (
-            <LoadingStatus>Gesichter werden geladen …</LoadingStatus>
+            <LoadingStatus>{t("loadingFaces")}</LoadingStatus>
           ) : (
             <ReviewLoading
               current={view}
@@ -791,7 +794,7 @@ const App: React.FC = () => {
             {active && reviewPhotoOrigin && (
               <div className="person-review-return">
                 <button type="button" className="secondary-button" onClick={returnFromReviewPhoto}>
-                  {reviewPhotoOrigin.photoId ? "Zurück zum Foto" : "Zurück zu den Bildern"}
+                  {reviewPhotoOrigin.photoId ? t("returnPhoto") : t("returnPhotos")}
                 </button>
               </div>
             )}
@@ -913,7 +916,7 @@ const App: React.FC = () => {
                   aria-labelledby="help-trip-selection-title"
                 >
                   <div>
-                    <strong id="help-trip-selection-title">Reise als Album sammeln</strong>
+                    <strong id="help-trip-selection-title">{t("tripAlbum")}</strong>
                     <p>
                       Wähle unter „Reisen entdecken“ eine Reise. Die Hilfe zeigt dir danach, wo du
                       sie als Album speichern kannst.
@@ -921,10 +924,10 @@ const App: React.FC = () => {
                   </div>
                   <div className="help-invitation__actions">
                     <button type="button" onClick={cancelHelpTripChoice}>
-                      Zurück zur Tour
+                      {t("returnTour")}
                     </button>
                     <button type="button" onClick={closeHelp}>
-                      Tour beenden
+                      {t("endTour")}
                     </button>
                   </div>
                 </aside>
@@ -937,18 +940,18 @@ const App: React.FC = () => {
                 !importDialogOpen &&
                 !showChangelog &&
                 !showUpdate && (
-                  <aside className="release-notice" aria-label="Neue Version">
+                  <aside className="release-notice" aria-label={t("newVersion")}>
                     {releaseNotesSaveError ? (
                       <span role="alert">{releaseNotesSaveError}</span>
                     ) : (
-                      <span role="status">Face Manager wurde aktualisiert.</span>
+                      <span role="status">{t("updated")}</span>
                     )}
                     <button
                       type="button"
                       className="secondary-button"
                       onClick={() => setShowReleaseNotes(true)}
                     >
-                      Was ist neu?
+                      {t("whatsNew")}
                     </button>
                     {releaseNotesSaveError ? (
                       <button
@@ -956,13 +959,13 @@ const App: React.FC = () => {
                         className="secondary-button"
                         onClick={() => closeReleaseNotes()}
                       >
-                        Erneut versuchen
+                        {t("retry")}
                       </button>
                     ) : (
                       <button
                         type="button"
                         className="release-notice__dismiss"
-                        aria-label="Versionshinweis schließen"
+                        aria-label={t("dismissNotes")}
                         onClick={() => closeReleaseNotes()}
                       >
                         ×
@@ -972,32 +975,29 @@ const App: React.FC = () => {
                 )}
               {libraryNeedsRecovery && page !== "settings" && (
                 <div className="workspace-history__notice" role="alert">
-                  Die Bibliothek kann gerade nicht geöffnet werden. Den Grund findest du in den
-                  Einstellungen.{" "}
+                  {t("recover")}{" "}
                   <button
                     type="button"
                     className="secondary-button"
                     onClick={() => handleNavigateSettingsSection("daten")}
                   >
-                    Wiederherstellung öffnen
+                    {t("openRecovery")}
                   </button>
                 </div>
               )}
               {preferenceFailure && !libraryNeedsRecovery && (
                 <div className="workspace-history__notice" role="alert">
-                  {preferenceFailure === "load"
-                    ? "Die Ansichts- und Hilfeeinstellungen konnten nicht geladen werden."
-                    : "Die Ansichts- und Hilfeeinstellungen konnten nicht gespeichert werden."}{" "}
+                  {preferenceFailure === "load" ? t("loadFailure") : t("saveFailure")}{" "}
                   <button type="button" className="secondary-button" onClick={retryPreferences}>
-                    Erneut versuchen
+                    {t("retry")}
                   </button>
                 </div>
               )}
               {themeSaveFailed && (
                 <div className="workspace-history__notice" role="alert">
-                  Die Darstellung wurde geändert. Die Auswahl konnte nicht gespeichert werden.{" "}
+                  {t("themeFailure")}{" "}
                   <button type="button" className="secondary-button" onClick={retryThemeSave}>
-                    Darstellung erneut speichern
+                    {t("retryTheme")}
                   </button>
                 </div>
               )}
@@ -1008,19 +1008,17 @@ const App: React.FC = () => {
             <div className="workspace-history__notice">
               {navigation.libraryCheckDelayed ? (
                 <>
-                  <span role="status">
-                    Die Bibliothek hat noch nicht geantwortet. Face Manager versucht es erneut.
-                  </span>{" "}
+                  <span role="status">{t("busy")}</span>{" "}
                   <button
                     type="button"
                     className="secondary-button"
                     onClick={navigation.retryLibraryCheck}
                   >
-                    Jetzt erneut prüfen
+                    {t("checkNow")}
                   </button>
                 </>
               ) : (
-                <LoadingStatus>Bibliothek wird geprüft …</LoadingStatus>
+                <LoadingStatus>{t("checking")}</LoadingStatus>
               )}
             </div>
           )}
@@ -1045,15 +1043,9 @@ const App: React.FC = () => {
                     <aside className="help-invitation" aria-labelledby="help-invitation-title">
                       <div>
                         <strong id="help-invitation-title">
-                          {introResumable
-                            ? "Einführung fortsetzen?"
-                            : "Möchtest du Face Manager kennenlernen?"}
+                          {introResumable ? t("resumeAsk") : t("invite")}
                         </strong>
-                        <p>
-                          {introResumable
-                            ? `Du kannst bei Schritt ${introIndex + 1} weitermachen.`
-                            : "Die Rundtour zeigt dir die wichtigsten Bereiche direkt in der Anwendung. Du findest sie jederzeit unter „Hilfe“."}
-                        </p>
+                        <p>{introResumable ? t("step", { step: introIndex + 1 }) : t("intro")}</p>
                       </div>
                       <div className="help-invitation__actions">
                         <button
@@ -1064,7 +1056,7 @@ const App: React.FC = () => {
                             showHelp("introduction");
                           }}
                         >
-                          {introResumable ? "Einführung fortsetzen" : "Einführung starten"}
+                          {introResumable ? t("resume") : t("start")}
                         </button>
                         <button
                           type="button"
@@ -1074,13 +1066,13 @@ const App: React.FC = () => {
                             focusHelpButton();
                           }}
                         >
-                          {introResumable ? "Einführung überspringen" : "Später"}
+                          {introResumable ? t("skipIntro") : t("later")}
                         </button>
                       </div>
                       <button
                         type="button"
                         className="help-invitation__close"
-                        aria-label="Hinweis für diese Sitzung schließen"
+                        aria-label={t("dismissIntro")}
                         onClick={() => {
                           setInvitationClosed(true);
                           focusHelpButton();
@@ -1097,13 +1089,13 @@ const App: React.FC = () => {
             );
           })}
         </Layout>
-        {repairModels && !preferenceFailure && <AutomaticModelDownloads />}
+        {repairModels && <AutomaticModelDownloads />}
         {navigation.ready &&
           initialNotesChecked &&
           page === "people" &&
           !folderRoute &&
           !preferencesLoading &&
-          !preferenceFailure &&
+          (!preferenceFailure || preferenceFailure === "save") &&
           !modelSetupDismissed &&
           !migrationDeferred &&
           !queuedDialog &&

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import type { AppPage } from "../../utils/navigation";
@@ -11,6 +12,24 @@ import {
 import { useHelpSpotlight } from "./useHelpSpotlight";
 import "./HelpTour.css";
 
+const shortcuts = [
+  "scope",
+  "filters",
+  "add",
+  "activities",
+  "sidebar",
+  "history",
+  "zoom",
+  "undo",
+  "sections",
+  "menus",
+  "ends",
+  "clear",
+  "mapZoom",
+  "area",
+  "fix",
+  "help",
+] as const;
 const topics = Object.entries(helpTopics);
 const noAnchor: string[] = [];
 const helpAnchor = ["help"];
@@ -54,6 +73,7 @@ export default function HelpTour({
   onIntroductionCompleted,
   onIntroductionSkipped,
 }: HelpTourProps) {
+  const { t } = useTranslation("help");
   const [view, setView] = useState<View>(
     startShortcuts ? "shortcuts" : startIntroduction ? "introduction" : "menu",
   );
@@ -72,12 +92,12 @@ export default function HelpTour({
   const note = step?.note ?? (emptyPhotoLibrary ? step?.emptyLibraryNote : undefined);
   const title =
     view === "shortcuts"
-      ? "Tastenkürzel"
+      ? t("shortcuts")
       : view === "menu"
-        ? "Hilfe"
+        ? t("menu")
         : view === "introduction"
-          ? "Erste Schritte"
-          : helpTopics[topic].title;
+          ? t("guide")
+          : t(helpTopics[topic].title);
   const isLastStep = index === steps.length - 1;
 
   useModalFocus(dialog, onClose, true, !choosingTrip);
@@ -142,7 +162,7 @@ export default function HelpTour({
           <button
             type="button"
             className="help-tour__close"
-            aria-label="Schließen"
+            aria-label={t("close")}
             onClick={onClose}
           >
             ×
@@ -151,41 +171,24 @@ export default function HelpTour({
         {view === "shortcuts" ? (
           <div className="help-tour__content">
             <dl className="help-tour__keys">
-              {[
-                ["Bereich durchsuchen", "Strg+F"],
-                ["Filter öffnen", "Strg+Umschalt+F"],
-                ["Bilder hinzufügen", "Strg+O"],
-                ["Aktivitäten", "Alt+A"],
-                ["Seitenleiste umschalten", "Alt+B"],
-                ["Zurück und vorwärts", "Alt+← / →"],
-                ["Ansichtsgröße zurücksetzen", "Strg+0"],
-                ["Zuordnung zurücknehmen", "Strg+Z"],
-                ["Unterseiten durchgehen", "← / →"],
-                ["Menüeintrag wählen", "↑ / ↓"],
-                ["Erster und letzter Eintrag", "Pos1 / Ende"],
-                ["Suche leeren oder schließen", "Esc"],
-                ["Karte zoomen", "Strg+Mausrad"],
-                ["Bereich auf der Karte wählen", "Umschalt+Ziehen"],
-                ["Fokussierten Kartenausschnitt fixieren", "Umschalt+Enter"],
-                ["Tastenkürzel anzeigen", "Alt+K"],
-              ].map(([label, keys]) => (
-                <div key={keys}>
-                  <dt>{label}</dt>
+              {shortcuts.map((id) => (
+                <div key={id}>
+                  <dt>{t(`shortcut_${id}`)}</dt>
                   <dd>
-                    <kbd>{keys}</kbd>
+                    <kbd>{t(`keys_${id}`)}</kbd>
                   </dd>
                 </div>
               ))}
             </dl>
             <button type="button" onClick={() => show("menu")}>
-              Alle Themen
+              {t("allTopics")}
             </button>
           </div>
         ) : step ? (
           <>
             <div className="help-tour__content">
               <p className="help-tour__progress" id={`${id}-progress`}>
-                Schritt {index + 1} von {steps.length}
+                {t("progress", { step: index + 1, total: steps.length })}
               </p>
               <div className="help-tour__progress-track" aria-hidden="true">
                 <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
@@ -196,23 +199,23 @@ export default function HelpTour({
                 data-initial-focus
                 aria-describedby={`${id}-progress`}
               >
-                {step.title}
+                {t(step.title)}
               </h3>
-              <p className="help-tour__description">{step.text}</p>
-              {note && <p className="help-tour__note">{note}</p>}
+              <p className="help-tour__description">{t(step.text)}</p>
+              {note && <p className="help-tour__note">{t(note)}</p>}
               {action && (
                 <button
                   type="button"
                   className="help-tour__action"
                   onClick={() => onOpenPage(action.destination)}
                 >
-                  {action.label}
+                  {t(action.label)}
                 </button>
               )}
             </div>
             <footer className="help-tour__footer">
               <button type="button" className="help-tour__topics" onClick={() => show("menu")}>
-                Alle Themen
+                {t("allTopics")}
               </button>
               <div className="help-tour__navigation">
                 {view === "introduction" && (
@@ -223,7 +226,7 @@ export default function HelpTour({
                       onClose();
                     }}
                   >
-                    Einführung überspringen
+                    {t("skipIntro")}
                   </button>
                 )}
                 <button
@@ -234,10 +237,10 @@ export default function HelpTour({
                     if (view === "introduction") onIntroductionStep(index - 1);
                   }}
                 >
-                  Zurück
+                  {t("back")}
                 </button>
                 <button type="button" className="help-tour__primary" onClick={next}>
-                  {advance?.label ?? (isLastStep ? "Fertig" : "Weiter")}
+                  {advance ? t(advance.label) : isLastStep ? t("done") : t("next")}
                 </button>
               </div>
             </footer>
@@ -245,11 +248,11 @@ export default function HelpTour({
         ) : (
           <div className="help-tour__content help-tour__menu">
             <label className="help-tour__topic">
-              <span>Hilfethema</span>
+              <span>{t("topic")}</span>
               <select value={topic} onChange={(event) => setTopic(event.target.value as HelpTopic)}>
                 {topics.map(([key, { title }]) => (
                   <option key={key} value={key}>
-                    {title}
+                    {t(title)}
                   </option>
                 ))}
               </select>
@@ -259,7 +262,7 @@ export default function HelpTour({
               className={introductionDone ? "help-tour__primary" : undefined}
               onClick={() => show("topic")}
             >
-              Tipps anzeigen
+              {t("showTips")}
             </button>
             <button
               type="button"
@@ -267,7 +270,8 @@ export default function HelpTour({
               aria-keyshortcuts="Alt+K"
               onClick={() => show("shortcuts")}
             >
-              Tastenkürzel <kbd>Alt+K</kbd>
+              {t("shortcuts")}
+              <kbd>Alt+K</kbd>
             </button>
             <div className="help-tour__introduction">
               <button
@@ -275,7 +279,7 @@ export default function HelpTour({
                 className={introductionDone ? undefined : "help-tour__primary"}
                 onClick={() => show("introduction")}
               >
-                {introductionResumable ? "Einführung fortsetzen" : "Rundtour starten"}
+                {introductionResumable ? t("resume") : t("start")}
               </button>
             </div>
           </div>

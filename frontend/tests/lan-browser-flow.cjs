@@ -44,8 +44,11 @@ async function main() {
       return response.json();
     };
     browser = await chromium.launch({ args: ["--no-proxy-server"] });
-    const first = await browser.newPage({ ...devices["Pixel 7"] });
-    const second = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const first = await browser.newPage({ locale: "de-DE", ...devices["Pixel 7"] });
+    const second = await browser.newPage({
+      locale: "de-DE",
+      viewport: { width: 390, height: 844 },
+    });
     const errors = [];
     for (const page of [first, second]) page.on("pageerror", (error) => errors.push(error.message));
 
@@ -90,16 +93,18 @@ async function main() {
     const firstDevice = (await control("status", "GET")).devices[0];
     const secondInvite = await control("invite");
     await pair(second, secondInvite.invitation.url);
-    await second.getByRole("heading", { name: "Weltkarte" }).waitFor();
+    await second.getByRole("combobox", { name: "Sprache" }).selectOption("en");
+    await first.getByRole("heading", { name: "Bilder", exact: true }).waitFor();
+    await second.getByRole("heading", { name: "World map" }).waitFor();
     assert.equal((await control("status", "GET")).devices.length, 2);
 
     await control(`revoke/${firstDevice.id}`);
     await first.getByRole("heading", { name: "WLAN-Zugriff beendet" }).waitFor();
     assert.equal(await first.locator(".lan-photo-preview img").count(), 0);
-    await second.getByRole("heading", { name: "Weltkarte" }).waitFor();
+    await second.getByRole("heading", { name: "World map" }).waitFor();
     assert.equal((await control("status", "GET")).devices.length, 1);
-    await second.getByRole("button", { name: "Verbindung beenden" }).click();
-    await second.getByRole("heading", { name: "WLAN-Zugriff beendet" }).waitFor();
+    await second.getByRole("button", { name: "Disconnect" }).click();
+    await second.getByRole("heading", { name: "Wi-Fi access ended" }).waitFor();
     assert.equal((await control("stop")).active, false);
     assert.deepEqual(errors, []);
     console.log(

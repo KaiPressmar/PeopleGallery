@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useId } from "react";
 import { setFavorite, useFavorite } from "../../utils/favorites";
 import "./favorite-toggle.css";
@@ -40,6 +41,8 @@ const FavoriteToggle: React.FC<FavoriteToggleProps> = ({
   showLabel = variant === "toolbar",
   disabled = false,
 }) => {
+  const { t } = useTranslation("common");
+
   const source = useId();
   const { favorite, pending, error } = useFavorite(imageId, loaded, source);
   const classes = [
@@ -56,14 +59,14 @@ const FavoriteToggle: React.FC<FavoriteToggleProps> = ({
       <span
         className={classes}
         role="img"
-        aria-label={filename ? `Favorit: ${filename}` : "Favorit"}
-        title="Favorit"
+        aria-label={filename ? t("fileFavorite", { filename }) : t("favorite")}
+        title={t("favorite")}
       >
         <FavoriteHeartIcon filled />
       </span>
     );
   }
-  const label = filename ? `Favorit: ${filename}` : "Favorit";
+  const label = filename ? t("fileFavorite", { filename }) : t("favorite");
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   return (
     <>
@@ -74,7 +77,7 @@ const FavoriteToggle: React.FC<FavoriteToggleProps> = ({
         aria-busy={pending || undefined}
         aria-label={showLabel && !filename ? undefined : label}
         aria-keyshortcuts={variant === "toolbar" ? "F" : undefined}
-        title={favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"}
+        title={favorite ? t("removeFavorite") : t("addFavorite")}
         disabled={disabled}
         onPointerDown={stop}
         onMouseDown={stop}
@@ -91,7 +94,7 @@ const FavoriteToggle: React.FC<FavoriteToggleProps> = ({
         <span className="favorite-toggle__icon" aria-hidden="true">
           <FavoriteHeartIcon filled={favorite} />
         </span>
-        {showLabel && <span className="favorite-toggle__label">Favorit</span>}
+        {showLabel && <span className="favorite-toggle__label">{t("favorite")}</span>}
       </button>
       {error && (
         <span className="favorite-toggle__error" role="alert">

@@ -74,3 +74,19 @@
   padding-top: 12px;
   color: var(--theme-text-secondary);
 }
+
+.specimen-setting {
+  display: grid;
+  gap: var(--toolbar-gap);
+  max-inline-size: 34rem;
+}
+.specimen-setting label {
+  font-weight: 600;
+}
+.specimen-setting select {
+  max-inline-size: 100%;
+}
+.specimen-setting [role="alert"] {
+  margin: 0;
+  color: var(--theme-danger);
+}

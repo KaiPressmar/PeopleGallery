@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { FC, MouseEvent } from "react";
 import type { ImportIssueKind } from "../../utils/api";
 import { countWithLabel } from "../../utils/germanFormatting";
@@ -64,6 +65,7 @@ const ActivityTaskRow: FC<{
   onDelete,
   onOpenDetails,
 }) => {
+  const { t } = useTranslation("tasks");
   const duration = formatFriendlyDuration(history ? task.elapsedSeconds : task.etaSeconds);
   const { blockingImportActivityId } = task;
   const pause =
@@ -78,10 +80,10 @@ const ActivityTaskRow: FC<{
       ? onCancel
       : undefined;
   const resumeLabel = task.waitingForFaceAnalysis
-    ? "Gesichter analysieren"
+    ? t("analyze")
     : task.controlState === "waiting_for_source"
-      ? "Jetzt erneut versuchen"
-      : "Fortsetzen";
+      ? t("retryNow")
+      : t("resume");
   const pendingFaceAnalysis = task.importResults?.pendingFaceAnalysis ?? 0;
   const canReviewProcessedFaces =
     task.kind === "import" &&
@@ -97,7 +99,7 @@ const ActivityTaskRow: FC<{
     >
       <div className="activity-task__topline">
         <strong>{task.title}</strong>
-        {task.status !== "In Arbeit" && <span>{task.status}</span>}
+        {task.status && task.status !== "In Arbeit" && <span>{task.status}</span>}
       </div>
       {task.summary &&
         (task.animateUnknownProgress &&
@@ -120,7 +122,7 @@ const ActivityTaskRow: FC<{
       {task.error && <p className="import-job__error">{task.error}</p>}
       {!!task.issues?.length && (
         <details className="activity-task__issues">
-          <summary>Betroffene Pfade ansehen</summary>
+          <summary>{t("affected")}</summary>
           <ul>
             {task.issues.map((issue, index) => (
               <li key={`${issue.kind}:${issue.path}:${index}`}>
@@ -151,14 +153,12 @@ const ActivityTaskRow: FC<{
         )}
         {blockingImportActivityId && (
           <button type="button" onClick={() => showActivity(blockingImportActivityId)}>
-            Import ansehen
+            {t("viewImport")}
           </button>
         )}
         {history && onRetry && (
           <button type="button" disabled={busy} onClick={onRetry}>
-            {task.retryScope === "issues"
-              ? "Ausgelassene Pfade erneut prüfen"
-              : "Ordner erneut prüfen"}
+            {task.retryScope === "issues" ? t("rerunIssues") : t("rerunFolder")}
           </button>
         )}
         {!history &&
@@ -169,7 +169,14 @@ const ActivityTaskRow: FC<{
               className="activity-task__action activity-task__action--resume"
               disabled={busy}
               onClick={onResume}
-              aria-label={`${task.title} ${resumeLabel.toLocaleLowerCase("de-DE")}`}
+              aria-label={t(
+                task.waitingForFaceAnalysis
+                  ? "analyzeName"
+                  : task.controlState === "waiting_for_source"
+                    ? "retryName"
+                    : "resumeName",
+                { name: task.title },
+              )}
             >
               <TaskActionIcon name="resume" />
               {resumeLabel}
@@ -183,10 +190,10 @@ const ActivityTaskRow: FC<{
                 className="activity-task__action"
                 disabled={busy}
                 onClick={pause}
-                aria-label={`${task.title} pausieren`}
+                aria-label={t("pauseName", { name: task.title })}
               >
                 <TaskActionIcon name="pause" />
-                Pausieren
+                {t("pause")}
               </button>
             )}
             {cancel && (
@@ -195,11 +202,11 @@ const ActivityTaskRow: FC<{
                 className={`activity-task__action${systemTask ? "" : " activity-task__action--stop"}`}
                 disabled={busy}
                 onClick={cancel}
-                aria-label={`${task.title} ${systemTask ? "anhalten" : "abbrechen"}`}
-                title={systemTask ? "Hält diese Aufgabe der Hintergrundpflege an" : undefined}
+                aria-label={t(systemTask ? "stopName" : "cancelName", { name: task.title })}
+                title={systemTask ? t("stopTip") : undefined}
               >
                 <TaskActionIcon name="cancel" />
-                {systemTask ? "Anhalten" : "Abbrechen"}
+                {systemTask ? t("stop") : t("cancel")}
               </button>
             )}
           </div>
@@ -210,8 +217,8 @@ const ActivityTaskRow: FC<{
             className="task-icon-button task-icon-button--danger"
             disabled={busy}
             onClick={onDelete}
-            aria-label={`${task.title} aus der Historie löschen`}
-            title="Aus Historie löschen"
+            aria-label={t("deleteName", { name: task.title })}
+            title={t("deleteFromHistory")}
           >
             <TaskActionIcon name="delete" />
           </button>
@@ -223,7 +230,7 @@ const ActivityTaskRow: FC<{
             href={navigationHash({ page: "people", importJobId: task.sourceId })}
             onClick={onOpenDetails}
           >
-            Fotos ansehen
+            {t("viewPhotos")}
           </a>
           <a
             href={navigationHash({
@@ -233,7 +240,7 @@ const ActivityTaskRow: FC<{
             })}
             onClick={onOpenDetails}
           >
-            Verarbeitete Gesichter prüfen
+            {t("reviewProcessed")}
           </a>
         </div>
       ) : (
@@ -242,14 +249,12 @@ const ActivityTaskRow: FC<{
           <div className="activity-task__results">
             {task.importResults.photos > 0 && (
               <div>
-                <span>
-                  {countWithLabel(task.importResults.photos, "Foto verfügbar", "Fotos verfügbar")}
-                </span>
+                <span>{t("availablePhotos", { count: task.importResults.photos })}</span>
                 <a
                   href={navigationHash({ page: "people", importJobId: task.sourceId })}
                   onClick={onOpenDetails}
                 >
-                  Fotos ansehen
+                  {t("viewPhotos")}
                 </a>
               </div>
             )}
@@ -267,15 +272,11 @@ const ActivityTaskRow: FC<{
                 <span>
                   {!task.importResults.ready
                     ? task.controlState === "running"
-                      ? "Gesichter werden verarbeitet"
-                      : "Gesichtsanalyse ausstehend"
+                      ? t("processingFaces")
+                      : t("pendingAnalysis")
                     : task.importResults.faces > 0
-                      ? countWithLabel(
-                          task.importResults.faces,
-                          "Gesicht zu prüfen",
-                          "Gesichter zu prüfen",
-                        )
-                      : "Keine Prüfung nötig"}
+                      ? t("facesToReview", { count: task.importResults.faces })
+                      : t("noReview")}
                 </span>
                 {(canReviewProcessedFaces ||
                   (task.importResults.ready && task.importResults.faces > 0)) && (
@@ -287,9 +288,7 @@ const ActivityTaskRow: FC<{
                     })}
                     onClick={onOpenDetails}
                   >
-                    {canReviewProcessedFaces
-                      ? "Verarbeitete Gesichter prüfen"
-                      : "Neue Gesichter prüfen"}
+                    {canReviewProcessedFaces ? t("reviewProcessed") : t("checkNewFaces")}
                   </a>
                 )}
               </div>

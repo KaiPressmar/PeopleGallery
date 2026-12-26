@@ -98,6 +98,60 @@ async function checkExactMapPhotoSelection(browser, errors, newPage, webBase, ap
   }
 }
 
+async function checkMapPilot(browser, errors, newPage, webBase, screenshot) {
+  const page = await newPage(browser, 1366, 768, errors, { locale: "en-GB" });
+  try {
+    await page.goto(webBase + "/#/weltkarte");
+    const canvas = page.getByRole("group", { name: "World map with photo locations" });
+    await canvas.locator("[data-map-marker]").first().waitFor();
+    await page.getByRole("heading", { name: "Photo map" }).waitFor();
+    const overview = await canvas.boundingBox();
+    await screenshot(page, "photo-map-en-overview");
+
+    // Resize an open search, without dropping the query or stranding keyboard focus.
+    const search = page.getByRole("searchbox", { name: "Find photo locations" });
+    await search.fill("Paris");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await search.and(page.locator(":focus")).waitFor();
+    assert.equal(await search.inputValue(), "Paris");
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await search.and(page.locator(":focus")).waitFor();
+    await search.press("Escape");
+    await search.press("Escape");
+    await page.getByRole("region", { name: "Map search" }).waitFor({ state: "hidden" });
+    await search.and(page.locator(":focus")).waitFor();
+    assert.deepEqual(await canvas.boundingBox(), overview);
+
+    await canvas.locator("[data-map-marker]").first().press("Enter");
+    await page.getByRole("button", { name: /^Remove area filter:/ }).waitFor();
+    const results = page.locator("#gps-map-results");
+    const first = results.locator(".gps-page__photo").first();
+    await first.waitFor();
+    assert.ok((await canvas.boundingBox()).width < overview.width);
+    const photoId = await first.locator("..").getAttribute("data-image-id");
+    const markerFrame = await canvas.getAttribute("viewBox");
+    await first.click();
+    await page.getByRole("dialog").first().waitFor();
+    await page.keyboard.press("Escape");
+    await first.and(page.locator(":focus")).waitFor();
+    assert.equal(await first.locator("..").getAttribute("data-image-id"), photoId);
+    assert.equal(await canvas.getAttribute("viewBox"), markerFrame);
+    await screenshot(page, "photo-map-en-selected-place");
+    await page.getByRole("button", { name: "Design photobook image" }).click();
+    const book = page.getByRole("dialog", { name: "Create photobook image" });
+    await book.getByRole("combobox", { name: "Format", exact: true }).waitFor();
+    await book.getByRole("button", { name: "Save PNG", exact: true }).waitFor();
+    await book.getByRole("button", { name: "Close", exact: true }).click();
+    assert.equal(await canvas.getAttribute("viewBox"), markerFrame);
+
+    await page.getByRole("button", { name: "Trips", exact: true }).click();
+    await page.locator(".gps-map-trips[open] summary").waitFor();
+    await page.getByRole("button", { name: /^Remove area filter:/ }).waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
 module.exports = async function mapFaceliftFlow(
   browser,
   errors,
@@ -106,6 +160,7 @@ module.exports = async function mapFaceliftFlow(
   apiBase,
   screenshot = async () => {},
 ) {
+  await checkMapPilot(browser, errors, newPage, webBase, screenshot);
   await checkExactMapPhotoSelection(browser, errors, newPage, webBase, apiBase, screenshot);
   await checkCompactMap(browser, errors, newPage, webBase, screenshot);
   await albumDraftAnnotationsFlow(browser, errors, newPage, webBase, apiBase);
@@ -557,6 +612,7 @@ async function verifyPlaceJourneyScope(page, webBase) {
   const canvas = page.locator(".gps-map__canvas");
   await canvas.waitFor();
   const initialFrame = await canvas.boundingBox();
+  const initialView = await canvas.locator("svg").getAttribute("viewBox");
   await finder.fill("05.07.2025");
   await finder.press("Enter");
   await page
@@ -609,18 +665,22 @@ async function verifyPlaceJourneyScope(page, webBase) {
         .first()
         .isVisible(),
     );
-    assert.deepEqual(await canvas.boundingBox(), initialFrame, "Opening the journey moved the map");
+    const routeFrame = await canvas.boundingBox();
+    assert.equal(routeFrame.y, initialFrame.y, "Trip discovery pushed the map down");
+    assert.ok(routeFrame.width < initialFrame.width, "Trips should open beside the overview map");
+    assert.equal(await canvas.locator("svg").getAttribute("viewBox"), initialView);
   } finally {
     releaseJourney();
   }
 
+  const journeyFrame = await canvas.boundingBox();
   const trips = page.getByRole("searchbox", { name: "Reisen suchen", exact: true });
   await trips.waitFor();
   assert.equal(await trips.inputValue(), "Paris 2025");
   await page
     .getByText("Standortverlauf wird geladen …", { exact: true })
     .waitFor({ state: "hidden" });
-  assert.deepEqual(await canvas.boundingBox(), initialFrame, "Journey totals moved the map");
+  assert.deepEqual(await canvas.boundingBox(), journeyFrame, "Journey totals moved the map");
   await page.getByRole("button", { name: "Standorte", exact: true }).click();
   await setMapFilters(page);
   await page.getByLabel("Zeitraum", { exact: true }).selectOption("year-2025");

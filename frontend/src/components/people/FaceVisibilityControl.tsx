@@ -1,13 +1,17 @@
+import { useTranslation } from "react-i18next";
 import ActionPopover from "../shared/ActionPopover";
 import { OptionGroup } from "../shared/OptionGroup";
 import type { FaceOverlayMode } from "./ImageGrid";
 import "./FaceVisibility.css";
 
-export const faceOptions = [
-  { value: "all", label: "Alle Gesichter" },
-  { value: "assigned", label: "Nur zugeordnete Gesichter" },
-  { value: "none", label: "Keine Markierungen" },
-] as const;
+export function useFaceOptions() {
+  const { t } = useTranslation("media");
+  return [
+    { value: "all", label: t("allFaces") },
+    { value: "assigned", label: t("assignedFaces") },
+    { value: "none", label: t("noMarkers") },
+  ] as const;
+}
 
 export function FaceVisibilityControl({
   mode,
@@ -18,17 +22,20 @@ export function FaceVisibilityControl({
   scope: Exclude<FaceOverlayMode, "none">;
   onChange: (value: FaceOverlayMode) => void;
 }) {
+  const { t } = useTranslation("media");
+
+  const faceOptions = useFaceOptions();
   const shown = mode !== "none";
   const scopeLabel = faceOptions.find((option) => option.value === mode)?.label;
   return (
-    <div className="face-visibility" role="group" aria-label="Gesichter im Foto">
+    <div className="face-visibility" role="group" aria-label={t("facesInPhoto")}>
       <button
         type="button"
         className="face-visibility__toggle"
         aria-pressed={shown}
-        aria-label="Gesichtsmarkierungen"
+        aria-label={t("faceMarkers")}
         aria-description={scopeLabel}
-        title={shown ? "Gesichtsmarkierungen ausblenden" : "Gesichtsmarkierungen einblenden"}
+        title={shown ? t("hideMarkers") : t("showMarkers")}
         onClick={() => update(shown ? "none" : scope)}
       >
         <svg
@@ -52,9 +59,9 @@ export function FaceVisibilityControl({
           {!shown && <path d="M2 2l20 20" />}
         </svg>
       </button>
-      <ActionPopover label="Angezeigte Gesichter" triggerText="">
+      <ActionPopover label={t("visibleFaces")} triggerText="">
         <OptionGroup
-          label="Gesichtsmarkierungen"
+          label={t("faceMarkers")}
           value={mode}
           options={faceOptions}
           onChange={update}

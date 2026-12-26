@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { archivedFaces } from "./useReviewTotals";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -365,6 +366,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   active = true,
   useShortcuts,
 }) => {
+  const { t } = useTranslation("review");
   const labelOf = usePersonLabeler();
   const personStore = usePersonStore();
   const sharedReviewActive = navigationTarget?.reviewView === "shared";
@@ -3907,7 +3909,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         >
           Person zuweisen
         </button>
-        <ActionPopover label="Aussortieren…">
+        <ActionPopover label={t("discard")}>
           {SORT_OUT_REASONS.map((action) => (
             <button
               key={action}
@@ -3932,11 +3934,11 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     workspaceView !== "suggestions" &&
     !sharedReviewActive;
   const correctionHeading = correctionName
-    ? `Zuordnungen von ${labelOf(correctionName)}`
-    : "Zuordnungen korrigieren";
+    ? t("personAssignments", { name: labelOf(correctionName) })
+    : t("correctAssignments");
   const suggestionHeading = suggestionPersonName
-    ? `Vorschläge für ${labelOf(suggestionPersonName)}`
-    : "Vorschläge für diese Person";
+    ? t("forPerson", { name: labelOf(suggestionPersonName) })
+    : t("personSuggestions");
   const correctionLoading =
     profileCorrection &&
     (workspaceView !== "people" ||
@@ -4222,6 +4224,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       peopleStatus={peopleStatus}
       busy={isMutating}
       faceCount={assignFaceIds.length}
+      previewFaceIds={assignFaceIds}
       wholeGroup={wholeGroupSelected || wholeGroupByDefault}
       currentPersonName={profileCorrection ? profileName : undefined}
       explicitScope
@@ -4282,12 +4285,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         <header className="review-page__header">
           <h1 tabIndex={-1} data-workspace-entry-heading>
             {partialImportShown
-              ? "Verarbeitete Gesichter prüfen"
+              ? t("reviewProcessed")
               : profileCorrection
                 ? correctionHeading
                 : suggestionPersonId !== undefined
                   ? suggestionHeading
-                  : "Personen"}
+                  : t("people")}
           </h1>
         </header>
         {!sharedReviewActive && !proposalDetail && (
@@ -4328,7 +4331,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   }}
                 >
                   <span aria-hidden="true">←</span>{" "}
-                  {hasCompactDetail ? "Zur Gruppenliste" : "Gruppenübersicht"}
+                  {hasCompactDetail ? t("toList") : t("groupOverview")}
                 </button>
               )
             )}
@@ -4782,12 +4785,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                           <div
                             className="cluster-queue-step"
                             role="group"
-                            aria-label="Gruppen wechseln"
+                            aria-label={t("groupNavigation")}
                           >
                             <button
                               className="cluster-queue-step__button"
                               type="button"
-                              aria-label="Vorherige Gruppe"
+                              aria-label={t("prevGroup")}
                               aria-keyshortcuts="K"
                               title="Vorherige Gruppe (K)"
                               aria-disabled={previousGroup === undefined || isMutating}
@@ -4810,7 +4813,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                             <button
                               className="cluster-queue-step__button"
                               type="button"
-                              aria-label="Nächste Gruppe"
+                              aria-label={t("nextGroup")}
                               aria-keyshortcuts="J"
                               title="Nächste Gruppe ohne Änderung (J)"
                               aria-disabled={nextGroup === undefined || isMutating}
@@ -4853,19 +4856,17 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               type="button"
                               data-review-primary={!showQuickSuggestion || undefined}
                               aria-haspopup="dialog"
-                              aria-label={
-                                showQuickSuggestion ? "Andere Person zuweisen" : undefined
-                              }
+                              aria-label={showQuickSuggestion ? t("assignOther") : undefined}
                               disabled={isMutating}
                               onClick={openAssignmentEditor}
                             >
-                              {showQuickSuggestion ? "Andere Person…" : "Person zuweisen"}
+                              {showQuickSuggestion ? t("otherPerson") : t("assign")}
                             </button>
                           )}
 
                           {workspaceView === "open" &&
                             (hasFaceSelection || canSortOutEntireGroup) && (
-                              <ActionPopover key={actionSection?.key} label="Aussortieren…">
+                              <ActionPopover key={actionSection?.key} label={t("discard")}>
                                 <p className="cluster-secondary-actions__scope">
                                   {hasFaceSelection ? "Auswahl" : "Ganze Gruppe"} ·{" "}
                                   {countWithLabel(
@@ -5241,7 +5242,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             }}
           >
             <DialogFrame
-              title="Person zuweisen"
+              title={t("assign")}
               className="review-person-picker"
               busy={isMutating}
               onClose={() => setGroupAssignmentOpen(false)}
@@ -5254,7 +5255,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                 faceCount={selectedGroupFaceCount}
                 wholeGroup={false}
                 explicitScope
-                inputLabel="Person für die ausgewählten Gruppen suchen oder neuen Namen eingeben"
+                inputLabel={t("assignGroupLabel")}
                 onRetry={() => ensurePersonsLoaded(true)}
                 onCancel={() => setGroupAssignmentOpen(false)}
                 onAssign={(name, id) => void assignSelectedGroups(name, id)}
@@ -5281,7 +5282,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             }}
           >
             <DialogFrame
-              title="Person zuweisen"
+              title={t("assign")}
               className="review-person-picker"
               busy={isMutating}
               onClose={() => setAssignmentEditorOpen(false)}
@@ -5406,7 +5407,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           busy={isMutating}
           faceCount={1}
           wholeGroup={false}
-          scopeLabel="Markiertes Gesicht im Original"
+          scopeLabel={t("originalMarked")}
+          previewFaceIds={[activeGalleryAssignment.face.id]}
           error={activeGalleryAssignment.error}
           onClose={() => setGalleryAssignment(undefined)}
           onRetry={() => ensurePersonsLoaded(true)}

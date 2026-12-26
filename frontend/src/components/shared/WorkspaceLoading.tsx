@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import "./WorkspaceLoading.css";
 
@@ -16,8 +17,10 @@ export function LoadingRows({ count = 4 }: { count?: number }) {
 }
 
 export function SettingsLoading() {
+  const { t } = useTranslation("common");
+
   return (
-    <div className="settings-loading" role="status" aria-label="Einstellungen werden geladen">
+    <div className="settings-loading" role="status" aria-label={t("loadingSettings")}>
       <div aria-hidden="true">
         <div className="loading-placeholder loading-search" />
         <LoadingRows count={5} />
@@ -36,14 +39,16 @@ export function SettingsLoading() {
 }
 
 export default function WorkspaceLoading({ page }: { page: "settings" | "renaming" | "map" }) {
+  const { t } = useTranslation("common");
+
   if (page === "map")
     return (
       <section className="map-loading">
         <header>
-          <h1>Fotokarte</h1>
+          <h1>{t("map")}</h1>
           <span className="loading-placeholder" aria-hidden="true" />
         </header>
-        <div className="map-loading__layout" role="status" aria-label="Karte wird geladen">
+        <div className="map-loading__layout" role="status" aria-label={t("loadingMap")}>
           <div className="map-loading__surface loading-placeholder" aria-hidden="true">
             <Icon name="map" size={40} />
           </div>
@@ -55,7 +60,7 @@ export default function WorkspaceLoading({ page }: { page: "settings" | "renamin
     <section className="settings-page">
       <div className="settings-page__header">
         <h1 className="settings-page__title">
-          {page === "settings" ? "Einstellungen" : "Dateinamen"}
+          {page === "settings" ? t("settings") : t("filenames")}
         </h1>
         {page === "renaming" && (
           <div className="loading-placeholder loading-caption" aria-hidden="true" />
@@ -64,7 +69,7 @@ export default function WorkspaceLoading({ page }: { page: "settings" | "renamin
       {page === "settings" ? (
         <SettingsLoading />
       ) : (
-        <div role="status" aria-label="Dateinamen werden geladen">
+        <div role="status" aria-label={t("loadingFilenames")}>
           <div className="loading-placeholder loading-search" aria-hidden="true" />
           <LoadingRows count={6} />
         </div>

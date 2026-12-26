@@ -445,3 +445,34 @@
     display: none;
   }
 }
+
+.settings-page .settings-tasks .settings-nav__link[aria-current="location"] {
+  box-shadow: inset 3px 0 var(--theme-action);
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}
+
+.settings-language,
+#model-download-policy {
+  scroll-margin-block-start: 1rem;
+}
+
+@media (max-width: 900px) {
+  .settings-language,
+  #model-download-policy {
+    scroll-margin-block-start: calc(76px + 1.5rem);
+  }
+}
+
+.settings-recovery {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block-start: 10px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--theme-border);
+}
+
+.settings-recovery :is(h4, p) {
+  margin: 0;
+}

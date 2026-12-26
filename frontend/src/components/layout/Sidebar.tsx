@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { WinterScene } from "./WinterScene";
 import { useTheme } from "../../theme/ThemeContext";
 import { preloadWorkspace } from "./workspaceModules";
@@ -21,6 +22,8 @@ const Sidebar: React.FC<{
   onShowReleaseNotes?: () => void;
   onShowUpdate?: () => void;
 }> = ({ page, onChangePage, onShowReleaseNotes, onShowUpdate }) => {
+  const { t } = useTranslation("shell");
+
   const { holidayLook, snowPaused } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -65,8 +68,8 @@ const Sidebar: React.FC<{
       )}
       className={`neon-card${page === item.page ? " neon-card--active" : ""}`}
       aria-current={page === item.page ? "page" : undefined}
-      aria-label={item.label}
-      title={item.hint}
+      aria-label={t(item.page)}
+      title={t(item.page)}
       onClick={(event) => {
         if (
           event.defaultPrevented ||
@@ -84,7 +87,7 @@ const Sidebar: React.FC<{
       <span aria-hidden="true">
         <Icon name={item.icon} size={20} />
       </span>
-      <strong>{item.label}</strong>
+      <strong>{t(item.page)}</strong>
     </a>
   );
 
@@ -130,8 +133,8 @@ const Sidebar: React.FC<{
           <button
             type="button"
             className="sidebar__rail-info"
-            aria-label="Änderungsprotokoll anzeigen"
-            title={`Face Manager ${__APP_VERSION__} · Änderungsprotokoll`}
+            aria-label={t("notes")}
+            title={`Face Manager ${__APP_VERSION__} · ${t("notes")}`}
             onClick={onShowReleaseNotes}
           />
         )}
@@ -142,13 +145,13 @@ const Sidebar: React.FC<{
               <button
                 type="button"
                 className="sidebar__version"
-                title="Änderungsprotokoll anzeigen"
+                title={t("notes")}
                 onClick={onShowReleaseNotes}
               >
                 v{__APP_VERSION__}
               </button>
             ) : (
-              <span className="sidebar__version" title="Installierte Version">
+              <span className="sidebar__version" title={t("version")}>
                 v{__APP_VERSION__}
               </span>
             )}
@@ -157,7 +160,7 @@ const Sidebar: React.FC<{
                 type="button"
                 className="sidebar__update-button"
                 onClick={onShowUpdate}
-                title="Verfügbares Update anzeigen"
+                title={t("update")}
               >
                 <span aria-hidden="true" />
                 Update
@@ -167,8 +170,8 @@ const Sidebar: React.FC<{
         </div>
       </div>
 
-      <nav className="sidebar__nav workflow-sidebar__nav" aria-label="Hauptnavigation">
-        <div className="sidebar__section-label">Bibliothek</div>
+      <nav className="sidebar__nav workflow-sidebar__nav" aria-label={t("nav")}>
+        <div className="sidebar__section-label">{t("library")}</div>
         {PRIMARY_ITEMS.map(renderItem)}
         <div
           className="workflow-sidebar__secondary"
@@ -195,13 +198,13 @@ const Sidebar: React.FC<{
             className={`neon-card workflow-sidebar__more${secondaryPage ? " neon-card--active" : ""}`}
             aria-expanded={moreOpen}
             aria-controls="additional-navigation"
-            aria-label={secondaryPage ? `Mehr, aktuelle Ansicht: ${secondaryPage.label}` : "Mehr"}
+            aria-label={secondaryPage ? t("current", { page: t(secondaryPage.page) }) : t("more")}
             onClick={() => setMoreOpen((open) => !open)}
           >
             <span aria-hidden="true">
               <Icon name="more" />
             </span>
-            <strong>Mehr</strong>
+            <strong>{t("more")}</strong>
           </button>
           <div
             id="additional-navigation"
@@ -209,7 +212,7 @@ const Sidebar: React.FC<{
             ref={additionalRef}
           >
             {renderItem(COLLECTION_ITEM)}
-            <div className="sidebar__section-label sidebar__management">Verwaltung</div>
+            <div className="sidebar__section-label sidebar__management">{t("manage")}</div>
             {MANAGEMENT_ITEMS.map(renderItem)}
             <div className="workflow-sidebar__compact-info">
               {onShowReleaseNotes ? (
@@ -237,7 +240,7 @@ const Sidebar: React.FC<{
                     onShowUpdate();
                   }}
                 >
-                  Update verfügbar
+                  {t("available")}
                 </button>
               )}
             </div>

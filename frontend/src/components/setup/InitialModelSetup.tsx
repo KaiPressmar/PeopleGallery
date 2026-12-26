@@ -1,3 +1,7 @@
+import { LanguagePicker } from "../../i18n/LanguagePicker";
+import ModelNotice from "./ModelNotice";
+import { useTranslation } from "react-i18next";
+import DownloadPolicyFeedback from "./DownloadPolicyFeedback";
 import { useEffect, useRef, useState } from "react";
 import { useUiPreferences } from "../../hooks/useUiPreferences";
 import { useModalFocus } from "../../hooks/useModalFocus";
@@ -13,7 +17,8 @@ import { FaceModelSetup } from "./ModelPackageControls";
 import { useModelPackage } from "./useModelPackage";
 
 export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: boolean) => void }) {
-  const { values, setPreference } = useUiPreferences();
+  const { t } = useTranslation("settings");
+  const { values, setPreference, pendingKeys } = useUiPreferences();
   const [repair, setRepair] = useState(false);
   const face = useModelPackage("face");
   const setup = useModelSetup();
@@ -25,17 +30,45 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
   const [choseSetup, setChoseSetup] = useState(false);
   const migration = !choseSetup && existingLibrary(face, setup);
   const needsSetup = face.installed === false || semantic.status?.model_installed === false;
-  const known = face.installed !== undefined && Boolean(semantic.status && index.status);
+  const statusFailed = Boolean(face.readError || semantic.error || index.error);
+  const known =
+    !statusFailed && face.installed !== undefined && Boolean(semantic.status && index.status);
   const [automatic, setAutomatic] = useState<"search" | "all">();
   const ready = Boolean(face.installed && setup.ready);
   useEffect(() => {
     if (!migration && known && needsSetup) setOpen(true);
   }, [migration, known, needsSetup]);
   useEffect(() => {
-    if (automatic && (ready || (automatic === "search" && setup.ready))) onDismiss(false);
-  }, [automatic, ready, setup.ready, onDismiss]);
-  const onClose = () => onDismiss(migration || Boolean(face.readError || semantic.error));
+    if (
+      automatic &&
+      !pendingKeys.includes("automatic_model_downloads") &&
+      (ready || (automatic === "search" && setup.ready))
+    )
+      onDismiss(false);
+  }, [automatic, ready, setup.ready, pendingKeys, onDismiss]);
+  const onClose = () => onDismiss(migration || statusFailed);
   useModalFocus(dialog, onClose, true, open && !migration);
+  if (statusFailed && !open)
+    return (
+      <ModelNotice label={t("setup.title")}>
+        <p role="alert">{t("setup.statusError")}</p>
+        <div className="settings-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              face.retry();
+              setup.retry();
+            }}
+          >
+            {t("setup.retryStatus")}
+          </button>
+          <button type="button" className="secondary-button" onClick={onClose}>
+            {t("setup.later")}
+          </button>
+        </div>
+      </ModelNotice>
+    );
   if (
     migration &&
     known &&
@@ -48,18 +81,18 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
     !index.status?.enabled
   ) {
     return (
-      <aside className="model-upgrade" aria-label="Fotosuche entdecken">
-        <strong>Fotos leichter finden</strong>
-        <p>Suche mit Worten, einem ähnlichen Bild oder nach Personen.</p>
+      <ModelNotice label={t("setup.discover")}>
+        <strong>{t("setup.discoverTitle")}</strong>
+        <p>{t("setup.discoverBody")}</p>
         <div className="settings-actions">
           <button type="button" className="primary-button" onClick={() => setChoseSetup(true)}>
-            Einrichten
+            {t("setup.start")}
           </button>
           <button type="button" className="secondary-button" onClick={() => onDismiss(false)}>
-            Schließen
+            {t("nav.close")}
           </button>
         </div>
-      </aside>
+      </ModelNotice>
     );
   }
   if (migration)
@@ -71,6 +104,7 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
   const bytes = searchBytes + (face.installed ? 0 : face.downloadBytes);
   const offerRepair = values.automatic_model_downloads === "off";
   function start(mode: "search" | "all") {
+    if (!known || setup.loading || face.busy || setup.busy) return;
     setAutomatic(mode);
     if (offerRepair && repair)
       setPreference("automatic_model_downloads", setup.ready ? "face" : mode);
@@ -90,21 +124,14 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
       >
         <header className="update-modal__header model-setup__header">
           <div>
-            <h2 id="model-setup-title">Fotosuche einrichten</h2>
-            <p id="model-setup-description">
-              Finde ähnliche Fotos oder suche mit Worten wie „Strand im Winter“. Deine Fotos bleiben
-              auf diesem Gerät.
-            </p>
+            <h2 id="model-setup-title">{t("setup.title")}</h2>
+            <p id="model-setup-description">{t("setup.description")}</p>
           </div>
         </header>
         <div className="update-modal__content model-setup__cards">
-          {bytes > 0 && <span>Beim Download erhält GitHub deine IP-Adresse und Abrufdaten.</span>}
-          {!face.installed && (
-            <span>
-              Für die Personensuche vergleicht Face Manager Gesichter und speichert ihre Merkmale
-              lokal.
-            </span>
-          )}
+          <LanguagePicker />
+          {bytes > 0 && <span>{t("setup.ip")}</span>}
+          {!face.installed && <span>{t("setup.biometric")}</span>}
           {bytes > 0 && offerRepair && (
             <label className="model-setup-repair">
               <input
@@ -113,41 +140,46 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
                 disabled={busy}
                 onChange={(event) => setRepair(event.currentTarget.checked)}
               />
-              Fehlende Dateien künftig automatisch laden
+              {t("setup.repairOptIn")}
             </label>
           )}
+          {offerRepair && repair && <p>{t("setup.future")}</p>}
           <div className="settings-actions">
             {!setup.ready && (
               <button
                 type="button"
                 className="primary-button"
-                disabled={busy || setup.loading}
+                disabled={busy || !known || setup.loading}
                 onClick={() => start("search")}
               >
-                Fotosuche einrichten{searchBytes > 0 && ` · ${Math.round(searchBytes / 1e6)} MB`}
+                {searchBytes > 0
+                  ? t("setup.searchWithSize", { size: Math.round(searchBytes / 1e6) })
+                  : t("setup.title")}
               </button>
             )}
             {!face.installed && (
               <button
                 type="button"
                 className={setup.ready ? "primary-button" : "secondary-button"}
-                disabled={busy || setup.loading}
+                disabled={busy || !known || setup.loading}
                 onClick={() => start("all")}
               >
-                {setup.ready ? "Personen einrichten" : "Fotosuche und Personen einrichten"} ·{" "}
-                {Math.round(bytes / 1e6)} MB
+                {t(setup.ready ? "setup.personWithSize" : "setup.allWithSize", {
+                  size: Math.round(bytes / 1e6),
+                })}
               </button>
             )}
           </div>
-          {busy && <p role="status">Einrichtung läuft …</p>}
-          {setup.ready && !face.installed && <p role="status">Die Fotosuche ist aktiviert.</p>}
+          <DownloadPolicyFeedback />
+          {busy && <p role="status">{t("setup.busy")}</p>}
+          {setup.ready && !face.installed && <p role="status">{t("setup.installed")}</p>}
           {(face.error || setup.error) && <p role="alert">{face.error || setup.error}</p>}
           <details className="model-setup-options">
-            <summary>Funktionen einzeln einrichten</summary>
-            <section className="settings-card" aria-label="Ähnliche Fotos">
-              <h3 className="settings-card__title">Ähnliche Fotos</h3>
+            <summary>{t("setup.options")}</summary>
+            <section className="settings-card" aria-label={t("setup.similar")}>
+              <h3 className="settings-card__title">{t("setup.similar")}</h3>
               {!index.status?.model_installed && !semantic.status?.model_installed && (
-                <p>Lade das gemeinsame Suchmodell unter „Fotos nach Inhalt suchen“ herunter.</p>
+                <p>{t("setup.installTip")}</p>
               )}
               {(index.status?.model_installed || semantic.status?.model_installed) &&
                 index.status &&
@@ -163,33 +195,33 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
                       try {
                         await index.change(() => updateVisualSearchSettings({ enabled: true }));
                       } catch {
-                        setVisualError("Die Bildsuche konnte nicht aktiviert werden.");
+                        setVisualError(t("setup.visualError"));
                       }
                     }}
                   >
-                    Bildsuche aktivieren
+                    {t("setup.enableVisual")}
                   </button>
                 ))}
               {visualError && <p role="alert">{visualError}</p>}
             </section>
-            <section className="settings-card" aria-label="Fotos nach Inhalt suchen">
-              <h3 className="settings-card__title">Fotos nach Inhalt suchen</h3>
+            <section className="settings-card" aria-label={t("setup.content")}>
+              <h3 className="settings-card__title">{t("setup.content")}</h3>
               <SemanticSearchControls state={semantic} onLeave={onClose} />
             </section>
-            <section className="settings-card" aria-label="Gesichtserkennung">
-              <h3 className="settings-card__title">Gesichtserkennung</h3>
+            <section className="settings-card" aria-label={t("setup.face")}>
+              <h3 className="settings-card__title">{t("setup.face")}</h3>
               <FaceModelSetup model={face} onLeave={onClose} />
             </section>
           </details>
         </div>
         <footer className="update-modal__footer model-setup__footer">
-          {!ready && <p>Später unter „Einstellungen → Modelle und Suche“.</p>}
+          {!ready && <p>{t("setup.laterHelp")}</p>}
           <button type="button" className="secondary-button" data-initial-focus onClick={onClose}>
             {busy
-              ? "Im Hintergrund fortfahren"
+              ? t("setup.background")
               : ready || setup.ready
-                ? "Fertig"
-                : "Später einrichten"}
+                ? t("setup.done")
+                : t("setup.defer")}
           </button>
         </footer>
       </section>

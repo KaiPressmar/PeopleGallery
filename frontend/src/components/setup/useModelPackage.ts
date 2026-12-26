@@ -2,9 +2,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { API_BASE, readApiError } from "../../utils/api";
 
 export type ModelKind = "face" | "visual";
-type ModelPhase =
-  "preparing" | "connecting" | "uploading" | "downloading" | "verifying" | "installing";
-export type ModelOperation = { id: string; request_id?: string; method: "download" | "file" } & (
+type ModelPhase = "preparing" | "connecting" | "downloading" | "verifying" | "installing";
+export type ModelOperation = { id: string; request_id?: string; method: "download" } & (
   | {
       state: "running";
       phase: ModelPhase;
@@ -17,6 +16,7 @@ export type ModelOperation = { id: string; request_id?: string; method: "downloa
 
 type ModelState = {
   installed: boolean;
+  download_bytes?: number;
   operation?: ModelOperation;
   buffalo_installed?: boolean;
   migration?: {
@@ -46,7 +46,7 @@ function confirmedInstallation(result: Partial<ModelState>, requestId?: string):
 
 async function request(
   kind: ModelKind,
-  action: "" | "/download" | "/import-opencv" | "/cleanup",
+  action: "" | "/download" | "/cleanup",
   fallback: string,
   init?: RequestInit,
 ): Promise<ModelState> {
@@ -160,7 +160,7 @@ function createModelStore(kind: ModelKind) {
     window.addEventListener("online", resumeReading);
   }
 
-  const install = async (file?: File, cleanup = false) => {
+  const install = async (cleanup = false) => {
     if (tracking()) return false;
     stopReading();
     const bytes = globalThis.crypto?.getRandomValues(new Uint8Array(16));
@@ -174,20 +174,16 @@ function createModelStore(kind: ModelKind) {
     try {
       const operation = request(
         kind,
-        cleanup ? "/cleanup" : file ? "/import-opencv" : "/download",
+        cleanup ? "/cleanup" : "/download",
         cleanup
           ? "Die alten Modelle konnten nicht entfernt werden."
-          : file
-            ? "Das Paket konnte nicht importiert werden."
-            : "Das Modell konnte nicht heruntergeladen werden.",
+          : "Das Modell konnte nicht heruntergeladen werden.",
         {
           method: "POST",
           headers: {
             ...headers,
             "X-Model-Setup": "1",
-            ...(file ? { "Content-Type": "application/zip" } : {}),
           },
-          body: file,
         },
       );
       retry();
@@ -229,10 +225,11 @@ export function useModelPackage(kind: ModelKind, active = true) {
   const { pending, operation, readError, actionError } = snapshot;
   return {
     ...snapshot,
+    downloadBytes: snapshot.download_bytes ?? (kind === "face" ? 38926091 : 0),
     busy: pending || operation?.state === "running",
     error: readError || actionError || (operation?.state === "failed" ? operation.error : ""),
-    install: (file?: File) => store.install(file),
-    cleanup: () => store.install(undefined, true),
+    install: () => store.install(),
+    cleanup: () => store.install(true),
     retry: store.retry,
   };
 }

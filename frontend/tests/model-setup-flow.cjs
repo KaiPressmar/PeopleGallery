@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 
 module.exports = async function modelSetupFlow(browser, errors, newPage, webBase) {
   await upgradeSetup(browser, errors, newPage, webBase, false, true);
+  await upgradeSetup(browser, errors, newPage, webBase, false, true, true);
   await upgradeSetup(browser, errors, newPage, webBase, false);
   await upgradeSetup(browser, errors, newPage, webBase, true);
   const page = await newPage(browser, 390, 844, errors, { freshModelSetup: true });
@@ -36,21 +37,9 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     model_installed: semanticInstalled,
     model_health: semanticInstalled ? "ready" : "missing",
     model_bytes: 377366538,
-    model_download_url: "https://example.invalid/siglip.zip",
     encoder_version: "fixture",
   });
   try {
-    // Simulate a lost POST response without emitting an unrelated browser console failure.
-    await page.addInitScript(() => {
-      const fetch = window.fetch.bind(window);
-      window.fetch = async (input, init) => {
-        const response = await fetch(input, init);
-        if (typeof input === "string" && input.endsWith("/api/setup/face-model/import-opencv")) {
-          throw new TypeError("Fixture: lost import response");
-        }
-        return response;
-      };
-    });
     await page.route("**/api/updates/check?**", (route) =>
       route.fulfill({ json: { update_available: false } }),
     );
@@ -64,30 +53,11 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
         json: {
           installed: faceInstalled || opencvInstalled,
           opencv_installed: opencvInstalled,
+          download_bytes: 42000000,
           operation: faceOperation || downloadOperation,
         },
       }),
     );
-    await page.route("**/api/setup/face-model/import-opencv", async (route) => {
-      const request = route.request();
-      assert.equal(request.method(), "POST");
-      assert.equal(request.headers()["x-model-setup"], "1");
-      assert.equal(request.headers()["content-type"], "application/zip");
-      const requestId = request.headers()["x-model-setup-request-id"];
-      assert.match(requestId, /^[0-9a-f]{32}$/);
-      actions.push("face");
-      faceOperation = {
-        id: "face-fixture",
-        request_id: requestId,
-        state: "running",
-        method: "file",
-        phase: "uploading",
-        received_bytes: 4000,
-        total_bytes: 8000,
-      };
-      await faceTransfer;
-      return route.fulfill({ json: { installed: true } });
-    });
     await page.route("**/api/setup/face-model/download", async (route) => {
       assert.equal(route.request().method(), "POST");
       assert.equal(route.request().headers()["x-model-setup"], "1");
@@ -125,10 +95,19 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await page.goto(`${webBase}/#/bilder`);
     const dialog = page.getByRole("dialog", { name: "Fotosuche einrichten", exact: true });
     await dialog.waitFor();
-    assert.deepEqual(actions, [], "Merely opening the setup must not download or import a model.");
+    if (process.env.UI_SMOKE_SCREENSHOT_DIR)
+      await page.screenshot({
+        animations: "disabled",
+        path: process.env.UI_SMOKE_SCREENSHOT_DIR + "/setup-compact.png",
+      });
+    assert.deepEqual(actions, [], "Merely opening the setup must not download a model.");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-    await dialog.getByText("Einzeln auswählen oder offline einrichten").click();
+    await dialog.getByText("Funktionen einzeln einrichten").click();
     assert.equal(await dialog.getByRole("region").count(), 3);
+    await dialog
+      .getByRole("button", { name: "Fotosuche und Personen einrichten · 419 MB" })
+      .waitFor();
+    assert.equal(await dialog.locator('input[type="file"], a[href$=".zip"]').count(), 0);
     await dialog.getByRole("button", { name: "OpenCV herunterladen" }).click();
     const faceCard = dialog.getByRole("region", { name: "Gesichtserkennung", exact: true });
     const faceProgress = faceCard.getByRole("progressbar", { name: "Modellübertragung" });
@@ -162,15 +141,31 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await dialog.waitFor({ state: "hidden" });
     await saved;
 
+    opencvInstalled = false;
+    await page.addInitScript(() => {
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await fetch(input, init);
+        if (typeof input === "string" && input.endsWith("/api/setup/face-model/download")) {
+          throw new TypeError("Fixture: lost download response");
+        }
+        return response;
+      };
+    });
     await page.reload();
     await page.getByRole("heading", { name: "Deine Fotos an einem Ort" }).waitFor();
     assert.equal(await dialog.count(), 0, "Explicit dismissal must persist across reloads.");
     await page.goto(`${webBase}/#/einstellungen/modelle`);
     const face = page.getByRole("region", { name: "Gesichtserkennung", exact: true });
     await face.waitFor();
-    await face.getByLabel("OpenCV (ZIP)").waitFor({ state: "attached" });
+    await face.getByRole("button", { name: "OpenCV herunterladen" }).waitFor();
     // Settings is already observing an idle model when a second client starts work.
-    faceOperation = { id: "external-face", state: "running", method: "file", phase: "verifying" };
+    faceOperation = {
+      id: "external-face",
+      state: "running",
+      method: "download",
+      phase: "verifying",
+    };
     await page.getByRole("button", { name: /^Aktivitäten(?:$| \()/ }).click();
     const panel = page.getByRole("region", { name: "Aktivitäten", exact: true });
     const external = panel.locator('[data-activity-task="model-package:external-face"]');
@@ -183,14 +178,27 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await external.getByText("Nicht abgeschlossen", { exact: true }).waitFor();
     await panel.getByRole("button", { name: "Aktivitäten schließen" }).click();
 
-    await face.getByText("OpenCV offline installieren", { exact: true }).click();
-    const upload = face.getByRole("button", { name: "OpenCV importieren" });
-    await face.getByLabel("OpenCV (ZIP)").setInputFiles({
-      name: "fixture.zip",
-      mimeType: "application/zip",
-      buffer: Buffer.from("mock archive"),
+    await page.route("**/api/setup/face-model/download", async (route) => {
+      const request = route.request();
+      assert.equal(request.method(), "POST");
+      assert.equal(request.headers()["x-model-setup"], "1");
+      assert.equal(request.postData(), null);
+      const requestId = request.headers()["x-model-setup-request-id"];
+      assert.match(requestId, /^[0-9a-f]{32}$/);
+      actions.push("face");
+      faceOperation = {
+        id: "face-fixture",
+        request_id: requestId,
+        state: "running",
+        method: "download",
+        phase: "downloading",
+        received_bytes: 4000,
+        total_bytes: 8000,
+      };
+      await faceTransfer;
+      return route.fulfill({ json: { installed: true } });
     });
-    await upload.click();
+    await face.getByRole("button", { name: "OpenCV herunterladen" }).click();
     await face.getByRole("progressbar", { name: "Modellübertragung" }).waitFor();
     await face.getByRole("button", { name: "In Aktivitäten ansehen", exact: true }).click();
     const activity = panel.locator('[data-activity-task="model-package:face-fixture"]');
@@ -226,10 +234,10 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await warning.waitFor({ state: "hidden" });
     await face.getByText("Modell installiert.", { exact: true }).waitFor();
     await activity.getByText("Installiert", { exact: true }).waitFor();
-    await face.getByText("OpenCV offline installieren", { exact: true }).waitFor();
+    assert.equal(await face.locator('input[type="file"]').count(), 0);
     assert.deepEqual(actions, ["opencv", "semantic", "face"]);
     console.log(
-      "PASS model setup: explicit downloads, skip persists and offline ZIP import remains in settings",
+      "PASS model setup: download-only setup, persistent dismissal and transfer recovery",
     );
   } finally {
     finishFace();
@@ -239,7 +247,15 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
 };
 
 // An existing collection with the previous prompt dismissed still gets one invitation.
-async function upgradeSetup(browser, errors, newPage, webBase, existingSearch, fresh = false) {
+async function upgradeSetup(
+  browser,
+  errors,
+  newPage,
+  webBase,
+  existingSearch,
+  fresh = false,
+  existingFace = false,
+) {
   const page = await newPage(browser, 1440, 900, errors);
   const preferences = { model_setup_v2_dismissed: true };
   const enabled = new Set(fresh ? [] : existingSearch ? ["semantic"] : ["semantic", "visual"]);
@@ -276,7 +292,7 @@ async function upgradeSetup(browser, errors, newPage, webBase, existingSearch, f
       await page.unroute("**/api/setup/face-model");
       await page.goto("about:blank");
     }
-    let migrated = false;
+    let migrated = existingFace;
     let searchReady = existingSearch;
     let removed = false;
     const faceState = () => ({
@@ -352,7 +368,34 @@ async function upgradeSetup(browser, errors, newPage, webBase, existingSearch, f
     await page.goto(`${webBase}/#/bilder`);
     if (fresh) {
       const setup = page.getByRole("dialog", { name: "Fotosuche einrichten" });
-      await setup.getByRole("button", { name: "Automatisch einrichten" }).click();
+      await setup.waitFor();
+      if (process.env.UI_SMOKE_SCREENSHOT_DIR)
+        await page.screenshot({
+          animations: "disabled",
+          path:
+            process.env.UI_SMOKE_SCREENSHOT_DIR +
+            (existingFace ? "/setup-search.png" : "/setup.png"),
+        });
+      await setup.getByText(/GitHub deine IP-Adresse/).waitFor();
+      const repair = setup.getByLabel("Fehlende Dateien künftig automatisch laden");
+      assert.equal(await repair.isChecked(), false);
+      const search = setup.getByRole("button", { name: "Fotosuche einrichten · 377 MB" });
+      await search.waitFor();
+      if (existingFace) {
+        assert.equal(await setup.getByText(/416 MB/).count(), 0);
+        await search.click();
+        finish();
+        await setup.waitFor({ state: "hidden" });
+        assert.deepEqual(downloads, ["semantic"]);
+        assert.equal(enabled.size, 2);
+        assert.equal(preferences.automatic_model_downloads ?? "off", "off");
+        console.log("PASS setup: installed faces, one-time search only");
+        return;
+      }
+      await repair.check();
+      await setup
+        .getByRole("button", { name: "Fotosuche und Personen einrichten · 416 MB" })
+        .click();
       finish();
       await setup.waitFor({ state: "hidden" });
       assert.deepEqual(downloads.sort(), ["face", "semantic"]);
@@ -392,6 +435,7 @@ async function upgradeSetup(browser, errors, newPage, webBase, existingSearch, f
     if (existingSearch) {
       await dialog.waitFor({ state: "hidden" });
       assert.deepEqual(downloads, ["face"]);
+      assert.equal(preferences.automatic_model_downloads ?? "off", "off");
       assert.equal(enabled.size, 1);
       console.log("PASS upgrade: verified SigLIP reused for both searches");
       return;

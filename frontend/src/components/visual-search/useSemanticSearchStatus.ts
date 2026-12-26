@@ -21,7 +21,7 @@ import {
 const STATUS_POLL_MS = 4000;
 const MAX_STATUS_RETRY_MS = 30000;
 
-type ModelMethod = "download" | "file";
+type ModelMethod = "download";
 export type ModelActivity = { method: ModelMethod } & (
   | { state: "running"; operation?: SemanticModelOperation }
   | { state: "completed" }

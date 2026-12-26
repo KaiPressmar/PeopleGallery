@@ -6,7 +6,6 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 import errno
 import hashlib
-from http.client import HTTPException as HTTPResponseError
 import logging
 import os
 import re
@@ -14,26 +13,22 @@ import shutil
 import stat
 import tempfile
 import threading
-import time
 from pathlib import Path
 from typing import BinaryIO, ContextManager, Literal
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 from PIL import Image
 
+from ..services.model_download import ModelDownloadError, download
+from .model_catalog import SIGLIP
 
+SemanticModelDownloadError = ModelDownloadError
 SEMANTIC_ENCODER_VERSION = "siglip2-base-patch16-224-block-int8-124a5ea25819"
-SEMANTIC_ARCHIVE_BYTES = 377_366_538
-SEMANTIC_ARCHIVE_SHA256 = "124a5ea25819f276ac9cd1cfe43a82a73e5c14f7f171b5841378a8e2014e320d"
-SEMANTIC_ARCHIVE_FILENAME = f"siglip2-base-224-block-int8-{SEMANTIC_ARCHIVE_SHA256[:12]}.zip"
-SEMANTIC_ARCHIVE_URL = (
-    "https://media.githubusercontent.com/media/KaiPressmar/face-manager/"
-    "2912872c15560f472343ad0cc7dc08b3cfaebbbf/model-assets/" + SEMANTIC_ARCHIVE_FILENAME
-)
+SEMANTIC_ARCHIVE_BYTES = SIGLIP.size
+SEMANTIC_ARCHIVE_SHA256 = SIGLIP.sha256
+SEMANTIC_ARCHIVE_URL = SIGLIP.url
 _DOWNLOAD_TIMEOUT = 1800
 _IMAGE = "models/image.onnx"
 _TEXT = "models/text.onnx"
@@ -61,32 +56,8 @@ class SemanticModelError(ValueError):
     """The local model is missing or does not match the supported model pack."""
 
 
-class SemanticModelDownloadError(RuntimeError):
-    """The pinned model could not be downloaded."""
-
-
 class SemanticModelBusy(RuntimeError):
     """The model could not safely reserve resources for a cold load."""
-
-
-class _ModelRedirects(HTTPRedirectHandler):
-    max_redirections = 2
-    max_repeats = 1
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        try:
-            destination = urlsplit(newurl)
-            trusted = (
-                destination.scheme == "https"
-                and destination.hostname == "media.githubusercontent.com"
-                and destination.port in (None, 443)
-                and destination.username is None
-            )
-        except ValueError:
-            trusted = False
-        if not trusted:
-            raise SemanticModelDownloadError("Die Modellquelle hat auf eine unerwartete Adresse weitergeleitet.")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 ModelTransferPhase = Literal["transferring", "installing"]
@@ -97,50 +68,18 @@ def download_semantic_model(
     on_progress: Callable[[ModelTransferPhase, int], None] | None = None,
 ) -> None:
     """Fetch only the advertised first-party archive and run the local installer."""
+    if semantic_model_health(data_root) == "ready":
+        return
     data_root.mkdir(parents=True, exist_ok=True)
-    deadline = time.monotonic() + _DOWNLOAD_TIMEOUT
-    request = Request(
-        SEMANTIC_ARCHIVE_URL,
-        headers={
-            "User-Agent": "Face Manager model download",
-            "Accept-Encoding": "identity",
-        },
-    )
-    opener = build_opener(_ModelRedirects())
-    with tempfile.TemporaryFile(dir=data_root) as archive:
-        try:
-            response = opener.open(request, timeout=15)
-        except (OSError, HTTPResponseError) as exc:
-            raise SemanticModelDownloadError("Das Modellpaket ist gerade nicht erreichbar.") from exc
-        with response:
-            advertised = response.headers.get("Content-Length")
-            if advertised and advertised != str(SEMANTIC_ARCHIVE_BYTES):
-                raise SemanticModelDownloadError("Die Modellquelle liefert eine Datei mit unerwarteter Größe.")
-            if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-                raise SemanticModelDownloadError("Die Modellquelle liefert ein unerwartetes Dateiformat.")
-            received = 0
-            if on_progress is not None:
-                on_progress("transferring", received)
-            read_chunk = getattr(response, "read1", response.read)
-            while True:
-                try:
-                    chunk = read_chunk(min(_CHUNK, SEMANTIC_ARCHIVE_BYTES + 1 - received))
-                except (OSError, HTTPResponseError) as exc:
-                    raise SemanticModelDownloadError("Der Download des Modellpakets wurde unterbrochen.") from exc
-                if time.monotonic() >= deadline:
-                    raise SemanticModelDownloadError("Das Herunterladen des Modellpakets dauerte zu lange.")
-                if not chunk:
-                    break
-                received += len(chunk)
-                if received > SEMANTIC_ARCHIVE_BYTES:
-                    raise SemanticModelDownloadError("Die heruntergeladene Datei ist zu groß.")
-                archive.write(chunk)
-                if on_progress is not None:
-                    on_progress("transferring", received)
-        if received != SEMANTIC_ARCHIVE_BYTES:
-            raise SemanticModelDownloadError("Der Download des Modellpakets wurde unterbrochen.")
+
+    def report(count):
         if on_progress is not None:
-            on_progress("installing", received)
+            on_progress("transferring", count)
+
+    with tempfile.TemporaryFile(dir=data_root) as archive:
+        download(SIGLIP, archive, report, _DOWNLOAD_TIMEOUT)
+        if on_progress is not None:
+            on_progress("installing", SIGLIP.size)
         install_semantic_model(data_root, archive)
 
 
@@ -242,13 +181,13 @@ def _bundle_is_verified(bundle: Path) -> bool:
 def _verified_archive(archive: BinaryIO) -> None:
     archive.seek(0, os.SEEK_END)
     if archive.tell() != SEMANTIC_ARCHIVE_BYTES:
-        raise SemanticModelError("Die ZIP-Datei hat nicht die erwartete Größe.")
+        raise SemanticModelError("Das heruntergeladene Paket hat nicht die erwartete Größe.")
     archive.seek(0)
     digest = hashlib.sha256()
     for chunk in iter(lambda: archive.read(_CHUNK), b""):
         digest.update(chunk)
     if digest.hexdigest() != SEMANTIC_ARCHIVE_SHA256:
-        raise SemanticModelError("Die ZIP-Datei stimmt nicht mit dem unterstützten Suchmodell überein.")
+        raise SemanticModelError("Das heruntergeladene Paket stimmt nicht mit dem unterstützten Suchmodell überein.")
     archive.seek(0)
 
 
@@ -365,7 +304,7 @@ def _install_bundle(root: Path, archive: BinaryIO) -> None:
                     except OSError:
                         logger.warning("Could not remove an obsolete semantic model bundle", exc_info=True)
     except (BadZipFile, KeyError) as error:
-        raise SemanticModelError("Die ZIP-Datei des Suchmodells ist beschädigt.") from error
+        raise SemanticModelError("Das heruntergeladene Suchmodell ist beschädigt.") from error
     finally:
         if marker_path is not None:
             marker_path.unlink(missing_ok=True)

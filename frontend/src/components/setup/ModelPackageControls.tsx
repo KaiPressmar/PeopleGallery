@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { showActivity } from "../import/activityNavigation";
 import LoadingStatus from "../shared/LoadingStatus";
 import { modelPackageActivityId, modelPackageProgress } from "./modelPackageActivity";
@@ -55,64 +55,6 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
   );
 }
 
-function OfflineFacePackage({ model }: { model: ModelPackage }) {
-  const [file, setFile] = useState<File>();
-  const input = useRef<HTMLInputElement>(null);
-  const base =
-    "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/";
-  return (
-    <details className="model-package-import">
-      <summary>OpenCV offline installieren</summary>
-      <p>
-        Lade auf einem anderen Gerät{" "}
-        <a
-          href={base + "face_detection_yunet/face_detection_yunet_2026may.onnx"}
-          target="_blank"
-          rel="noreferrer"
-        >
-          YuNet
-        </a>{" "}
-        und{" "}
-        <a
-          href={base + "face_recognition_sface/face_recognition_sface_2021dec.onnx"}
-          target="_blank"
-          rel="noreferrer"
-        >
-          SFace
-        </a>{" "}
-        herunter. Packe beide Dateien mit ihren ursprünglichen Namen direkt in ein ZIP-Archiv.
-      </p>
-      <div className="model-package-fields">
-        <label>
-          OpenCV (ZIP)
-          <input
-            ref={input}
-            type="file"
-            accept=".zip,application/zip"
-            disabled={model.busy}
-            onChange={(event) => setFile(event.currentTarget.files?.[0])}
-          />
-        </label>
-        <div>
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={!file?.size || model.busy}
-            onClick={async () => {
-              if (file?.size && (await model.install(file))) {
-                if (input.current) input.current.value = "";
-                setFile(undefined);
-              }
-            }}
-          >
-            OpenCV importieren
-          </button>
-        </div>
-      </div>
-    </details>
-  );
-}
-
 export function Cleanup({
   label,
   description,
@@ -165,12 +107,10 @@ export function Cleanup({
 
 export function FaceModelSetup({
   model,
-  allowReplacement = false,
   combined = false,
   onLeave,
 }: {
   model: ModelPackage;
-  allowReplacement?: boolean;
   combined?: boolean;
   onLeave?: () => void;
 }) {
@@ -195,7 +135,10 @@ export function FaceModelSetup({
               >
                 OpenCV herunterladen
               </button>
-              <span>ca. 39 MB von GitHub</span>
+              <span>
+                ca. {Math.round(model.downloadBytes / 1e6)} MB · GitHub erhält deine IP-Adresse und
+                Abrufdaten.
+              </span>
             </div>
           )}
           {model.installed && migration?.required && !migration.complete && (
@@ -211,7 +154,6 @@ export function FaceModelSetup({
               Zuordnungen bleiben erhalten.
             </p>
           )}
-          {(!model.installed || allowReplacement) && <OfflineFacePackage model={model} />}
           {model.legacy_cleanup_available &&
             model.installed &&
             migration?.complete &&

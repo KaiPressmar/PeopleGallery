@@ -40,7 +40,7 @@ const REASONS: Record<string, string> = {
   model_setup_required: "Das Gesichtsmodell fehlt. Öffne Einstellungen → Modelle und Suche.",
   model_weights_invalid:
     "Das Gesichtsmodell ist beschädigt oder verändert. " +
-    "Lade unter Einstellungen → Modelle und Suche ein gültiges Modell oder importiere ein ZIP-Paket.",
+    "Lade das Modell unter Einstellungen → Modelle und Suche erneut herunter.",
   cpu_startup_failed: "Die Modelle konnten auf dem Prozessor nicht gestartet werden.",
   cpu_inference_failed: "Bei der Erkennung auf dem Prozessor ist ein Fehler aufgetreten.",
   diagnostic_busy: "Ein Hardwaretest läuft bereits.",

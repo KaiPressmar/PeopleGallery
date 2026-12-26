@@ -14,7 +14,6 @@ const title: Record<ModelKind, string> = {
 const runningLabels = {
   preparing: "Modelleinrichtung wird vorbereitet …",
   connecting: "Verbindung zur Modellquelle wird aufgebaut …",
-  uploading: "Modellpaket wird übertragen …",
   downloading: "Modell wird heruntergeladen …",
   verifying: "Modellpaket wird geprüft …",
   installing: "Modell wird installiert …",
@@ -27,27 +26,23 @@ export const modelPackageActivityId = (operation: ModelOperation) =>
 export function modelPackageProgress(operation: Extract<ModelOperation, { state: "running" }>) {
   const label = runningLabels[operation.phase] ?? "Modell wird eingerichtet …";
   const { received_bytes: received, total_bytes: total } = operation;
-  if (
-    (operation.phase !== "uploading" && operation.phase !== "downloading") ||
-    received == null ||
-    received < 0
-  ) {
+  if (operation.phase !== "downloading" || received == null || received < 0) {
     return { label, transfer: undefined, percent: null };
   }
-  const suffix = operation.phase === "uploading" ? "übertragen" : "heruntergeladen";
   const reference = total ?? received;
   const [scale, unit]: [number, string] =
     reference >= 1_000_000 ? [1_000_000, "MB"] : reference >= 1000 ? [1000, "kB"] : [1, "Byte"];
   if (total != null && total > 0 && received <= total) {
     return {
       label,
-      transfer: `${number.format(received / scale)} von ${number.format(total / scale)} ${unit} ${suffix}`,
+      transfer: `${number.format(received / scale)} von ${number.format(total / scale)} ${unit} heruntergeladen`,
       percent: (received * 100) / total,
     };
   }
   return {
     label,
-    transfer: received > 0 ? `${number.format(received / scale)} ${unit} ${suffix}` : undefined,
+    transfer:
+      received > 0 ? `${number.format(received / scale)} ${unit} heruntergeladen` : undefined,
     percent: null,
   };
 }

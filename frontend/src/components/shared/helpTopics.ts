@@ -145,7 +145,7 @@ export const helpTopics: Record<HelpTopic, Topic> = {
       },
       {
         title: "Mit Bild oder nach Inhalt suchen",
-        text: "Unter „Sucharten“ wählst du „Mit Bild suchen“ für ähnliche Fotos oder „Fotos nach Inhalt suchen“ für Begriffe. Der „Suchbereich“ zeigt, welche Fotos berücksichtigt werden. Kann die Suche einen aktiven Filter nicht übernehmen, wählst du zuerst einen anderen Bereich. Für die Inhaltssuche lädst du einmal das Modellpaket und aktivierst die Suche. Klappt der direkte Download nicht, findest du unter „Modellpaket manuell installieren“ die passende ZIP-Datei. In der Galerie startest du mit „Ähnliche Fotos“ vom geöffneten Bild. „Weitere Treffer anzeigen“ blendet bis zu 200 Treffer ein.",
+        text: "Unter „Sucharten“ wählst du „Mit Bild suchen“ für ähnliche Fotos oder „Fotos nach Inhalt suchen“ für Begriffe. Der „Suchbereich“ zeigt, welche Fotos berücksichtigt werden. Kann die Suche einen aktiven Filter nicht übernehmen, wählst du zuerst einen anderen Bereich. Für die Inhaltssuche lädst du einmal das Modellpaket und aktivierst die Suche. Falls der Download fehlschlägt, prüfe die Internetverbindung und versuche es erneut. In der Galerie startest du mit „Ähnliche Fotos“ vom geöffneten Bild. „Weitere Treffer anzeigen“ blendet bis zu 200 Treffer ein.",
         note: "Nach dem Einschalten erfasst Face Manager deine Fotos im Hintergrund. Bereits erfasste Fotos sind sofort durchsuchbar.",
         anchors: ["visual-photo-search", "photo-search"],
       },
@@ -285,7 +285,7 @@ export const helpTopics: Record<HelpTopic, Topic> = {
       },
       {
         title: "Modelle und Suche",
-        text: "„Automatisch einrichten“ startet beide Sucharten und die Gesichtserkennung. „Nur Fotosuche“ richtet die Suche ohne Gesichtserkennung ein. Unter „Modelle und Suche“ kannst du automatisches Nachladen von GitHub ausschalten oder ZIP-Dateien installieren.",
+        text: "„Fotosuche einrichten“ aktiviert die Suche mit Worten und ähnlichen Bildern. Mit „Fotosuche und Personen einrichten“ startest du zusätzlich die Gesichtserkennung. Unter „Modelle und Suche“ kannst du für jede Funktion festlegen, ob fehlende Modelle beim Start automatisch von GitHub geladen werden.",
         note: "Nach dem Update ersetzt OpenCV die bisherige Erkennung. Die Fotosuche übernimmt passende Suchdaten automatisch. Namen und Zuordnungen bleiben erhalten. Alte Pakete kannst du nach Abschluss entfernen.",
         anchors: ["models"],
       },

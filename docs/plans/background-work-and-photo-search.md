@@ -56,7 +56,7 @@ Fehlende oder ungültige Einträge in aktivierten Fotosuchen werden erneut berec
 
 ## Modellverteilung
 
-Das geprüfte SigLIP‑2-INT8-ZIP ist versionsgebunden per Git LFS verfügbar. Die App lädt es auf ausdrückliche Auswahl herunter, prüft Archiv und Modelldateien und veröffentlicht erst das geprüfte Paket lokal. Die manuelle ZIP-Installation bleibt verfügbar. [Paket und Prüfsumme](../../model-assets/README.md)
+Das geprüfte SigLIP‑2-INT8-ZIP ist versionsgebunden als separates GitHub Release Asset verfügbar. Die App lädt es auf ausdrückliche Auswahl herunter, prüft Archiv und Modelldateien und veröffentlicht erst das geprüfte Paket lokal. Auch die Reparatur verwendet den geprüften Download. [Paket und Prüfsumme](../../model-assets/README.md)
 
 ## Ausbau und unabhängige Prüfung
 

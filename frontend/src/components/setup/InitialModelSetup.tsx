@@ -13,7 +13,8 @@ import { FaceModelSetup } from "./ModelPackageControls";
 import { useModelPackage } from "./useModelPackage";
 
 export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: boolean) => void }) {
-  const { setPreference } = useUiPreferences();
+  const { values, setPreference } = useUiPreferences();
+  const [repair, setRepair] = useState(false);
   const face = useModelPackage("face");
   const setup = useModelSetup();
   const { semantic, index } = setup;
@@ -64,9 +65,18 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
   if (migration)
     return known ? <ModelMigration face={face} setup={setup} onClose={onClose} /> : null;
   if (!open) return null;
-  const bytes =
-    (face.installed ? 0 : 39000000) +
-    (semantic.status?.model_installed ? 0 : (semantic.status?.model_bytes ?? 377366538));
+  const searchBytes = semantic.status?.model_installed
+    ? 0
+    : (semantic.status?.model_bytes ?? 377366538);
+  const bytes = searchBytes + (face.installed ? 0 : face.downloadBytes);
+  const offerRepair = values.automatic_model_downloads === "off";
+  function start(mode: "search" | "all") {
+    setAutomatic(mode);
+    if (offerRepair && repair)
+      setPreference("automatic_model_downloads", setup.ready ? "face" : mode);
+    if (mode === "all" && !face.installed) void face.install();
+    if (!setup.ready) void setup.start();
+  }
   const busy = setup.busy || face.busy;
   return (
     <div className="modal-backdrop">
@@ -82,58 +92,62 @@ export default function InitialModelSetup({ onDismiss }: { onDismiss: (defer: bo
           <div>
             <h2 id="model-setup-title">Fotosuche einrichten</h2>
             <p id="model-setup-description">
-              Finde ähnliche Bilder, suche mit Worten und erkenne Personen. Deine Fotos werden auf
-              diesem Gerät ausgewertet.
+              Finde ähnliche Fotos oder suche mit Worten wie „Strand im Winter“. Deine Fotos bleiben
+              auf diesem Gerät.
             </p>
           </div>
         </header>
         <div className="update-modal__content model-setup__cards">
+          {bytes > 0 && <span>Beim Download erhält GitHub deine IP-Adresse und Abrufdaten.</span>}
+          {!face.installed && (
+            <span>
+              Für die Personensuche vergleicht Face Manager Gesichter und speichert ihre Merkmale
+              lokal.
+            </span>
+          )}
+          {bytes > 0 && offerRepair && (
+            <label className="model-setup-repair">
+              <input
+                type="checkbox"
+                checked={repair}
+                disabled={busy}
+                onChange={(event) => setRepair(event.currentTarget.checked)}
+              />
+              Fehlende Dateien künftig automatisch laden
+            </label>
+          )}
           <div className="settings-actions">
-            <button
-              type="button"
-              className="primary-button"
-              disabled={busy || setup.loading || ready}
-              onClick={() => {
-                setAutomatic("all");
-                setPreference("automatic_model_downloads", "all");
-                if (!face.installed) void face.install();
-                if (!setup.ready) void setup.start();
-              }}
-            >
-              {busy ? "Einrichtung läuft …" : "Automatisch einrichten"}
-            </button>
-            {!setup.ready && !face.installed && (
+            {!setup.ready && (
               <button
                 type="button"
-                className="secondary-button"
+                className="primary-button"
                 disabled={busy || setup.loading}
-                onClick={() => {
-                  setAutomatic("search");
-                  setPreference("automatic_model_downloads", "search");
-                  void setup.start();
-                }}
+                onClick={() => start("search")}
               >
-                Nur Fotosuche
+                Fotosuche einrichten{searchBytes > 0 && ` · ${Math.round(searchBytes / 1e6)} MB`}
+              </button>
+            )}
+            {!face.installed && (
+              <button
+                type="button"
+                className={setup.ready ? "primary-button" : "secondary-button"}
+                disabled={busy || setup.loading}
+                onClick={() => start("all")}
+              >
+                {setup.ready ? "Personen einrichten" : "Fotosuche und Personen einrichten"} ·{" "}
+                {Math.round(bytes / 1e6)} MB
               </button>
             )}
           </div>
-          {bytes > 0 && (
-            <span>
-              Fehlende Modelle werden auch künftig automatisch von GitHub geladen. Jetzt ca.{" "}
-              {Math.round(bytes / 1e6)} MB
-              {!face.installed &&
-                !semantic.status?.model_installed &&
-                " · nur Fotosuche ca. 377 MB"}
-            </span>
-          )}
+          {busy && <p role="status">Einrichtung läuft …</p>}
           {setup.ready && !face.installed && <p role="status">Die Fotosuche ist aktiviert.</p>}
           {(face.error || setup.error) && <p role="alert">{face.error || setup.error}</p>}
-          <details className="model-package-import">
-            <summary>Einzeln auswählen oder offline einrichten</summary>
+          <details className="model-setup-options">
+            <summary>Funktionen einzeln einrichten</summary>
             <section className="settings-card" aria-label="Ähnliche Fotos">
               <h3 className="settings-card__title">Ähnliche Fotos</h3>
               {!index.status?.model_installed && !semantic.status?.model_installed && (
-                <p>Installiere das gemeinsame Suchmodell unten oder wähle ein ZIP-Paket aus.</p>
+                <p>Lade das gemeinsame Suchmodell unter „Fotos nach Inhalt suchen“ herunter.</p>
               )}
               {(index.status?.model_installed || semantic.status?.model_installed) &&
                 index.status &&

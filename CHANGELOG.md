@@ -11,7 +11,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
-- Mit „Automatisch einrichten“ kannst du die Fotosuche und Gesichtserkennung gemeinsam starten. Fehlende Dateien werden künftig automatisch nachgeladen.
+- Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
 - Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
 

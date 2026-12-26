@@ -53,7 +53,12 @@ export function SearchSetupAction({ setup }: { setup: ReturnType<typeof useModel
                     : "Beide Suchen aktivieren"}
             </button>
           )}
-          {!busy && !loading && bytes > 0 && <p>GitHub · ca. {Math.round(bytes / 1_000_000)} MB</p>}
+          {!busy && !loading && bytes > 0 && (
+            <p>
+              ca. {Math.round(bytes / 1_000_000)} MB · GitHub erhält deine IP-Adresse und
+              Abrufdaten.
+            </p>
+          )}
         </div>
       )}
     </div>

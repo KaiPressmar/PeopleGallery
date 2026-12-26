@@ -237,6 +237,69 @@ async function headingFocus(browser, errors, newPage, webBase) {
   }
 }
 
+async function settingsDrafts(browser, errors, newPage, webBase) {
+  const page = await newPage(browser, 390, 844, errors);
+  try {
+    const response = await page.request.get(`${webBase}/api/settings`);
+    assert.ok(response.ok());
+    const settings = {
+      ...(await response.json()),
+      file_log_level: "WARNING",
+      file_log_level_default: "ERROR",
+      filename_person_name_form: "full",
+    };
+    await page.route("**/api/settings", (route) => {
+      if (route.request().method() === "PUT") {
+        const changes = route.request().postDataJSON();
+        if (changes.file_log_level) {
+          return route.fulfill({
+            status: 503,
+            json: { detail: "Test: Protokoll nicht verfügbar" },
+          });
+        }
+        Object.assign(settings, changes);
+      }
+      return route.fulfill({ json: settings });
+    });
+    const unloadWarns = async () =>
+      !(await page.evaluate(() =>
+        window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+      ));
+
+    await page.goto(`${webBase}/#/einstellungen/darstellung`);
+    const theme = page.getByRole("radiogroup", { name: "Darstellung" });
+    await theme.getByRole("radio", { name: "Hell", exact: true }).click();
+    assert.equal(await unloadWarns(), false, "An immediate appearance change warns on unload");
+
+    const nameForms = page.getByRole("group", { name: "Namensform im Dateinamen" });
+    await nameForms.getByRole("button", { name: /^Vorname/ }).click();
+    assert.equal(await unloadWarns(), true);
+    const logLevel = page.getByRole("combobox", { name: "Detailgrad", exact: true });
+    await logLevel.selectOption("DEBUG");
+    const saveFilename = page.getByRole("button", { name: "Dateinamen-Regeln speichern" });
+    await saveFilename.click();
+    await page.getByText("Einstellungen für Personennamen im Dateinamen gespeichert.").waitFor();
+    assert.equal(await logLevel.inputValue(), "DEBUG");
+    assert.equal(await unloadWarns(), true, "Saving filename rules cleared the log draft warning");
+
+    const diagnostics = page.locator("#settings-diagnostics").locator("..");
+    await diagnostics.getByRole("button", { name: "Detailgrad speichern" }).click();
+    await diagnostics.getByRole("alert").getByText("Test: Protokoll nicht verfügbar").waitFor();
+    assert.equal(await logLevel.inputValue(), "DEBUG", "Failed save discarded the draft");
+    assert.equal(await unloadWarns(), true);
+    await diagnostics.getByRole("button", { name: "Standard-Detailgrad wählen" }).click();
+    assert.equal(await logLevel.inputValue(), "ERROR");
+    assert.equal(await unloadWarns(), true, "Choosing the default persisted it prematurely");
+    await diagnostics.getByRole("button", { name: "Änderung verwerfen" }).click();
+    assert.equal(await logLevel.inputValue(), "WARNING", "Discard did not restore the saved value");
+    await logLevel.and(page.locator(":focus")).waitFor();
+    assert.equal(await unloadWarns(), false);
+    console.log("PASS settings drafts: separate saves, failed save, default, discard and unload");
+  } finally {
+    await page.close();
+  }
+}
+
 async function personAddress(browser, errors, newPage, webBase) {
   const page = await newPage(browser, 1440, 900, errors);
   try {
@@ -265,6 +328,7 @@ async function personAddress(browser, errors, newPage, webBase) {
 
 module.exports = async function settingsOrderFlow(browser, errors, newPage, webBase) {
   await settingsOrder(browser, errors, newPage, webBase);
+  await settingsDrafts(browser, errors, newPage, webBase);
   await headingFocus(browser, errors, newPage, webBase);
   await personAddress(browser, errors, newPage, webBase);
 };

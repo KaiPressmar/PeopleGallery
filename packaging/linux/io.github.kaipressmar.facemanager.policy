@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Face Manager</vendor>
+  <action id="io.github.kaipressmar.facemanager.share">
+    <description>Allow temporary Face Manager access on the local network</description>
+    <description xml:lang="de">Vorübergehenden Zugriff auf Face Manager im lokalen Netzwerk erlauben</description>
+    <message>Allow incoming connections from your local network while Face Manager is sharing?</message>
+    <message xml:lang="de">Eingehende Verbindungen aus deinem lokalen Netzwerk während der Freigabe mit Face Manager erlauben?</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/face-manager/lan-firewall</annotate>
+  </action>
+</policyconfig>

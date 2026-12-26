@@ -1,3 +1,6 @@
+import TripFinder, { type FoundTrip } from "../albums/TripFinder";
+import { SuggestionDialog } from "../albums/AlbumSuggestions";
+import { ActionButton } from "./ActionButton";
 import locale from "i18next";
 import { useTranslation } from "react-i18next";
 import SearchField from "./SearchField";
@@ -102,6 +105,9 @@ export default function AlbumPickerDialog({
 }: AlbumPickerProps) {
   const { t: copy } = useTranslation("workspace");
 
+  const { t } = useTranslation("map");
+  const [find, setFind] = useState(false);
+  const [trip, setTrip] = useState<FoundTrip>();
   const [snapshot, setSnapshot] = useState<{
     selection: GeoPhotoSelection;
     photos: Required<AlbumPhotos>;
@@ -172,86 +178,129 @@ export default function AlbumPickerDialog({
   };
 
   return (
-    <AlbumDialog title={title} onClose={onClose} pending={pending} focusClose={false}>
-      <form className="photo-album-form" onSubmit={(event) => void save(event)}>
-        {scopeLabel && <p>{scopeLabel}</p>}
-        {count !== undefined && (
-          <p>{count === 0 ? copy("noPhotosInThisArea") : photoCountLabel(count)}</p>
-        )}
-        {selection && !photos && !selectionError && (
-          <p role="status">{copy("loadingPhotoSelection")}</p>
-        )}
-        {selectionError && (
-          <p role="alert">
-            {selectionError}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setSelectionError("");
-                setRetrySelection((attempt) => attempt + 1);
-              }}
-            >
-              {copy("tryAgain")}
-            </button>
-          </p>
-        )}
-        {existingAlbumPicker && !albums.length && loading && (
-          <p role="status">{copy("loadingAlbums")}</p>
-        )}
-        {existingAlbumPicker && error && (
-          <p role="alert">
-            {error}{" "}
-            <button type="button" onClick={reload}>
-              {copy("tryAgain")}
-            </button>
-          </p>
-        )}
-        {existingAlbumPicker && (
-          <label>
-            <span id="photo-album-destination">{copy("destinationAlbum")}</span>
-            <select
-              aria-labelledby="photo-album-destination"
-              data-initial-focus
-              disabled={pending}
-              value={destination ?? "choose"}
-              onChange={(event) => setChoice(event.target.value)}
-            >
-              <option value="choose" disabled>
-                {copy("chooseAlbum")}
-              </option>
-              <option value="">{copy("newAlbum")}</option>
-              {albums.map((album) => (
-                <option key={album.id} value={album.id}>
-                  {album.name}
+    <>
+      <AlbumDialog
+        title={title}
+        onClose={onClose}
+        pending={pending}
+        focusClose={false}
+        suspended={!!trip}
+      >
+        <form className="photo-album-form" onSubmit={(event) => void save(event)}>
+          {scopeLabel && <p>{scopeLabel}</p>}
+          {count !== undefined && (
+            <p>{count === 0 ? copy("noPhotosInThisArea") : photoCountLabel(count)}</p>
+          )}
+          {selection && !photos && !selectionError && (
+            <p role="status">{copy("loadingPhotoSelection")}</p>
+          )}
+          {selectionError && (
+            <p role="alert">
+              {selectionError}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectionError("");
+                  setRetrySelection((attempt) => attempt + 1);
+                }}
+              >
+                {copy("tryAgain")}
+              </button>
+            </p>
+          )}
+          {existingAlbumPicker && !albums.length && loading && (
+            <p role="status">{copy("loadingAlbums")}</p>
+          )}
+          {existingAlbumPicker && error && (
+            <p role="alert">
+              {error}{" "}
+              <button type="button" onClick={reload}>
+                {copy("tryAgain")}
+              </button>
+            </p>
+          )}
+          {existingAlbumPicker && (
+            <label>
+              <span id="photo-album-destination">{copy("destinationAlbum")}</span>
+              <select
+                aria-labelledby="photo-album-destination"
+                data-initial-focus
+                disabled={pending}
+                value={destination ?? "choose"}
+                onChange={(event) => setChoice(event.target.value)}
+              >
+                <option value="choose" disabled>
+                  {copy("chooseAlbum")}
                 </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {creating && (
-          <label>
-            {copy("albumName")}
-            <input
-              data-initial-focus={existingAlbumPicker ? undefined : true}
-              disabled={pending}
-              required
-              maxLength={albumNameLimit}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-        )}
-        {creating && !journey && (
-          <AlbumKindField disabled={pending} value={kind} onChange={setKind} />
-        )}
-        {saveError && <p role="alert">{saveError}</p>}
-        <footer>
-          <button type="submit" className="neon-button" disabled={!canSave}>
-            {pending ? copy("saving") : creating ? createLabel : copy("addPhotos")}
-          </button>
-        </footer>
-      </form>
-    </AlbumDialog>
+                <option value="">{copy("newAlbum")}</option>
+                {albums.map((album) => (
+                  <option key={album.id} value={album.id}>
+                    {album.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {existingAlbumPicker && photos && !!count && count <= 48 && (
+            <>
+              <ActionButton
+                variant="quiet"
+                disabled={pending}
+                aria-expanded={find}
+                onClick={() => setFind(!find)}
+              >
+                {t("albums.find")}
+              </ActionButton>
+              {find && (
+                <TripFinder
+                  key={JSON.stringify([photos.expected_library_id, photos.image_ids])}
+                  photos={photos}
+                  albums={albums}
+                  onReview={setTrip}
+                  onChoose={(id) => {
+                    setChoice(id);
+                    setFind(false);
+                  }}
+                  disabled={pending}
+                />
+              )}
+            </>
+          )}
+          {creating && (
+            <label>
+              {copy("albumName")}
+              <input
+                data-initial-focus={existingAlbumPicker ? undefined : true}
+                disabled={pending}
+                required
+                maxLength={albumNameLimit}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+          )}
+          {creating && !journey && (
+            <AlbumKindField disabled={pending} value={kind} onChange={setKind} />
+          )}
+          {saveError && <p role="alert">{saveError}</p>}
+          <footer>
+            <button type="submit" className="neon-button" disabled={!canSave}>
+              {pending ? copy("saving") : creating ? createLabel : copy("addPhotos")}
+            </button>
+          </footer>
+        </form>
+      </AlbumDialog>
+      {trip && (
+        <SuggestionDialog
+          {...trip}
+          onClose={() => setTrip(undefined)}
+          onOpenAlbum={(_id, album) => {
+            onSaved?.(album, { created: true });
+            onClose();
+          }}
+        />
+      )}
+    </>
   );
 }
 

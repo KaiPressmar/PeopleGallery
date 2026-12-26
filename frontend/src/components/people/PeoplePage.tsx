@@ -55,6 +55,7 @@ import { useFavoritesRefresh } from "../../utils/favorites";
 import { favoriteResultMessage, updateFavoritesChunked } from "../shared/favoriteChunks";
 import { FavoriteHeartIcon } from "../shared/FavoriteToggle";
 import { useBoundedPanel } from "../layout/useBoundedPanel";
+import { lanApi, openLanAccess } from "../layout/LanAccessButton";
 
 const SemanticSearchDialog = lazy(() => import("../visual-search/SemanticSearchDialog"));
 const VisualSearchDialog = lazy(() => import("../visual-search/VisualSearchDialog"));
@@ -2256,7 +2257,6 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
               type="button"
               className="filter-bar__control photo-library-select"
               ref={albumSelectionButton}
-              aria-label={t("selectPhotos")}
               aria-pressed={selectedAlbumImages !== null}
               disabled={albumPending || staleResults || isLoading || loadError}
               onClick={() => {
@@ -2267,10 +2267,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
               }}
             >
               <Icon name="select" />
-              <span>
-                <span className="photo-library-select__noun">{t("photosLabel")} </span>
-                {copy("select")}
-              </span>
+              <span>{t("selectPhotos")}</span>
             </button>
           )
         }
@@ -2383,15 +2380,11 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           )}
           <button
             type="button"
-            className="neon-button"
-            aria-label={t("addToAlbum")}
+            className="neon-button photo-selection-toolbar__album"
             disabled={bulkActionsBlocked || selectedCount === 0}
             onClick={() => setAlbumPickerIds([...selectedAlbumImages])}
           >
-            <span>
-              {t("toAlbum")}
-              <span className="photo-selection-toolbar__album-label-suffix"> {copy("add")}</span>
-            </span>
+            <span>{t("addToAlbum")}</span>
           </button>
           <div className="photo-selection-toolbar__actions">
             <button
@@ -2460,6 +2453,19 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                 >
                   {t("selectLoaded", { count: images.length })}
                 </button>
+                {lanApi() && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={bulkActionsBlocked || selectedCount === 0}
+                    onClick={() => {
+                      closeSelectionMore();
+                      openLanAccess("#/bilder", [...selectedAlbumImages]);
+                    }}
+                  >
+                    {t("openOnAnotherDevice")}
+                  </button>
+                )}
                 {totalImages > images.length && (
                   <button
                     type="button"

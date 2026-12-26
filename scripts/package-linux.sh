@@ -71,6 +71,9 @@ install -Dm 0644 "$project_root/LICENSE" "$doc_dir/copyright"
 install -Dm 0644 "$project_root/THIRD_PARTY_NOTICES.md" "$doc_dir/THIRD_PARTY_NOTICES.md"
 "$system_python" "$packaging_dir/bundle.py" licenses "$vendor" "$doc_dir/third-party"
 install -Dm 0755 "$packaging_dir/face-manager" "$staging/usr/bin/face-manager"
+install -Dm 0755 "$packaging_dir/lan_firewall.py" "$staging/usr/lib/face-manager/lan-firewall"
+install -Dm 0644 "$packaging_dir/io.github.kaipressmar.facemanager.policy" \
+    "$staging/usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy"
 install -Dm 0644 "$packaging_dir/face-manager.desktop" "$staging/usr/share/applications/face-manager.desktop"
 install -Dm 0644 "$project_root/packaging/windows/assets/face-manager-icon.svg" \
     "$staging/usr/share/icons/hicolor/scalable/apps/face-manager.svg"
@@ -93,7 +96,7 @@ Priority: optional
 Maintainer: Face Manager maintainers <KaiPressmar@users.noreply.github.com>
 Installed-Size: $installed_size
 Depends: $depends
-Recommends: xwayland
+Recommends: xwayland, pkexec, iptables, iproute2, network-manager
 Homepage: https://github.com/KaiPressmar/face-manager
 Description: Face Manager organizes local photos by people and places
  Browse photos by person or place, compare similar photos, and organize

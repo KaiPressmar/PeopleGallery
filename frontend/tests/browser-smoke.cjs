@@ -2702,6 +2702,7 @@ async function settingsFlow(browser, errors) {
     await themeChoice("Dunkel").press("Escape");
     await themeMenu.and(page.locator(":focus")).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".workflow-sidebar__more").click();
     await themeMenu.click();
     const themeBounds = await page
       .getByRole("menu", { name: "Farbschema der Anwendung" })
@@ -3684,7 +3685,8 @@ async function denseJourneyReview(browser, errors) {
     await page.getByRole("button", { name: "Berlin als Heimatort wählen" }).click();
     await page.getByText("Reisen entdecken", { exact: true }).click();
     await discovery.getByRole("button", { name: /5 Stopps/ }).click();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    // The photo without a location is still shown in the timeline but needs explicit album review.
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page
       .getByRole("region", { name: "Ausgewählte Reise" })
       .getByRole("button", { name: "Zurück zu den Reisen" })
@@ -3696,18 +3698,18 @@ async function denseJourneyReview(browser, errors) {
     await screenshot(page, "ausgewaehlte-reiseroute");
     await discovery.locator("summary").click();
     await discovery.getByLabel("Anreise einbeziehen").check();
-    await page.getByText("6 Stopps · 30 Fotos", { exact: true }).waitFor();
+    await page.getByText("6 Stopps · 29 Fotos", { exact: true }).waitFor();
     await discovery.getByLabel("Rückreise einbeziehen").check();
-    await page.getByText("7 Stopps · 35 Fotos", { exact: true }).waitFor();
+    await page.getByText("7 Stopps · 34 Fotos", { exact: true }).waitFor();
     await discovery.getByLabel("Rückreise einbeziehen").uncheck();
     await discovery.getByLabel("Anreise einbeziehen").uncheck();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await discovery.getByRole("button", { name: "Reisealbum erstellen" }).click();
     const travelPicker = page.getByRole("dialog", { name: "Reisealbum erstellen" });
     await travelPicker.getByLabel("Albumname", { exact: true }).fill("Wien zu Fuß");
     await travelPicker.getByRole("button", { name: "Reisealbum erstellen", exact: true }).click();
     await page.getByRole("button", { name: "Reisealbum öffnen", exact: true }).click();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Fotobuchbild gestalten" }).click();
     await album.getByLabel("Titel", { exact: true }).fill("Wiener Spaziergang");
     await album.getByRole("button", { name: "Entwurf im Album speichern", exact: true }).click();
@@ -3849,7 +3851,7 @@ async function denseJourneyReview(browser, errors) {
     await album.getByText("Entwurf im Album gespeichert.", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     await album.waitFor({ state: "hidden" });
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Fotobuchentwurf öffnen" }).click();
     await album.getByText("Stopps beschriften", { exact: true }).click();
     await album.getByText("Darstellung", { exact: true }).click();
@@ -4172,6 +4174,10 @@ async function suggestionRefreshFlow(browser, errors) {
                 webBase,
                 apiBase,
               ),
+            desktopLanFlow: (browser, errors) =>
+              require("./desktop-lan-flow.cjs")(browser, errors, newPage, webBase),
+            workspaceLoad: (browser, errors) =>
+              require("./workspace-load-flow.cjs")(browser, errors, newPage, webBase),
             workspaceNavigation: (browser, errors) =>
               workspaceNavigationFlow(browser, errors, newPage, webBase, true),
             durablePreferencesFlow,
@@ -4214,6 +4220,8 @@ async function suggestionRefreshFlow(browser, errors) {
             clusterSafety: (browser, errors) =>
               clusterSafetyFlow(browser, errors, newPage, webBase),
             existingFlow,
+            renameOutcome: (browser, errors) =>
+              require("./rename-outcome-flow.cjs")(browser, errors, newPage, webBase),
             settingsFlow,
             settingsOrder: (browser, errors) =>
               settingsOrderFlow(browser, errors, newPage, webBase),

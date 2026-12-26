@@ -20,7 +20,7 @@ from PIL import Image
 from backend.api import library
 from backend.api.lan_library import create_lan_library_router
 from backend.db import schema
-from backend.lan_access import LanAccess, LanConfig
+from backend.lan_access import LanAccess, LanConfig, ShareOptions
 from backend.services import favorites, storage
 
 
@@ -51,6 +51,7 @@ class LanLibraryTests(unittest.TestCase):
         self.addCleanup(storage.app_cache.clear)
         schema.init_db(scan_sources=False)
         self.session = _PairedSession()
+        self.options = ShareOptions(people=True, locations=True, favorites=True)
         api = FastAPI()
         api.state.lan_access = self.session
 
@@ -59,6 +60,7 @@ class LanLibraryTests(unittest.TestCase):
             # The actual listener verifies authorization before the router.
             if request.headers.get("x-test-pair") == "on":
                 request.state.lan_session_id = "synthetic-session"
+                request.state.lan_options = self.options
             return await call_next(request)
 
         api.include_router(create_lan_library_router())
@@ -158,6 +160,68 @@ class LanLibraryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path).status_code, 200)
         self.assertFalse(self.client.get("/api/lan/library/photos/1").json()["is_favorite"])
 
+    def test_private_preview_strips_legacy_cache_metadata_and_export_names(self):
+        self._photo(1, None, content_hash="a" * 64, filename="Anna in Paris.jpg")
+        legacy = self.root / "old.jpg"
+        exif = Image.Exif()
+        exif[270] = "Anna in Paris"
+        Image.new("RGB", (20, 20)).save(legacy, exif=exif, comment=b"Paris")
+        base = "/api/lan/library"
+        for options in [ShareOptions(), ShareOptions(people=True), ShareOptions(locations=True)]:
+            self.options = options
+            self.assertEqual(self.client.get(f"{base}/photos/1").json()["filename"], "#1")
+            self.assertNotIn("Paris", self.client.get(f"{base}/photos").text)
+        with (
+            patch("backend.api.lan_library.get_cached_image_thumbnail", return_value=legacy),
+            patch("backend.api.lan_library.read_preview_bytes", return_value=legacy.read_bytes()),
+        ):
+            response = self.client.get(f"{base}/photos/1/preview")
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(b"Paris", response.content)
+        for path in ("album-suggestions", "albums", "trips"):
+            self.assertEqual(self.client.get(f"{base}/{path}").status_code, 404)
+
+    def test_private_defaults_hide_people_and_locations_and_refuse_writes(self):
+        self._photo(1, None, 45, 80)
+        self._photo(2, None, 46, 81)
+        self._person()
+        self.options = ShareOptions()
+        base = "/api/lan/library"
+        result = self.client.get(f"{base}/photos/1").json()
+        self.assertEqual(result["people"], [])
+        self.assertIsNone(result["latitude"])
+        self.assertIsNone(result["longitude"])
+        for path in ["map", "people", "people/7", "photos?person_id=7", "photos?west=0&east=90&south=0&north=90"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(f"{base}/{path}").status_code, 404)
+        self.assertEqual(self.client.put(f"{base}/photos/1/favorite").status_code, 405)
+        self.assertFalse(self.client.get(f"{base}/photos/1").json()["is_favorite"])
+
+    def test_selection_scopes_directory_counts_map_previews_and_favorites(self):
+        self._photo(1, None, 45, 80)
+        self._photo(2, None, 46, 81)
+        self._person()
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("UPDATE face SET review_status='active' WHERE image_id=2")
+        self.options = ShareOptions(photoIds=[2], people=True, locations=True, favorites=True)
+        base = "/api/lan/library"
+        self.assertEqual([p["id"] for p in self.client.get(f"{base}/photos").json()["items"]], [2])
+        person = self.client.get(f"{base}/people").json()["items"][0]
+        self.assertEqual((person["photo_count"], person["photo_id"]), (1, 2))
+        self.assertEqual(self.client.get(f"{base}/people/7").json(), person)
+        points = self.client.get(f"{base}/map").json()["items"]
+        self.assertEqual([(point["count"], point["preview_id"]) for point in points], [(1, 2)])
+        for path in ["photos/1", "photos/1/preview", "photos/1/preview?size=screen"]:
+            self.assertEqual(self.client.get(f"{base}/{path}").status_code, 404)
+        self.assertEqual(self.client.put(f"{base}/photos/1/favorite").status_code, 404)
+        revision = self.client.get(f"{base}/revision").json()
+        favorites.set_favorites([1], True)
+        self.assertEqual(self.client.get(f"{base}/revision").json(), revision)
+        self.assertEqual(self.client.put(f"{base}/photos/2/favorite").status_code, 200)
+        self.assertNotEqual(self.client.get(f"{base}/revision").json(), revision)
+        self.options = ShareOptions(photoIds=[1], people=False, locations=True)
+        self.assertEqual(self.client.delete(f"{base}/photos/1/favorite").status_code, 405)
+
     def test_mobile_library_over_webtransport(self):
         """Use the production listener and ephemeral test-library bytes on loopback."""
         from aioquic.asyncio import QuicConnectionProtocol, connect
@@ -235,7 +299,7 @@ class LanLibraryTests(unittest.TestCase):
             access = LanAccess(create_lan_library_router(), config=config)
             await access.attach()
             try:
-                started = await asyncio.to_thread(access.start, "#/bilder/foto/1")
+                started = await asyncio.to_thread(access.start, "#/bilder/foto/1", {"favorites": True})
                 self.assertTrue(started["active"], started)
                 invitation = parse_qs(urlsplit(started["invitation"]["url"]).fragment)
                 port = int(invitation["port"][0])

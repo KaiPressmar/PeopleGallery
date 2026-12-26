@@ -367,6 +367,10 @@ module.exports = async function assignmentReviewFlow(
     const profileNav = page.getByRole("navigation", { name: "Bereiche der Person" });
     const corrections = profileNav.getByRole("link", { name: "Zuordnungen prüfen", exact: true });
     const reviewTools = profileNav.getByRole("button", { name: "Weitere Prüfungen", exact: true });
+    const activeReviewTool = profileNav.getByRole("button", {
+      name: "Mögliche Fehler",
+      exact: true,
+    });
     const openFindings = async () => {
       await corrections.click();
       await reviewTools.click();
@@ -379,7 +383,7 @@ module.exports = async function assignmentReviewFlow(
     await openFindings();
     await page.waitForURL(`**/${review}`);
     await page.getByRole("heading", { name: "Zuordnungen prüfen" }).waitFor();
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     await photos.click();
     await page.waitForURL(`**/${profile}`);
@@ -392,7 +396,7 @@ module.exports = async function assignmentReviewFlow(
     assert.equal(await photos.getAttribute("aria-current"), "page");
     await page.goBack();
     await page.waitForURL(`**/${review}`);
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     assert.equal(await page.getByRole("button", { name: "Zur Person", exact: true }).count(), 0);
     assert.equal(
@@ -1095,7 +1099,7 @@ module.exports = async function assignmentReviewFlow(
     await page.keyboard.press("Escape");
     await historyOpener.and(page.locator(":focus")).waitFor();
     assert.equal(new URL(page.url()).hash, scopedCase);
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     assert.equal(await photos.getAttribute("href"), profile);
 

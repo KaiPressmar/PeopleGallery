@@ -1320,22 +1320,19 @@ const BackgroundTasksStatus: React.FC<{
   const busyCount = useRef(activeTasks.length);
   busyCount.current = activeTasks.length;
   const previousBusy = useRef(busy);
-  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<number | "complete" | null>(null);
   useEffect(() => {
     if (previousBusy.current === busy) return undefined;
     previousBusy.current = busy;
     if (busy) {
-      setLiveAnnouncement(i18next.t("tasks:backgroundTasksActive", { titles: busyCount.current }));
+      setAnnouncement(busyCount.current);
       return undefined;
     }
     if (indexTaskCount || staleIndexStatus) {
-      setLiveAnnouncement("");
+      setAnnouncement(null);
       return undefined;
     }
-    const timer = window.setTimeout(
-      () => setLiveAnnouncement(t("allBackgroundTasksAreComplete")),
-      2000,
-    );
+    const timer = window.setTimeout(() => setAnnouncement("complete"), 2000);
     return () => window.clearTimeout(timer);
   }, [busy, indexTaskCount, staleIndexStatus]);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
@@ -1676,7 +1673,11 @@ const BackgroundTasksStatus: React.FC<{
       </button>
 
       <span className="activity-center__live" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
+        {announcement === "complete"
+          ? t("allBackgroundTasksAreComplete")
+          : announcement !== null
+            ? t("backgroundTasksActive", { titles: announcement })
+            : null}
       </span>
 
       {open && (

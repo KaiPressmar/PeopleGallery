@@ -320,7 +320,7 @@
     "location": "Error log location",
     "open": "Open log folder",
     "save": "Save log level",
-    "reset": "Reset to default",
+    "reset": "Use default log level",
     "saved": "Log level saved.",
     "unsaved": "Unsaved change. Choose Save log level to apply it.",
     "policy": "Changes take effect when saved.",

@@ -155,7 +155,7 @@ async function newPage(browser, viewport, { dpr = 1 } = {}) {
 
 async function open(page, hash) {
   await page.goto(`${web}/${hash}`);
-  await page.locator(".topbar-theme__trigger").waitFor();
+  await page.locator("header.topbar").waitFor();
 }
 
 /** No API request in flight, visible images decoded and no loading indicator, all stable for a moment. */
@@ -247,6 +247,8 @@ async function capture(page, name, { element, clip, from, size, pad = 16, live =
 }
 
 async function openThemeMenu(page) {
+  if (await page.locator("html[data-workspace-tight]").count())
+    await page.locator(".workflow-sidebar__more").click();
   await page.locator(".topbar-theme__trigger").click();
   await page.getByRole("menuitemradio", { name: "Dunkel" }).waitFor();
 }
@@ -751,6 +753,7 @@ const scenes = {
     const compact = await newPage(browser, COMPACT);
     await open(compact, "#/alben/vorschlaege");
     await compact.getByRole("combobox", { name: "Aufnahmejahr" }).selectOption("2025");
+    await compact.getByRole("combobox", { name: "Vorschlagstyp" }).selectOption("trip");
     await compact
       .getByRole("button", { name: /^Vorschlag .+ prüfen$/ })
       .first()
@@ -1822,13 +1825,15 @@ async function pairPhone(browser, desktop, device, name) {
   await phone.getByText("Über WLAN verbunden").waitFor({ timeout: 60000 });
   // Headless Chromium sends no recognisable browser name over the WLAN connection; a phone shows e.g. „Safari auf
   // iPhone“. Where the app could not tell, name the device through the dialog's own „Umbenennen“.
-  const unnamed = desktop.getByRole("button", { name: /^Browser auf .* umbenennen$/ });
+  const unnamed = desktop
+    .locator(".lan-access__dialog")
+    .getByRole("button", { name: / umbenennen$/ });
   await unnamed
     .first()
     .waitFor({ timeout: 15000 })
     .catch(() => {});
   if (await unnamed.count()) {
-    await unnamed.first().click();
+    await unnamed.last().click();
     await desktop.getByLabel("Gerätename").fill(name);
     await desktop.getByRole("button", { name: "Speichern" }).click();
     await desktop.getByText(name, { exact: true }).waitFor();
@@ -1841,9 +1846,13 @@ const wlanScenes = {
     const desktop = await newDesktopPage(browser, { width: 1440, height: 960 });
     await open(desktop, "#/weltkarte");
     await desktop.locator(".lan-access-trigger").click();
+    await desktop.getByLabel("Ich vertraue diesem Netzwerk").check();
+    await desktop.getByLabel("Personen und ihre Namen anzeigen").check();
+    await desktop.getByLabel("Aufnahmeorte und Karte anzeigen").check();
+    await desktop.getByLabel("Änderungen an Favoriten erlauben").check();
     await desktop.getByRole("button", { name: "Freigabe starten" }).click();
     await desktop.getByRole("button", { name: /Link kopieren/ }).waitFor();
-    const iphone = await pairPhone(browser, desktop, "iPhone 13", "Safari auf iPhone");
+    const iphone = await pairPhone(browser, desktop, "iPhone 13", "Safari · iPhone");
     await iphone.phone.getByRole("heading", { name: "Weltkarte" }).waitFor();
     await iphone.phone.getByRole("button", { name: /30/ }).first().click();
     await iphone.phone
@@ -1860,10 +1869,10 @@ const wlanScenes = {
     // A second invitation next to the connected device, as in the pairing dialog's usual state.
     await desktop.getByRole("button", { name: "Weiteres Gerät verbinden" }).click();
     await desktop.getByRole("button", { name: /Link kopieren/ }).waitFor();
-    await desktop.getByText("Safari auf iPhone").waitFor();
+    await desktop.getByText("Safari · iPhone").waitFor();
     await capture(desktop, "wlan-access", { live: true });
     // Narrow desktop window with a second, meanwhile disconnected device.
-    const ipad = await pairPhone(browser, desktop, "iPad Pro 11", "Safari auf iPad");
+    const ipad = await pairPhone(browser, desktop, "iPad Pro 11", "Safari · iPad");
     await ipad.context.close();
     const compact = await newDesktopPage(browser, COMPACT);
     await open(compact, "#/weltkarte");

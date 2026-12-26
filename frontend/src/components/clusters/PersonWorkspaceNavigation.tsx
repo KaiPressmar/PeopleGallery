@@ -84,8 +84,8 @@ export default function PersonWorkspaceNavigation({
       </ul>
       <ActionPopover
         key={section}
-        label={t("moreReviews")}
-        triggerText={activeTool && t(activeTool[1])}
+        label={activeTool ? t(activeTool[1]) : t("moreReviews")}
+        panelLabel={t("moreReviews")}
       >
         {reviewTools.map(([view, label, detail]) => (
           <button

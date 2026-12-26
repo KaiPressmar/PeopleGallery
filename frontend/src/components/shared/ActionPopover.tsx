@@ -7,6 +7,7 @@ import "./ActionPopover.css";
 
 export default function ActionPopover({
   label,
+  panelLabel = label,
   triggerText,
   icon,
   children,
@@ -14,6 +15,7 @@ export default function ActionPopover({
   closeOnAction = true,
 }: {
   label: string;
+  panelLabel?: string;
   triggerText?: string;
   icon?: IconName;
   children: ReactNode;
@@ -75,6 +77,7 @@ export default function ActionPopover({
         type="button"
         className="secondary-button"
         aria-label={triggerText !== undefined || icon ? label : undefined}
+        aria-description={panelLabel !== label ? panelLabel : undefined}
         title={t("popover", { label })}
         aria-keyshortcuts="ArrowDown ArrowUp"
         onKeyDown={(event) =>
@@ -111,7 +114,7 @@ export default function ActionPopover({
           id={id}
           className="review-action-popover__panel"
           role="group"
-          aria-label={label}
+          aria-label={panelLabel}
           hidden={!open}
           tabIndex={-1}
           onKeyDown={(event) => moveMenuFocus(event)}

@@ -296,6 +296,25 @@ module.exports = async function workspaceNavigationFlow(
     await page.clock.setFixedTime(new Date(2026, 11, 22, 12));
     const theme = page.getByRole("button", { name: /^Farbschema der Anwendung/ });
     const activities = page.getByRole("button", { name: /^Aktivitäten(?: \(.+\))?$/ });
+    await page.locator("html").evaluate((root) => root.style.setProperty("font-size", "125%"));
+    for (const width of [320, 340, 360, 375, 390, 400, 450, 539, 540, 541]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForFunction(
+        (tight) => document.documentElement.hasAttribute("data-workspace-tight") === tight,
+        width <= 540,
+      );
+      const geometry = await page.locator(".workspace-header").evaluate((header) => ({
+        document: document.documentElement.scrollWidth,
+        controls: Array.from(header.querySelectorAll("button"))
+          .filter((button) => button.getClientRects().length)
+          .map((button) => Math.round(button.getBoundingClientRect().right)),
+      }));
+      assert.ok(
+        Math.max(geometry.document, ...geometry.controls) <= width + 1,
+        `Global controls overflow at ${width}px: ${JSON.stringify(geometry)}`,
+      );
+    }
+    await page.locator("html").evaluate((root) => root.style.removeProperty("font-size"));
     for (const viewport of [
       { width: 320, height: 568 },
       { width: 1680, height: 900 },
@@ -315,6 +334,9 @@ module.exports = async function workspaceNavigationFlow(
         [theme, page.getByRole("menu", { name: "Farbschema der Anwendung" })],
         [activities, page.getByRole("region", { name: "Aktivitäten", exact: true })],
       ]) {
+        if (trigger === theme && viewport.width === 320) {
+          await more.press("Enter");
+        }
         await trigger.press("Enter");
         await panel.waitFor();
         const bounds = await panel.boundingBox();
@@ -356,6 +378,10 @@ module.exports = async function workspaceNavigationFlow(
         await page.keyboard.press("Escape");
         await panel.waitFor({ state: "hidden" });
         await trigger.and(page.locator(":focus")).waitFor();
+        if (trigger === theme && viewport.width === 320) {
+          await page.keyboard.press("Escape");
+          await more.and(page.locator(":focus")).waitFor();
+        }
       }
     }
     await page.keyboard.press("Control+0");

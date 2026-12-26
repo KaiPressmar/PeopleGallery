@@ -4,6 +4,7 @@ import { Icon } from "../shared/Icon";
 import React from "react";
 import type { AppPage } from "../../App";
 import type { SharedLibraryState } from "../../utils/api";
+import { WORKSPACE_VIEWPORT_CHANGED } from "../../utils/workspaceZoom";
 import Sidebar from "./Sidebar";
 import Topbar, { type TopbarAction } from "./Topbar";
 import "./help-entry.css";
@@ -17,6 +18,15 @@ interface NavigationControls {
   forwardPage?: AppPage;
   step: (direction: -1 | 1) => boolean;
   notice?: string;
+}
+
+function subscribeToWorkspaceViewport(update: () => void) {
+  window.addEventListener(WORKSPACE_VIEWPORT_CHANGED, update);
+  return () => window.removeEventListener(WORKSPACE_VIEWPORT_CHANGED, update);
+}
+
+function isWorkspaceTight() {
+  return document.documentElement.hasAttribute("data-workspace-tight");
 }
 
 const Layout: React.FC<{
@@ -49,6 +59,10 @@ const Layout: React.FC<{
   const { t } = useTranslation("shell");
 
   const [rail, setRail] = React.useState(false);
+  const themeInNavigation = React.useSyncExternalStore(
+    subscribeToWorkspaceViewport,
+    isWorkspaceTight,
+  );
   const toggleLabel = rail ? t("expand") : t("collapse");
   return (
     <div
@@ -67,6 +81,7 @@ const Layout: React.FC<{
       </a>
       <Sidebar
         page={page}
+        showThemeMenu={themeInNavigation}
         onChangePage={onChangePage}
         onShowReleaseNotes={onShowReleaseNotes}
         onShowUpdate={onShowUpdate}
@@ -122,6 +137,7 @@ const Layout: React.FC<{
           <WinterLights />
           <Topbar
             page={page}
+            showThemeMenu={!themeInNavigation}
             route={`${navigation.id}:${window.location.hash}`}
             sharedLibrary={sharedLibrary}
             sharedLibraryReadError={sharedLibraryReadError}

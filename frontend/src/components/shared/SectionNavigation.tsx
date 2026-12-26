@@ -45,6 +45,7 @@ export function SectionNavigation<T extends string>({
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const entry = useRef<MenuEntry>("first");
+  const resizeFocus = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   useBoundedPanel(open, trigger, panel);
@@ -52,15 +53,36 @@ export function SectionNavigation<T extends string>({
     const element = nav.current;
     if (!element) return;
     const update = () => {
-      if (element.clientWidth) setCompact(element.clientWidth < threshold);
+      if (!element.clientWidth) return;
+      const nextCompact = element.clientWidth < threshold;
+      if (nextCompact === compact) return;
+      const focused = document.activeElement;
+      resizeFocus.current =
+        focused instanceof HTMLElement && element.contains(focused)
+          ? (focused.dataset.sectionDestination ?? current)
+          : null;
+      setOpen(false);
+      setCompact(nextCompact);
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
     update();
     return () => observer.disconnect();
-  }, [threshold]);
+  }, [compact, current, threshold]);
 
-  useEffect(() => setOpen(false), [current, compact]);
+  useLayoutEffect(() => {
+    const destination = resizeFocus.current;
+    resizeFocus.current = null;
+    if (destination === null || document.activeElement !== document.body) return;
+    const control = compact
+      ? trigger.current
+      : (nav.current?.querySelector<HTMLElement>(
+          `[data-section-destination="${CSS.escape(destination)}"]`,
+        ) ?? nav.current?.querySelector<HTMLElement>('[aria-current="page"]'));
+    control?.focus({ preventScroll: true });
+  }, [compact]);
+
+  useEffect(() => setOpen(false), [current]);
   useLayoutEffect(() => {
     if (open) focusMenuEntry(panel.current, entry.current);
   }, [open]);
@@ -104,13 +126,20 @@ export function SectionNavigation<T extends string>({
     const target = option.value;
     const active = current === target ? "page" : undefined;
     return option.href ? (
-      <a key={target} aria-current={active} href={option.href} onClick={close}>
+      <a
+        key={target}
+        data-section-destination={target}
+        aria-current={active}
+        href={option.href}
+        onClick={close}
+      >
         {label(option)}
       </a>
     ) : (
       <button
         key={target}
         type="button"
+        data-section-destination={target}
         aria-current={active}
         aria-description={option.count != null ? option.countLabel : undefined}
         aria-busy={option.count === null || undefined}

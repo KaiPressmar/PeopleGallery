@@ -9,8 +9,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -18,23 +16,36 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: npm --prefix frontend ci --no-audit --no-fund
       - run: npm --prefix frontend run build:lan
-      - name: Write checksums
+      - name: Verify static files and record deployment checksums
         working-directory: frontend/dist-lan/lan
-        run: find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-      - uses: actions/configure-pages@v5
+        run: |
+          set -euo pipefail
+          test -s index.html
+          test -s LICENSES.txt
+          test -z "$(find . -type l -print -quit)"
+          test -z "$(find . -regextype posix-extended -type f ! -regex './(index.html|LICENSES.txt|assets/[A-Za-z0-9._-]+[.](js|css|svg))' -print -quit)"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/dist-lan/lan
 
   deploy:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:

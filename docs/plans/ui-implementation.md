@@ -20,6 +20,8 @@ behaviors while improving discoverability and localization. The work below
 does not introduce another model migration or a switch back to retired models.
 
 **Integration status:** See the [task inventory, pilot decisions and evidence](../reviews/ui-integration.md).
+See the [application-wide UI review and redesign slices](../reviews/ui-redesign-2026-12.md) for the next U1–U3 and R1 priorities.
+
 The pilots and the shared language infrastructure are implemented. The table
 distinguishes integration from exhaustive application and platform acceptance.
 Use public fixtures and repeat only the affected tasks while iterating.
@@ -331,3 +333,7 @@ empty/error behavior and both languages. Test the new path and the old path
 for someone ignoring the feature. Promote repeated, verified patterns into
 the style guide. Review the [release templates](../../.agents/skills/release-cut/assets)
 for consistency during release preparation, not as a second feature gate.
+
+### Combined branch follow-up
+
+U2 and U3 now include [trip review and compact sharing](../reviews/ui-redesign-2026-12.md#integrated-review). Keep the existing map and settings entry points. The next acceptance work is native assistive technology and the [installed network matrix](../reviews/lan-platform-validation.md#validation-and-release-checks).

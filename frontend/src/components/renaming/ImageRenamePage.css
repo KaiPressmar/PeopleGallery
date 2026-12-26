@@ -181,6 +181,24 @@
   overflow-wrap: anywhere;
 }
 
+.rename-outcome__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 8px;
+}
+
+.rename-outcome__tools p {
+  margin: 0;
+}
+
+.rename-outcome__tools button[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.65;
+}
+
 @media (max-width: 620px) {
   .rename-file-names,
   .rename-row__meta.rename-file-names {

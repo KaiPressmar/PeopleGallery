@@ -380,6 +380,18 @@ def _prepare_face_upgrade(conn: sqlite3.Connection) -> None:
     initialize_face_calibration(conn)
 
 
+def _add_trip_reviews(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS trip_review (
+        suggestion_id TEXT PRIMARY KEY, rejected INTEGER NOT NULL, revision INTEGER NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS trip_choice (
+        suggestion_id TEXT NOT NULL REFERENCES trip_review ON DELETE CASCADE,
+        image_id INTEGER NOT NULL REFERENCES image(id) ON DELETE CASCADE,
+        included INTEGER NOT NULL, PRIMARY KEY (suggestion_id, image_id)
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS trip_choice_image ON trip_choice(image_id)")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -396,6 +408,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(12, "Record video duration and the time of each detected face", _add_motion_media),
     Migration(13, "Keep album categories and suggestion links", _add_album_suggestion_metadata),
     Migration(14, "Prepare the local face model upgrade", _prepare_face_upgrade),
+    Migration(15, "Preserve explicit album suggestion reviews", _add_trip_reviews),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

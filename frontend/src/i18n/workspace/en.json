@@ -220,6 +220,8 @@
   "couldntDisplayInterface": "Couldn’t display interface:",
   "couldntDisplayThisView": "Couldn’t display this view",
   "reloadThisViewIfTheProblemPersists": "Reload this view. If the problem persists, see the technical details below.",
+  "reloadApplication": "Reload app",
+  "reloadApplicationHint": "This view could not be loaded. Save changes in other views first. Reloading the app discards unsaved changes.",
   "reloadView": "Reload view",
   "technicalDetails": "Technical details",
   "subfoldersOfValue": "Subfolders of {{value}}",

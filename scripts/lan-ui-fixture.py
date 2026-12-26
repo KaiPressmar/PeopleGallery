@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from backend.api.lan_library import create_lan_library_router
@@ -55,8 +55,11 @@ def main() -> None:
             return access.status()
 
         @fixture.post("/_test/lan/start")
-        def start(target: str = "#/bilder"):
-            return access.start(target)
+        def start(target: str = "#/bilder", options: dict | None = Body(default=None)):
+            # Existing screenshot and cross-device flows exercise every optional capability.
+            if options is None:
+                options = {"people": True, "locations": True, "favorites": True}
+            return access.start(target, options)
 
         @fixture.post("/_test/lan/invite")
         def invite(target: str = "#/weltkarte"):

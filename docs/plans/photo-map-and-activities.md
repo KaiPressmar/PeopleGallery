@@ -32,3 +32,7 @@ The original acceptance plan covered a 400-photo, nine-trip library, narrow layo
 <a id="personen-als-zusätzlicher-prüfhinweis"></a>
 <a id="fehlende-gesichter-markieren"></a>
 <a id="gpu-und-anzeige"></a>
+
+### Mixed-source review
+
+The desktop now offers [bounded lookup and reversible trip review](../reviews/mixed-source-trip-suggestions.md#integration-results-on-the-combined-branch). The timeline may show inferred photos. Only the measured core is initially selected for a trip. A saved album can contain additional photos with no map position. Broader device testing and reconciliation after anchor changes remain open.

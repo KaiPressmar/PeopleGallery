@@ -93,7 +93,7 @@ class SchemaVersioningTest(unittest.TestCase):
 
     def test_model_upgrade_marks_existing_library_and_keeps_manual_face(self):
         with (
-            patch.object(migrations, "MIGRATIONS", migrations.MIGRATIONS[:-1]),
+            patch.object(migrations, "MIGRATIONS", tuple(step for step in migrations.MIGRATIONS if step.version <= 13)),
             patch.object(schema, "SCHEMA_VERSION", 13),
         ):
             schema.init_db(scan_sources=False)

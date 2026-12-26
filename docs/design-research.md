@@ -1,152 +1,188 @@
-# Von der Foto-App zum Designsystem für Face Manager
+<a id="von-der-foto-app-zum-designsystem-für-face-manager"></a>
 
-Die Referenzen beantworten drei verschiedene Fragen. Wo finde ich meine Bilder? Wie wechsle ich die Sicht auf denselben Bestand? Welche Entscheidung treffe ich gerade über welche Person? Für die dritte Frage braucht Face Manager ein eigenes Muster. Ein Gesichtsvorschlag, eine bestätigte Zuordnung und eine Auswahl zum Bearbeiten dürfen nie gleich aussehen.
+# From photo applications to the Face Manager design system
 
-## Vom Porträt zur Zuordnung
+Photo apps answer three different questions: Where is my photo? How do I view the same collection differently? What decision am I making about this person? Face Manager needs its own pattern for the third. A suggestion, a confirmed identity and a selection for editing must never look the same.
 
-| Vorbild                                                                | Beobachtung                                                                                                           | Entscheidung für Face Manager                                                                                        |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [Immich](https://docs.immich.app/features/facial-recognition/)         | Die Fotodetails verbinden erkannte Personen mit weiteren Aufnahmen.                                                   | Die Personenliste sitzt direkt beim Foto und funktioniert auch mit ausgeblendeten Markierungen.                      |
-| [Google Fotos](https://support.google.com/photos/answer/6128838?hl=de) | Gesichter lassen sich gruppieren und mit einem Namen versehen. Eine falsche Zuordnung kann einzeln korrigiert werden. | Vor einer Änderung stehen das betroffene Porträt und der bisherige Name. Für Gruppen gibt es einen eigenen Einstieg. |
-| [Apple Fotos](https://support.apple.com/en-us/108795)                  | Kleine Gesichtsporträts dienen als wiedererkennbare Einstiegspunkte.                                                  | Runde Ausschnitte verbinden Bilddetails und Bearbeitungsdialog. Im Foto selbst bleibt das Gesicht frei.              |
+<a id="vom-porträt-zur-zuordnung"></a>
 
-## Was als Regel festgehalten werden muss
+## From portrait to assignment
 
-Das [U.S. Web Design System](https://designsystem.digital.gov/design-tokens/) beschränkt kontinuierliche Gestaltungswerte auf eine überschaubare Skala. Die [Dokumentation einer Schaltfläche](https://designsystem.digital.gov/components/button/) behandelt Einsatz, Varianten, Bedienung und Implementierung zusammen. Das ergibt für Face Manager vier unterschiedlich stabile Ebenen.
+| Reference                                                               | Observation                                                    | Decision for Face Manager                                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Immich](https://docs.immich.app/features/facial-recognition/)          | Photo details connect recognized people with more photos.      | Put the people list beside the photo; it must work even when face markers are hidden.                        |
+| [Google Photos](https://support.google.com/photos/answer/6128838?hl=de) | People can name a face group and correct one wrong assignment. | Before changing a face, show the portrait and its current name. Offer a separate entry for group-wide edits. |
+| [Apple Photos](https://support.apple.com/en-us/108795)                  | Small portraits provide recognizable entry points.             | Use round crops in details and assignment dialogs without covering faces in the photo.                       |
 
-1. **Grundsatz** – Das relevante Bild bleibt sichtbar. Eine neue Option bekommt ihren Platz nach ihrem Geltungsbereich.
-2. **Gestaltungswert** – Eine benannte Rolle für Text, Oberfläche, Auswahl, Fokus oder Gefahr verweist auf einen Wert des jeweiligen Themes. Bei einer Änderung der Akzentfarbe behält eine Warnung ihre Bedeutung.
-3. **Komponente** – Ein wiederkehrendes Element hat einen Namen, eine definierte Anatomie, erlaubte Varianten, Eingaben, Zustände, Tastaturverhalten und ein lebendes Beispiel im Code.
-4. **Ablauf** – Die Seite entscheidet, welche Objekte betroffen sind, woher sie kommen, welche Auswirkungen die Aktion hat und wohin der Nutzer zurückkehrt. Eine Schaltfläche kann diese Entscheidung nicht treffen.
+<a id="was-als-regel-festgehalten-werden-muss"></a>
 
-Bei Änderungen zuerst die niedrigste betroffene Ebene ermitteln. Eine schwer auffindbare Albumaktion braucht eine andere Platzierung. Ein zu schwacher Fokus in allen Listen braucht eine gemeinsame Korrektur. Die [UI-Richtlinien](ui-guidelines.md) halten die daraus abgeleiteten Regeln fest.
+## What needs a documented rule?
 
-## Welche Muster wir übernehmen
+The [U.S. Web Design System](https://designsystem.digital.gov/design-tokens/) defines a limited scale for values that could otherwise vary continuously. Its [button guidance](https://designsystem.digital.gov/components/button/) documents usage, variants, interaction and implementation together. For Face Manager, distinguish four levels:
 
-### Immich – vom Bestand zum Suchergebnis
+1. **Principle** – The relevant image remains visible. A new option gets its place according to its scope.
+2. **Token** — Use named roles for text, surface, selection, focus and danger. A custom accent must not change the meaning of a warning.
+3. **Component** – A recurring element has a name, defined anatomy, permitted variants, inputs, states, keyboard behavior and a living example in the code.
+4. **Workflow** — The feature defines which objects an action affects, their source, the consequence and the return path. These decisions do not belong inside a generic button.
 
-Die [Webansicht auf der Produktseite](https://immich.app/) zeigt die Bibliothek als zusammenhängende Bildfläche. Die [dokumentierte erweiterte Suche mit Abbildung](https://docs.immich.app/features/searching/) führt unter anderem Personen, Orte und Alben als kombinierbare Kriterien.
+Fix the narrowest level that explains the problem. A hidden album action needs better placement; weak keyboard focus in every list needs a shared correction. See the [UI guidelines](ui-guidelines.md).
 
-**Übertragung.** Eine Person als Suchkriterium bleibt im Bilderbereich. Erst „Person öffnen“ wechselt ins Profil. Ein Album als Quelle bleibt beim Wechsel der Suchart sichtbar. Eine Suche im Album muss auch nach dem Schließen des Filters von einer Suche im gesamten Bestand unterscheidbar sein. Bei null Treffern zuerst die Einschränkungen zeigen und eine davon gezielt entfernbar machen.
+<a id="welche-muster-wir-übernehmen"></a>
 
-### Google Fotos – von der Übersicht zum Ort und zum Einzelbild
+## Patterns we adopt
 
-Google beschreibt im [mobilen Entwurf von 2020 mit Galerie und Kartenansicht](https://blog.google/products-and-platforms/products/photos/reDesigned-google-photos/) größere Miniaturen, engere Zwischenräume und Orte als Einstieg in Bilder. Die [Produktübersicht](https://www.google.com/photos/about/) zeigt außerdem eine Stapelgröße direkt am Deckbild. Diese Beispiele dokumentieren die jeweilige Darstellung. Die damalige mobile Tabfolge ist kein Maßstab für die heutige Desktopnavigation.
+<a id="immich--vom-bestand-zum-suchergebnis"></a>
 
-**Übertragung.** Die Fotos bilden zusammen eine Fläche. Ein Rand um jedes Bild, eine zweite Karte und eine dauerhafte Befehlszeile pro Foto verbrauchen Platz, den man zum Erkennen eines Gesichts braucht. Ein kleiner Zähler beschreibt eine Gruppe. Vor einer Aktion steht die tatsächliche Zahl betroffener Fotos. Auf der Karte liegen Zoom und Position am Kartenausschnitt, die Aktion für die gefundenen Fotos steht bei den Treffern.
+### Immich: from library to search results
 
-### Apple Fotos – von der Sammlung zur lokalen Ansicht
+[Immich’s web interface](https://immich.app/) presents the library as a continuous photo surface. Its [advanced search](https://docs.immich.app/features/searching/) combines people, places and albums.
 
-Apple trennt in der [Mediathek am Mac](https://support.apple.com/de-de/guide/photos/pht53854a251/mac) die Auswahl in der Seitenleiste von Ansicht und Miniaturgröße in der Werkzeugleiste. Die [Abbildung des Filtermenüs](https://support.apple.com/de-de/guide/photos/pht5f5daeb1b/mac) zeigt die aktuelle Auswahl im geöffneten Menü. Mehrere Kriterien können gemeinsam wirken.
+**Decision.** Filtering by person keeps the user in Photos; opening the person navigates to their profile. Changing search type should preserve the album and leave the scope visible. With no matches, show which restrictions apply and let the user remove one.
 
-**Übertragung.** Die Seitenleiste wechselt den Arbeitsbereich. Ein Ansichtswechsel am Titel behält die Quelle. Filter verändern die Treffermenge, Zoom und Sortierung die Darstellung. Ein Filterzähler am Auslöser bleibt auch nach dem Schließen lesbar. Ein Entwurf mit mehreren Eingabefeldern bekommt „Anwenden“ und „Abbrechen“. Eine sofort wirksame Darstellungsoption braucht keine Bestätigung.
+<a id="google-fotos--von-der-übersicht-zum-ort-und-zum-einzelbild"></a>
 
-## Visueller Befund vor dem Umbau
+### Google Photos: from overview to place to individual photo
 
-Ausgangsmaterial sind die lokalen Beispielaufnahmen des [Screenshot-Ablaufs](screenshots/maintenance.md) mit öffentlichen Fotos. Die Messwerte beschreiben den Ausgangszustand mit aktiver Suche „Porträt“ und einem Filter. Sie sind keine festen Höhenvorgaben.
+[Google’s 2020 mobile redesign](https://blog.google/products-and-platforms/products/photos/reDesigned-google-photos/) used larger thumbnails, smaller gutters and places as an entry to photos. Its [product overview](https://www.google.com/photos/about/) also illustrates a stack count on a cover photo. These are examples from specific versions, not a prescription for desktop navigation.
 
-| Ansicht                      | Beobachtung                                                                                                                                        | Vergleich bei der nächsten Änderung                                                                                                                |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bilder, 1440 × 900           | Das erste Foto beginnt bei ungefähr 249 px. „Bilder“ erscheint in Navigation, Kopfzeile und Seitentitel.                                           | Bei gleicher Kachelgröße Anfang der ersten Reihe messen. Die Kopfzeile muss zusätzliche Orientierung liefern, etwa einen Rückweg.                  |
-| Bilder, 390 × 844            | Das erste Foto beginnt bei ungefähr 346 px. Zwei Navigationszeilen, Titel, Suche, weitere Aktionen und Trefferstatus belegen rund 41 % der Höhe.   | Prüfen, wie viel vom ersten Gesicht sichtbar bleibt. Bei offenem Filter muss dieselbe Kachel an derselben Stelle bleiben.                          |
-| Personen                     | Zwei Porträts stehen unter einem langen Suchfeld. „Gesichter prüfen“ mit Anzahl liegt rechts beim Titel.                                           | Die Prüfung bleibt direkt erreichbar. Die Zahl bezeichnet offene Fälle, die Zahl am Porträt dagegen Fotos. Beides mit fünfstelligen Werten prüfen. |
-| Karte                        | „Fotos ansehen“ im rechten Bereich und „Zu den Fotos“ unter der Karte konkurrieren.                                                                | Navigation zum Trefferbereich und Öffnen einer Fotoansicht eindeutig beschriften. Bereich, Album und Rückweg beim Wechsel prüfen.                  |
-| Dateinamen und Einstellungen | „Dateinamen“ bezeichnet eine Tabelle zum Umbenennen und eine Kategorie zur Konfiguration. Die Tabelle zeigt die Auswahlzahl zweimal nebeneinander. | Ziel und Verb trennen, etwa „Umbenennung prüfen“ und „Benennungsschema ändern“. Ein Zähler je Auswahlgruppe genügt.                                |
-| Einzelbild und Vergleich     | Bilddetails nutzen die rechte Spalte. Im Vergleich steht der Zoom jeweils über dem zugehörigen Bild, die Kopplung über beiden.                     | Bei schmaler Breite zuerst den Platz für die Fotos sichern. Eine gemeinsame Aktion darf nicht wie eine Aktion nur für das rechte Bild aussehen.    |
+**Decision.** Let photos form a continuous surface. A border, second card or permanent command row for every photo consumes space needed to recognize faces. Use a small group count for orientation and state the actual number of affected photos before a write. Zoom and position act on the map; result actions belong beside the results.
 
-## Detailvergleich für Unterseiten, Karte und Aktivitäten
+<a id="apple-fotos--von-der-sammlung-zur-lokalen-ansicht"></a>
 
-[Apple Fotos](https://support.apple.com/en-asia/guide/photos/pht56eafa987/mac) bündelt die Zeitansichten in einer kurzen Gruppe über dem Raster. [Immich](https://docs.immich.app/features/facial-recognition/) trennt die Personenübersicht von den Werkzeugen einer bestimmten Person. [Google Fotos](https://blog.google/products-and-platforms/products/photos/google-photo-tools-holiday-season-2026/) bietet in geteilten Alben einen direkten Personenfilter. Für Face Manager bleibt der Wechsel zwischen Prüfbereichen sichtbar. Die Suche darunter gilt dem jeweiligen Bereich. Ein Porträt öffnet eine Person. Die Akzentfläche hat auch bei mehreren vierstelligen Zahlen Vorrang vor den ruhigeren Mengenangaben.
+### Apple Photos: from collection to local view
 
-Die folgenden Grenzen beziehen sich auf die Übertragung nach Face Manager. Die Abbildungen zeigen konkrete Versionen und keine universellen Regeln für die Referenzprodukte.
+In the [Mac photo library](https://support.apple.com/de-de/guide/photos/pht53854a251/mac), Apple separates the sidebar’s source selection from toolbar controls for view and thumbnail size. The [filter menu](https://support.apple.com/de-de/guide/photos/pht5f5daeb1b/mac) marks applied choices and supports combining criteria.
 
-| Beobachtung in der Abbildung                                                                                                                                                                                | Risiko bei unserer Nutzung                                                                                                                             | Abgeleitete Entscheidung                                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Apple Fotos am Mac](https://support.apple.com/de-de/guide/photos/pht5f5daeb1b/mac) gruppiert Jahre, Monate und alle Fotos in einer gemeinsamen Auswahl. Ein separates Menü markiert den gewählten Filter.  | Fünf lange Namen mit Zählern und einer zusätzlichen Freigabe überladen ein solches Segment.                                                            | Die gemeinsame Fläche bündelt verwandte Ziele. Unterseiten tragen Namen, optionale Symbole, Zahlen und ein aktuelles Ziel. Bei Platzmangel verschwinden zuerst die Symbole, dann öffnet das aktive Ziel ein Menü. |
-| [Google Fotos, Kartenansicht im Entwurf von 2020](https://blog.google/products-and-platforms/products/photos/reDesigned-google-photos/) koppelt Karte und chronologisch gruppierte Fotos im selben Fenster. | Bei einem zusätzlichen festgelegten Ausschnitt ist unklar, ob das Schwenken die Auswahl verändert. Zwei Tasten „Verlauf“ verschärfen diese Unklarheit. | Eine gemeinsame Ortsauswahl. Der Wechsel zur Zeitfolge sitzt einmal am Titel. Welche Auswahl gilt, bleibt am Inhalt lesbar.                                                                                       |
-| [Immich, Verwaltung der Hintergrundaufgaben](https://docs.immich.app/administration/jobs-workers/) ordnet jeder Aufgabe ihren Zustand und eigene Aktionen zu.                                               | In einem kleinen Fenster konkurrieren viele gleich betonte Aufgaben mit dem laufenden Import.                                                          | Laufende Arbeit zuerst, Ergebniszugang beim Import, danach Warteschlange und abgeschlossene Arbeit. Prozent nur bei messbarem Fortschritt.                                                                        |
+**Decision.** A workspace switch changes destination; a view switch beside the title keeps the source. Filters change membership; zoom and sort change presentation. Show the active filter count on its closed trigger. A multi-field draft gets Apply and Cancel; an immediate presentation choice needs no confirmation.
 
-Die [Umsetzung für Prüfbereiche](screenshots/people-findings.webp), die [Fotokarte](screenshots/photo-map.webp) und das [Aktivitätenfenster](screenshots/activities.webp) mit Beispieldaten gegen die [Abnahmeregeln](design-system.md#unterseiten-ansichten-und-aufgaben) prüfen.
+<a id="visueller-befund-vor-dem-umbau"></a>
 
-## Abgleich nach der Umsetzung
+## Visual findings before the redesign
 
-Mit denselben öffentlichen Beispielfotos und der Suche „Porträt“ beginnt das erste Motiv in der [breiten Ansicht](screenshots/photo-library.webp) bei rund 234 px statt 249 px. Im [schmalen Fenster](screenshots/photo-library-compact.webp) beginnt es bei rund 331 px statt 346 px. Die Werte sind aus den gerenderten Aufnahmen abgelesen. In beiden Fällen bleiben Suche, Anzahl und Rücksetzen erreichbar. Eine Aussage über die Geschwindigkeit realer Nutzer lässt sich daraus nicht ableiten.
+The [screenshot workflow](screenshots/maintenance.md) uses public sample photos. These observations refer to the baseline search “Porträt” with one active filter; the measured heights are not fixed layout targets.
 
-- **Immich.** Das zusammenhängende Raster und die dauerhaft sichtbare Suche prägen die Bilderseite. Die Zeitleiste ist ein gezielter Sprung, weil die App unterschiedliche Datumsquellen und Sortierungen unterstützt. Die Seitenleiste lässt sich zugunsten der Bilder verkleinern.
-- **Google Fotos.** In [Personen](screenshots/people-directory.webp) führen runde Porträts zum Wiederfinden. Dieselbe Bereichsleiste erschließt Verzeichnis und Prüfaufgaben. Die frühere Aufgabenliste rechts konkurrierte mit der horizontalen Navigation nach dem Seitenwechsel. Die [Ortssuche](screenshots/photo-map-place-years.webp) zeigt die in der eigenen Sammlung belegten Jahre.
-- **Apple Fotos.** Die [Ansichtsoptionen](screenshots/photo-view.webp) öffnen direkt am Auslöser. Man kann die Auswirkung der Bildgröße im Raster sehen. Auf der [Karte](screenshots/photo-map.webp) bleibt die Ergebnisliste daneben, schmal wechselt man gezielt zwischen Fotos und Karte.
-- **Fachspezifische Aufgaben.** In [Dateinamen](screenshots/filenames.webp) erscheint die Auswahlzahl einmal bei der Prüfung. Die [Wartungsübersicht](screenshots/settings-tasks.webp) gruppiert Aufgaben zum Bestand und zur Suche. Beide Seiten lassen komplexe Aktionen erst am jeweiligen Gegenstand erscheinen.
+| View                        | Observation                                                                                                               | Comparison at the next change                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Photos, 1440 × 900          | The first photo started at y≈249. “Photos” appeared in navigation, header and title.                                      | Compare the first row at the same tile size. Give the header a distinct purpose, such as a return path.           |
+| Photos, 390 × 844           | Two navigation rows, title, search, actions and result status pushed the first photo to y≈346, about 41% of the viewport. | Check how much of the first face stays visible. Opening a filter should not move the underlying tile.             |
+| People                      | Two portraits appeared below a long search field; a review action and count sat beside the title.                         | Keep review directly reachable. Distinguish open-case counts from photos per person, including five-digit counts. |
+| Map                         | “View photos” beside results and “Go to photos” below the map competed.                                                   | Differentiate switching to results from opening Photos. Check area, album and return path.                        |
+| Filenames and Settings      | “Filenames” named both the rename table and its configuration. The table repeated the selection count.                    | Distinguish reviewing renames from changing the naming rule. Show one count per selection.                        |
+| Single photo and comparison | Details used the right column; zoom belonged to one image, linked zoom to both.                                           | Preserve photo space on narrow screens. Do not make a shared action appear to affect only the right photo.        |
 
-## Erneute Prüfung mit einer gefüllten Bibliothek
+<a id="detailvergleich-für-unterseiten-karte-und-aktivitäten"></a>
 
-Die drei Rückmeldungen zum Personenbereich zeigen denselben Bruch aus verschiedenen Blickwinkeln. Die Sortierung hatte eine weitere Auswahl hinter dem Menü, eine dauerhafte rechte Spalte entzog dem Raster Platz und beim Wechsel zu Vorschlägen änderten sich Titel, Reihenfolge und Menüort. Das aktuelle Verzeichnis und die Vorschläge teilen sich Titel, Bereichsleiste und Suchwerkzeuge. Bei 1440 px Fensterbreite lag die Oberkante der Leiste in beiden Ansichten bei rund 128 px. Das wurde im laufenden Entwicklungsstand geprüft. Private Bilder und Namen werden für diese Dokumentation nicht übernommen.
+## Comparing subpages, maps and activities
 
-## Schablone für eine neue oder überarbeitete Komponente
+[Apple Photos](https://support.apple.com/en-asia/guide/photos/pht56eafa987/mac) groups time views above the grid. [Immich](https://docs.immich.app/features/facial-recognition/) separates the people directory from tools for one person. [Google Photos](https://blog.google/products-and-platforms/products/photos/google-photo-tools-holiday-season-2026/) offers direct person filtering in shared albums. For Face Manager, keep review sections visible, scope search to the current section and let the portrait open its person. The active section must remain identifiable beside several four-digit counts.
 
-Die folgenden Angaben gehören zur Beschreibung einer Änderung. Das Beispiel lässt sich für andere Komponenten überschreiben.
+These examples document particular versions. The following limits apply to adopting their patterns in Face Manager, not to the reference products in general.
 
-| Frage                              | Beispiel „Filter“                                                                                                                                                 |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Welchen Zweck erfüllt das Element? | Treffer der aktuellen Quelle eingrenzen. Für die Miniaturgröße die Darstellung verwenden.                                                                         |
-| Wo liegt es, was gehört dazu?      | Bei der Suche. Auslöser mit Name, aktiver Anzahl und Öffnungszustand. Panel mit benannten Gruppen und gegebenenfalls Abschlussaktionen.                           |
-| Wem gehört der Zustand?            | Die Ansicht hält die angewandten Kriterien. Das Panel hält nur den unbestätigten Entwurf. Die Anzahl zählt wirksame Kriterien, keine Treffer.                     |
-| Was passiert bei wenig Platz?      | Name oder verständliches Symbol mit zugänglichem Namen und Anzahl erhalten. Panel im Fenster begrenzen, Inhalt separat scrollen.                                  |
-| Wie wird es bedient?               | Öffnen per Klick, Eingabe- oder Leertaste. Tab erreicht Eingaben. Escape schließt die oberste Ebene und verwirft den Entwurf. Fokus zurück zum Auslöser.          |
-| Was sieht man im Sonderfall?       | Bei leerem Ergebnis Kriterien behalten. Nach einer fehlgeschlagenen Anfrage den Entwurf für einen neuen Versuch erhalten.                                         |
-| Was belegt die Umsetzung?          | Aufrufstelle und gemeinsamen Baustein verlinken. Geschlossen, geöffnet, angewandt und zurückgesetzt mit identischer Quelle und identischem Bildausschnitt prüfen. |
+| Observation                                                                                                                                              | Risk here                                                                                                     | Design decision                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [Apple Photos on Mac](https://support.apple.com/de-de/guide/photos/pht5f5daeb1b/mac) groups time views and marks filters separately.                     | Five long section names with counts, plus shared review, can overwhelm a segmented control.                   | Give related destinations one area. Hide icons first; if labels still do not fit, let the current name open a menu.         |
+| [Google’s 2020 map view](https://blog.google/products-and-platforms/products/photos/reDesigned-google-photos/) paired the map with chronological photos. | A fixed area makes it unclear whether panning changes the results; duplicate timeline controls compound this. | Use one location selection, one timeline switch near the title and a visible result scope.                                  |
+| [Immich background jobs](https://docs.immich.app/administration/jobs-workers/) have task-specific states and controls.                                   | On small screens many equally emphatic rows compete with the current import.                                  | Show running work and its results first, then the queue and completed tasks. Show percentages only for measurable progress. |
 
-Für den Vergleich eine Ausgangsaufnahme und eine Aufnahme nach der Änderung mit demselben Bestand, Fenster, Zoom, Theme und Scrollanker gegenüberstellen. Die Höhe bis zum ersten Medium, sichtbare vollständige Gesichter und Anzahl gleichrangiger Aktionen erfassen. Anschließend Tastaturweg und Rückkehr separat testen. Ein Screenshot allein belegt weder Fokusführung noch den tatsächlichen Aktionsumfang.
+Check the [review sections](screenshots/people-findings.webp), [photo map](screenshots/photo-map.webp) and [Activities](screenshots/activities.webp) with sample data against the [acceptance rules](design-system.md#unterseiten-ansichten-und-aufgaben).
 
-## Barrierefreiheit als Abnahmekriterium
+<a id="abgleich-nach-der-umsetzung"></a>
 
-- [WCAG 2.2, Kontrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) verlangt in Stufe AA für gewöhnlichen Text mindestens 4,5 zu 1, für großen Text mindestens 3 zu 1. Für [erforderliche visuelle Merkmale von Bedienelementen und Zuständen](https://www.w3.org/TR/WCAG22/#non-text-contrast) gelten grundsätzlich 3 zu 1 zur angrenzenden Farbe. Beschriftungen über Fotos auf hellen und dunklen Motiven prüfen.
-- [Zielgröße](https://www.w3.org/TR/WCAG22/#target-size-minimum) bezieht sich auf die anklickbare Fläche. Der AA-Richtwert beträgt 24 × 24 CSS-Pixel mit definierten Ausnahmen. Für kleine Symbole die Trefferfläche vergrößern. [Tastaturfokus](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum) darf durch fixierte Leisten nicht vollständig verdeckt sein. Für Face Manager den ganzen Fokusring sichtbar halten.
-- Das W3C beschreibt für [Befehlsmenüs](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) Pfeiltasten und die Rückkehr aus Untermenüs. Ein Filterformular mit Eingaben bleibt ein Formular. Für [modale Dialoge](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) den Fokus hineinsetzen, Tab im Dialog halten und beim Schließen zurückführen. Bei unwiderruflichen Aktionen zuerst eine sichere Option fokussieren.
+## Comparison after implementation
 
-## Vom Aufnahmeort zur Fotobuchseite
+With the same public photos and “Porträt” search, the first subject moved from y≈249 to 234 in the [wide fixture](screenshots/photo-library.webp) and from y≈346 to 331 in the [compact fixture](screenshots/photo-library-compact.webp). Search, count and reset remained accessible. These rendered measurements do not establish that people work faster.
 
-Die folgenden Beobachtungen beruhen auf den verlinkten Bedienhilfen und dem Webcode von Immich. Sie beschreiben jeweils die genannte Plattform.
+- **Immich.** A continuous grid and persistent search define Photos. The timeline is an explicit jump because sort order and date sources can differ. The sidebar can collapse to leave more room for photos.
+- **Google Photos.** Round portraits in [People](screenshots/people-directory.webp) help identify familiar faces. The directory and review tasks share section navigation rather than competing with a second task list. [Place search](screenshots/photo-map-place-years.webp) shows the years actually represented in the library.
+- **Apple Photos.** [View options](screenshots/photo-view.webp) open beside their trigger so changes remain visible in the grid. The [map](screenshots/photo-map.webp) shows results alongside it when wide; narrow windows switch explicitly between panes.
+- **Domain-specific tasks.** [Filenames](screenshots/filenames.webp) shows the selection count once. [Maintenance](screenshots/settings-tasks.webp) groups library, search and diagnostic tasks. Both expose consequential actions in context.
 
-- [Immich Web](https://github.com/immich-app/immich/blob/main/web/src/routes/%28user%29/map/%5B%5Bphotos%3Dphotos%5D%5D/%5B%5BassetId%3Did%5D%5D/%2Bpage.svelte) öffnet zur Ortsgruppe eine schließbare Fotoansicht mit Anzahl und Auswahlaktionen. Auf breiten Bildschirmen liegt sie neben der Karte, auf schmalen darunter. Bei uns bleibt das Raster am Desktop sichtbar. Im kleinen Fenster zeigen vier Vorschaubilder, was sich hinter „Fotos“ verbirgt.
-- [Google Fotos für Android](https://support.google.com/photos/answer/6153599?hl=de&co=GENIE.Platform%3DAndroid) verbindet unter „Orte“ eine Karte mit den Bildern im sichtbaren Ausschnitt. Die Heatmap hilft, Schwerpunkte zu finden. Face Manager braucht zusätzlich einen festen Bereich, damit man beim Vergleichen benachbarter Orte und beim Gestalten einer Buchseite dieselben Fotos behält.
-- [Apple Fotos auf dem iPhone](https://support.apple.com/de-de/guide/iphone/iph390138909/ios) bietet die Karte in der Mediathek und in Sammlungen an. Eine Miniatur führt zu den Bildern des Aufnahmeorts. Für ein Album ist der räumliche Zusammenhang seiner eigenen Bilder relevant. Deshalb startet ein Fotoalbum mit seinen Aufnahmeorten im Bild und behält den Rückweg zur Sammlung.
+<a id="erneute-prüfung-mit-einer-gefüllten-bibliothek"></a>
 
-### Prüfwege
+## Follow-up review with a populated library
 
-1. **Stöbern.** Karte verschieben, eine Fotogruppe öffnen und die Karte erneut verschieben. Die Liste bleibt auf die gewählte Gruppe begrenzt. „Fixierung lösen“ wechselt zurück zum sichtbaren Ausschnitt. Ein Foto mit dem Herz markieren und zur Liste zurückkehren.
-2. **Wiederfinden.** Ort mit mehreren Aufnahmejahren suchen. „Moab 2025“ soll dieselbe Auswahl liefern wie der Jahresknopf bei Moab. Bei einem widersprechenden Zeitfilter den Filter sichtbar lassen. Aus der Suche zu den Reisevorschlägen wechseln und den Suchtext übernehmen.
-3. **Eingrenzen.** Album, Jahr und Favoriten kombinieren. Bei leerem Ausschnitt zuerst die räumliche Begrenzung erweitern können. „Alle Standorte anzeigen“ setzt auch die übrigen Filter zurück.
-4. **Reise nachvollziehen.** Vom Foto zum Aufnahmeort, dann zum Verlauf und zu einem wiederholten Besuch wechseln. Stoppfotos, alle Treffer und markierte Einzelbilder sind unterschiedliche Mengen. Vom Stopp zur Liste und vom Verlauf zum ursprünglichen Foto zurückkehren.
-5. **Drucken.** Dieselbe Reise als Einzel- und Doppelseite prüfen. Ortsnamen, Route und Falz in der vergrößerten Vorschau kontrollieren. „Zum Ausschnitt“ ändert den Arbeitsbereich. Erst die dortigen Regler ändern die Ausgabe. Die Falzhilfe bleibt beim Export unsichtbar.
+Three findings in a populated library pointed to the same problem: sorting required another picker inside a menu, a permanent right column stole grid space, and opening Suggestions moved the title, ordering controls and menus. The directory and Suggestions now share a heading, section bar and search tools. At 1440 px the top edge of the section bar was about y=128 in both tested views. No private photos or names were retained as evidence.
 
-## Welche Aufgabe gehört auf welche Fläche?
+<a id="schablone-für-eine-neue-oder-überarbeitete-komponente"></a>
 
-Die Karte beantwortet zuerst „Wo sind meine Fotos?“. Danach können Nutzer den zeitlichen Ablauf ansehen oder eine druckbare Seite gestalten. Ein Entwurf mit drei gleichrangigen Seiten für Orte, Reisen und Ausgabe hätte die Suche, den aktuellen Bereich und die Auswahl auf jeder Seite gebraucht. Beim Rückweg wäre unklar, welche Auswahl noch gilt. Deshalb teilen sich Standorte und Verlauf eine Karte. Die Druckgestaltung bekommt einen eigenen Dialog mit eigener Auswahl der Etappen und einer unabhängigen Vorschau.
+## Template for a new or revised component
 
-| Beobachtung am bisherigen Stand                                                                                                                      | Entscheidung und Abgleich mit den Vorbildern                                                                                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auf breiten Bildschirmen standen Titel, Suchfeld und Aktionen weit auseinander. Auf kleinen Laptops brach die Ergebnisüberschrift mitten im Wort um. | Auf breiten Bildschirmen liegen Modus, Suche, Filter und Fotobuch in einer Zeile. Darunter bleibt die Auswahl sichtbar. Bei weniger Platz rücken Suche und Filter in diese Zeile. Wie bei Immich bleiben die Ergebnisse am Desktop neben der Karte.                  |
-| Der gleiche Filter war als Zahl und als einzelner entfernbarer Chip sichtbar. Dazu kamen dauerhafte Hinweise zur Offline-Nutzung und zur Karte.      | Die Zahl bleibt in der kompakten Ansicht. Den Offline-Hinweis zeigt das Ebenenmenü an der Stelle, an der man Online-Daten freigibt. Die Quelle bleibt sichtbar.                                                                                                      |
-| Größere regionale Ausschnitte zeigten Städte ohne Bezug zu den Fotos.                                                                                | Wie bei Apple führen Vorschaubilder zu den Aufnahmen. Das lokale Ortsverzeichnis liefert auch Namen in der Nähe der Fotos. Sie haben Vorrang vor anderen Städten. Die mitlaufende Auswahl nach dem Vorbild von Google Fotos lässt sich für einen Vergleich fixieren. |
-| Die reine Luftlinie wirkte im Buch wie eine tatsächlich zurückgelegte Strecke.                                                                       | Die Legende erklärt die gestrichelte Linie. Die Vorschläge nennen Luftlinie und Zeitabstand. Auto, Motorrad und Zug können dieselben Aufnahmedaten erklären. Erst eine bestätigte Wahl erscheint im Entwurf.                                                         |
+Document the following when proposing a component. Replace the filter example with the feature’s actual decisions.
 
-Bei der Abnahme auch das Beispielalbum auf 1024 × 768 und 1440 × 940 öffnen. Die Rückkehr zum Album, die Ergebnisüberschrift und die Kartenwerkzeuge müssen lesbar bleiben. In der Gestaltung eine Etappe auf „Motorrad“ setzen, einen Endpunkt ausblenden und dessen Position wiederherstellen. Vorschläge dürfen keine bereits getroffene Wahl ersetzen.
+| Question               | Example “Filter”                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Purpose                | Narrow the current results. Thumbnail size is a presentation choice, not a filter.                                                       |
+| Placement and anatomy  | Beside search: a named trigger, active count, expanded state, labeled field groups and any final actions.                                |
+| State ownership        | The view owns applied criteria; the panel owns an unconfirmed draft. The count describes applied criteria, not results.                  |
+| Compact behavior       | Keep a label or accessible icon and count. Bound the panel to the window and scroll its contents.                                        |
+| Keyboard               | Open with click, Enter or Space. Tab reaches inputs. Escape dismisses the top layer and discards its draft; return focus to the trigger. |
+| Empty or failed states | Keep the filters when there are no results. Preserve an unsuccessful draft for retry.                                                    |
+| Evidence               | Link the real caller and shared component. Exercise closed, open, applied and reset states with the same source and viewport.            |
 
-### Rückweg oder neue Auswahl?
+Compare before and after with identical photos, window, zoom, theme and scroll anchor. Measure distance to the first photo, fully visible faces and competing actions. Then test keyboard behavior and the return path separately. A screenshot cannot prove focus handling or write scope.
 
-Wer ein Album auf der Karte betrachtet, möchte oft die ursprüngliche Sortierung oder Auswahl wiedersehen. Der Pfeil am Albumnamen führt dorthin zurück. Das × daneben löst nur den Filter. Beim Einstieg aus der Albenübersicht oder einem einzelnen Foto steht der jeweilige Rückweg beim Seitentitel. Die kompakte Ansicht zeigt ihn ebenfalls dort, weil die Filter in einem Menü liegen.
+<a id="barrierefreiheit-als-abnahmekriterium"></a>
 
-Für die Treffer hat das Durchsehen Vorrang. „Galerie“ öffnet die Aufnahmen im Kartenkontext. Die drei Punkte bieten den Wechsel zur Bilderübersicht mit der aktuellen Teilmenge, etwa um sie zusätzlich nach Personen zu filtern. Die Position der Aktionen bleibt beim Verschieben der Karte gleich.
+## Accessibility as an acceptance criterion
 
-Die Standardkarte erhält im hellen Modus helle Wasserflächen und dunkle Ortsnamen, im dunklen Modus dunkle Wasserflächen und helle Schrift. Das Druckmotiv bleibt unabhängig vom Bildschirmmodus. Die Kartenansicht lädt bei passendem Zoom standardmäßig Online-Details. Eine gespeicherte Offline-Wahl hat Vorrang. Für Druckdetails gilt eine eigene Freigabe.
+- [WCAG 2.2 text contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) sets AA minimums of 4.5:1 for normal text and 3:1 for large text. [Non-text contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) generally requires 3:1 for essential control/state information against adjacent colors. Check labels over light, dark and busy photos.
+- [Target size](https://www.w3.org/TR/WCAG22/#target-size-minimum) concerns the clickable area: 24 × 24 CSS px at AA, subject to the stated exceptions. Enlarge the hit area around small icons. [Keyboard focus](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum) must not be entirely obscured by sticky bars; Face Manager aims to keep the whole ring visible.
+- [Command menus](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) use arrow navigation and a return path from submenus; a filter form remains a form. For a [modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), focus moves inside, Tab stays inside and closing returns focus. For irreversible actions, focus the safer option first.
 
-### Viele Fotos am gleichen Ort
+<a id="vom-aufnahmeort-zur-fotobuchseite"></a>
 
-Wer weiß, dass die Familie öfter in Potsdam war, beginnt mit der Karte. Wer eine Feier anhand des Datums sucht, beginnt bei den Albumvorschlägen. Beide Wege führen zur gleichen Fotoauswahl mit derselben Zuordnung zum gespeicherten Album. Eine weitere Hauptseite für Ausflüge würde diese Entscheidung verdoppeln.
+## From photo location to photo book page
 
-- **Wo war das?** Fotos im Ausschnitt folgen der Karte. Ein fester Bereich bleibt beim Verschieben erhalten. „Besuche“ fragt erst beim Öffnen die zugehörigen Fototage ab. Der neueste passende Jahrgang wird zuerst angezeigt.
-- **Welcher Samstag war es?** Tage enthalten nur Fotos der Auswahl. Uhrzeiten unterscheiden mehrere Ereignisse am selben Tag. Die Liste der Tage bleibt auch dann verfügbar, wenn die Vorschläge für einen Jahrgang begrenzt sind.
-- **Wie bekomme ich die gesamte Reise?** Ein gemeinsames Foto verbindet den Kartentreffer mit einem Anlass. Eine zeitliche Überschneidung allein würde die parallele Reise eines anderen Familienmitglieds einschließen. Der Vorschlag darf weitere Fotos enthalten und weist die Teilmenge aus.
-- **Habe ich das schon sortiert?** Ein gespeicherter Vorschlag öffnet sein Album. Den nächsten offenen Anlass findet man unter „Alben“. Das Titelbild öffnet die Fotos, „Reise auf Karte“ den Verlauf und „Entwurf öffnen“ eine bereits gestaltete Buchseite.
+These observations concern the platforms and versions documented in the linked help or source.
 
-Für die Browserprüfung erzeugt `UI_SMOKE_FAMILY=1 UI_SMOKE_ONLY=familyVisits ./scripts/check-ui.sh` eine isolierte Bibliothek mit 25.285 synthetischen Bildern. Die Serie enthält wiederkehrende Ausflüge, Gruppen am selben Tag, Aufnahmen ohne Position und mehrtägige Reisen. Die Platzhalter prüfen die zeitliche und räumliche Zuordnung. Sie erlauben keine Aussage über die Qualität der visuellen Ähnlichkeitssuche in echten Familienfotos.
+- [Immich Web](https://github.com/immich-app/immich/blob/main/web/src/routes/%28user%29/map/%5B%5Bphotos%3Dphotos%5D%5D/%5B%5BassetId%3Did%5D%5D/%2Bpage.svelte) opens a dismissible location-group photo view with a count and selection actions, alongside the map when wide and below it when narrow. Face Manager keeps the desktop grid beside the map. In compact mode, a strip of four previews shows what the Photos pane contains.
+- [Google Photos for Android](https://support.google.com/photos/answer/6153599?hl=de&co=GENIE.Platform%3DAndroid) connects Places to photos within the viewport and uses a heatmap to reveal concentrations. Face Manager also needs a fixed area so comparing nearby locations or designing a book cannot silently change the chosen photos.
+- [Apple Photos on iPhone](https://support.apple.com/de-de/guide/iphone/iph390138909/ios) offers the map in the library and in collections. Thumbnails open a place’s photos. An album map should therefore begin with that album’s places in view and retain a way back.
+
+<a id="prüfwege"></a>
+
+### Verification paths
+
+1. **Browse.** Pan, open a location group and pan again. The selected group should remain fixed. Release the area to follow the viewport again. Favorite a photo and return to the list.
+2. **Find a place.** Search a location represented in several years. “Moab 2025” should select the same photos as the year beside Moab. Keep conflicting date filters visible. Pass the query through to trip discovery.
+3. **Narrow the results.** Combine album, year and favorites. With no results, allow widening just the area. A command that resets other filters must say so.
+4. **Understand a trip.** Go from a photo to its location, timeline and a repeat visit. Distinguish stop photos, all results and selected photos. Return from the stop to the list and from the timeline to the original photo.
+5. **Print.** Compare single-page and spread previews for the same trip. Inspect place names, route and fold at full size. Zooming the preview does not edit the crop; crop controls do. Never export the fold guide.
+
+<a id="welche-aufgabe-gehört-auf-welche-fläche"></a>
+
+## Which task belongs on which surface?
+
+The map first answers “Where are my photos?”. The same scope can then support a timeline or printable design. Separate pages for places, trips and output would duplicate search and selection and obscure the return path. Places and timeline therefore share a workspace; print design has its own focused dialog, editable stops and independent preview.
+
+| Observation                                                                                            | Decision                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wide screens separated title, search and actions; on small laptops the results heading broke mid-word. | Put mode, search, filters and book design on a shared row if space permits. Compact the tools before hiding scope. Keep results beside the map when wide.                                |
+| The same filter appeared as both a count and removable chip, with permanent offline guidance.          | Keep the count in compact mode. Explain online details where the layer setting changes. Keep the source visible.                                                                         |
+| Regional maps emphasized cities unrelated to the photos.                                               | Use nearby place names and thumbnails before more distant cities. Let the user fix results while comparing areas.                                                                        |
+| Straight lines in the book looked like recorded routes.                                                | Explain dashed lines in the legend. Show straight-line distance and time between stops. Car, motorcycle and train can all fit the same observations; save only the person’s chosen mode. |
+
+Test the sample album at 1024 × 768 and 1440 × 940. The album return link, results heading and map tools should remain legible. In the book editor, choose motorcycle for one leg, hide an endpoint and restore its position. A suggestion must never overwrite that choice.
+
+<a id="rückweg-oder-neue-auswahl"></a>
+
+### Return path or new selection?
+
+The arrow beside an album returns to its original order and selection; the × only removes the filter. From an album directory or single photo, show the matching return action near the title. Keep it there in compact mode when the filter controls move into a menu.
+
+Gallery opens the results without leaving the map. The three-dot menu can open that set in Photos for further filtering, for instance by person. Do not move those actions while panning.
+
+Match the standard map’s water and place labels to light or dark mode; print colors are independent. Online details load at the relevant zoom unless the user chose offline maps. Print detail requires separate consent.
+
+<a id="viele-fotos-am-gleichen-ort"></a>
+
+### Many photos at the same place
+
+Start from the map for repeated family visits to Potsdam, or album suggestions when you remember the date of a celebration. Both should lead to the same photos and saved album. An additional main page for excursions would duplicate this choice.
+
+- **Where was it?** Results follow the resting map unless you fix the area. Visits loads relevant photo days when opened and starts with the latest applicable year.
+- **Which Saturday?** A day includes only photos in scope. Times distinguish multiple events on one day. The day list remains available even if event suggestions are limited.
+- **How do I see the entire trip?** An overlapping photo, not just an overlapping time, links a map result to an event. Otherwise a different family member’s simultaneous trip could be included. Show which photos match the selection and which others belong to the suggested event.
+- **Did I save it already?** A saved suggestion opens its album. Open events remain in Albums. The cover opens photos, the trip action opens the timeline and the draft action opens the saved book design.
+
+Run `UI_SMOKE_FAMILY=1 UI_SMOKE_ONLY=familyVisits ./scripts/check-ui.sh` to exercise these paths with an isolated library of 25,285 synthetic images. It includes repeat visits, events on the same day, photos without coordinates and multi-day trips. The fixture tests grouping by time and place; it does not measure visual similarity on real family photos.

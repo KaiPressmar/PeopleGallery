@@ -56,6 +56,12 @@ module.exports = async function appearanceSettingsFlow(browser, errors, newPage,
       "#9c741d",
     );
     assert.equal(requests.length, 0, "Switching language must not save the color draft");
+    await page.getByTitle("Show release notes", { exact: true }).click();
+    const historyDialog = page.getByRole("dialog", { name: "Release history" });
+    await historyDialog.locator(".whats-new-section[lang=en] li").first().waitFor();
+    assert.equal(await historyDialog.locator(".whats-new-section[lang=de]").count(), 0);
+    await page.keyboard.press("Escape");
+    await historyDialog.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Help", exact: true }).click();
     const help = page.getByRole("dialog", { name: "Help", exact: true });
     await help.getByLabel("Help topic").selectOption("settings");

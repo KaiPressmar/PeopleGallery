@@ -1,3 +1,4 @@
+import i18next from "i18next";
 /**
  * Pure logic of the "Unsicherste zuerst" view: no React, no network. The
  * component stays thin and these rules are covered by unit tests.
@@ -105,9 +106,9 @@ export const isHumanDecided = (item: Pick<PersonOutlier, "is_manual" | "is_confi
 
 export function outlierBadge(
   item: Pick<PersonOutlier, "is_manual" | "is_confirmed">,
-): "Bestätigt" | "Manuell" | undefined {
-  if (item.is_confirmed) return "Bestätigt";
-  return item.is_manual ? "Manuell" : undefined;
+): string | undefined {
+  if (item.is_confirmed) return i18next.t("review:confirmed");
+  return item.is_manual ? i18next.t("review:outlierManual") : undefined;
 }
 
 /** The origin string the correction endpoints compare against the stored assignment. */
@@ -123,11 +124,9 @@ export function assignmentOrigin(
 /** Summary sentence for the card header, e.g. "7 von 120 Gesichtern fallen auf". */
 export function flaggedSummary(flagged: number, total: number): string {
   if (total === 0) return "";
-  if (flagged === 0)
-    return "Kein Gesicht fällt durch große Ähnlichkeit mit einer anderen Person auf.";
-  return flagged === 1
-    ? "1 Gesicht ähnelt eher einer anderen Person."
-    : `${flagged} Gesichter ähneln eher einer anderen Person.`;
+  return flagged === 0
+    ? i18next.t("review:noneStronglySimilar")
+    : i18next.t("review:stronglySimilar", { count: flagged });
 }
 
 // ---------------------------------------------------------------- selection
@@ -284,19 +283,21 @@ export function keyBelongsToControl(
 
 export type OutlierMutation = "move" | "remove" | "not_face" | "assign";
 
-const faceCount = (count: number) =>
-  `${count.toLocaleString("de-DE")} ${count === 1 ? "Gesicht" : "Gesichter"}`;
+const faceCount = (count: number) => i18next.t("review:faces", { count });
 
 /** Success notice after a change; the undo button follows it. */
 export function outlierFeedback(kind: OutlierMutation, count: number, targetName?: string): string {
   const faces = faceCount(count);
   switch (kind) {
     case "remove":
-      return `${faces} aus der Person entfernt. Sie liegen jetzt unter „Ohne Namen“.`;
+      return i18next.t("review:removedToUnnamed", { faces });
     case "not_face":
-      return `${faces} als „Kein Gesicht“ aussortiert.`;
+      return i18next.t("review:notFaceOutcome", { faces });
     default:
-      return `${faces} zu „${targetName ?? "Person"}“ verschoben.`;
+      return i18next.t("review:movedToProfile", {
+        faces,
+        name: targetName ?? i18next.t("review:person"),
+      });
   }
 }
 
@@ -306,9 +307,7 @@ export function protectedWarning(
 ): string | undefined {
   const decided = targets.filter(isHumanDecided).length;
   if (decided === 0) return undefined;
-  return decided === 1
-    ? "Dieses Gesicht hast du selbst zugeordnet oder bestätigt."
-    : `${decided} dieser Gesichter hast du selbst zugeordnet oder bestätigt.`;
+  return i18next.t("review:manualFaceWarning", { count: decided });
 }
 
 // ------------------------------------------------------------------- groups
@@ -350,8 +349,7 @@ export const visibleGroups = (
 export const groupOutgrowsCore = (group: Pick<OutlierGroup, "face_count" | "core_face_count">) =>
   group.face_count > group.core_face_count;
 
-export const GROUP_SIZE_HINT =
-  "Diese Gruppe ist größer als der Rest – prüfe, welche Seite richtig ist.";
+export const groupSizeHint = () => i18next.t("review:largeGroupHint");
 
 /** Every face of the group except those the person deselected. */
 export function groupTargets(
@@ -385,13 +383,11 @@ export function confirmedWarning(
 ): string | undefined {
   const confirmed = targets.filter((item) => item.is_confirmed).length;
   if (confirmed === 0) return undefined;
-  return confirmed === 1
-    ? "Eines dieser Gesichter hast du als Referenz der Person bestätigt."
-    : `${confirmed} dieser Gesichter hast du als Referenz der Person bestätigt.`;
+  return i18next.t("review:trustedFaceWarning", { count: confirmed });
 }
 
 export function groupSizeLabel(count: number): string {
-  return `${count.toLocaleString("de-DE")} ${count === 1 ? "Gesicht" : "Gesichter"}`;
+  return faceCount(count);
 }
 
 /** Overview line for the profile; empty when no whole group stands out. */
@@ -401,10 +397,11 @@ export function foreignGroupSummary(
   personLabel: string,
 ): string {
   if (groupCount <= 0 || faceCount <= 0) return "";
-  const faces = `${faceCount.toLocaleString("de-DE")} ${faceCount === 1 ? "Gesicht" : "Gesichtern"}`;
-  return groupCount === 1
-    ? `1 Gruppe mit ${faces} passt nicht zu ${personLabel}`
-    : `${groupCount.toLocaleString("de-DE")} Gruppen mit ${faces} passen nicht zu ${personLabel}`;
+  return i18next.t("review:groupsMismatch", {
+    count: groupCount,
+    faces: i18next.t("review:withFaces", { count: faceCount }),
+    name: personLabel,
+  });
 }
 
 /** Faces of the groups are listed in their own section, not again in the ranked grid. */

@@ -62,7 +62,7 @@ find "$vendor" -name '*.onnx' -type f -delete
     find backend/{api,db,models,services} -name '*.py' -type f -exec cp --parents -t "$app_dir" {} +
     cp --parents backend/models/visual-assets/{mobilenet.onnx,mobilenet.json,LICENSE} "$app_dir"
 )
-install -m 0644 "$project_root/"{VERSION,CHANGELOG.md} "$app_dir/"
+install -m 0644 "$project_root/"{VERSION,CHANGELOG.md,CHANGELOG.en.md} "$app_dir/"
 install -m 0644 "$packaging_dir/launch.py" "$app_dir/launch.py"
 printf 'linux\n' > "$app_dir/BUILD_VARIANT"
 doc_dir="$staging/usr/share/doc/face-manager"

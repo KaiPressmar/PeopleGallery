@@ -1,7 +1,10 @@
+import { useTranslation } from "react-i18next";
 import React, { useState } from "react";
 import { assignClusterToPerson } from "../../utils/api";
 
 const AssignPersonModal = ({ clusterId, persons, onClose }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const [newName, setNewName] = useState("");
   const [selected, setSelected] = useState("");
 
@@ -35,10 +38,10 @@ const AssignPersonModal = ({ clusterId, persons, onClose }) => {
           border: "1px solid var(--border-strong)",
         }}
       >
-        <h3 style={{ marginTop: 0 }}>Person zuweisen</h3>
+        <h3 style={{ marginTop: 0 }}>{copy("assignPerson")}</h3>
 
         <div style={{ marginBottom: 16 }}>
-          <div style={{ marginBottom: 6 }}>Bestehende Person:</div>
+          <div style={{ marginBottom: 6 }}>{copy("existingPerson")}</div>
           <select
             className="app-select"
             value={selected}
@@ -49,7 +52,7 @@ const AssignPersonModal = ({ clusterId, persons, onClose }) => {
               border: "1px solid var(--border-solid)",
             }}
           >
-            <option value="">– auswählen –</option>
+            <option value="">{copy("choose")}</option>
             {persons.map((p) => (
               <option key={p.id} value={p.name}>
                 {p.name}
@@ -59,11 +62,11 @@ const AssignPersonModal = ({ clusterId, persons, onClose }) => {
         </div>
 
         <div style={{ marginBottom: 16 }}>
-          <div style={{ marginBottom: 6 }}>Neue Person:</div>
+          <div style={{ marginBottom: 6 }}>{copy("newPerson")}</div>
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="Name eingeben"
+            placeholder={copy("enterName")}
             style={{
               width: "100%",
               padding: 8,
@@ -84,7 +87,7 @@ const AssignPersonModal = ({ clusterId, persons, onClose }) => {
               border: "1px solid var(--border-solid)",
             }}
           >
-            Abbrechen
+            {copy("cancel")}
           </button>
 
           <button
@@ -97,7 +100,7 @@ const AssignPersonModal = ({ clusterId, persons, onClose }) => {
               fontWeight: "bold",
             }}
           >
-            Speichern
+            {copy("save")}
           </button>
         </div>
       </div>

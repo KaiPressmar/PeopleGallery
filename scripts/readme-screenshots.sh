@@ -90,7 +90,7 @@ stop_api() {
 }
 start_api "$WORK/data"
 # A production build, as users see it: the development server's StrictMode double effects differ in places.
-(cd frontend && ./node_modules/.bin/vite build --outDir "$WORK/dist" --emptyOutDir --logLevel warn) >"$WORK/vite-build.log" 2>&1 \
+(cd frontend && ./node_modules/.bin/vite build --mode readme --outDir "$WORK/dist" --emptyOutDir --logLevel warn) >"$WORK/vite-build.log" 2>&1 \
   || { tail -20 "$WORK/vite-build.log" >&2; exit 1; }
 (cd frontend && FACE_MANAGER_VITE_API_TARGET="http://127.0.0.1:$API_PORT" exec ./node_modules/.bin/vite preview --outDir "$WORK/dist" \
   --host 127.0.0.1 --port "$WEB_PORT" --strictPort) >"$WORK/vite.log" 2>&1 &
@@ -122,7 +122,7 @@ for phase in "${PHASES[@]}"; do
   # The shared library is a developer preview; its scene starts a shared state, which needs the write test.
   [[ "$phase" == shared-library ]] && extra=(FACE_MANAGER_SHARED_LIBRARY_PREVIEW=1 FACE_MANAGER_SHARED_LIBRARY_WRITE_TEST=1)
   if [[ "$phase" == wlan ]]; then
-    (cd frontend && ./node_modules/.bin/vite build --config vite.lan.config.js --outDir "$WORK/dist-lan/lan" --emptyOutDir --logLevel warn) \
+    (cd frontend && ./node_modules/.bin/vite build --mode readme --config vite.lan.config.js --outDir "$WORK/dist-lan/lan" --emptyOutDir --logLevel warn) \
       >"$WORK/vite-lan-build.log" 2>&1 || { tail -20 "$WORK/vite-lan-build.log" >&2; exit 1; }
     start_lan_api "$WORK/data-$phase"
   else
@@ -138,8 +138,9 @@ from PIL import Image
 
 source, target = Path(sys.argv[1]), Path(sys.argv[2])
 for png in sorted(source.glob("*.png")):
+    destination = target / f"{png.stem}.webp"
     with Image.open(png) as image:
-        image.convert("RGB").save(target / f"{png.stem}.webp", "WEBP", quality=82, method=6)
-    print(f"{target / png.stem}.webp {image.size[0]}x{image.size[1]}")
+        image.convert("RGB").save(destination, "WEBP", quality=82, method=6)
+    print(f"{destination} {image.size[0]}x{image.size[1]}")
 PY
 exit "$status"

@@ -164,9 +164,7 @@ server, and two clients with different languages using one library.
 
 **Exit:** Switching language preserves drafts, selection, focus and history.
 Both builds work without Internet access. No translation fallback hides a
-missing catalog entry in tests. Add an English in-app release summary keyed
-by version without modifying published German notes or duplicating GitHub
-release generation.
+missing catalog entry in tests. Use the same paired English and German release notes for history, update notices and GitHub releases. Do not rewrite published German notes.
 
 ## M1–M2 — Map pilot
 
@@ -300,6 +298,8 @@ Browser workflows and native checks are separate from that gate.
 
 ## R1 — Evidence and rollout
 
+Use one English README with English screenshots, captions and links. Keep existing image paths stable. Reproduce affected desktop and compact scenes via the [capture guide](../screenshots/maintenance.md); check that the content, controls and operation match the text. Verify the German UI separately on the same fixtures, without maintaining a translated handbook or duplicate screenshots. The release histories are the exception: maintain both languages in the same change.
+
 Use the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) for each delivery.
 Link the relevant ID, task, changed behavior, remaining uncertainty and
 evidence in existing sections. Do not turn the entire roadmap into a checklist
@@ -309,7 +309,7 @@ on every PR.
   No in-app changelog entry. For text-only work check changed text, links and
   skill metadata; do not run the app suite for that editing step.
 - **Visible or mixed:** choose the user-visible classification. Describe only
-  the observable outcome in German under Unreleased. Keep technical work in
+  the observable outcome in English and German under Unreleased. Keep technical work in
   Developer Notes. Check the README, [screenshot guide](../screenshots/maintenance.md)
   and in-app help. Write repository material in English, preserve localized
   examples and existing anchors. Do not bump the version here.

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const { createApiResource } = load("src/utils/apiResource.ts");
 
 function deferred() {

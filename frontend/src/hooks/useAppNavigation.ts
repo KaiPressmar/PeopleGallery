@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchLibraryIdentity } from "../utils/api";
 import {
@@ -26,10 +27,8 @@ import type {
   WorkspaceScope,
 } from "./useWorkspaceNavigation";
 
-const OLD_LIBRARY_NOTICE =
-  "Dieser Verlaufseintrag gehört zur vorherigen Bibliothek. Die Übersicht ist geöffnet.";
-const LIMITED_SELECTION_NOTICE =
-  "Die genaue Fotoauswahl war zu groß, um sie nach dem Neuladen wiederherzustellen.";
+type Notice =
+  "previousLibraryHistory" | "selectionTooLarge" | "selectionUnavailable" | "librarySwitched";
 
 interface RecordEntry extends WorkspaceHistoryMarker {
   entry: NavigationEntry;
@@ -156,6 +155,7 @@ export function useAppNavigation(
   applyEntry: (entry: NavigationEntry) => void,
   onLibraryReplaced: () => void,
 ) {
+  const { t } = useTranslation("tasks");
   const [initial] = useState<RecordEntry>(() => {
     const marker = workspaceHistoryMarker(window.history.state);
     seedWorkspaceLibraryId(marker?.libraryId);
@@ -178,8 +178,8 @@ export function useAppNavigation(
   const current = useRef(initial);
   const generation = useRef(initial.generation);
   const [record, setRecord] = useState(initial);
-  const [notice, setNotice] = useState(() =>
-    workspaceSelectionLimited(window.history.state) ? LIMITED_SELECTION_NOTICE : undefined,
+  const [notice, setNotice] = useState<Notice | undefined>(() =>
+    workspaceSelectionLimited(window.history.state) ? "selectionTooLarge" : undefined,
   );
   const furthestPosition = useRef(initial.position + Number(initial.hasForward));
   const nativeForwardEntries = useRef(new Set(initial.nativeForwardEntries));
@@ -347,7 +347,7 @@ export function useAppNavigation(
         const fallback: NavigationEntry = { page: entry.page };
         if (workspaceScope(entry) === scope && navigationHash(entry) !== navigationHash(fallback)) {
           addEntry(fallback, { replace: true, preserveWorkspace: true });
-          setNotice("Diese Auswahl ist nicht mehr verfügbar. Die Übersicht ist geöffnet.");
+          setNotice("selectionUnavailable");
         }
       },
     }),
@@ -394,7 +394,7 @@ export function useAppNavigation(
     writeEntry(next, true);
     onLibraryReplaced();
     activate(next, true);
-    setNotice("Die Bibliothek wurde gewechselt. Die Ansicht wurde zurückgesetzt.");
+    setNotice("librarySwitched");
   }, [activate, onLibraryReplaced]);
 
   useEffect(() => {
@@ -599,9 +599,9 @@ export function useAppNavigation(
       );
       setNotice(
         wrongLibrary
-          ? OLD_LIBRARY_NOTICE
+          ? "previousLibraryHistory"
           : !cached && workspaceSelectionLimited(state)
-            ? LIMITED_SELECTION_NOTICE
+            ? "selectionTooLarge"
             : undefined,
       );
     };
@@ -649,7 +649,7 @@ export function useAppNavigation(
     ready,
     libraryCheckDelayed,
     retryLibraryCheck,
-    notice,
+    notice: notice ? t(notice) : undefined,
     id: record.id,
     canBack: record.position > 0,
     canForward: record.hasForward,

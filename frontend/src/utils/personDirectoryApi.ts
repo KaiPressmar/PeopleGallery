@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { API_BASE, apiFetch, readApiError, requestJson, type ImagePage } from "./api";
 
 export interface PersonDirectoryEntry {
@@ -40,7 +41,7 @@ export async function fetchPersonDirectory({
   return requestJson(
     `${API_BASE}/person-directory?${query}`,
     { signal },
-    "Das Personenverzeichnis konnte nicht geladen werden.",
+    i18next.t("review:directoryRequestFailed"),
   );
 }
 
@@ -51,9 +52,7 @@ export async function fetchPersonProfile(
   const response = await apiFetch(`${API_BASE}/person-directory/${id}`, { signal });
   if (response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(
-      await readApiError(response, "Das Personenprofil konnte nicht geladen werden."),
-    );
+    throw new Error(await readApiError(response, i18next.t("review:profileRequestFailed")));
   }
   return await response.json();
 }
@@ -72,6 +71,6 @@ export async function fetchPersonPhotos(
   return requestJson(
     `${API_BASE}/person-directory/${id}/photos?${query}`,
     { signal },
-    "Die Fotos konnten nicht geladen werden.",
+    i18next.t("review:photoRequestFailed"),
   );
 }

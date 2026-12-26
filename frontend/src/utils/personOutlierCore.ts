@@ -1,3 +1,4 @@
+import i18next from "i18next";
 /**
  * What "Auffällige Gruppen" says about the faces a person's groups are compared
  * with (#294-7), and the two-phase publication of the outliers (#317 B12d).
@@ -51,7 +52,7 @@ export const REFERENCE_CONFIRM_LIMIT = 12;
 /** Thumbnails of the core card. */
 export const CORE_PREVIEW_COUNT = 6;
 
-export const OUTLIERS_PENDING_TEXT = "Die Reihenfolge wird noch berechnet …";
+export const outliersPendingText = () => i18next.t("review:rankingPending");
 
 /** Faces to confirm: in the given order (most central first), not yet confirmed, and never one a decision rules out. */
 export function referenceCandidates(
@@ -95,14 +96,13 @@ export function coreIsGuess(
   );
 }
 
-const faceCount = (count: number) =>
-  `${count.toLocaleString("de-DE")} ${count === 1 ? "Gesicht" : "Gesichter"}`;
+const faceCount = (count: number) => i18next.t("review:faces", { count });
 
 export function coreHint(personName: string, core: Pick<OutlierCore, "face_count">): string {
-  return (
-    `Für ${personName} ist noch kein Gesicht als Referenz bestätigt. Als typisch gilt deshalb die größte Gruppe ` +
-    `(${faceCount(core.face_count)}, Beispiele unten). Zeigt sie jemand anderen, bestätige die richtige Gruppe mit „Das ist ${personName}“.`
-  );
+  return i18next.t("review:coreExplanation", {
+    name: personName,
+    faces: faceCount(core.face_count),
+  });
 }
 
 /** A flagged group outgrows the guessed core: the guess may well be the wrong side. */
@@ -110,10 +110,11 @@ export const hintEmphasised = (groups: readonly Pick<CoreOutlierGroup, "larger_t
   groups.some((group) => group.larger_than_core === true);
 
 export function referenceFeedback(count: number): string {
-  return `${faceCount(count)} als Referenz bestätigt. Die Einordnung wird neu berechnet …`;
+  return i18next.t("review:referencesSaved", { faces: faceCount(count) });
 }
 
-export const confirmLabel = (personName: string) => `Das ist ${personName}`;
+export const confirmLabel = (personName: string) =>
+  i18next.t("review:thisIs", { name: personName });
 
 /** Accessible name of a confirm button: what it does and how many faces it takes. */
 export function confirmDescription(
@@ -121,8 +122,7 @@ export function confirmDescription(
   count: number,
   scope: "group" | "core",
 ): string {
-  if (scope === "core") {
-    return `Das ist ${personName}: ${count.toLocaleString("de-DE")} als typisch verwendete${count === 1 ? "s Gesicht" : " Gesichter"} als Referenz bestätigen`;
-  }
-  return `Das ist ${personName}: ${faceCount(count)} dieser Gruppe als Referenz bestätigen`;
+  return scope === "core"
+    ? i18next.t("review:confirmTypical", { name: personName, count })
+    : i18next.t("review:confirmGroupFaces", { name: personName, faces: faceCount(count) });
 }

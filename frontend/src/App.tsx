@@ -93,14 +93,14 @@ const HelpTour = lazy(() => import("./components/shared/HelpTour"));
 
 const PAGE_ORDER: AppPage[] = ["people", "albums", "map", "renaming", "review", "settings"];
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
-const pageErrorTitles: Record<AppPage, string> = {
-  albums: "Die Alben konnten nicht angezeigt werden",
-  people: "Die Bilderansicht konnte nicht angezeigt werden",
-  map: "Die Weltkarte konnte nicht angezeigt werden",
-  renaming: "Die Dateinamen konnten nicht angezeigt werden",
-  review: "„Gesichter prüfen“ konnte nicht angezeigt werden",
-  settings: "Die Einstellungen konnten nicht angezeigt werden",
-};
+const pageErrorTitles = {
+  albums: "pageAlbumsFailed",
+  people: "pagePeopleFailed",
+  map: "pageMapFailed",
+  renaming: "pageRenameFailed",
+  review: "pageReviewFailed",
+  settings: "pageSettingsFailed",
+} as const satisfies Record<AppPage, string>;
 
 const helpTopicForPage: Record<AppPage, HelpTopic> = {
   albums: "albums",
@@ -195,6 +195,7 @@ const PagePane: React.FC<{ active: boolean; page: AppPage; children: React.React
 
 const App: React.FC = () => {
   const { t } = useTranslation("shell");
+  const { t: taskText } = useTranslation("tasks");
 
   // Loads the person names (short display names) once; later changes arrive via `clusters` events.
   useEffect(() => {
@@ -917,10 +918,7 @@ const App: React.FC = () => {
                 >
                   <div>
                     <strong id="help-trip-selection-title">{t("tripAlbum")}</strong>
-                    <p>
-                      Wähle unter „Reisen entdecken“ eine Reise. Die Hilfe zeigt dir danach, wo du
-                      sie als Album speichern kannst.
-                    </p>
+                    <p>{taskText("chooseTourTrip")}</p>
                   </div>
                   <div className="help-invitation__actions">
                     <button type="button" onClick={cancelHelpTripChoice}>
@@ -1082,7 +1080,7 @@ const App: React.FC = () => {
                       </button>
                     </aside>
                   )}
-                <ErrorBoundary title={pageErrorTitles[target]}>
+                <ErrorBoundary title={taskText(pageErrorTitles[target])}>
                   {renderPage(target, active)}
                 </ErrorBoundary>
               </PagePane>

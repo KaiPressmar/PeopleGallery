@@ -77,6 +77,7 @@ function usePagedResults<T extends { id: number }>(
   fetchPage: (offset: number, signal: AbortSignal) => Promise<Page<T>>,
   minimumCount = 0,
 ) {
+  const { t } = useTranslation("review");
   const [result, setResult] = useState<PagedResult<T>>();
   const [loading, setLoading] = useState(false);
   const completed = useRef<PagedResult<T>>();
@@ -129,7 +130,7 @@ function usePagedResults<T extends { id: number }>(
           revision,
           page: prior?.page,
           nextOffset: offset,
-          error: error instanceof Error ? error.message : "Die Daten konnten nicht geladen werden.",
+          error: error instanceof Error ? error.message : t("couldNotLoadTheData"),
         };
         completed.current = next;
         setResult(next);
@@ -438,10 +439,7 @@ export default function PersonDirectory({
         if (!controller.signal.aborted)
           setProfile({
             id: personId,
-            error:
-              error instanceof Error
-                ? error.message
-                : "Das Personenprofil konnte nicht geladen werden.",
+            error: error instanceof Error ? error.message : t("couldNotLoadTheProfile"),
           });
       },
     );
@@ -521,14 +519,11 @@ export default function PersonDirectory({
     setNotice((current) => current && { ...current, actionId: undefined });
     try {
       await undoRecordedPersonChange(actionId);
-      setNotice({ message: "Rückgängig gemacht." });
+      setNotice({ message: t("undoneLabelLabel") });
       setLocalRevision((value) => value + 1);
     } catch (failure) {
       setNotice({
-        message:
-          failure instanceof Error
-            ? failure.message
-            : "Die Änderung konnte nicht rückgängig gemacht werden.",
+        message: failure instanceof Error ? failure.message : t("couldNotUndoTheChange"),
         error: true,
       });
     }
@@ -849,7 +844,9 @@ export default function PersonDirectory({
                           {photo.media_type === "video" && (
                             <span className="person-directory__video-duration" aria-hidden="true">
                               <Icon name="play" size={14} />
-                              {photo.duration_ms ? formatMediaTime(photo.duration_ms) : "Video"}
+                              {photo.duration_ms
+                                ? formatMediaTime(photo.duration_ms)
+                                : t("videoLabel")}
                             </span>
                           )}
                         </button>

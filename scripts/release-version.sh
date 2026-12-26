@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/release-version.sh <major|minor|patch|X.Y.Z>
 
-Updates the canonical VERSION file, frontend package metadata, and changelog.
+Updates the canonical VERSION file, frontend package metadata, and both changelogs.
 It does not create a commit or Git tag.
 EOF
 }
@@ -44,11 +44,11 @@ print(requested)
 PYVERSION
 )"
 
-# Prepare and verify all four files before touching the checkout.
+# Prepare and verify all five files before touching the checkout.
 staging="$(mktemp -d "${PROJECT_ROOT}/.release-version.XXXXXXXX")"
 trap 'rm -rf -- "${staging}"' EXIT
 mkdir "${staging}/"{backend,frontend,scripts}
-cp -p "${PROJECT_ROOT}/"{CHANGELOG.md,VERSION} "${staging}/"
+cp -p "${PROJECT_ROOT}/"{CHANGELOG.md,CHANGELOG.en.md,VERSION} "${staging}/"
 cp -p "${PROJECT_ROOT}/backend/changelog.py" "${staging}/backend/"
 cp -p "${PROJECT_ROOT}/scripts/"{changelog.py,check-version.sh} "${staging}/scripts/"
 cp -p "${PROJECT_ROOT}/frontend/"{package.json,package-lock.json} "${staging}/frontend/"
@@ -65,7 +65,7 @@ npm --prefix "${staging}/frontend" version \
 python3 "${staging}/scripts/changelog.py" release --version "${next_version}"
 bash "${staging}/scripts/check-version.sh"
 
-for file in frontend/package.json frontend/package-lock.json CHANGELOG.md VERSION; do
+for file in frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md VERSION; do
   mv -f -- "${staging}/${file}" "${PROJECT_ROOT}/${file}"
 done
 

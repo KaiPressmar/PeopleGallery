@@ -62,7 +62,7 @@ import {
   type JourneyDetail,
 } from "./mapData";
 import { useAutoLoadMore } from "./useAutoLoadMore";
-import { formatMapDate, parseMapDate } from "./mapDates";
+import { describeMapDates, formatMapDate, parseMapDate } from "./mapDates";
 import { readMapDraftSource } from "./mapDraftSource";
 import { mapViewportWidth, subscribeToMapViewport } from "./mapViewport";
 import type { GeoPhotoSelection } from "../../utils/geoPhotoSelection";
@@ -214,16 +214,6 @@ const MapPage: React.FC<Props> = ({
   const { t, i18n } = useTranslation("map");
   const locale = i18n.language;
   const formatDay = (iso: string) => formatMapDate(iso, locale);
-  const describeMapDates = (from = "", to = "") =>
-    from && to
-      ? from === to
-        ? formatDay(from)
-        : formatDay(from) + " – " + formatDay(to)
-      : from
-        ? t("dateFrom", { day: formatDay(from) })
-        : to
-          ? t("dateTo", { day: formatDay(to) })
-          : "";
   const countries = useMemo(() => localizedCountries(locale), [locale]);
   const fitAlbumOnOpen = useRef<string>();
   const [showPreviews, setShowPreviews] = useState(true);
@@ -1100,10 +1090,12 @@ const MapPage: React.FC<Props> = ({
       setToDate(`${selected}-12-31`);
     }
   };
-  const dateLabel = describeMapDates(queryFrom, queryTo);
+  const presetRegion = REGIONS.find((item) => item.label === regionName);
+  const displayRegion = presetRegion ? t(presetRegion.key) : regionName;
+  const dateLabel = describeMapDates(queryFrom, queryTo, locale);
   const photoScope = journeyStop
     ? t("stopNumber", { number: journeyStop.number })
-    : regionName || (region ? t("selectedArea") : t("visibleArea"));
+    : displayRegion || (region ? t("selectedArea") : t("visibleArea"));
   const scopeLabels = [
     photoScope,
     dateLabel,
@@ -1114,7 +1106,7 @@ const MapPage: React.FC<Props> = ({
   const resultsContext = journeyStop
     ? [
         journeyStopLabel(journeyStop, locale),
-        regionName,
+        displayRegion,
         selectedAlbum?.name,
         favoritesOnly && t("favorites"),
       ]
@@ -1226,7 +1218,7 @@ const MapPage: React.FC<Props> = ({
     const label = [
       source,
       travel || !region ? undefined : regionName,
-      describeMapDates(chosen.from_date, chosen.to_date),
+      describeMapDates(chosen.from_date, chosen.to_date, locale),
       chosen.album_id && selectedAlbum?.name,
       chosen.favorites_only && t("favorites"),
     ]
@@ -1252,13 +1244,17 @@ const MapPage: React.FC<Props> = ({
     [journey],
   );
   const tripDates = trip
-    ? describeMapDates(trip.trip.days[0], trip.trip.days[trip.trip.days.length - 1])
+    ? describeMapDates(trip.trip.days[0], trip.trip.days[trip.trip.days.length - 1], locale)
     : "";
   const tripLabel = [trip?.title, tripDates].filter(Boolean).join(" · ");
   const activeTripDays = useMemo(() => (trip ? selectedTripDays(trip) : []), [trip]);
   const activeTripPeriod = trip?.day
     ? formatDay(trip.day)
-    : describeMapDates(activeTripDays[0] ?? "", activeTripDays[activeTripDays.length - 1] ?? "");
+    : describeMapDates(
+        activeTripDays[0] ?? "",
+        activeTripDays[activeTripDays.length - 1] ?? "",
+        locale,
+      );
   const startJourney = (scope: "area" | "period", aroundDay?: string, tripQuery = "") => {
     setTripSearch(tripQuery);
     checkpoint();
@@ -2016,9 +2012,9 @@ const MapPage: React.FC<Props> = ({
             clearArea();
             focusFilterScope();
           }}
-          aria-label={t("areaChip", { area: regionName || t("selectedArea") })}
+          aria-label={t("areaChip", { area: displayRegion || t("selectedArea") })}
         >
-          {regionName || t("selectedArea")} <span aria-hidden="true">×</span>
+          {displayRegion || t("selectedArea")} <span aria-hidden="true">×</span>
         </button>
       )}
       {dateLabel && (
@@ -2127,7 +2123,7 @@ const MapPage: React.FC<Props> = ({
   const journeyArea = trip
     ? trip.title || t("selectedTrip")
     : region
-      ? regionName || t("selectedArea")
+      ? displayRegion || t("selectedArea")
       : !isJourney && view.zoom > INITIAL_VIEW.zoom
         ? t("visibleArea")
         : t("allRegions");
@@ -2181,7 +2177,7 @@ const MapPage: React.FC<Props> = ({
                   ? t("wholeTimeline")
                   : region
                     ? compactLayout
-                      ? regionName || t("selectedArea")
+                      ? displayRegion || t("selectedArea")
                       : t("fixedAreaFilter")
                     : isJourney
                       ? trip
@@ -2197,7 +2193,7 @@ const MapPage: React.FC<Props> = ({
               {compactLayout && (
                 <span className="gps-page__scope-context" title={journeyScope}>
                   {[
-                    journeyStop && regionName,
+                    journeyStop && displayRegion,
                     dateLabel,
                     selectedAlbum?.name,
                     favoritesOnly && t("favorites"),
@@ -3040,12 +3036,12 @@ const MapPage: React.FC<Props> = ({
                       ? t("stopPhotos", { number: journeyStop.number })
                       : !compactLayout
                         ? region
-                          ? regionName || t("selectedArea")
+                          ? displayRegion || t("selectedArea")
                           : view.zoom === INITIAL_VIEW.zoom
                             ? t("allLocations")
                             : t("inView")
                         : region
-                          ? regionName || t("inSelectedArea")
+                          ? displayRegion || t("inSelectedArea")
                           : t("inMapArea")}
                   </h2>
                 </div>

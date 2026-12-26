@@ -14,7 +14,6 @@ export function groupFormats(locale: string, noFolder: string, noDate: string) {
     day: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }),
   };
 }
-const defaultFormats = groupFormats("de-DE", "Ohne Ordner", "Ohne Datum");
 
 // Match the file-date prefix used for sorting and timeline jumps, even across time zones.
 function groupKey(image: FaceImage, grouping: PhotoGrouping) {
@@ -72,8 +71,8 @@ export function positionPhotos(
   width: number,
   columnCount: number,
   previews: ReadonlyMap<string, CachedPreview>,
-  grouping: PhotoGrouping = "none",
-  formats = defaultFormats,
+  grouping: PhotoGrouping,
+  formats: ReturnType<typeof groupFormats>,
 ) {
   const columnWidth = Math.max(1, (width - CARD_GAP * (columnCount - 1)) / columnCount);
   const columns: PositionedPhoto[][] = Array.from({ length: columnCount }, () => []);

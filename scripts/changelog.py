@@ -10,6 +10,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.changelog import (  # noqa: E402
     ChangelogError,
+    ENGLISH_CATEGORIES,
+    validate_pair,
     finalize_unreleased,
     find_release,
     load_changelog,
@@ -20,6 +22,7 @@ from backend.changelog import (  # noqa: E402
 
 
 CHANGELOG_PATH = PROJECT_ROOT / "CHANGELOG.md"
+ENGLISH_PATH = PROJECT_ROOT / "CHANGELOG.en.md"
 
 
 def write_output(content: str, output: Path | None) -> None:
@@ -50,6 +53,8 @@ def main() -> None:
 
     try:
         document = load_changelog(CHANGELOG_PATH)
+        english = load_changelog(ENGLISH_PATH, categories=ENGLISH_CATEGORIES)
+        validate_pair(document, english)
         if args.command == "check":
             validate_changelog(
                 document,
@@ -59,13 +64,18 @@ def main() -> None:
             print("Changelog format is valid.")
         elif args.command == "release":
             finalized = finalize_unreleased(document, args.version, args.date)
+            translated = finalize_unreleased(english, args.version, args.date, categories=ENGLISH_CATEGORIES)
+            validate_pair(finalized, translated)
+            ENGLISH_PATH.write_text(render_document(translated), encoding="utf-8")
             CHANGELOG_PATH.write_text(render_document(finalized), encoding="utf-8")
             print(f"Changelog finalized for v{args.version}.")
         else:
             release = find_release(document, args.version)
             if release is None or not release["sections"]:
                 raise ChangelogError(f"No user-facing changelog section found for v{args.version}.")
-            write_output(render_release_notes(release), args.output)
+            translated = find_release(english, args.version)
+            notes = render_release_notes(release) + "\n" + render_release_notes(translated).partition("\n")[2].lstrip()
+            write_output(notes, args.output)
     except (ChangelogError, OSError) as exc:
         parser.error(str(exc))
 

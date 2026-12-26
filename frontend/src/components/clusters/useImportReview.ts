@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -26,7 +28,7 @@ export function importReviewLabel(job: ImportJob) {
   const date = new Date(job.created_at);
   return Number.isNaN(date.getTime())
     ? name
-    : `${name} · ${date.toLocaleDateString("de-DE", {
+    : `${name} · ${date.toLocaleDateString(i18next.language, {
         day: "numeric",
         month: "short",
         hour: "2-digit",
@@ -35,6 +37,7 @@ export function importReviewLabel(job: ImportJob) {
 }
 
 export function useImportReview(active: boolean, jobId?: string) {
+  const { t } = useTranslation("review");
   const [jobs, setJobs] = useState<ImportJob[]>([]);
   const [result, setResult] = useState<{ jobId: string; data?: ImportReview; error?: string }>();
   const loadScope = useRef<() => void>(() => {});
@@ -71,9 +74,7 @@ export function useImportReview(active: boolean, jobId?: string) {
       void apiFetch(`${API_BASE}/imports/${encodeURIComponent(jobId)}/review`, { signal })
         .then(async (response) => {
           if (!response.ok)
-            throw new Error(
-              await readApiError(response, "Dieser Import konnte nicht geladen werden."),
-            );
+            throw new Error(await readApiError(response, t("couldNotLoadThisImport")));
           return (await response.json()) as ImportReview;
         })
         .then((data) => {
@@ -83,10 +84,7 @@ export function useImportReview(active: boolean, jobId?: string) {
           if (!signal.aborted)
             setResult({
               jobId,
-              error:
-                error instanceof Error
-                  ? error.message
-                  : "Dieser Import konnte nicht geladen werden.",
+              error: error instanceof Error ? error.message : t("couldNotLoadThisImport"),
             });
         })
         .finally(() => {

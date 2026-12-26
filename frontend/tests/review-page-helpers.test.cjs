@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const { pickReviewStatus } = load("src/components/clusters/reviewStatus.ts");
 const { chooseAutoReviewView } = load("src/components/clusters/autoReviewStart.ts");
 const limits = load("src/components/clusters/groupSelectionLimits.ts");

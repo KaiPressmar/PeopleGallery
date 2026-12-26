@@ -1,3 +1,5 @@
+import de from "../../i18n/settings/de.json";
+
 type Settings = { enabled: boolean; paused: boolean };
 
 export function searchConfigured(installed: boolean, status?: Settings) {
@@ -12,10 +14,11 @@ export async function setupSearch(
   download: () => Promise<boolean>,
   update: (change: { enabled: true } | { paused: false }) => Promise<boolean>,
   sameLibrary: () => boolean,
+  libraryChangedMessage = de.packageStatus.libraryChanged,
 ) {
   if (!installed && !(await download())) return false;
   if (!sameLibrary()) {
-    throw new Error("Die Bibliothek hat gewechselt. Prüfe die Suche in den Einstellungen.");
+    throw new Error(libraryChangedMessage);
   }
   if (!status.enabled) return update({ enabled: true });
   if (status.paused) return update({ paused: false });

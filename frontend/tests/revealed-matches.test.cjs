@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const { REVEAL_STEP, nextRevealCount, currentReveal, revealMore, revealedCountLabel } = load(
   "src/components/visual-search/useRevealedMatches.ts",
 );

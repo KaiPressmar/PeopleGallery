@@ -1,8 +1,8 @@
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { usePersonName } from "../../utils/personNames";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { faceCropUrl } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { beginOperationActivity } from "../import/operationActivity";
 import OperationActivityLink from "../import/OperationActivityLink";
 import {
@@ -16,7 +16,6 @@ import {
 import "./LibraryMaintenance.css";
 
 const PAGE_SIZE = 24;
-const shortDate = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 
 function Confirmation({
   undo,
@@ -29,9 +28,10 @@ function Confirmation({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const dialog = useRef<HTMLElement>(null);
   useModalFocus(dialog, onClose);
-  const amount = countWithLabel(count, "Gesicht", "Gesichter");
+  const amount = t("archive.faces", { count });
   return (
     <div className="modal-backdrop">
       <section
@@ -42,19 +42,15 @@ function Confirmation({
         aria-labelledby="archive-repair-confirm-heading"
       >
         <h2 id="archive-repair-confirm-heading">
-          {undo ? "Letzte Korrektur rückgängig machen?" : "Gesichter wieder aussortieren?"}
+          {undo ? t("archive.undoTitle") : t("archive.discardTitle")}
         </h2>
-        <p>
-          {undo
-            ? `Für ${amount} wird die Zuordnung von vor der Korrektur wiederhergestellt.`
-            : `Für ${amount} wird der frühere Status aus der Sicherung übernommen. Bestätige die Gesichtsauswahl nur, wenn sie stimmt.`}
-        </p>
+        <p>{undo ? t("archive.undoCopy", { amount }) : t("archive.discardCopy", { amount })}</p>
         <div className="settings-actions">
           <button type="button" className="secondary-button" data-initial-focus onClick={onClose}>
-            Abbrechen
+            {t("archive.cancel")}
           </button>
           <button type="button" className="primary-button" onClick={onConfirm}>
-            {undo ? "Korrektur rückgängig machen" : "Auswahl wieder aussortieren"}
+            {undo ? t("archive.undoAction") : t("archive.discardAction")}
           </button>
         </div>
       </section>
@@ -73,6 +69,7 @@ function RepairCandidate({
   selected: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  const { t, i18n } = useTranslation("settings");
   const [photo, setPhoto] = useState<"loading" | "ready" | "missing">("loading");
   const { label: shortName, fullName } = usePersonName(candidate.person_name);
   return (
@@ -99,23 +96,27 @@ function RepairCandidate({
         <strong title={fullName !== shortName ? fullName : undefined}>{shortName}</strong>
         {candidate.photo_filename && <small>{candidate.photo_filename}</small>}
         <small>
-          Früher {candidate.restore_status === "unknown_person" ? "„Unbekannt“" : "„Kein Gesicht“"}
+          {t("archive.previously")}{" "}
+          {candidate.restore_status === "unknown_person"
+            ? t("archive.unknown")
+            : t("archive.notFace")}
         </small>
         <small>
           {candidate.source_name.startsWith("registered-")
-            ? "Vergleichsdatei hinzugefügt am"
-            : "Sicherungsdatei vom"}{" "}
-          {shortDate.format(new Date(candidate.source_date))}
+            ? t("archive.addedOn")
+            : t("archive.backupFrom")}{" "}
+          {new Date(candidate.source_date).toLocaleDateString(i18n.language, {
+            dateStyle: "medium",
+          })}
         </small>
-        {photo === "missing" && (
-          <small>Vorschau fehlt. Verbinde den Fotoordner und starte die Prüfung erneut.</small>
-        )}
+        {photo === "missing" && <small>{t("archive.missing")}</small>}
       </span>
     </label>
   );
 }
 
 export default function ArchiveRepair({ active }: { active: boolean }) {
+  const { t } = useTranslation("settings");
   const [preview, setPreview] = useState<ArchiveRepairPreview>();
   const [selected, setSelected] = useState<string[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -143,15 +144,15 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
     try {
       if (file) {
         await addArchiveRepairSnapshot(file);
-        success = "Die Sicherung wurde zum Vergleich hinzugefügt.";
+        success = t("archive.added");
       }
       if (action === "apply") {
         const batch = await applyArchiveRepair(selected);
-        success = `${countWithLabel(batch.count, "Gesicht wurde", "Gesichter wurden")} wieder aussortiert.`;
+        success = t("archive.discarded", { count: batch.count });
       }
       if (action === "undo" && preview?.latest_batch) {
         await undoArchiveRepair(preview.latest_batch.batch_id);
-        success = "Die letzte Korrektur wurde rückgängig gemacht.";
+        success = t("archive.undone");
       }
       if (success) setFeedback({ text: success });
     } catch (error) {
@@ -164,12 +165,12 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
         setFeedback({
           error: true,
           previewFailed: true,
-          text: "Der Ausgang der Korrektur ist noch unklar. Lade die Vorschau neu, bevor du erneut etwas änderst.",
+          text: t("archive.unclear"),
         });
       } else {
         setFeedback({
           error: true,
-          text: error instanceof Error ? error.message : "Die Änderung ist fehlgeschlagen.",
+          text: error instanceof Error ? error.message : t("archive.failed"),
         });
       }
       inFlight.current = false;
@@ -181,10 +182,10 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
     setSelected([]);
     setPreview(undefined);
     const activity = beginOperationActivity({
-      title: "Frühere Zuordnungen prüfen",
-      summary: "Sicherungen werden mit der Bibliothek verglichen …",
+      title: t("archive.activity"),
+      summary: t("archive.comparing"),
       target: { page: "settings", settingsSection: "archivkorrektur" },
-      linkLabel: "Vergleich ansehen",
+      linkLabel: t("archive.view"),
     });
     setActivityId(activity.id);
     try {
@@ -192,15 +193,12 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
       setPreview(next);
       setScanNumber((number) => number + 1);
       setVisibleCount(PAGE_SIZE);
-      activity.complete(
-        countWithLabel(next.checked_backups, "Sicherung verglichen", "Sicherungen verglichen") +
-          ".",
-      );
+      activity.complete(t("archive.compared", { count: next.checked_backups }));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Die Prüfung ist fehlgeschlagen.";
+      const reason = error instanceof Error ? error.message : t("archive.checkFailed");
       const explanation = success
-        ? `${success} Die Vorschau konnte nicht neu geladen werden.`
-        : "Der Sicherungsvergleich konnte nicht geladen werden.";
+        ? t("archive.reloadFailed", { success })
+        : t("archive.loadFailed");
       activity.fail(explanation);
       setFeedback({ error: true, previewFailed: true, text: `${explanation} ${reason}` });
     } finally {
@@ -212,12 +210,9 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
   return (
     <section className="settings-card">
       <h3 id="settings-archivkorrektur" tabIndex={-1} className="settings-card__title">
-        Aussortierte Gesichter prüfen
+        {t("archive.heading")}
       </h3>
-      <p className="settings-card__copy">
-        Face Manager korrigiert eindeutige Widersprüche beim Öffnen der Bibliothek. Eine frühere
-        Sicherung kann zeigen, welche weiteren Gesichter damals aussortiert waren.
-      </p>
+      <p className="settings-card__copy">{t("archive.description")}</p>
       <div className="settings-actions">
         <button
           type="button"
@@ -226,10 +221,10 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
           onClick={() => void run("inspect")}
         >
           {phase === "inspect"
-            ? "Zuordnungen werden geprüft …"
+            ? t("archive.checking")
             : feedback?.previewFailed
-              ? "Vorschau erneut laden"
-              : "Sicherungen nach früheren Zuordnungen durchsuchen"}
+              ? t("archive.retry")
+              : t("archive.find")}
         </button>
         <button
           type="button"
@@ -237,7 +232,7 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
           disabled={busy}
           onClick={() => snapshotInput.current?.click()}
         >
-          Eigene Sicherung vergleichen
+          {t("archive.add")}
         </button>
         <input
           ref={snapshotInput}
@@ -254,10 +249,10 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
       {phase && phase !== "inspect" && (
         <p role="status">
           {phase === "add"
-            ? "Die Sicherung wird zum Vergleich hinzugefügt …"
+            ? t("archive.adding")
             : phase === "apply"
-              ? "Gesichter werden wieder aussortiert …"
-              : "Die Korrektur wird rückgängig gemacht …"}
+              ? t("archive.discarding")
+              : t("archive.undoing")}
         </p>
       )}
       {feedback && (
@@ -274,29 +269,18 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
       {preview && (
         <div className="archive-repair-results">
           <p role="status">
-            {countWithLabel(
-              preview.checked_backups,
-              "passende Sicherung geprüft",
-              "passende Sicherungen geprüft",
-            )}
-            .
+            {t("archive.checked", { count: preview.checked_backups })}
             {preview.automatic_repaired > 0 &&
-              ` ${countWithLabel(preview.automatic_repaired, "Widerspruch wurde", "Widersprüche wurden")} automatisch korrigiert.`}
+              " " + t("archive.corrected", { count: preview.automatic_repaired })}
           </p>
           {preview.skipped_conflicts > 0 && (
-            <p>
-              {countWithLabel(preview.skipped_conflicts, "Gesicht hatte", "Gesichter hatten")} in
-              den Sicherungen widersprüchliche Zuordnungen. Diese Fälle bleiben unverändert.
-            </p>
+            <p>{t("archive.conflicts", { count: preview.skipped_conflicts })}</p>
           )}
           {preview.candidates.length === 0 ? (
-            <p>Es wurden keine eindeutigen Hinweise aus älteren Sicherungen gefunden.</p>
+            <p>{t("archive.none")}</p>
           ) : (
             <>
-              <p>
-                Prüfe, welche Gesichter wieder aussortiert werden sollen. Die Sicherung zeigt ihren
-                früheren Status.
-              </p>
+              <p>{t("archive.select")}</p>
               <div className="archive-repair-faces">
                 {preview.candidates.slice(0, visibleCount).map((candidate) => (
                   <RepairCandidate
@@ -322,7 +306,7 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
                     disabled={busy}
                     onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                   >
-                    Weitere Gesichter anzeigen
+                    {t("archive.more")}
                   </button>
                 )}
                 <button
@@ -331,7 +315,7 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
                   disabled={busy || selected.length === 0}
                   onClick={() => setSelected([])}
                 >
-                  Auswahl aufheben
+                  {t("archive.clear")}
                 </button>
                 <button
                   type="button"
@@ -339,12 +323,12 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
                   disabled={busy || selected.length === 0}
                   onClick={() => setConfirmation("apply")}
                 >
-                  {countWithLabel(selected.length, "Gesicht", "Gesichter")} wieder aussortieren
+                  {t("archive.discardSelection", { count: selected.length })}
                 </button>
               </div>
             </>
           )}
-          {preview.truncated && <p>Die Prüfung zeigt einen Teil der verfügbaren Daten.</p>}
+          {preview.truncated && <p>{t("archive.truncated")}</p>}
           {preview.latest_batch && (
             <button
               type="button"
@@ -352,7 +336,7 @@ export default function ArchiveRepair({ active }: { active: boolean }) {
               disabled={busy}
               onClick={() => setConfirmation("undo")}
             >
-              Letzte Korrektur rückgängig machen
+              {t("archive.undoLast")}
             </button>
           )}
         </div>

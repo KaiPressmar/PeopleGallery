@@ -24,7 +24,7 @@ type Cell = {
 type PlaceYear = { count: number; bounds: MapBounds };
 export type ObservedPlace = TravelHome & { count: number; bounds: MapBounds };
 export type ObservedPlacePeriod = { from: string; to: string };
-type PlaceGroup = ObservedPlace & { years: Record<string, PlaceYear> };
+type PlaceGroup = ObservedPlace & { unnamed: boolean; years: Record<string, PlaceYear> };
 type PlacePage = {
   scope: string;
   revision: number;
@@ -98,6 +98,7 @@ function groupCells(
       };
     }
     groups.set(key, {
+      unnamed: !nearby,
       name,
       latitude,
       longitude,
@@ -232,8 +233,19 @@ export default function MapObservedPlaces({
 
   const visible = useMemo(() => {
     if (!showPlaces || !displayed) return [];
+    const coordinate = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
     return [...displayed.groups]
-      .flatMap(([key, place]) => {
+      .flatMap(([key, group]) => {
+        const place = group.unnamed
+          ? {
+              ...group,
+              name:
+                coordinate.format(group.latitude) +
+                "°, " +
+                coordinate.format(group.longitude) +
+                "°",
+            }
+          : group;
         const year = searchYear ? place.years[searchYear] : undefined;
         if (searchYear && !year) return [];
         const rank = placeRank(place.name, placeTerm);
@@ -241,9 +253,11 @@ export default function MapObservedPlaces({
       })
       .sort(
         (a, b) =>
-          a.rank - b.rank || b.count - a.count || a.place.name.localeCompare(b.place.name, "de"),
+          a.rank - b.rank ||
+          b.count - a.count ||
+          a.place.name.localeCompare(b.place.name, i18n.language),
       );
-  }, [displayed, showPlaces, placeTerm, searchYear]);
+  }, [displayed, showPlaces, placeTerm, searchYear, i18n.language]);
 
   const choose = (place: PlaceGroup, year = searchYear) => {
     if (partialSearch) return;

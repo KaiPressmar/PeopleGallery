@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   apiFetch,
@@ -54,11 +56,11 @@ async function saveFrame(blob: Blob, filename: string, timeMs: number) {
   if (desktop?.save_motion_png) {
     const result = await desktop.save_motion_png(name, await pngBase64(blob));
     if (result.status === "error")
-      throw new Error(result.message || "Das Einzelbild konnte nicht gespeichert werden.");
-    return result.status === "saved" ? "Einzelbild gespeichert." : undefined;
+      throw new Error(result.message || locale.t("workspace:couldntSaveTheFrame"));
+    return result.status === "saved" ? locale.t("workspace:frameSaved") : undefined;
   }
   downloadFile(blob, name);
-  return "PNG-Download wurde gestartet.";
+  return locale.t("workspace:pngDownloadStarted");
 }
 
 function videoFramePng(video: HTMLVideoElement): Promise<Blob> {
@@ -66,12 +68,12 @@ function videoFramePng(video: HTMLVideoElement): Promise<Blob> {
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   const context = canvas.getContext("2d");
-  if (!context) return Promise.reject(new Error("Das Einzelbild konnte nicht gelesen werden."));
+  if (!context) return Promise.reject(new Error(locale.t("workspace:couldntReadTheFrame")));
   context.drawImage(video, 0, 0);
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) =>
-        blob ? resolve(blob) : reject(new Error("Das Einzelbild konnte nicht erstellt werden.")),
+        blob ? resolve(blob) : reject(new Error(locale.t("workspace:couldntCreateTheFrame"))),
       "image/png",
     ),
   );
@@ -94,6 +96,8 @@ export default function GalleryMotion({
   onOpenLocation,
   children,
 }: GalleryMotionProps) {
+  const { t: copy } = useTranslation("workspace");
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const stillImage = useRef<HTMLImageElement>(null);
   const presentedTime = useRef<number>();
@@ -272,18 +276,14 @@ export default function GalleryMotion({
       setStepping(true);
       try {
         const response = await apiFetch(imageFrameUrl(id, time, direction));
-        if (!response.ok) throw new Error("Die Einzelbildposition konnte nicht geladen werden.");
+        if (!response.ok) throw new Error(copy("couldntLoadTheFramePosition"));
         const position = response.headers.get("X-Frame-Time-Ms");
         await response.body?.cancel();
         if (position === null || !Number.isFinite(Number(position)))
-          throw new Error("Die Einzelbildposition konnte nicht bestimmt werden.");
+          throw new Error(copy("couldntDetermineTheFramePosition"));
         seek(Number(position));
       } catch (problem) {
-        onMessage(
-          problem instanceof Error
-            ? problem.message
-            : "Das Einzelbild konnte nicht geladen werden.",
-        );
+        onMessage(problem instanceof Error ? problem.message : copy("couldntLoadTheFrame"));
       } finally {
         busy.current = false;
         setStepping(false);
@@ -295,7 +295,7 @@ export default function GalleryMotion({
     const video = videoRef.current;
     if (video && !video.seeking && video.paused) return videoFramePng(video);
     return apiFetch(imageFrameUrl(id, time)).then((response) => {
-      if (!response.ok) throw new Error("Das Einzelbild konnte nicht geladen werden.");
+      if (!response.ok) throw new Error(copy("couldntLoadTheFrame"));
       return response.blob();
     });
   };
@@ -307,22 +307,16 @@ export default function GalleryMotion({
     try {
       if (target === "clipboard") {
         if (!navigator.clipboard || typeof ClipboardItem === "undefined")
-          throw new Error(
-            "Die Zwischenablage ist hier nicht verfügbar. Speichere das Einzelbild als PNG.",
-          );
+          throw new Error(copy("clipboardUnavailableSaveTheFrameAsA"));
         // Start the clipboard operation within the original click.
         await navigator.clipboard.write([new ClipboardItem({ "image/png": getFrame() })]);
-        onMessage("Einzelbild kopiert.");
+        onMessage(copy("frameCopied"));
       } else {
         const notice = await saveFrame(await getFrame(), filename, time);
         if (notice) onMessage(notice);
       }
     } catch (problem) {
-      onMessage(
-        problem instanceof Error
-          ? problem.message
-          : "Das Einzelbild konnte nicht übernommen werden.",
-      );
+      onMessage(problem instanceof Error ? problem.message : copy("couldntUseTheFrame"));
     } finally {
       busy.current = false;
       setExporting(false);
@@ -411,8 +405,8 @@ export default function GalleryMotion({
           <div className="gallery-motion__status">
             <span role={serverFrames ? "status" : "alert"}>
               {serverFrames
-                ? "Wiedergabe hier nicht verfügbar. Einzelbilder können geöffnet werden."
-                : "Die Datei kann hier gerade nicht abgespielt werden."}
+                ? copy("playbackUnavailableYouCanStillOpenIndividual")
+                : copy("cantPlayThisFileHereRightNow")}
             </span>
             <button
               type="button"
@@ -425,16 +419,16 @@ export default function GalleryMotion({
                 setRetry(Date.now());
               }}
             >
-              Erneut versuchen
+              {copy("tryAgain")}
             </button>
             <button type="button" className="secondary-button" onClick={onOpenLocation}>
-              Speicherort öffnen
+              {copy("openFileLocation")}
             </button>
           </div>
         )}
         {frameError && (
           <p role="alert" className="gallery-motion__status">
-            Das Einzelbild konnte nicht angezeigt werden.
+            {copy("couldntDisplayTheFrame")}
           </p>
         )}
         {serverFrames && (
@@ -444,7 +438,7 @@ export default function GalleryMotion({
             max={lastFrameTime}
             step={1}
             value={Math.min(time, lastFrameTime)}
-            aria-label="Zeitposition im Video"
+            aria-label={copy("videoPosition")}
             aria-valuetext={formatMediaTime(time)}
             disabled={suspended || stepping}
             onChange={(event) => seek(Number(event.currentTarget.value))}
@@ -478,7 +472,7 @@ export default function GalleryMotion({
                 }
               }}
             >
-              {playing ? "GIF pausieren" : "GIF abspielen"}
+              {playing ? copy("pauseGIF") : copy("playGIF")}
             </button>
             {total > 0 && (
               <input
@@ -487,7 +481,7 @@ export default function GalleryMotion({
                 max={lastFrameTime}
                 step={1}
                 value={Math.min(time, lastFrameTime)}
-                aria-label="Zeitposition im GIF"
+                aria-label={copy("gifPosition")}
                 aria-valuetext={formatMediaTime(time)}
                 disabled={playing || suspended}
                 onChange={(event) => seek(Number(event.currentTarget.value))}
@@ -497,7 +491,7 @@ export default function GalleryMotion({
         )}
         {faces.length > 0 && (
           <select
-            aria-label="Zu einem Gesicht im Video springen"
+            aria-label={copy("jumpToAFaceInTheVideo")}
             value=""
             disabled={suspended || (error && !serverFrames)}
             onChange={(event) => {
@@ -506,7 +500,7 @@ export default function GalleryMotion({
             }}
           >
             <option value="" disabled>
-              Gesichter im Video
+              {copy("facesInTheVideo")}
             </option>
             {faces.map((face) => (
               <option key={face.id} value={face.id}>
@@ -520,8 +514,8 @@ export default function GalleryMotion({
             <button
               type="button"
               className="secondary-button"
-              aria-label="Vorheriges Einzelbild"
-              title="Vorheriges Einzelbild"
+              aria-label={copy("previousFrame")}
+              title={copy("previousFrame")}
               disabled={!canExtract || time === 0}
               onClick={() => void step(-1)}
             >
@@ -530,8 +524,8 @@ export default function GalleryMotion({
             <button
               type="button"
               className="secondary-button"
-              aria-label="Nächstes Einzelbild"
-              title="Nächstes Einzelbild"
+              aria-label={copy("nextFrame")}
+              title={copy("nextFrame")}
               disabled={!canExtract || time >= lastFrameTime}
               onClick={() => void step(1)}
             >
@@ -545,7 +539,7 @@ export default function GalleryMotion({
           disabled={!canExtract || exporting}
           onClick={() => void exportFrame("clipboard")}
         >
-          <Icon name="copy" size={16} /> Einzelbild kopieren
+          <Icon name="copy" size={16} /> {copy("copyFrame")}
         </button>
         <button
           type="button"
@@ -553,7 +547,7 @@ export default function GalleryMotion({
           disabled={!canExtract || exporting}
           onClick={() => void exportFrame("file")}
         >
-          PNG speichern …
+          {copy("savePNG")}
         </button>
       </div>
     </div>

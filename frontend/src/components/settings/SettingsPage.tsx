@@ -1,3 +1,4 @@
+import translations from "i18next";
 import { SettingsLoading } from "../shared/WorkspaceLoading";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "../../i18n/LanguagePicker";
@@ -35,7 +36,6 @@ import FaceModelSettings from "./FaceModelSettings";
 import type { SharedLibraryController } from "../../hooks/useSharedLibrary";
 import { useUbuntuUpdateOutcome } from "../../hooks/useUbuntuUpdateOutcome";
 import { useUiPreferences } from "../../hooks/useUiPreferences";
-import { countWithLabel } from "../../utils/germanFormatting";
 import {
   applyImagePathCleanup,
   downloadRestoreBackup,
@@ -181,7 +181,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
   pathCleanup: ReviewedImagePathCleanupStatus | null;
   setPathCleanup: (next: ReviewedImagePathCleanupStatus) => void;
 }) {
-  const { t, i18n } = useTranslation("settings");
+  const { t } = useTranslation("settings");
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
@@ -231,16 +231,14 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
             : applyImagePathCleanup(operation.token);
       const next = await request;
       if (operation === "review" && (next.reason !== "manual_review" || next.scope)) {
-        setError("Es läuft bereits eine andere Prüfung. Versuche es danach erneut.");
+        setError(t("feedback.alreadyChecking"));
       }
       setPathCleanup(next);
       setStatusUnavailable(false);
       setRevision((current) => current + 1);
     } catch (cleanupError) {
       setError(
-        cleanupError instanceof Error
-          ? cleanupError.message
-          : "Die Pfadprüfung konnte nicht gestartet werden.",
+        cleanupError instanceof Error ? cleanupError.message : t("feedback.cleanupStartFailed"),
       );
     } finally {
       setStarting(false);
@@ -253,12 +251,20 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
       summary = t("paths.wait");
       break;
     case "running":
-      summary = `${countWithLabel(pathCleanup.scanned_paths, "Speicherort", "Speicherorte")} geprüft…`;
+      summary = t("feedback.checkingPaths", { count: pathCleanup.scanned_paths });
       break;
     case "completed":
-      summary = `${countWithLabel(pathCleanup.scanned_paths, "Speicherort", "Speicherorte")} geprüft, ${pathCleanup.unavailable_paths.toLocaleString(i18n.language)} nicht erreichbar.`;
+      summary = t("feedback.checkedPaths", {
+        count: pathCleanup.scanned_paths,
+        missing: pathCleanup.unavailable_paths,
+      });
       if (pathCleanup.reason === "manual") {
-        summary += ` ${countWithLabel(pathCleanup.removed_paths, "Speicherort", "Speicherorte")} und ${countWithLabel(pathCleanup.removed_images, "Bild", "Bilder")} entfernt.`;
+        summary +=
+          " " +
+          t("feedback.removed", {
+            paths: t("feedback.pathCount", { count: pathCleanup.removed_paths }),
+            photos: t("feedback.photoCount", { count: pathCleanup.removed_images }),
+          });
       }
       break;
     case "failed":
@@ -320,8 +326,7 @@ const ImagePathCleanupCard = React.memo(function ImagePathCleanupCard({
           busy={running}
           review={review}
           error={
-            error ||
-            (pathCleanup?.status === "failed" ? "Die Vorschau konnte nicht erstellt werden." : null)
+            error || (pathCleanup?.status === "failed" ? t("feedback.cleanupPreviewFailed") : null)
           }
           onClose={() => setConfirmRemoval(false)}
           onConfirm={(token) => void start({ token })}
@@ -570,7 +575,7 @@ const SettingsPage: React.FC<{
           expectedSettingsLibraryId.current &&
           data.library_id !== expectedSettingsLibraryId.current
         ) {
-          throw new Error("Die Bibliothek wurde erneut gewechselt. Lade die Einstellungen neu.");
+          throw new Error(translations.t("settings:feedback.libraryChanged"));
         }
         applyLoadedSettings(data);
         if (hydrateThemeOnLoad.current) {
@@ -584,7 +589,7 @@ const SettingsPage: React.FC<{
           text:
             loadError instanceof Error
               ? loadError.message
-              : "Die Einstellungen konnten nicht geladen werden.",
+              : translations.t("settings:feedback.loadFailed"),
           recoveryRequired: loadError instanceof LibraryRecoveryRequired,
         });
       })
@@ -721,9 +726,7 @@ const SettingsPage: React.FC<{
         setClusteringSaveState("error");
         report(
           "erkennung",
-          saveError instanceof Error
-            ? saveError.message
-            : "Die Einstellung für die Gruppierung konnte nicht gespeichert werden.",
+          saveError instanceof Error ? saveError.message : t("feedback.groupingSaveFailed"),
           true,
         );
       }
@@ -812,16 +815,13 @@ const SettingsPage: React.FC<{
       setClusteringSaveState("saved");
       report(
         "erkennung",
-        `Die passende Einstellung wurde aus ${result.person_count} bestätigten Personen ermittelt und gespeichert. ` +
-          "Mit „Gesichtsgruppen jetzt neu ordnen“ wendest du sie auch auf vorhandene Gesichter an.",
+        t("feedback.tuned", { count: result.person_count }) + " " + t("feedback.groupingHint"),
       );
     } catch (tuneError) {
       if (epoch !== settingsEpoch.current) return;
       report(
         "erkennung",
-        tuneError instanceof Error
-          ? tuneError.message
-          : "Die Einstellung für die Gruppierung konnte nicht automatisch optimiert werden.",
+        tuneError instanceof Error ? tuneError.message : t("feedback.autoTuneFailed"),
         true,
       );
     } finally {
@@ -837,17 +837,15 @@ const SettingsPage: React.FC<{
       report(
         "erkennung",
         !scheduled
-          ? "Es sind keine Gesichter vorhanden, die neu geordnet werden könnten."
+          ? t("feedback.noFaces")
           : status === "queued"
-            ? "Das Neu-Ordnen ist eingeplant und startet automatisch, sobald der laufende Import abgeschlossen ist."
-            : "Die Gesichtsgruppen werden jetzt neu geordnet.",
+            ? t("feedback.regroupQueued")
+            : t("feedback.regroupStarted"),
       );
     } catch (reclusterError) {
       report(
         "erkennung",
-        reclusterError instanceof Error
-          ? reclusterError.message
-          : "Die Gesichtsgruppen konnten nicht neu geordnet werden.",
+        reclusterError instanceof Error ? reclusterError.message : t("feedback.regroupFailed"),
         true,
       );
     } finally {
@@ -975,19 +973,15 @@ const SettingsPage: React.FC<{
     backupInFlight.current = true;
     setIsExporting(true);
     const desktop = nativeBackup();
-    const preparation = previous
-      ? "Die vorherige Bibliothek wird zum Download vorbereitet …"
-      : "Eine Kopie der Bibliothek wird erstellt …";
+    const preparation = previous ? t("feedback.preparingPrevious") : t("feedback.creatingCopy");
     const activity = beginOperationActivity({
-      title: previous ? "Vorherige Bibliothek exportieren" : "Bibliothek sichern",
+      title: previous ? t("feedback.exportPrevious") : t("feedback.backup"),
       summary: desktop?.save_library_backup ? undefined : preparation,
       target: { page: "settings", settingsSection: "sicherung" },
-      linkLabel: "Sicherung ansehen",
+      linkLabel: t("feedback.viewBackup"),
     });
     setBackupFeedback({
-      text: desktop?.save_library_backup
-        ? "Speicherort im Desktopdialog auswählen. Danach wird die Sicherung gespeichert."
-        : preparation,
+      text: desktop?.save_library_backup ? t("feedback.selectDestination") : preparation,
       activityId: desktop?.save_library_backup ? undefined : activity.id,
     });
     try {
@@ -996,34 +990,34 @@ const SettingsPage: React.FC<{
         if (result.status === "error") throw new Error(result.message);
         if (result.status === "cancelled") {
           activity.dismiss();
-          setBackupFeedback({ text: "Speichern abgebrochen." });
+          setBackupFeedback({ text: t("feedback.cancelled") });
           return;
         }
-        const subject = previous ? "Die vorherige Bibliothek" : "Die Sicherung";
-        activity.complete(`${subject} wurde gespeichert.`);
+        const subject = previous ? t("feedback.previousLibrary") : t("feedback.backupSubject");
+        activity.complete(t("feedback.saved", { subject }));
         setBackupFeedback({
-          text: `${subject} wurde gespeichert unter „${result.path}“.`,
+          text: t("feedback.savedTo", { subject, path: result.path }),
           path: result.path,
           activityId: activity.id,
         });
       } else if (previous) {
         saveDatabaseBlob(await downloadRestoreBackup(), "face-manager-vorherige-bibliothek.sqlite");
-        activity.complete("Der Download der vorherigen Bibliothek wurde gestartet.");
+        activity.complete(t("feedback.previousDownloading"));
         setBackupFeedback({
-          text: "Der Download der vorherigen Bibliothek wurde gestartet.",
+          text: t("feedback.previousDownloading"),
           activityId: activity.id,
         });
       } else {
         saveDatabaseBlob(await exportDatabase(), "face-manager-database.sqlite");
-        activity.complete("Der Download der Sicherung wurde gestartet.");
+        activity.complete(t("feedback.backupDownloading"));
         setBackupFeedback({
-          text: "Der Sicherungsexport wurde erstellt. Der Download wurde gestartet.",
+          text: t("feedback.exported"),
           activityId: activity.id,
         });
       }
       if (!previous) setBackupStatusRevision((revision) => revision + 1);
     } catch (exportError) {
-      activity.fail("Die Sicherungsdatei konnte nicht bereitgestellt werden.");
+      activity.fail(t("feedback.deliverFailed"));
       setBackupFeedback({
         error: true,
         activityId: activity.id,
@@ -1031,8 +1025,8 @@ const SettingsPage: React.FC<{
           exportError instanceof Error
             ? exportError.message
             : previous
-              ? "Die vorherige Bibliothek konnte nicht heruntergeladen werden."
-              : "Die Sicherung konnte nicht erstellt werden.",
+              ? t("feedback.previousDownloadFailed")
+              : t("feedback.createFailed"),
       });
     } finally {
       backupInFlight.current = false;
@@ -1053,13 +1047,13 @@ const SettingsPage: React.FC<{
     backupInFlight.current = true;
     setIsInspectingBackup(true);
     const activity = beginOperationActivity({
-      title: "Sicherung prüfen",
-      summary: "Die ausgewählte Sicherung wird geprüft …",
+      title: t("feedback.checkBackup"),
+      summary: t("feedback.checkingBackup"),
       target: { page: "settings", settingsSection: "sicherung" },
-      linkLabel: "Sicherung ansehen",
+      linkLabel: t("feedback.viewBackup"),
     });
     setBackupFeedback({
-      text: "Die ausgewählte Sicherung wird geprüft …",
+      text: t("feedback.checkingBackup"),
       activityId: activity.id,
     });
     try {
@@ -1068,9 +1062,7 @@ const SettingsPage: React.FC<{
         activity.dismiss();
         return;
       }
-      activity.attention(
-        "Die Sicherung ist geprüft. Die Wiederherstellung muss noch bestätigt werden.",
-      );
+      activity.attention(t("feedback.checkedBackup"));
       setPendingRestore({ file, preview, activity });
       setBackupFeedback(null);
     } catch (previewError) {
@@ -1078,14 +1070,12 @@ const SettingsPage: React.FC<{
         activity.dismiss();
         return;
       }
-      activity.fail("Die ausgewählte Sicherung konnte nicht geprüft werden.");
+      activity.fail(t("feedback.selectedCheckFailed"));
       setBackupFeedback({
         error: true,
         activityId: activity.id,
         text:
-          previewError instanceof Error
-            ? previewError.message
-            : "Die Sicherung konnte nicht geprüft werden.",
+          previewError instanceof Error ? previewError.message : t("feedback.backupCheckFailed"),
       });
     } finally {
       backupInFlight.current = false;
@@ -1103,22 +1093,22 @@ const SettingsPage: React.FC<{
     setIsImporting(true);
     const activity = beginOperationActivity({
       title: t("restore.action"),
-      summary: "Die Bibliothek wird wiederhergestellt …",
+      summary: t("feedback.restoring"),
       target: { page: "settings", settingsSection: "sicherung" },
-      linkLabel: "Wiederherstellung ansehen",
+      linkLabel: t("feedback.viewRestore"),
     });
-    setBackupFeedback({ text: "Die Bibliothek wird wiederhergestellt …", activityId: activity.id });
+    setBackupFeedback({ text: t("feedback.restoring"), activityId: activity.id });
     try {
       const result = await importDatabase(file, preview.checksum);
-      activity.complete("Die Sicherung wurde wiederhergestellt.");
+      activity.complete(t("feedback.restored"));
       recoveredLibraryPending.current = Boolean(settingsLoadError?.recoveryRequired);
       const renameCount = result.rename_quarantined_count ?? 0;
       const restoredFeedback =
         renameCount > 0
-          ? `Die Sicherung wurde wiederhergestellt. Unter Dateinamen findest du ${countWithLabel(renameCount, "offene Umbenennung", "offene Umbenennungen")} zur manuellen Prüfung.`
-          : "Die Sicherung wurde wiederhergestellt.";
+          ? t("feedback.restoredRenames", { count: renameCount })
+          : t("feedback.restored");
       setBackupFeedback({
-        text: "Die Sicherung ist wiederhergestellt. Die Bibliothek wird neu geöffnet …",
+        text: t("feedback.reopening"),
         activityId: activity.id,
       });
       void hasRestoreBackup()
@@ -1135,7 +1125,7 @@ const SettingsPage: React.FC<{
         setBackupFeedback({ text: restoredFeedback, activityId: activity.id });
       } catch {
         setBackupFeedback({
-          text: `${restoredFeedback} Die Bibliothek konnte noch nicht neu geöffnet werden.`,
+          text: t("feedback.reopenFailed", { restoredFeedback }),
         });
         hydrateThemeOnLoad.current = true;
         setSettingsLoadAttempt((attempt) => attempt + 1);
@@ -1143,13 +1133,12 @@ const SettingsPage: React.FC<{
     } catch (importError) {
       // A broken connection can lose the response after the library has already changed.
       const unknown = importError instanceof TypeError || importError instanceof SyntaxError;
-      const explanation =
-        "Die Verbindung wurde unterbrochen. Der Ausgang ist noch unklar. Prüfe den Bibliotheksstand, bevor du die Wiederherstellung erneut startest.";
+      const explanation = t("feedback.restoreUnclear");
       if (unknown) {
         activity.attention(explanation);
         setSettingsLoadAttempt((attempt) => attempt + 1);
       } else {
-        activity.fail("Die Wiederherstellung konnte nicht bestätigt werden.");
+        activity.fail(t("feedback.confirmationFailed"));
       }
       setBackupFeedback({
         error: true,
@@ -1158,7 +1147,7 @@ const SettingsPage: React.FC<{
           ? explanation
           : importError instanceof Error
             ? importError.message
-            : "Die Sicherung konnte nicht wiederhergestellt werden.",
+            : t("feedback.restoreFailed"),
       });
     } finally {
       localRestoreInFlight.current = false;
@@ -1401,7 +1390,12 @@ const SettingsPage: React.FC<{
                             }}
                           >
                             <strong>{t(preset.label)}</strong>
-                            <code>{`Datei${preset.value}${sampleFirst}.jpg`}</code>
+                            <code>
+                              {t("feedback.sampleFilename", {
+                                separator: preset.value,
+                                name: sampleFirst,
+                              })}
+                            </code>
                           </button>
                         ))}
                       </div>
@@ -1815,15 +1809,10 @@ const SettingsPage: React.FC<{
                           )}
                         </time>
                         {" · "}
-                        {pathCleanup.last_check.unavailable_paths.toLocaleString(
-                          i18n.language,
-                        )} von{" "}
-                        {countWithLabel(
-                          pathCleanup.last_check.scanned_paths,
-                          "Speicherort",
-                          "Speicherorten",
-                        )}{" "}
-                        waren nicht erreichbar.
+                        {t("feedback.unreachable", {
+                          count: pathCleanup.last_check.scanned_paths,
+                          missing: pathCleanup.last_check.unavailable_paths,
+                        })}
                       </>
                     ) : (
                       t("restore.noCheck")

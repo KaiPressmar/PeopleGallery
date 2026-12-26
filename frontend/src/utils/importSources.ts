@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { API_BASE, apiFetch, readApiError, requestJson } from "./api";
 
 export interface ImportSourceConflict {
@@ -50,7 +51,7 @@ export async function fetchImportSources(
   includeFolders = false,
 ): Promise<ImportSourcesSnapshot> {
   const url = includeFolders ? `${base}?include_folders=true` : base;
-  return requestJson(url, { signal }, "Die Bilderordner konnten nicht geladen werden.");
+  return requestJson(url, { signal }, i18next.t("tasks:loadFoldersFailed"));
 }
 
 async function updateSource(
@@ -66,7 +67,7 @@ async function updateSource(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...data, library_id: libraryId }),
     },
-    "Der Bilderordner konnte nicht geändert werden.",
+    i18next.t("tasks:changeFolderFailed"),
   );
 }
 
@@ -105,7 +106,7 @@ export function previewImportSourceCatalogVisibility(
       body: JSON.stringify({ library_id: libraryId, relative_path: relativePath, hidden }),
       signal,
     },
-    "Die Auswirkungen auf die Bibliothek konnten nicht geprüft werden.",
+    i18next.t("tasks:libraryImpactFailed"),
   );
 }
 
@@ -149,11 +150,11 @@ export async function cancelImportSourceRelink(
   const response = await deleteSource(
     `${sourcePath(id)}/relink`,
     libraryId,
-    "Die Vorschau konnte nicht verworfen werden.",
+    i18next.t("tasks:discardPreviewFailed"),
   );
   return response.json();
 }
 
 export async function removeImportSource(id: string, libraryId: string): Promise<void> {
-  await deleteSource(sourcePath(id), libraryId, "Der Bilderordner konnte nicht entfernt werden.");
+  await deleteSource(sourcePath(id), libraryId, i18next.t("tasks:removeFolderFailed"));
 }

@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import DialogFrame from "../shared/DialogFrame";
 import { Icon } from "../shared/Icon";
@@ -9,14 +11,16 @@ import type { PhotoListQuery } from "./useSelectAllPhotos";
 /** "2024-03" as "März 2024". */
 export function monthLabel(month: string) {
   const [year, number] = month.split("-").map(Number);
-  return new Date(year, number - 1, 1).toLocaleDateString("de-DE", {
+  return new Date(year, number - 1, 1).toLocaleDateString(locale.language, {
     month: "long",
     year: "numeric",
   });
 }
 
 const shortMonth = (month: string) =>
-  new Date(2000, Number(month.slice(5, 7)) - 1, 1).toLocaleDateString("de-DE", { month: "short" });
+  new Date(2000, Number(month.slice(5, 7)) - 1, 1).toLocaleDateString(locale.language, {
+    month: "short",
+  });
 const validMonth = (month: string | null): month is string =>
   month !== null && /^\d{4}-\d{2}$/.test(month);
 
@@ -38,6 +42,8 @@ export default function PhotoTimelineFilter({
   filterKey,
   onJump,
 }: PhotoTimelineFilterProps) {
+  const { t: copy } = useTranslation("workspace");
+
   const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController>();
   const queryRef = useRef(query);
@@ -63,8 +69,7 @@ export default function PhotoTimelineFilter({
       if (!controller.signal.aborted) {
         setState({
           status: "error",
-          message:
-            error instanceof Error ? error.message : "Die Zeitleiste konnte nicht geladen werden.",
+          message: error instanceof Error ? error.message : copy("couldntLoadTheTimeline"),
         });
       }
       return undefined;
@@ -103,7 +108,7 @@ export default function PhotoTimelineFilter({
       setState({
         status: "idle",
         timeline: fresh,
-        message: "Die Zeitleiste hat sich geändert. Wähle den Monat noch einmal.",
+        message: copy("theTimelineChangedChooseTheMonthAgain"),
       });
       return;
     }
@@ -124,7 +129,7 @@ export default function PhotoTimelineFilter({
         onClick={() => setOpen(true)}
       >
         <Icon name="history" />
-        Zeitleiste
+        {copy("timeline")}
       </button>
       {open &&
         createPortal(
@@ -135,7 +140,7 @@ export default function PhotoTimelineFilter({
             }}
           >
             <DialogFrame
-              title="Zeitleiste"
+              title={copy("timeline")}
               className="library-timeline"
               onClose={() => setOpen(false)}
               returnFocusRef={trigger}
@@ -143,23 +148,23 @@ export default function PhotoTimelineFilter({
             >
               <div className="library-timeline__panel" role="group" aria-labelledby={headingId}>
                 <p id={headingId} className="library-timeline__hint">
-                  Springt zu einem Monat des <strong>Dateidatums</strong>, nach dem diese Liste
-                  sortiert ist. Das Aufnahmedatum der Kamera kann abweichen.
+                  {copy("jumpToAMonthUsingThe")} <strong>{copy("fileDate")}</strong>
+                  {copy("whichDeterminesTheOrderOfThisList")}
                 </p>
                 {state.status === "loading" && !state.timeline && (
-                  <p role="status">Zeitleiste wird geladen …</p>
+                  <p role="status">{copy("loadingTimeline")}</p>
                 )}
                 {state.status === "error" && (
                   <p role="alert">
                     {state.message}{" "}
                     <button type="button" onClick={() => void load()}>
-                      Erneut versuchen
+                      {copy("tryAgain")}
                     </button>
                   </p>
                 )}
                 {state.message && state.status !== "error" && <p role="status">{state.message}</p>}
                 {state.timeline && state.timeline.buckets.length === 0 && (
-                  <p>Keine Fotos in dieser Auswahl.</p>
+                  <p>{copy("noPhotosInThisSelection")}</p>
                 )}
                 <div className="library-timeline__years" aria-busy={state.status === "loading"}>
                   {years.groups.map(([year, buckets]) => (
@@ -177,11 +182,14 @@ export default function PhotoTimelineFilter({
                             type="button"
                             className="secondary-button"
                             disabled={state.status === "loading"}
-                            aria-label={`${monthLabel(bucket.month!)}, ${countWithLabel(bucket.count, "Foto", "Fotos")}, ab hier anzeigen`}
+                            aria-label={copy("jumpFromMonth", {
+                              month: monthLabel(bucket.month!),
+                              photos: countWithLabel(bucket.count, copy("photo"), copy("photos")),
+                            })}
                             onClick={() => void jump(bucket.month)}
                           >
                             {shortMonth(bucket.month!)}{" "}
-                            <small>{bucket.count.toLocaleString("de-DE")}</small>
+                            <small>{bucket.count.toLocaleString(locale.language)}</small>
                           </button>
                         ))}
                       </div>
@@ -195,7 +203,8 @@ export default function PhotoTimelineFilter({
                         disabled={state.status === "loading"}
                         onClick={() => void jump(years.undated!.month)}
                       >
-                        Ohne Dateidatum <small>{years.undated.count.toLocaleString("de-DE")}</small>
+                        {copy("noFileDate")}{" "}
+                        <small>{years.undated.count.toLocaleString(locale.language)}</small>
                       </button>
                     </div>
                   )}
@@ -203,7 +212,7 @@ export default function PhotoTimelineFilter({
               </div>
               <footer>
                 <button type="button" className="secondary-button" onClick={() => setOpen(false)}>
-                  Schließen
+                  {copy("close")}
                 </button>
               </footer>
             </DialogFrame>

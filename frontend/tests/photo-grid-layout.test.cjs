@@ -24,7 +24,15 @@ const photos = [
   image_width: 100,
   image_height: id === 1 ? 250 : 100,
 }));
-const layout = (grouping, items = photos) => positionPhotos(items, 206, 2, new Map(), grouping);
+const layout = (grouping, items = photos) =>
+  positionPhotos(
+    items,
+    206,
+    2,
+    new Map(),
+    grouping ?? "none",
+    groupFormats("de-DE", "Ohne Ordner", "Ohne Datum"),
+  );
 const headings = (grouping) =>
   Array.from(layout(grouping).byId.values(), (photo) => photo.heading).filter(Boolean);
 

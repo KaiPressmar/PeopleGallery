@@ -1,6 +1,7 @@
 # Generated artifacts, upstream materials and released notes are maintained separately.
 .agents/
 CHANGELOG.md
+CHANGELOG.en.md
 THIRD_PARTY_NOTICES.md
 backend/models/visual-assets/mobilenet.json
 frontend/dist/

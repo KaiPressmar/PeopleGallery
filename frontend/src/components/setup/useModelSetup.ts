@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { getVerifiedWorkspaceLibraryId } from "../../utils/events";
 import { useVisualIndexStatus } from "../visual-search/VisualIndexStatus";
@@ -10,6 +11,7 @@ import { updateVisualSearchSettings } from "../visual-search/visualSearchApi";
 import { searchConfigured, setupSearch } from "./setupSearch";
 
 export function useModelSetup() {
+  const { t } = useTranslation("settings");
   const index = useVisualIndexStatus();
   const semantic = useSemanticSearchStatus();
   const [actionError, setActionError] = useState("");
@@ -37,7 +39,7 @@ export function useModelSetup() {
         ? Promise.resolve(true)
         : semantic.change(async () => {
             const result = await downloadSemanticSearchModel();
-            if (!result.model_installed) throw new Error("Das gemeinsame Suchmodell fehlt noch.");
+            if (!result.model_installed) throw new Error(t("packageStatus.missing"));
             return result;
           }, "download");
       await Promise.all([
@@ -47,6 +49,7 @@ export function useModelSetup() {
           () => download,
           (change) => index.change(() => updateVisualSearchSettings(change)),
           sameLibrary,
+          t("packageStatus.libraryChanged"),
         ),
         setupSearch(
           Boolean(installed),
@@ -54,12 +57,11 @@ export function useModelSetup() {
           () => download,
           (change) => semantic.change(() => updateSemanticSearch(change)),
           sameLibrary,
+          t("packageStatus.libraryChanged"),
         ),
       ]);
     } catch (failure) {
-      setActionError(
-        failure instanceof Error ? failure.message : "Die Suche konnte nicht aktiviert werden.",
-      );
+      setActionError(failure instanceof Error ? failure.message : t("packageStatus.enableFailed"));
     }
   };
 

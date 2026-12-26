@@ -71,8 +71,9 @@ rejections, separations, confirmations).
 
 Use English for repository content: code, comments, tests, skills, plans,
 developer documentation and pull requests. Preserve localized examples,
-fixtures, user data and the German release notes required below. Migrate
+fixtures, user data and the paired release notes required below. Migrate
 existing German documentation as it is revised, preserving linked anchors.
+Maintain one English README with English UI screenshots. Do not duplicate developer documents per locale.
 
 Design the application for **English and German**. Plan both languages for
 new and redesigned flows, including accessible names, errors and in-app help.
@@ -101,8 +102,7 @@ appropriate toolbar, anchored popover, inspector, or focused dialog instead.
 ## Separate release notes from developer notes
 
 Before finishing any implementation, review the complete local diff and classify
-the pull request as **user-visible**, **internal-only**, or **mixed**. The
-`CHANGELOG.md` is displayed inside Face Manager and therefore contains only
+the pull request as **user-visible**, **internal-only**, or **mixed**. The German and English changelogs are displayed inside Face Manager and therefore contain only
 outcomes a person using the released application can notice.
 
 - **User-visible:** Add or refine an item under `## [Unreleased]`. This includes
@@ -120,8 +120,8 @@ outcomes a person using the released application can notice.
 
 For every changelog item:
 
-- Write concise German for end users without technical background.
-- Use only `Neu`, `Verbessert`, or `Behoben`.
+- Write matching, concise notes for non-technical users in `CHANGELOG.md` (German) and `CHANGELOG.en.md` (English). Keep bullet order and meaning aligned.
+- Use paired headings: `Neu` / `New`, `Verbessert` / `Improved`, `Behoben` / `Fixed`.
 - Describe outcomes and user value, not files, APIs, database tables, libraries,
   algorithms, implementation details, or internal refactors.
 - Combine related work into a small number of high-level bullets. Do not create
@@ -134,7 +134,7 @@ For every changelog item:
 - Do not bump `VERSION` during ordinary implementation work.
 - Do not maintain GitHub Release notes separately or generate an automatic
   commit list. The release workflow renders and synchronizes them from the
-  matching finalized `CHANGELOG.md` section.
+  matching finalized sections in both changelogs.
 
 In the pull request template, check exactly one change classification. For a
 mixed pull request choose **User-visible change**, maintain the curated
@@ -159,7 +159,7 @@ The full development, changelog, and release process is documented in
 Use the repository skills for commits, releases, and validation:
 
 - **release-commit** (`.agents/skills/release-commit/SKILL.md`) — commit and push
-  local changes: classify the diff, update the German `CHANGELOG.md` `Unreleased`
+  local changes: classify the diff, update both changelogs’ `Unreleased`
   section, write a Conventional Commit, run `./scripts/check-all.sh`, and open
   (auto-merge) a pull request into `develop`.
 - **release-cut** (`.agents/skills/release-cut/SKILL.md`) — cut the next version:

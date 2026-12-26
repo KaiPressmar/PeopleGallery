@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import {
   API_BASE,
   applyAssignmentReviewFaces,
@@ -31,7 +32,7 @@ export async function fetchPersonOutliers(
   return requestJson(
     `${API_BASE}/persons/${personId}/outliers?${query}`,
     { signal },
-    "Die unsicheren Gesichter konnten nicht geladen werden.",
+    i18next.t("review:loadUncertainFaces"),
   );
 }
 
@@ -42,7 +43,7 @@ export function fetchPersonOutlierGroups(
   return requestJson(
     `${API_BASE}/persons/${personId}/outlier-groups`,
     { signal },
-    "Die unsicheren Gruppen konnten nicht geladen werden.",
+    i18next.t("review:loadUncertainGroups"),
   );
 }
 

@@ -1580,7 +1580,7 @@ const WorldMap: React.FC<Props> = ({
                 <React.Fragment key={url}>
                   {index > 0 && " · "}
                   <a href={url} target="_blank" rel="noreferrer">
-                    {label}
+                    {index === 0 ? t("print.osm") : label}
                   </a>
                 </React.Fragment>
               ))}

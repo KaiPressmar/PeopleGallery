@@ -111,7 +111,7 @@
   "activities_work_note": "You can review processed faces while an import continues, or open new face groups afterwards. Stop background work or cancel an import with its own control. If an assignment interrupts grouping, check its status in Activities. Background regrouping skips faces you just changed. Computing power shows the processor or graphics hardware used for recognition.",
   "open_activities": "Open Activities",
   "activities_navigation_title": "Navigation and help",
-  "activities_navigation_text": "Choose a workspace to open its overview. The toolbar arrows return to views you have visited. Collapse the sidebar on desktop for more room. Help keeps the guide and tips available at any time.",
+  "activities_navigation_text": "Choose a workspace to open its overview. The toolbar arrows return to views you have visited. Collapse the sidebar on desktop for more room. Help keeps the guide and tips available at any time. Select the version number in the sidebar to read release history in your chosen language.",
   "albumsTitle": "Find albums and drafts",
   "albums_find_title": "Find an album",
   "albums_find_text": "Search for parts of an album or trip title and the trip’s start or end year. In narrow windows open All albums to change category. Trip albums lists saved journeys. Open a cover to see its photos; Back returns to the search.",

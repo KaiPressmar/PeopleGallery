@@ -35,6 +35,8 @@ export function SectionNavigation<T extends string>({
   className?: string;
   onChange: (value: T) => void;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const { t } = useTranslation("common");
 
   const selected = options.find((option) => option.value === current);
@@ -155,7 +157,7 @@ export function SectionNavigation<T extends string>({
             ref={trigger}
             type="button"
             data-section-switch=""
-            title={switchLabel + " · ↓ öffnen, Esc schließen"}
+            title={switchLabel + copy("openEscClose")}
             aria-keyshortcuts="ArrowDown ArrowUp"
             onKeyDown={(event) =>
               openWithArrow(event, (edge) => {

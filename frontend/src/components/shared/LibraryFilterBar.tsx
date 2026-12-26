@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { useTranslation } from "react-i18next";
 import SearchField from "./SearchField";
 import { useBoundedPanel } from "../layout/useBoundedPanel";
@@ -31,13 +32,21 @@ const UNASSIGNED_FILTER_VALUE = "Unbekannt";
 const STATUS_FILTERS: { value: string; label: string; hint: string }[] = [
   {
     value: "unknown_person",
-    label: "Als unbekannt aussortiert",
-    hint: "Gesichter, die du bewusst als unbekannte Person aussortiert hast",
+    get label() {
+      return locale.t("workspace:setAsideAsUnknown");
+    },
+    get hint() {
+      return locale.t("workspace:facesYouMarkedAsUnknown");
+    },
   },
   {
     value: "not_face",
-    label: "Kein Gesicht",
-    hint: "Fehlerkennungen, die du aussortiert hast",
+    get label() {
+      return locale.t("workspace:notAFace");
+    },
+    get hint() {
+      return locale.t("workspace:incorrectDetectionsYouSetAside");
+    },
   },
 ];
 
@@ -131,6 +140,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   panelContext,
   children,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const { t, i18n } = useTranslation("media");
   const localizedSortOptions = SORT_OPTIONS.map((option) => ({
     ...option,
@@ -332,7 +343,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
           type="button"
           data-remove-filter
           title={folder}
-          aria-label={`Ordnerfilter entfernen: ${folder}`}
+          aria-label={copy("removeFolderFilterValue", { value: folder })}
           onClick={() => onRemoveFolder(folder)}
         >
           {pathBasename(folder)} <span aria-hidden="true">×</span>
@@ -349,7 +360,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             data-remove-filter
             title={person !== UNASSIGNED_FILTER_VALUE ? names.title : undefined}
             onClick={() => togglePerson(person)}
-            aria-label={`Personenfilter entfernen: ${spoken}`}
+            aria-label={copy("removePersonFilterValue", { value: spoken })}
           >
             {label} <span aria-hidden="true">×</span>
           </button>
@@ -360,7 +371,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
           key={status.value}
           type="button"
           data-remove-filter
-          aria-label={`Statusfilter entfernen: ${status.label}`}
+          aria-label={copy("removeStatusFilterValue", { value: status.label })}
           onClick={() =>
             onFaceStatusesChange?.(faceStatuses?.filter((entry) => entry !== status.value) ?? [])
           }
@@ -465,7 +476,12 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
         <div className="filter-bar__panel-header">
           <strong>
             {t("filter")}
-            {activeFilterCount > 0 && <span> · {activeFilterCount} aktiv</span>}
+            {activeFilterCount > 0 && (
+              <span>
+                {" "}
+                · {activeFilterCount} {copy("active")}
+              </span>
+            )}
           </strong>
           <button type="button" className="filter-bar__control" onClick={dismissFilters}>
             {t("close")}
@@ -504,8 +520,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
               {selectedPersons.length > 0 && (
                 <span>
                   {selectedPersons.length === 1
-                    ? "1 gewählt"
-                    : `Alle ${selectedPersons.length} auf einem Foto`}
+                    ? copy("show1Selected")
+                    : copy("allValueInOnePhoto", { value: selectedPersons.length })}
                 </span>
               )}
             </div>
@@ -580,12 +596,15 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                   onClick={() => setPersonLimit((limit) => limit + PERSON_BATCH)}
                   type="button"
                 >
-                  {Math.min(additionalCount, PERSON_BATCH)} weitere anzeigen
+                  {Math.min(additionalCount, PERSON_BATCH)} {copy("showMore")}
                 </button>
               )}
 
               {query && filteredPersons.length === 0 && (
-                <span className="filter-bar__hint">Keine Person passt zu „{search}“.</span>
+                <span className="filter-bar__hint">
+                  {copy("noPersonMatches")}
+                  {search}“.
+                </span>
               )}
             </div>
           </div>

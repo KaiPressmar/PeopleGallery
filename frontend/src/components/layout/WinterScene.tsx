@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useId } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useWinterSurprises } from "./useWinterSurprises";
@@ -154,19 +155,20 @@ function Snowman({ stage }: { stage: number }) {
 }
 
 const actions = [
-  "Schneemann bauen",
-  "Zweite Schneekugel aufsetzen",
-  "Schneemann fertigstellen",
-  "Schneemann neu bauen",
-];
+  "winterScene.build",
+  "winterScene.middle",
+  "winterScene.finish",
+  "winterScene.rebuild",
+] as const;
 
 export function WinterScene() {
+  const { t } = useTranslation("shell");
   const { holidayLook, setHolidayLook, snowmanStage, buildSnowman, snowPaused } = useTheme();
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current && holidayLook) return animateSnow(canvas.current);
   }, [holidayLook]);
-  const label = holidayLook ? actions[snowmanStage] : "Winterdorf einschalten";
+  const label = holidayLook ? t(actions[snowmanStage]) : t("winterScene.enable");
   return (
     <button
       type="button"

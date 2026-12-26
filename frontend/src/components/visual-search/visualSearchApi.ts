@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { API_BASE, readApiError } from "../../utils/api";
 
 export const MAX_VISUAL_EXAMPLE_BYTES = 16 * 1024 * 1024;
@@ -28,41 +29,96 @@ export interface VisualSearchStatus {
 }
 
 export const visualSearchStateLabels: Record<VisualSearchStatus["state"], string> = {
-  disabled: "Die visuelle Suche ist ausgeschaltet.",
-  pending:
-    "Die Vorbereitung startet, sobald die Bibliothek nicht mit anderen Aufgaben beschäftigt ist.",
-  paused: "Die Vorbereitung ist pausiert. Bereits vorbereitete Fotos bleiben durchsuchbar.",
-  indexing: "Fotos werden im Hintergrund für die Suche vorbereitet.",
-  ready: "Die Vorbereitung ist abgeschlossen.",
-  partial: "Der vorbereitete Teil der Bibliothek ist durchsuchbar.",
-  unavailable: "Das Modell ist gerade nicht verfügbar. Prüfe den Status erneut.",
+  get disabled() {
+    return locale.t("workspace:visualSearchIsOff");
+  },
+  get pending() {
+    return locale.t("workspace:preparationStartsWhenTheLibraryFinishesOther");
+  },
+  get paused() {
+    return locale.t("workspace:preparationPausedYouCanStillSearchPhotos");
+  },
+  get indexing() {
+    return locale.t("workspace:preparingPhotosForSearchInTheBackground");
+  },
+  get ready() {
+    return locale.t("workspace:preparationComplete");
+  },
+  get partial() {
+    return locale.t("workspace:youCanSearchThePhotosPreparedSo");
+  },
+  get unavailable() {
+    return locale.t("workspace:modelUnavailableCheckTheStatusAgain");
+  },
 };
 
 const indexPhases: Readonly<Record<string, string>> = {
-  waiting: "Wartet",
-  reconciling: "Gleicht Bibliothek ab",
-  preparing: "Lädt Suchmodell",
-  indexing: "Bereitet Fotos vor",
-  fingerprints: "Prüft auf Bildvarianten",
-  ready: "Vorbereitung abgeschlossen",
+  get waiting() {
+    return locale.t("workspace:waiting");
+  },
+  get reconciling() {
+    return locale.t("workspace:syncingLibrary");
+  },
+  get preparing() {
+    return locale.t("workspace:loadingSearchModel");
+  },
+  get indexing() {
+    return locale.t("workspace:preparingPhotosLabel");
+  },
+  get fingerprints() {
+    return locale.t("workspace:checkingForImageVariants");
+  },
+  get ready() {
+    return locale.t("workspace:preparationCompleteLabel");
+  },
 };
 
 const indexBlockers: Readonly<Record<string, string>> = {
-  storage: "Wartet auf freien Speicherplatz.",
-  memory: "Wartet auf freien Arbeitsspeicher.",
-  model_memory: "Wartet auf Arbeitsspeicher für das Suchmodell.",
-  model: "Das Suchmodell ist noch nicht einsatzbereit.",
-  waiting_for_capacity: "Wartet auf freie Rechenkapazität.",
-  waiting_for_library: "Wartet auf die Bibliothek.",
-  sources: "Wartet auf erreichbare Bilderordner.",
-  library_restore: "Die Bibliothek wird wiederhergestellt.",
-  library_recovery: "Die Bibliothek wird überprüft.",
-  import_finalizing: "Ein Import wird abgeschlossen.",
-  application_stopping: "Face Manager wird beendet.",
-  update_install: "Ein Update wird installiert.",
-  foreground_write: "Eine Änderung an der Bibliothek hat Vorrang.",
-  interactive_read: "Angeforderte Fotos und Ansichten haben Vorrang.",
-  concurrent_import: "Ein Import hat gerade Vorrang.",
+  get storage() {
+    return locale.t("workspace:waitingForDiskSpace");
+  },
+  get memory() {
+    return locale.t("workspace:waitingForMemory");
+  },
+  get model_memory() {
+    return locale.t("workspace:waitingForMemoryForTheSearchModel");
+  },
+  get model() {
+    return locale.t("workspace:theSearchModelIsntReadyYet");
+  },
+  get waiting_for_capacity() {
+    return locale.t("workspace:waitingForProcessingCapacity");
+  },
+  get waiting_for_library() {
+    return locale.t("workspace:waitingForTheLibrary");
+  },
+  get sources() {
+    return locale.t("workspace:waitingForPhotoFoldersToReconnect");
+  },
+  get library_restore() {
+    return locale.t("workspace:restoringTheLibrary");
+  },
+  get library_recovery() {
+    return locale.t("workspace:checkingTheLibrary");
+  },
+  get import_finalizing() {
+    return locale.t("workspace:finishingAnImport");
+  },
+  get application_stopping() {
+    return locale.t("workspace:faceManagerIsClosing");
+  },
+  get update_install() {
+    return locale.t("workspace:installingAnUpdate");
+  },
+  get foreground_write() {
+    return locale.t("workspace:aLibraryChangeTakesPriority");
+  },
+  get interactive_read() {
+    return locale.t("workspace:requestedPhotosAndViewsTakePriority");
+  },
+  get concurrent_import() {
+    return locale.t("workspace:anImportTakesPriority");
+  },
 };
 
 export function photoIndexBlockedReasonLabel(reason?: string | null) {
@@ -72,7 +128,7 @@ export function photoIndexBlockedReasonLabel(reason?: string | null) {
 }
 
 export function photoIndexPhaseLabel(status: VisualSearchStatus) {
-  if (status.paused) return "Pausiert";
+  if (status.paused) return locale.t("workspace:paused");
   const phase = status.phase;
   return phase && Object.prototype.hasOwnProperty.call(indexPhases, phase)
     ? indexPhases[phase]
@@ -81,16 +137,16 @@ export function photoIndexPhaseLabel(status: VisualSearchStatus) {
 
 export function visualSearchStatusLabel(status: VisualSearchStatus) {
   if (status.storage_limited) {
-    return "Die Vorbereitung wartet auf freien Speicherplatz. Bereits erfasste Fotos bleiben durchsuchbar.";
+    return locale.t("workspace:waitingForDiskSpaceYouCanStill");
   }
   if (status.enabled && !status.paused) {
     const blocker = photoIndexBlockedReasonLabel(status.blocked_reason);
     if (blocker) return blocker;
     if (status.phase === "reconciling")
-      return "Vorhandene Suchdaten werden mit der Bibliothek abgeglichen.";
-    if (status.phase === "preparing") return "Das Suchmodell wird geladen.";
+      return locale.t("workspace:matchingExistingSearchDataToTheLibrary");
+    if (status.phase === "preparing") return locale.t("workspace:loadingTheSearchModel");
     if (status.phase === "fingerprints")
-      return "Bildvarianten bereits erfasster Fotos werden geprüft.";
+      return locale.t("workspace:checkingForVariantsOfPhotosAlreadyIndexed");
   }
   return visualSearchStateLabels[status.state];
 }
@@ -146,12 +202,12 @@ async function visualRequest<T>(path: string, fallback: string, init?: RequestIn
 export const fetchVisualSearchStatus = (signal?: AbortSignal) =>
   visualRequest<VisualSearchStatus>(
     "/status",
-    "Der Stand der visuellen Suche konnte nicht geladen werden.",
+    locale.t("workspace:couldntLoadVisualSearchStatus"),
     { signal },
   );
 
 export const updateVisualSearchSettings = (change: SettingsChange, signal?: AbortSignal) =>
-  visualRequest<VisualSearchStatus>("/status", "Die Einstellung konnte nicht gespeichert werden.", {
+  visualRequest<VisualSearchStatus>("/status", locale.t("workspace:couldntSaveThisSetting"), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(change),
@@ -159,7 +215,7 @@ export const updateVisualSearchSettings = (change: SettingsChange, signal?: Abor
   });
 
 export const clearVisualSearchIndex = (signal?: AbortSignal) =>
-  visualRequest<VisualSearchStatus>("/index", "Der Suchindex konnte nicht gelöscht werden.", {
+  visualRequest<VisualSearchStatus>("/index", locale.t("workspace:couldntDeleteTheSearchIndex"), {
     method: "DELETE",
     signal,
   });
@@ -169,7 +225,7 @@ export function searchSimilarPhotos(
   scope?: VisualSearchFilter,
   signal?: AbortSignal,
 ) {
-  const fallback = "Ähnliche Fotos konnten nicht gesucht werden.";
+  const fallback = locale.t("workspace:couldntSearchForSimilarPhotos");
   const albumId = scope?.albumId;
   const personId = scope?.personId;
   const personNames = scope?.personNames;

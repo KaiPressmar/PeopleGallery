@@ -1,10 +1,10 @@
+import i18next from "i18next";
 export type NativeSaveResult = { status: "saved" | "cancelled" | "error"; message?: string };
 
 export function pngBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    const unreadable = () =>
-      reject(new Error("Das PNG konnte nicht zum Speichern vorbereitet werden."));
+    const unreadable = () => reject(new Error(i18next.t("tasks:preparePngFailed")));
     reader.onerror = unreadable;
     reader.onload = () => {
       const data = typeof reader.result === "string" ? reader.result.split(",", 2)[1] : undefined;

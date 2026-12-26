@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 
 EXACT_CLASSIFICATION_PATHS = {
     "CHANGELOG.md",
+    "CHANGELOG.en.md",
     "VERSION",
     "frontend/package.json",
     "frontend/package-lock.json",
@@ -65,10 +66,12 @@ def validate_coverage(
     relevant_paths: list[str],
 ) -> None:
     """Require curated release notes only for user-visible changes."""
-    if classification != "user-visible" or "CHANGELOG.md" in changed_paths:
+    if classification != "user-visible" or {"CHANGELOG.md", "CHANGELOG.en.md"} <= changed_paths:
         return
     examples = "\n  - ".join(relevant_paths[:10])
-    raise ValueError("This PR is classified as user-visible but does not update CHANGELOG.md:\n  - " + examples)
+    raise ValueError(
+        "This PR is classified as user-visible but does not update CHANGELOG.md and CHANGELOG.en.md:\n  - " + examples
+    )
 
 
 def main() -> None:
@@ -95,9 +98,9 @@ def main() -> None:
         return
 
     if args.event_path is None:
-        if "CHANGELOG.md" not in changed_paths:
+        if not {"CHANGELOG.md", "CHANGELOG.en.md"} <= changed_paths:
             raise SystemExit(
-                "Application changes need either a CHANGELOG.md update or a PR "
+                "Application changes need either updates to both changelogs or a PR "
                 "classification supplied with --event-path."
             )
         print("Changelog coverage passed; PR classification was not available.")

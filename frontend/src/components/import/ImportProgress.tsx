@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ImportJob,
@@ -13,34 +15,34 @@ import ConfirmActionDialog from "../shared/ConfirmActionDialog";
 import TaskActionIcon from "./TaskActionIcon";
 import { importSkippedImages } from "./importSkippedImages";
 
-const statusLabels: Record<ImportJob["status"], string> = {
-  queued: "Wartet",
-  waiting_for_source: "Ordner nicht erreichbar",
-  running: "Läuft",
-  paused: "Pausiert",
-  cancelling: "Wird abgebrochen",
-  completed: "Fertig",
-  failed: "Fehlgeschlagen",
-  cancelled: "Abgebrochen",
-};
+const statusLabels = {
+  queued: "jobQueued",
+  waiting_for_source: "jobOffline",
+  running: "jobRunning",
+  paused: "jobPaused",
+  cancelling: "jobStopping",
+  completed: "jobDone",
+  failed: "jobFailed",
+  cancelled: "jobCancelled",
+} as const satisfies Record<ImportJob["status"], string>;
 
-const stageLabels: Record<NonNullable<ImportJob["stage"]>, string> = {
-  scanning: "Ordner wird durchsucht",
-  hashing: "Dateien werden geprüft",
-  loading_model: "Bilderkennung wird vorbereitet",
-  loading_index: "Bekannte Gesichter werden abgeglichen",
-  processing: "Gesichter werden erkannt",
-  finalizing: "Ergebnisse werden gespeichert",
-  completed: "Bilder wurden hinzugefügt",
-};
+const stageLabels = {
+  scanning: "scanFolderStage",
+  hashing: "checkFilesStage",
+  loading_model: "loadModelStage",
+  loading_index: "loadIndexStage",
+  processing: "recognizeFacesStage",
+  finalizing: "saveResultsStage",
+  completed: "addedImagesStage",
+} as const satisfies Record<NonNullable<ImportJob["stage"]>, string>;
 
-const stationStateLabels: Record<ImportStation["state"], string> = {
-  queued: "Wartet",
-  active: "Aktiv",
-  done: "Fertig",
-  failed: "Fehler",
-  cancelled: "Abgebrochen",
-};
+const stationStateLabels = {
+  queued: "jobQueued",
+  active: "stationActive",
+  done: "jobDone",
+  failed: "stationError",
+  cancelled: "jobCancelled",
+} as const satisfies Record<ImportStation["state"], string>;
 
 function folderName(path: string) {
   const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
@@ -62,26 +64,31 @@ function stationProgressPercent(station: ImportStation) {
 function formatDuration(seconds: number | null) {
   if (seconds === null || !Number.isFinite(seconds)) return null;
   const rounded = Math.max(0, Math.round(seconds));
-  if (rounded < 60) return `${rounded} Sek.`;
+  if (rounded < 60) return i18next.t("tasks:secondsShort", { seconds: rounded });
   const minutes = Math.floor(rounded / 60);
   const remainingSeconds = rounded % 60;
   if (minutes < 60) {
-    return remainingSeconds > 0 ? `${minutes} Min. ${remainingSeconds} Sek.` : `${minutes} Min.`;
+    return remainingSeconds > 0
+      ? i18next.t("tasks:minutesSeconds", { minutes, seconds: remainingSeconds })
+      : i18next.t("tasks:minutesShort", { minutes: minutes });
   }
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
-  return `${hours} Std. ${remainingMinutes} Min.`;
+  return i18next.t("tasks:hoursMinutes", { hours, minutes: remainingMinutes });
 }
 
 function formatEtaDuration(seconds: number | null) {
   if (seconds === null || !Number.isFinite(seconds)) return null;
   const rounded = Math.max(0, Math.round(seconds));
   if (rounded < 45) return "weniger als 1 Min.";
-  if (rounded < 3600) return `${Math.max(1, Math.ceil(rounded / 60))} Min.`;
+  if (rounded < 3600)
+    return i18next.t("tasks:minutesShort", { minutes: Math.max(1, Math.ceil(rounded / 60)) });
   const hours = Math.floor(rounded / 3600);
   const minutes = Math.ceil((rounded % 3600) / 300) * 5;
-  if (minutes >= 60) return `${hours + 1} Std.`;
-  return minutes > 0 ? `${hours} Std. ${minutes} Min.` : `${hours} Std.`;
+  if (minutes >= 60) return i18next.t("tasks:hoursShort", { hours: hours + 1 });
+  return minutes > 0
+    ? i18next.t("tasks:hoursMinutes", { hours, minutes })
+    : i18next.t("tasks:hoursShort", { hours: hours });
 }
 
 function currentItemName(path: string) {
@@ -89,15 +96,15 @@ function currentItemName(path: string) {
 }
 
 function stationKeyLabel(station: ImportStation) {
-  return `${stationStateLabels[station.state]} · ${station.label}`;
+  return `${i18next.t(`tasks:${stationStateLabels[station.state]}`)} · ${station.label}`;
 }
 
 function stationEtaLabel(station: ImportStation) {
   if (station.eta_seconds == null) return null;
   const formatted = formatEtaDuration(station.eta_seconds);
   if (!formatted) return null;
-  if (station.state === "queued") return `Start in ca. ${formatted}`;
-  if (station.state === "active") return `Noch ca. ${formatted}`;
+  if (station.state === "queued") return i18next.t("tasks:startsIn", { time: formatted });
+  if (station.state === "active") return i18next.t("tasks:timeLeft", { duration: formatted });
   return formatted;
 }
 
@@ -143,13 +150,14 @@ const ImportJobCard: React.FC<{
   collapsed: boolean;
   onToggleCollapse: () => void;
 }> = ({ job, onAction, collapsed, onToggleCollapse }) => {
+  const { t } = useTranslation("tasks");
   const isActive =
     job.status === "running" || job.status === "paused" || job.status === "cancelling";
   const waitingForSource = job.status === "waiting_for_source";
   const isTerminal =
     job.status === "completed" || job.status === "failed" || job.status === "cancelled";
   const skipped = importSkippedImages(job);
-  const stageLabel = job.stage ? stageLabels[job.stage] : null;
+  const stageLabel = job.stage ? t(stageLabels[job.stage]) : null;
   const eta = formatEtaDuration(job.eta_seconds);
   const elapsed = formatDuration(job.elapsed_seconds);
   const stations = job.stations ?? [];
@@ -158,12 +166,16 @@ const ImportJobCard: React.FC<{
   const stationEta = activeStation ? formatEtaDuration(activeStation.eta_seconds) : null;
   const parallelTasksLabel =
     activeStations.length > 1
-      ? `Parallel aktiv: ${activeStations.map((station) => station.label).join(" + ")}`
+      ? i18next.t("tasks:parallelActive", {
+          total: activeStations.map((station) => station.label).join(" + "),
+        })
       : null;
   const collapsedSummary =
     activeStations.length > 0
-      ? `Aktiv: ${activeStations.map((station) => station.label).join(" + ")}`
-      : (stageLabel ?? statusLabels[job.status]);
+      ? i18next.t("tasks:currentlyActive", {
+          total: activeStations.map((station) => station.label).join(" + "),
+        })
+      : (stageLabel ?? t(statusLabels[job.status]));
 
   return (
     <article className={`import-job import-job--${job.status}`}>
@@ -171,7 +183,7 @@ const ImportJobCard: React.FC<{
         <strong title={job.folder_path}>{folderName(job.folder_path)}</strong>
         <div className="import-job__header-controls">
           <span>
-            {statusLabels[job.status]}
+            {t(statusLabels[job.status])}
             {job.queue_position && job.status === "queued" ? ` · #${job.queue_position}` : ""}
           </span>
           <button
@@ -180,7 +192,7 @@ const ImportJobCard: React.FC<{
             onClick={onToggleCollapse}
             aria-expanded={!collapsed}
           >
-            {collapsed ? "Ausklappen" : "Einklappen"}
+            {collapsed ? t("expand") : t("collapse")}
           </button>
         </div>
       </div>
@@ -189,8 +201,16 @@ const ImportJobCard: React.FC<{
         <div className="import-job__collapsed">
           <span>{collapsedSummary}</span>
           <div>
-            {elapsed && <span>Vergangen: {elapsed}</span>}
-            {eta && <span>Noch ca. {eta}</span>}
+            {elapsed && (
+              <span>
+                {t("elapsed")} {elapsed}
+              </span>
+            )}
+            {eta && (
+              <span>
+                {t("about")} {eta}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -200,23 +220,23 @@ const ImportJobCard: React.FC<{
           {job.status === "queued" && job.queue_position && (
             <>
               <div className="import-job__meta">
-                Position {job.queue_position} in der Warteschlange
+                {t("queuedPosition", { position: job.queue_position })}
               </div>
-              {eta && <div className="import-job__timing">Voraussichtlich fertig in {eta}</div>}
+              {eta && (
+                <div className="import-job__timing">
+                  {t("estimatedToFinishIn")} {eta}
+                </div>
+              )}
             </>
           )}
 
-          {waitingForSource && (
-            <p className="import-job__meta">
-              Der Import wird fortgesetzt, sobald der Ordner wieder erreichbar ist.
-            </p>
-          )}
+          {waitingForSource && <p className="import-job__meta">{t("whenOnline")}</p>}
           {!waitingForSource && stations.length > 0 && <ImportStationRail stations={stations} />}
 
           {isActive && (
             <>
               <div className="import-job__stage">
-                <span>{stageLabel ?? "Bilder werden vorbereitet"}</span>
+                <span>{stageLabel ?? t("preparingImages")}</span>
                 {stationEta ? <b>{stationEta}</b> : <b>{Math.round(progressPercent(job))}%</b>}
               </div>
               {parallelTasksLabel && (
@@ -228,37 +248,53 @@ const ImportJobCard: React.FC<{
                 <div style={{ width: `${progressPercent(job)}%` }} />
               </div>
               {job.stage === "scanning" && (
-                <div className="import-job__meta">{job.stage_current} Bilder gefunden</div>
+                <div className="import-job__meta">
+                  {job.stage_current} {t("imagesFound")}
+                </div>
               )}
               {job.stage === "hashing" && (
                 <div className="import-job__meta">
-                  Dateien geprüft: {job.stage_current} / {job.stage_total}
+                  {t("filesCheckedLabel")} {job.stage_current} / {job.stage_total}
                 </div>
               )}
               {(job.stage === "processing" || job.stage === "finalizing") && (
                 <div className="import-job__meta">
-                  Bilder: {job.processed_images} / {job.total_images}
+                  {t("images")} {job.processed_images} / {job.total_images}
                 </div>
               )}
               <div className="import-job__meta">
-                Gesichter: {job.processed_faces} / {job.total_faces}
+                {t("faces")} {job.processed_faces} / {job.total_faces}
               </div>
               {job.current_file && (
                 <div className="import-job__current" title={job.current_file}>
-                  Aktuell: {currentItemName(job.current_file)}
+                  {t("current")} {currentItemName(job.current_file)}
                 </div>
               )}
               <div className="import-job__timing">
-                {elapsed && <span>Vergangen: {elapsed}</span>}
-                {eta && <span>Restzeit: ca. {eta}</span>}
+                {elapsed && (
+                  <span>
+                    {t("elapsed")} {elapsed}
+                  </span>
+                )}
+                {eta && (
+                  <span>
+                    {t("timeLeftAbout")} {eta}
+                  </span>
+                )}
               </div>
             </>
           )}
 
           {!isActive && elapsed && (
             <div className="import-job__timing">
-              <span>Laufzeit: {elapsed}</span>
-              {eta && <span>Geschätzte Restzeit: {eta}</span>}
+              <span>
+                {t("runTime")} {elapsed}
+              </span>
+              {eta && (
+                <span>
+                  {t("estimatedTimeRemaining")} {eta}
+                </span>
+              )}
             </div>
           )}
         </>
@@ -279,7 +315,7 @@ const ImportJobCard: React.FC<{
             className="import-job__action task-icon-button"
             onClick={() => void onAction(job, "resume")}
             aria-label={`${folderName(job.folder_path)} ${waitingForSource ? "jetzt erneut versuchen" : "fortsetzen"}`}
-            title={waitingForSource ? "Jetzt erneut versuchen" : "Fortsetzen"}
+            title={waitingForSource ? t("retryNow") : t("resume")}
           >
             <TaskActionIcon name="resume" />
           </button>
@@ -289,8 +325,8 @@ const ImportJobCard: React.FC<{
             type="button"
             className="import-job__action task-icon-button"
             onClick={() => void onAction(job, "pause")}
-            aria-label={`${folderName(job.folder_path)} pausieren`}
-            title="Pausieren"
+            aria-label={i18next.t("tasks:pauseActivity", { title: folderName(job.folder_path) })}
+            title={t("pause")}
           >
             <TaskActionIcon name="pause" />
           </button>
@@ -301,8 +337,8 @@ const ImportJobCard: React.FC<{
             className="import-job__action task-icon-button task-icon-button--danger"
             disabled={job.status === "cancelling"}
             onClick={() => void onAction(job, "cancel")}
-            aria-label={`${folderName(job.folder_path)} abbrechen`}
-            title="Abbrechen"
+            aria-label={i18next.t("tasks:cancelActivity", { title: folderName(job.folder_path) })}
+            title={t("cancel")}
           >
             <TaskActionIcon name="cancel" />
           </button>
@@ -312,8 +348,8 @@ const ImportJobCard: React.FC<{
             type="button"
             className="import-job__action task-icon-button task-icon-button--danger"
             onClick={() => void onAction(job, "delete")}
-            aria-label={`${folderName(job.folder_path)} aus der Historie löschen`}
-            title="Aus Historie löschen"
+            aria-label={i18next.t("tasks:deleteActivity", { title: folderName(job.folder_path) })}
+            title={t("deleteFromHistory")}
           >
             <TaskActionIcon name="delete" />
           </button>
@@ -324,6 +360,7 @@ const ImportJobCard: React.FC<{
 };
 
 const ImportProgress = () => {
+  const { t } = useTranslation("tasks");
   const [queue, setQueue] = useState<ImportQueueState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyEntry, setHistoryEntry] = useState<ImportJob | null>(null);
@@ -337,7 +374,7 @@ const ImportProgress = () => {
       setError(null);
     });
     const unsubscribeStatus = subscribeToConnectionStatus((status) => {
-      setError(status === "closed" ? "Status der Bildimporte nicht erreichbar" : null);
+      setError(status === "closed" ? t("imageImportStatusUnavailable") : null);
     });
     return () => {
       unsubscribeQueue();
@@ -370,11 +407,7 @@ const ImportProgress = () => {
       if (action === "resume") await resumeImportJob(job.id);
       if (action === "cancel") await cancelImportJob(job.id);
     } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Die Aufgabe konnte nicht geändert werden",
-      );
+      setError(requestError instanceof Error ? requestError.message : t("couldNotChangeTheTask"));
     }
   };
 
@@ -402,24 +435,36 @@ const ImportProgress = () => {
     <section className="import-queue">
       <div className="import-queue__title">
         <span ref={headingRef} tabIndex={-1}>
-          Bilder hinzufügen
+          {t("addImages")}
         </span>
         <div>
           {queue?.overall_eta_seconds != null && (
-            <span>Gesamt: ca. {formatEtaDuration(queue.overall_eta_seconds)}</span>
+            <span>
+              {t("totalAbout")} {formatEtaDuration(queue.overall_eta_seconds)}
+            </span>
           )}
           {queue && queue.queued_count > 0 && <b>{queue.queued_count}</b>}
         </div>
       </div>
       {queue && (
         <div className="import-queue__summary">
-          <span>Aktiv: {runningCount}</span>
-          <span>Gleichzeitig möglich: {slotCount}</span>
-          <span>Wartend: {queue.queued_count}</span>
+          <span>
+            {t("active")} {runningCount}
+          </span>
+          <span>
+            {t("canRunAtOnce")} {slotCount}
+          </span>
+          <span>
+            {t("waiting")} {queue.queued_count}
+          </span>
           {!!queue.waiting_for_source_count && (
-            <span>Ordner nicht erreichbar: {queue.waiting_for_source_count}</span>
+            <span>
+              {t("folderUnavailable")} {queue.waiting_for_source_count}
+            </span>
           )}
-          <span>Aufgaben insgesamt: {queue.jobs.length}</span>
+          <span>
+            {t("totalTasks")} {queue.jobs.length}
+          </span>
         </div>
       )}
       {error && <div className="import-queue__error">{error}</div>}
@@ -437,18 +482,18 @@ const ImportProgress = () => {
       </div>
       {historyEntry && (
         <ConfirmActionDialog
-          title="Import aus der Historie löschen?"
-          confirmLabel="Eintrag löschen"
+          title={t("removeImportFromHistory")}
+          confirmLabel={t("deleteEntry")}
           onClose={() => setHistoryEntry(null)}
           onConfirm={async () => {
             await deleteImportHistoryEntry(historyEntry.id);
-            setHistoryNotice("Der Import wurde aus der Historie gelöscht.");
+            setHistoryNotice(t("theImportWasRemovedFromHistory"));
             requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }));
           }}
           returnFocusRef={headingRef}
-          errorMessage="Der Import konnte nicht aus der Historie gelöscht werden."
+          errorMessage={t("couldNotRemoveTheImportFromHistory")}
         >
-          Der Verlaufseintrag für „{folderName(historyEntry.folder_path)}“ wird dauerhaft gelöscht.
+          {t("deleteNamedHistory", { name: folderName(historyEntry.folder_path) })}
         </ConfirmActionDialog>
       )}
     </section>

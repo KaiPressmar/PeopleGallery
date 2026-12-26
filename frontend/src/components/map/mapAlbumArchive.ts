@@ -20,14 +20,17 @@ async function crc32(png: Blob) {
 }
 
 /** PNGs already use compression. Store them in a ZIP without re-encoding. */
-export async function archiveMapAlbumPages(pages: readonly Blob[]): Promise<Blob> {
+export async function archiveMapAlbumPages(
+  pages: readonly Blob[],
+  pageLabel = "Seite",
+): Promise<Blob> {
   const entries: BlobPart[] = [];
   const directory: ArrayBuffer[] = [];
   let position = 0;
   let directorySize = 0;
   const encoder = new TextEncoder();
   for (const [index, png] of pages.entries()) {
-    const name = encoder.encode(`Seite-${String(index + 1).padStart(2, "0")}.png`);
+    const name = encoder.encode(`${pageLabel}-${String(index + 1).padStart(2, "0")}.png`);
     const crc = await crc32(png);
 
     const local = new ArrayBuffer(30);

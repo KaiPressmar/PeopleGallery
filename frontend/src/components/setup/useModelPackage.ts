@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { useEffect, useSyncExternalStore } from "react";
 import { API_BASE, readApiError } from "../../utils/api";
 
@@ -33,7 +34,7 @@ type ModelSnapshot = Partial<ModelState> & {
   readError: string;
   actionError: string;
 };
-const STATUS_ERROR = "Der Modellstatus konnte nicht geladen werden.";
+const t = i18n.getFixedT(null, "settings");
 
 function confirmedInstallation(result: Partial<ModelState>, requestId?: string): boolean {
   return Boolean(
@@ -92,7 +93,9 @@ function createModelStore(kind: ModelKind) {
     const requestController = new AbortController();
     reading = requestController;
     try {
-      const next = await request(kind, "", STATUS_ERROR, { signal: requestController.signal });
+      const next = await request(kind, "", t("packageStatus.readFailed"), {
+        signal: requestController.signal,
+      });
       if (reading !== requestController) return;
       // Do not surface the previous receipt while a new POST is reaching the router.
       const currentReceipt =
@@ -119,10 +122,10 @@ function createModelStore(kind: ModelKind) {
         update({
           readError:
             failure instanceof TypeError
-              ? STATUS_ERROR
+              ? t("packageStatus.readFailed")
               : failure instanceof Error
                 ? failure.message
-                : STATUS_ERROR,
+                : t("packageStatus.readFailed"),
         });
       }
     } finally {
@@ -175,9 +178,7 @@ function createModelStore(kind: ModelKind) {
       const operation = request(
         kind,
         cleanup ? "/cleanup" : "/download",
-        cleanup
-          ? "Die alten Modelle konnten nicht entfernt werden."
-          : "Das Modell konnte nicht heruntergeladen werden.",
+        cleanup ? t("packageStatus.removeFailed") : t("packageStatus.downloadFailed"),
         {
           method: "POST",
           headers: {
@@ -192,14 +193,14 @@ function createModelStore(kind: ModelKind) {
       update(result);
       return result.installed;
     } catch (failure) {
-      const fallback = "Das Modell konnte nicht eingerichtet werden.";
+      const fallback = t("packageStatus.installFailed");
       if (failure instanceof TypeError) {
         if (confirmedInstallation(state, pendingRequestId)) return true;
         ambiguousRequestId = pendingRequestId;
       }
       const actionError =
         failure instanceof TypeError
-          ? "Die Verbindung wurde unterbrochen. Prüfe den Modellstatus, bevor du es erneut versuchst."
+          ? t("packageStatus.interrupted")
           : failure instanceof Error
             ? failure.message
             : fallback;

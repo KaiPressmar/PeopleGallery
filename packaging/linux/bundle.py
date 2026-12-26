@@ -66,6 +66,7 @@ REQUIRED_FILES = {
     APPSTREAM_FILE,
     f"{PREFIX}/BUILD_VARIANT",
     f"{PREFIX}/CHANGELOG.md",
+    f"{PREFIX}/CHANGELOG.en.md",
     f"{PREFIX}/VERSION",
     f"{PREFIX}/launch.py",
     f"{PREFIX}/backend/desktop_main.py",

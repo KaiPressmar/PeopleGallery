@@ -506,10 +506,8 @@ const Topbar: React.FC<{
             <div className="topbar-import-notice" ref={importNoticeRef}>
               <span role="status">
                 {lookingUpSource
-                  ? "Bilderordner wird gesucht …"
-                  : importNotice.length === 1
-                    ? "1 Ordner eingereiht"
-                    : `${importNotice.length} Ordner eingereiht`}
+                  ? t("importStatus.searching")
+                  : t("importStatus.queued", { count: importNotice.length })}
               </span>
               <button type="button" className="secondary-button" onClick={openImportActivity}>
                 {t("activities")}
@@ -520,7 +518,7 @@ const Topbar: React.FC<{
                 disabled={lookingUpSource}
                 onClick={() => void openImportSource()}
               >
-                Ordner verwalten
+                {t("importStatus.manage")}
               </button>
               <button
                 type="button"

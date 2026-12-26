@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { fetchRuntimeInfo, processFolder, selectImportFolder } from "../../utils/api";
@@ -29,6 +30,8 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
   droppedFolders,
   onFoldersStaged,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const [sources, setSources] = useState<ImportSource[]>([]);
   const [draftPath, setDraftPath] = useState("");
   const [isBrowsing, setIsBrowsing] = useState(false);
@@ -72,11 +75,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
       return [...current, ...added];
     });
     setBrowseCancelled(false);
-    setError(
-      droppedFolders.ignored > 0
-        ? "Einige abgelegte Elemente konnten nicht als Ordner übernommen werden."
-        : null,
-    );
+    setError(droppedFolders.ignored > 0 ? copy("someOfTheDroppedItemsCouldntBe") : null);
     onFoldersStaged?.(droppedFolders);
   }, [busy, droppedFolders, onFoldersStaged]);
 
@@ -108,7 +107,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
   const addSource = (path: string) => {
     if (!path.trim()) return;
     if (hasSource(path)) {
-      setError("Dieser Ordner ist bereits in deiner Auswahl oder wurde schon hinzugefügt.");
+      setError(copy("thisFolderIsAlreadySelectedOrWas"));
       return;
     }
     setSources((current) => [...current, { path }]);
@@ -129,9 +128,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
       else setBrowseCancelled(true);
     } catch (requestError) {
       setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Der Ordnerdialog konnte nicht geöffnet werden.",
+        requestError instanceof Error ? requestError.message : copy("couldntOpenTheFolderPicker"),
       );
     } finally {
       busyRef.current = false;
@@ -171,10 +168,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
       } catch (requestError) {
         failed.push({
           path,
-          error:
-            requestError instanceof Error
-              ? requestError.message
-              : "Der Ordner konnte nicht hinzugefügt werden.",
+          error: requestError instanceof Error ? requestError.message : copy("couldntAddTheFolder"),
         });
       }
     }
@@ -202,15 +196,15 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
       >
         <header className="folder-picker-modal__header">
           <div>
-            <h2 id="folder-picker-title">Bilderordner hinzufügen</h2>
-            <p>Sammle Ordner von deinem Gerät oder einem verbundenen Laufwerk.</p>
+            <h2 id="folder-picker-title">{copy("addPhotoFolders")}</h2>
+            <p>{copy("chooseFoldersOnThisDeviceOrA")}</p>
           </div>
           <button
             type="button"
             className="modal-close-button"
             onClick={close}
             disabled={busy}
-            aria-label="Ordnerauswahl schließen"
+            aria-label={copy("closeFolderPicker")}
           >
             ×
           </button>
@@ -236,17 +230,17 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                 <span>
                   <strong>
                     {isBrowsing
-                      ? "Ordnerauswahl wird geöffnet…"
+                      ? copy("openingFolderPicker")
                       : sources.length > 0
-                        ? "Weiteren Ordner auswählen"
-                        : "Ordner auswählen"}
+                        ? copy("chooseAnotherFolder")
+                        : copy("selectFolders")}
                   </strong>
                 </span>
               </button>
             )}
             {(IS_DEVELOPMENT || showLinuxPath) && (
               <div className="folder-picker-modal__dev-input">
-                <label htmlFor="development-import-path">Pfad zum Bilderordner</label>
+                <label htmlFor="development-import-path">{copy("photoFolderPath")}</label>
                 <div className="import-sources__path-entry">
                   <input
                     id="development-import-path"
@@ -257,9 +251,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                       setError(null);
                     }}
                     placeholder={
-                      IS_DEVELOPMENT
-                        ? "C:\\Users\\Name\\Bilder oder /home/name/Bilder"
-                        : "/mnt/fotos"
+                      IS_DEVELOPMENT ? copy("cUsersNamePicturesOrHomeName") : "/mnt/fotos"
                     }
                     disabled={busy}
                     data-initial-focus={IS_DEVELOPMENT || undefined}
@@ -267,23 +259,23 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                     spellCheck={false}
                   />
                   <button type="submit" className="secondary-button" disabled={!hasDraft || busy}>
-                    Zur Liste hinzufügen
+                    {copy("addToList")}
                   </button>
                 </div>
                 <p>
                   {IS_DEVELOPMENT
-                    ? "Gib einen Pfad an, auf den Face Manager zugreifen kann."
-                    : "Du kannst auch den Pfad zu einem Ordner oder einem eingebundenen Netzlaufwerk eingeben."}
+                    ? copy("enterAPathFaceManagerCanAccess")
+                    : copy("youCanAlsoEnterThePathTo")}
                 </p>
               </div>
             )}
 
             {sources.length > 0 && (
-              <section className="import-sources__selection" aria-label="Ausgewählte Ordner">
+              <section className="import-sources__selection" aria-label={copy("selectedFolders")}>
                 <h3>
                   {sources.length === 1
-                    ? "1 ausgewählter Ordner"
-                    : `${sources.length} ausgewählte Ordner`}
+                    ? copy("show1FolderSelected")
+                    : copy("valueFoldersSelected", { value: sources.length })}
                 </h3>
                 <ul>
                   {sources.map((source) => (
@@ -300,7 +292,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                       <button
                         type="button"
                         className="secondary-button import-sources__remove"
-                        aria-label={`Ordner ${source.path} aus der Auswahl entfernen`}
+                        aria-label={copy("removeValueFromSelection", { value: source.path })}
                         onClick={() =>
                           setSources((current) =>
                             current.filter((entry) => entry.path !== source.path),
@@ -308,7 +300,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                         }
                         disabled={busy}
                       >
-                        Entfernen
+                        {copy("remove")}
                       </button>
                     </li>
                   ))}
@@ -318,7 +310,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
 
             {busy && droppedFolders && (
               <p className="folder-picker-modal__status" role="status">
-                Die abgelegten Ordner werden anschließend zur Auswahl hinzugefügt.
+                {copy("droppedFoldersWillThenBeAddedTo")}
               </p>
             )}
             {error && (
@@ -328,59 +320,37 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
             )}
             {browseCancelled && (
               <p className="folder-picker-modal__status" role="status">
-                Kein neuer Ordner ausgewählt.
+                {copy("noNewFolderSelected")}
               </p>
             )}
             {(submitting || queuedCount > 0 || rememberedCount > 0) && (
               <p className="folder-picker-modal__status" role="status">
-                {queuedCount > 0 &&
-                  (queuedCount === 1
-                    ? "1 Ordner eingereiht. "
-                    : `${queuedCount} Ordner eingereiht. `)}
-                {rememberedCount > 0 &&
-                  (rememberedCount === 1
-                    ? "1 Ordner gemerkt. "
-                    : `${rememberedCount} Ordner gemerkt. `)}
+                {queuedCount > 0 && copy("foldersQueued", { count: queuedCount })}
+                {rememberedCount > 0 && copy("foldersSaved", { count: rememberedCount })}
                 {submitting === "remember"
-                  ? `„${pathBasename(startingPath)}“ wird gespeichert…`
+                  ? copy("savingFolder", { name: pathBasename(startingPath) })
                   : submitting === "import"
-                    ? `„${pathBasename(startingPath)}“ wird eingereiht…`
+                    ? copy("queuingFolder", { name: pathBasename(startingPath) })
                     : queuedCount > 0
-                      ? "Den Fortschritt findest du unter Aktivitäten."
+                      ? copy("trackProgressInActivity")
                       : null}
               </p>
             )}
 
-            <section
-              className="import-sources__explanation"
-              aria-label="So funktioniert der Import"
-            >
-              <h3>Was passiert mit deinen Bildern?</h3>
+            <section className="import-sources__explanation" aria-label={copy("howImportingWorks")}>
+              <h3>{copy("whatHappensToYourPhotos")}</h3>
               <ul>
-                <li>
-                  Face Manager importiert JPEG, PNG, WebP, AVIF, GIF, TIFF und BMP sowie MP4, MOV,
-                  M4V und WebM aus den gewählten Ordnern und ihren Unterordnern. Übersprungene
-                  Formate findest du unter „Aktivitäten“.
-                </li>
-                <li>
-                  Die Dateien bleiben an ihren Speicherorten. Identische Dateien erscheinen als ein
-                  Bild mit mehreren Speicherorten.
-                </li>
-                <li>
-                  Die Bilderordner bleiben unter Bilder → Ordner verwalten gespeichert. Den
-                  automatischen Import neuer Fotos kannst du dort einschalten.
-                </li>
-                <li>
-                  Gesichter werden erkannt und ähnliche Gesichter gruppiert. Du kannst die Gruppen
-                  prüfen und Personen benennen.
-                </li>
+                <li>{copy("faceManagerImportsJPEGPNGWebPAVIF")}</li>
+                <li>{copy("filesStayWhereTheyAreIdenticalFiles")}</li>
+                <li>{copy("findYourSavedFoldersUnderPhotosManage")}</li>
+                <li>{copy("faceManagerDetectsFacesAndGroupsSimilar")}</li>
               </ul>
             </section>
           </div>
 
           <footer className="folder-picker-modal__footer">
             <button type="button" className="secondary-button" onClick={close} disabled={busy}>
-              {queuedCount > 0 || rememberedCount > 0 ? "Schließen" : "Abbrechen"}
+              {queuedCount > 0 || rememberedCount > 0 ? copy("close") : copy("cancel")}
             </button>
             {onRememberFolder && (
               <button
@@ -389,7 +359,7 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
                 disabled={pendingCount === 0 || busy}
                 onClick={() => void submit("remember")}
               >
-                {submitting === "remember" ? "Wird gespeichert…" : "Nur merken"}
+                {submitting === "remember" ? copy("savingLabel") : copy("saveForLater")}
               </button>
             )}
             <button
@@ -399,14 +369,14 @@ const FolderPickerModal: React.FC<FolderPickerModalProps> = ({
               onClick={() => void submit("import")}
             >
               {submitting === "import"
-                ? "Wird eingereiht…"
+                ? copy("addingToQueue")
                 : onRememberFolder
-                  ? "Hinzufügen und importieren"
+                  ? copy("addAndImport")
                   : hasSourceError
-                    ? "Ausstehende Ordner erneut versuchen"
+                    ? copy("retryPendingFolders")
                     : pendingCount > 1
-                      ? `${pendingCount} Ordner importieren`
-                      : "Ordner importieren"}
+                      ? copy("importFoldersCount", { count: pendingCount })
+                      : copy("importFolders")}
             </button>
           </footer>
         </form>

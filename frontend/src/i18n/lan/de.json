@@ -56,5 +56,10 @@
   "photoLoading": "Foto wird geladen …",
   "taken": "Aufgenommen am",
   "sections": "Bibliotheksbereiche",
-  "title": "Face Manager · WLAN-Zugriff"
+  "title": "Face Manager · WLAN-Zugriff",
+  "deviceResponseTooLarge": "Die Geräteantwort ist zu groß.",
+  "invalidDeviceResponse": "Die Geräteantwort ist ungültig.",
+  "connectionClosed": "Die Verbindung wurde getrennt.",
+  "theDeviceReturnedNoLibraryData": "Die Geräteantwort enthält keine Bibliotheksdaten.",
+  "invalidPhotoPreview": "Die Fotovorschau ist ungültig."
 }

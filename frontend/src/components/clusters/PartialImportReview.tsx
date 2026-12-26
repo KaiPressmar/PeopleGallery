@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -141,7 +142,7 @@ export default function PartialImportReview({
     void requestJson<ImportedPage>(
       `${endpoint}${query}`,
       { signal: controller.signal },
-      "Verarbeitete Gesichter konnten nicht geladen werden.",
+      t("couldNotLoadProcessedFaces"),
     )
       .then((result) => {
         if (controller.signal.aborted) return;
@@ -161,7 +162,7 @@ export default function PartialImportReview({
       })
       .catch((failure: unknown) => {
         if (!controller.signal.aborted)
-          setError(failure instanceof Error ? failure.message : "Laden fehlgeschlagen.");
+          setError(failure instanceof Error ? failure.message : t("couldNotLoad"));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -180,14 +181,13 @@ export default function PartialImportReview({
           (library && library !== page?.library_id) ||
           !detail.faces.some((face) => face.id === original.id)
         ) {
-          setOriginalError("Dieses Gesicht ist nicht mehr verfügbar. Lade die Liste neu.");
+          setOriginalError(t("thisFaceIsNoLongerAvailableReloadTheList"));
           return;
         }
         setPhoto(detail);
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setOriginalError("Das Original konnte nicht geöffnet werden.");
+        if (!controller.signal.aborted) setOriginalError(t("couldNotOpenTheOriginal"));
       });
     return () => controller.abort();
   }, [original, page?.library_id]);
@@ -232,8 +232,7 @@ export default function PartialImportReview({
         )
       : page.items.filter((face) => selected.has(face.id));
     if (!subjects.length) {
-      const message =
-        "Dieses Gesicht hat sich geändert. Lade die Liste neu, bevor du es bearbeitest.";
+      const message = t("thisFaceHasChangedReloadTheListBeforeEditing");
       if (originalFace && !target) setOriginalError(message);
       else setError(message);
       return;
@@ -259,9 +258,7 @@ export default function PartialImportReview({
           setStale(true);
           if (!originalFace) setAssigning(undefined);
         }
-        throw new Error(
-          await readApiError(response, "Die Entscheidung konnte nicht gespeichert werden."),
-        );
+        throw new Error(await readApiError(response, t("couldNotSaveTheDecision")));
       }
       const { updated_count: count, history_action: historyAction } = (await response.json()) as {
         updated_count: number;
@@ -273,11 +270,15 @@ export default function PartialImportReview({
         return new Set([...previous].filter((id) => !applied.has(id)));
       });
       if (originalFace)
-        setOriginalNotice(target ? `Gesicht „${target.name}“ zugeordnet.` : "Gesicht aussortiert.");
+        setOriginalNotice(
+          target
+            ? i18next.t("review:assignedSingleFace", { name: target.name })
+            : t("faceSetAside"),
+        );
       if (historyAction) onSaved(historyAction);
       else
         setNotice(
-          `${countWithLabel(count, "Gesicht", "Gesichter")} ${
+          `${countWithLabel(count, t("face"), t("faces"), i18next.language)} ${
             action === "assign_person"
               ? "zugeordnet"
               : action === "mark_unknown_person"
@@ -288,7 +289,7 @@ export default function PartialImportReview({
       if (!originalFace) region.current?.focus({ preventScroll: true });
       load(request.after);
     } catch (failure: unknown) {
-      const message = failure instanceof Error ? failure.message : "Speichern fehlgeschlagen.";
+      const message = failure instanceof Error ? failure.message : t("couldNotSave");
       if (originalFace && !target) setOriginalError(message);
       else setError(message);
     } finally {
@@ -309,7 +310,7 @@ export default function PartialImportReview({
           {importLabel && <strong>{importLabel} · </strong>}
           {selected.size
             ? t("selected", { count: selected.size })
-            : `${complete || page?.review_ready ? "Import abgeschlossen" : running ? "Import läuft" : "Import angehalten"}${page?.items.length ? ` · ${countWithLabel(page.items.length, "Gesicht", "Gesichter")} zur Prüfung` : ""}`}
+            : `${complete || page?.review_ready ? t("importComplete") : running ? t("importRunning") : t("importPaused")}${page?.items.length ? i18next.t("review:pendingReviewCount", { total: countWithLabel(page.items.length, t("face"), t("faces"), i18next.language) }) : ""}`}
         </span>
         {selected.size > 0 && !stale ? (
           <>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { FaceVisibility, useFaceVisibility } from "./FaceVisibility";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ActionButton } from "../shared/ActionButton";
@@ -142,6 +143,8 @@ export default function ManualFaceEditor({
   correction,
   onCorrected,
 }: EditorProps) {
+  const { t: copy } = useTranslation("workspace");
+
   const mode = useFaceVisibility();
   const instructionsId = useId();
   const coordinatesId = useId();
@@ -213,9 +216,7 @@ export default function ManualFaceEditor({
       })
       .catch((error) => {
         if (!request.signal.aborted) {
-          setPhotoError(
-            error instanceof Error ? error.message : "Das Foto konnte nicht sicher geladen werden.",
-          );
+          setPhotoError(error instanceof Error ? error.message : copy("couldntSafelyLoadThePhoto"));
         }
       });
     return () => {
@@ -268,9 +269,7 @@ export default function ManualFaceEditor({
       if (!request.signal.aborted) setSuggestions(items.filter(validRectangle));
     } catch (error) {
       if (!request.signal.aborted) {
-        setSuggestionError(
-          error instanceof Error ? error.message : "Vorschläge konnten nicht geladen werden.",
-        );
+        setSuggestionError(error instanceof Error ? error.message : copy("couldntLoadSuggestions"));
       }
     } finally {
       if (suggestionRequest.current === request) {
@@ -348,7 +347,7 @@ export default function ManualFaceEditor({
       }
       const candidate = rectangleBetween(firstCorner, point);
       if (validRectangle(candidate)) place(candidate);
-      else setCornerError("Tippe auf eine Ecke diagonal gegenüber dem ersten Punkt.");
+      else setCornerError(copy("tapTheCornerDiagonallyOppositeTheFirst"));
       return;
     }
     const active = gesture.current;
@@ -402,9 +401,7 @@ export default function ManualFaceEditor({
         onSaved(face, name, box);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "Die Markierung konnte nicht gespeichert werden.",
-      );
+      setSaveError(error instanceof Error ? error.message : copy("couldntSaveTheFaceMarker"));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -415,7 +412,7 @@ export default function ManualFaceEditor({
     <div className="manual-face-backdrop">
       <DialogFrame
         className="manual-face-dialog"
-        title={correction ? "Gesichtsrahmen bearbeiten" : "Gesicht markieren"}
+        title={correction ? copy("editFaceBoxLabel") : copy("markFace")}
         busy={saving}
         deferEscape={(target) =>
           target instanceof HTMLElement && target.matches('[role="combobox"][aria-expanded="true"]')
@@ -423,26 +420,21 @@ export default function ManualFaceEditor({
         onClose={tapMode ? finishTapping : onClose}
         headerActions={
           <ActionButton variant="quiet" onClick={onClose} disabled={saving}>
-            Abbrechen
+            {copy("cancel")}
           </ActionButton>
         }
       >
         <div className="manual-face-content">
           <div className="manual-face-area">
             <div className="manual-face-actions">
-              <h3>{correction ? "Rahmen anpassen" : "Rahmen setzen"}</h3>
+              <h3>{correction ? copy("adjustBox") : copy("positionBox")}</h3>
               <FaceVisibility />
             </div>
             <p id={instructionsId}>
-              {correction
-                ? "Ziehe die Mitte oder eine Ecke. Die Zuordnung bleibt erhalten."
-                : "Ziehe einen Rahmen um das Gesicht oder tippe zwei Ecken an. Du kannst den Rahmen danach verschieben und an den Ecken anpassen."}{" "}
-              Pfeiltasten verschieben den Rahmen. Mit Umschalt ändern sie die Größe.
+              {correction ? copy("dragTheCenterOrACornerThe") : copy("drawABoxAroundTheFaceOr")}{" "}
+              {copy("useTheArrowKeysToMoveThe")}
             </p>
-            <p>
-              Mit OpenCV prüft Face Manager den Ausschnitt nach dem Speichern lokal. Nur ein
-              eindeutig erkanntes Gesicht wird für Vergleiche verwendet.
-            </p>
+            <p>{copy("withOpenCVFaceManagerChecksTheCrop")}</p>
             <div className="manual-face-actions">
               <ActionButton
                 icon="drawArea"
@@ -459,31 +451,29 @@ export default function ManualFaceEditor({
                   canvasRef.current?.focus({ preventScroll: true });
                 }}
               >
-                Zwei Ecken antippen
+                {copy("tapTwoCorners")}
               </ActionButton>
             </div>
             {tapMode && (
               <p id={coordinatesId} className="manual-face-coordinates" role="status">
                 {cornerError ||
                   (firstCorner
-                    ? "Tippe auf die diagonal gegenüberliegende Ecke."
-                    : "Tippe auf die erste Ecke des Rahmens.")}
+                    ? copy("tapTheDiagonallyOppositeCorner")
+                    : copy("tapTheFirstCornerOfTheBox"))}
               </p>
             )}
             {!ready && (
-              <p role={photoError ? "alert" : "status"}>
-                {photoError || "Das Foto wird geladen …"}
-              </p>
+              <p role={photoError ? "alert" : "status"}>{photoError || copy("loadingPhoto")}</p>
             )}
             {photoError && (
               <div className="manual-face-actions">
                 <ActionButton onClick={() => setPhotoRetry((previous) => previous + 1)}>
-                  Foto erneut laden
+                  {copy("reloadPhoto")}
                 </ActionButton>
               </div>
             )}
             {ready && !photo.originalAvailable && (
-              <p className="manual-face-coordinates">Du markierst auf der lokalen Vorschau.</p>
+              <p className="manual-face-coordinates">{copy("youreMarkingAFaceOnTheLocal")}</p>
             )}
             <div className="manual-face-stage">
               <div
@@ -491,7 +481,7 @@ export default function ManualFaceEditor({
                 role="group"
                 tabIndex={ready ? 0 : -1}
                 data-initial-focus={ready || undefined}
-                aria-label="Foto zum Markieren"
+                aria-label={copy("photoToMark")}
                 aria-describedby={`${instructionsId} ${coordinatesId}`}
                 className="manual-face-canvas"
                 style={
@@ -520,7 +510,7 @@ export default function ManualFaceEditor({
                         height: event.currentTarget.naturalHeight,
                       })
                     }
-                    onError={() => setPhotoError("Die Bildvorschau konnte nicht geöffnet werden.")}
+                    onError={() => setPhotoError(copy("couldntOpenThePreview"))}
                   />
                 )}
                 {ready &&
@@ -544,7 +534,7 @@ export default function ManualFaceEditor({
                       disabled={saving}
                       style={rectangleStyle(candidate)}
                       onClick={() => place(candidate)}
-                      aria-label={`Vorschlag ${index + 1} übernehmen`}
+                      aria-label={copy("acceptSuggestionValue", { value: index + 1 })}
                     >
                       <span aria-hidden="true">{index + 1}</span>
                     </button>
@@ -572,8 +562,13 @@ export default function ManualFaceEditor({
             {!tapMode && (
               <p id={coordinatesId} className="manual-face-coordinates">
                 {validRectangle(rectangle)
-                  ? `Position: ${percent(rectangle.x)} von links, ${percent(rectangle.y)} von oben. Größe: ${percent(rectangle.width)} × ${percent(rectangle.height)}.`
-                  : "Mit Enter kannst du einen Rahmen auf dem Foto platzieren."}
+                  ? copy("positionValueFromTheLeftSecondFrom", {
+                      value: percent(rectangle.x),
+                      second: percent(rectangle.y),
+                      width: percent(rectangle.width),
+                      height: percent(rectangle.height),
+                    })
+                  : copy("pressEnterToPlaceABoxOn")}
               </p>
             )}
             <div className="manual-face-actions">
@@ -583,7 +578,7 @@ export default function ManualFaceEditor({
                     disabled={!ready || saving || dragging || (!changed && !tapMode)}
                     onClick={() => initial && place(initial)}
                   >
-                    Zurücksetzen
+                    {copy("reset")}
                   </ActionButton>
                   <ActionButton
                     variant="primary"
@@ -591,7 +586,7 @@ export default function ManualFaceEditor({
                     disabled={!canAssign || !changed || saving}
                     onClick={() => void save()}
                   >
-                    Rahmen speichern
+                    {copy("saveBox")}
                   </ActionButton>
                 </>
               ) : (
@@ -600,7 +595,7 @@ export default function ManualFaceEditor({
                   disabled={!ready || saving || dragging}
                   onClick={() => place(centered)}
                 >
-                  Rahmen platzieren
+                  {copy("placeBox")}
                 </ActionButton>
               )}
               {allowSuggestions && (
@@ -610,23 +605,25 @@ export default function ManualFaceEditor({
                   onClick={() => void toggleSuggestions()}
                 >
                   {suggestionsLoading
-                    ? "Vorschläge werden gesucht …"
+                    ? copy("lookingForSuggestions")
                     : showSuggestions && suggestions
-                      ? "Vorschläge ausblenden"
-                      : "Vorschläge anzeigen"}
+                      ? copy("hideSuggestions")
+                      : copy("showSuggestions")}
                 </ActionButton>
               )}
             </div>
             {showSuggestions && suggestions && !suggestions.length && (
-              <p role="status">Keine Vorschläge gefunden. Du kannst den Rahmen selbst ziehen.</p>
+              <p role="status">{copy("noSuggestionsFoundDrawTheBoxYourself")}</p>
             )}
             {suggestionError && (
-              <p role="status">{suggestionError} Du kannst den Rahmen selbst ziehen.</p>
+              <p role="status">
+                {suggestionError} {copy("youCanDrawTheBoxYourself")}
+              </p>
             )}
           </div>
           {!correction && (
             <div className="manual-face-assignment">
-              <h3>Person wählen</h3>
+              <h3>{copy("choosePerson")}</h3>
               <PersonAssignment
                 people={people}
                 peopleStatus={peopleStatus}
@@ -638,7 +635,7 @@ export default function ManualFaceEditor({
               />
             </div>
           )}
-          {saving && <p role="status">Markierung wird gespeichert …</p>}
+          {saving && <p role="status">{copy("savingFaceMarker")}</p>}
           {saveError && <p role="alert">{saveError}</p>}
         </div>
       </DialogFrame>

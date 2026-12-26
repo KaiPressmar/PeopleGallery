@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useVerifiedActivitySnapshot } from "../../hooks/useVerifiedActivitySnapshot";
 import { API_BASE, requestJson } from "../../utils/api";
@@ -38,18 +39,18 @@ export function suggestionWorkLabel(snapshot: SuggestionSnapshot, work: Suggesti
   const state = suggestionWorkState(snapshot, work);
   if (!state || state === "idle") return undefined;
   if (state === "waiting" && snapshot.reason === "import")
-    return "Wartet, bis die Importe abgeschlossen sind.";
+    return i18next.t("review:waitingForImportsToFinish");
   if (work === "batch")
     return state === "running"
-      ? "Gesichter für Sammelvorschläge werden verglichen."
-      : "Sammelvorschläge stehen zur Aktualisierung an.";
+      ? i18next.t("review:comparingFacesForBatchSuggestions")
+      : i18next.t("review:batchSuggestionsAreWaitingToBeUpdated");
   if (work === "outliers")
     return state === "running"
-      ? "Auffällige Gesichter werden eingeordnet."
-      : "Die Reihenfolge auffälliger Gesichter steht zur Aktualisierung an.";
+      ? i18next.t("review:rankingUnusualFaces")
+      : i18next.t("review:theOrderOfUnusualFacesIsWaitingToBe");
   return state === "running"
-    ? "Vorschläge für Gesichtsgruppen werden abgeglichen."
-    : "Die Vorschläge stehen zur Aktualisierung an.";
+    ? i18next.t("review:checkingSuggestionsForFaceGroups")
+    : i18next.t("review:suggestionsAreWaitingToBeUpdated");
 }
 
 function hasPendingWork(snapshot: SuggestionSnapshot) {
@@ -61,7 +62,7 @@ function hasPendingWork(snapshot: SuggestionSnapshot) {
 }
 
 const topics = ["person-suggestions", "clusters"] as const;
-const fallback = "Der Stand der Vorschläge ist gerade nicht verfügbar.";
+
 const SuggestionActivityContext = createContext<SuggestionSnapshot | undefined>(undefined);
 
 export function SuggestionActivityProvider({ children }: { children: ReactNode }) {
@@ -70,7 +71,7 @@ export function SuggestionActivityProvider({ children }: { children: ReactNode }
       requestJson<SuggestionSnapshot>(
         `${API_BASE}/person-suggestions/status`,
         { signal },
-        fallback,
+        i18next.t("review:suggestionStateUnavailable"),
       ),
     hasPendingWork,
     {

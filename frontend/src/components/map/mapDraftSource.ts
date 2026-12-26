@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import { fetchJourney, omitInferredPhotos, type JourneyDetail } from "./mapData";
 import { parseMapDate } from "./mapDates";
 import { applyTripSelection } from "./journeyTrips";
@@ -120,14 +121,12 @@ export async function fetchMapDraftSource(
     };
     const first = anchor(source.trip.firstStopId);
     const last = anchor(source.trip.lastStopId);
-    if (first === -1 || last < first)
-      throw new Error("Die gespeicherte Reiseauswahl ist nicht mehr verfügbar.");
+    if (first === -1 || last < first) throw new Error(mapCopy()("print.tripMissing"));
     imageIds = trip.stops.slice(first, last + 1).flatMap((stop) => stop.image_ids);
   }
   if (!route) return { indexing: false as const, imageIds };
   let journey = source.journey?.includeInferred ? route : omitInferredPhotos(route);
   if (imageIds) journey = applyTripSelection(journey, new Set(imageIds));
-  if (!journey.stops.length)
-    throw new Error("In der gespeicherten Reise sind keine passenden Stopps mehr vorhanden.");
+  if (!journey.stops.length) throw new Error(mapCopy()("print.tripEmpty"));
   return { indexing: false as const, journey, imageIds };
 }

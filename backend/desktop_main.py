@@ -170,12 +170,13 @@ def _library_backup_bridge(
     port: int,
     choose_destination: Callable[[str, str], str | None],
     confirm_overwrite: Callable[[str], bool],
+    native_text: Callable[[str], str],
 ) -> Callable[..., dict[str, str]]:
     pending = threading.Lock()
 
     def save_library_backup(previous: bool = False) -> dict[str, str]:
         if not pending.acquire(blocking=False):
-            return {"status": "error", "message": "Eine Sicherung wird bereits gespeichert."}
+            return {"status": "error", "message": native_text("backup_in_progress")}
         try:
             name, endpoint = (
                 ("face-manager-vorherige-bibliothek.sqlite", "/api/database/restore-backup/file")
@@ -187,13 +188,11 @@ def _library_backup_bridge(
                 return {"status": "cancelled"}
             path = Path(filesystem_path(destination))
             if not Path(destination).is_absolute() or path.suffix.lower() != ".sqlite":
-                raise ValueError("Wähle einen Speicherort mit einem Dateinamen, der auf .sqlite endet.")
+                raise ValueError(native_text("backup_suffix"))
             database = Path(filesystem_path(DB_PATH)).resolve()
             resolved = path.resolve()
             if resolved == database or resolved.is_relative_to(database.parent / "restore-backups"):
-                raise ValueError(
-                    "Wähle einen Speicherort außerhalb der aktiven Bibliothek und ihrer Wiederherstellungskopien."
-                )
+                raise ValueError(native_text("backup_location"))
             approved = destination_identity(path)
             if approved is not None and not confirm_overwrite(path.name):
                 return {"status": "cancelled"}
@@ -210,33 +209,33 @@ def _library_backup_bridge(
                         raise OSError(f"Backup request failed with HTTP {response.status}")
                     size = int(response.getheader("Content-Length", "0"))
                     if size <= 0:
-                        raise ValueError("Die Sicherung war leer. Versuche es erneut.")
+                        raise ValueError(native_text("empty_backup"))
                     write_export_file(path, response, approved, expected_size=size)
             return {"status": "saved", "path": destination}
         except ValueError as exc:
             return {"status": "error", "message": str(exc)}
         except Exception:
             logger.exception("Could not save library backup")
-            return {"status": "error", "message": "Die Sicherung konnte nicht gespeichert werden."}
+            return {"status": "error", "message": native_text("backup_failed")}
         finally:
             pending.release()
 
     return save_library_backup
 
 
-def _folder_bridge(is_app_page: Callable[[], bool]) -> Callable[..., dict[str, str]]:
+def _folder_bridge(is_app_page: Callable[[], bool], native_text: Callable[[str], str]) -> Callable[..., dict[str, str]]:
     def open_folder(path: str, is_file: bool = False) -> dict[str, str]:
         if not is_app_page():
-            return {"status": "error", "message": "Ordner können nur aus Face Manager geöffnet werden."}
+            return {"status": "error", "message": native_text("open_origin")}
         if not isinstance(path, str) or not isinstance(is_file, bool):
-            return {"status": "error", "message": "Der Speicherort ist ungültig."}
+            return {"status": "error", "message": native_text("invalid_location")}
         try:
             open_path_folder(path, is_file=is_file)
         except ValueError as exc:
             return {"status": "error", "message": str(exc)}
         except (OSError, subprocess.SubprocessError):
             logger.exception("Could not open folder for %s", path)
-            return {"status": "error", "message": "Der Dateimanager konnte nicht geöffnet werden."}
+            return {"status": "error", "message": native_text("manager_failed")}
         return {"status": "opened"}
 
     return open_folder
@@ -490,7 +489,7 @@ def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str, langu
     ]
 
 
-def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
+def _lan_access_bridge(access, is_app_page: Callable[[], bool], native_text: Callable[[str], str]):
     def lan_access(command: str, payload: dict | None = None):
         if access is None or not is_app_page():
             return {"available": False, "active": False}
@@ -515,7 +514,7 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
                 return access.revoke(device_id)
             if command == "rename" and isinstance(name, str):
                 return access.rename(device_id, name)
-        return {**access.status(), "error": "Diese Freigabeaktion ist nicht verfügbar."}
+        return {**access.status(), "error": native_text("lan_action")}
 
     return lan_access
 
@@ -590,9 +589,12 @@ def main() -> None:
             page = urlsplit(window.get_current_url() or "")
             return f"{page.scheme}://{page.netloc}" == origin
 
+        def native_text(key: str) -> str:
+            return NATIVE_TEXT[language][key]
+
         def choose_destination(filename: str, file_type: str) -> str | None:
             if not is_app_page():
-                raise ValueError("Dateien können nur aus Face Manager gespeichert werden.")
+                raise ValueError(native_text("save_origin"))
             selection = window.create_file_dialog(webview.SAVE_DIALOG, save_filename=filename, file_types=(file_type,))
             # PyWebView 5.4's Windows picker returns a path, GTK a sequence.
             if isinstance(selection, str):
@@ -604,11 +606,13 @@ def main() -> None:
             return choose_destination(filename, file_type)
 
         def confirm_overwrite(filename: str) -> bool:
-            return window.create_confirmation_dialog("Datei ersetzen", f"„{filename}“ ersetzen?")
+            return window.create_confirmation_dialog(
+                native_text("replace_title"), native_text("replace_filename").format(filename=filename)
+            )
 
         # The picker only returns a path. Confirm the file the exporter actually found there.
         album_export = AlbumPngExport(choose_album_destination, confirm_overwrite)
-        save_library_backup = _library_backup_bridge(host, port, choose_destination, confirm_overwrite)
+        save_library_backup = _library_backup_bridge(host, port, choose_destination, confirm_overwrite, native_text)
 
         def get_workspace_zoom() -> float | None:
             return load_desktop_zoom() if is_app_page() else None
@@ -620,14 +624,18 @@ def main() -> None:
             return load_language_preference() if is_app_page() else None
 
         def set_language_preference(value: object) -> bool:
-            return is_app_page() and save_language_preference(value)
+            nonlocal language
+            if not is_app_page() or value not in ("system", "en", "de"):
+                return False
+            language = os_locale.split("-")[0].lower() if value == "system" else str(value)
+            return save_language_preference(value)
 
         window.expose(
             album_export.save_album_png,
             album_export.save_album_zip,
             save_library_backup,
-            _folder_bridge(is_app_page),
-            _lan_access_bridge(lan, is_app_page),
+            _folder_bridge(is_app_page, native_text),
+            _lan_access_bridge(lan, is_app_page, native_text),
             create_motion_export(choose_destination, confirm_overwrite),
             get_language_preference,
             set_language_preference,

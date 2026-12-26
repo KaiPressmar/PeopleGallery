@@ -19,8 +19,8 @@ committed). The app verifies both files against its pinned checksums.
 The face recognition model is not needed. Each portrait photo is a cropped,
 mirrored or colour-, brightness- and sharpness-adjusted variant of one of the
 two portraits; its face box sits on the real face. Faces receive synthetic
-512-d embeddings (identity centre + group offset + noise, as
-scripts/scale-library.py builds them), stored in the canonical embedding space.
+128-dimensional SFace-space examples (identity centre + group offset + noise),
+encoded in the same 512-float storage layout as real SFace results.
 Persons, groups, archive entries and the travel album are example data. The
 app itself computes suggestions, "Pro Person", outliers and review hints from
 these embeddings after it starts.
@@ -48,7 +48,7 @@ GRACE_URL = "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.1/lib
 VISTARIUM_THUMB = "https://raw.githubusercontent.com/joshkaspar/vistarium/master/docs/thumbs/{}.webp"
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 NOW_TEXT = NOW.strftime("%Y-%m-%d %H:%M:%S")
-DIM = 512
+DIM = 128
 # Face boxes (x, y, w, h) on the original portraits.
 EILEEN_BOX = (178, 66, 86, 108)
 GRACE_BOX = (165, 138, 185, 205)
@@ -384,7 +384,8 @@ def main() -> int:
     sys.path.insert(0, str(ROOT))
     from backend.db import schema
     from backend.db.schema import get_file_created_at
-    from backend.models.embedding_space import CANONICAL_EMBEDDING_SPACE
+    from backend.models.embedding_space import SFACE_SPACE
+    from backend.models.opencv_face import encode_sface
     from backend.services.person_names import sync_person_name_parts
     from backend.services.photo_identity import visual_photo_hash
     from backend.services.preview_cache import get_image_geometry
@@ -580,8 +581,8 @@ def main() -> int:
                 *box,
                 g["cluster_id"],
                 g["status"],
-                vector.astype("<f4").tobytes(),
-                CANONICAL_EMBEDDING_SPACE,
+                encode_sface(vector).astype("<f4").tobytes(),
+                SFACE_SPACE,
             ),
         )
         if g["person"]:

@@ -13,6 +13,7 @@ RELEASE_HEADING_PATTERN = re.compile(
     r"^## \[(?P<version>Unreleased|\d+\.\d+\.\d+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?$"
 )
 CATEGORY_HEADING_PATTERN = re.compile(r"^### (?P<title>.+)$")
+ENGLISH_CATEGORIES = ("New", "Improved", "Fixed")
 CHANGELOG_CATEGORIES = ("Neu", "Verbessert", "Behoben")
 
 
@@ -74,6 +75,7 @@ def parse_changelog(text: str) -> dict[str, Any]:
 def validate_changelog(
     document: dict[str, Any],
     *,
+    categories: tuple[str, ...] = CHANGELOG_CATEGORIES,
     require_unreleased: bool = False,
     next_version: str | None = None,
 ) -> None:
@@ -107,7 +109,7 @@ def validate_changelog(
         section_titles = [section["title"] for section in release["sections"]]
         if len(section_titles) != len(set(section_titles)):
             raise ChangelogError(f"Version {version} contains duplicate categories.")
-        unknown_categories = [title for title in section_titles if title not in CHANGELOG_CATEGORIES]
+        unknown_categories = [title for title in section_titles if title not in categories]
         if unknown_categories:
             raise ChangelogError(f"Version {version} contains unsupported categories: {', '.join(unknown_categories)}.")
 
@@ -122,27 +124,46 @@ def validate_changelog(
             raise ChangelogError(f"Version {next_version} already exists in the changelog.")
 
 
-def load_changelog(path: Path) -> dict[str, Any]:
+def load_changelog(path: Path, *, categories: tuple[str, ...] = CHANGELOG_CATEGORIES) -> dict[str, Any]:
     document = parse_changelog(path.read_text(encoding="utf-8"))
-    validate_changelog(document)
+    validate_changelog(document, categories=categories)
+    return document
+
+
+def validate_pair(document: dict[str, Any], english: dict[str, Any]) -> None:
+    """Require matching versions, dates, category order and bullet counts."""
+
+    def structure(release, categories):
+        return (
+            release["version"],
+            release["date"],
+            [(categories.index(section["title"]), len(section["items"])) for section in release["sections"]],
+        )
+
+    if len(document["releases"]) != len(english["releases"]):
+        raise ChangelogError("Release counts differ between changelogs.")
+    for de, en in zip(document["releases"], english["releases"], strict=True):
+        if structure(de, CHANGELOG_CATEGORIES) != structure(en, ENGLISH_CATEGORIES):
+            raise ChangelogError(f"English release notes do not match {de['version']}.")
+
+
+def load_localized_changelog(path: Path) -> dict[str, Any]:
+    """Keep the original API fields for clients predating bilingual notes."""
+    document = load_changelog(path)
+    translation = path.with_name("CHANGELOG.en.md")
+    if translation.is_file():
+        english = load_changelog(translation, categories=ENGLISH_CATEGORIES)
+        validate_pair(document, english)
+        for de, en in zip(document["releases"], english["releases"], strict=True):
+            for section, translated in zip(de["sections"], en["sections"], strict=True):
+                section["english"] = translated
     return document
 
 
 def find_release(document: dict[str, Any], version: str) -> dict[str, Any] | None:
     for release in document["releases"]:
         if release["version"] == version:
-            return {
-                "version": version,
-                "date": release["date"],
-                "sections": [
-                    {
-                        "title": section["title"],
-                        "items": list(section["items"]),
-                    }
-                    for section in release["sections"]
-                    if section["items"]
-                ],
-            }
+            return _release_view(release)
     return None
 
 
@@ -152,12 +173,7 @@ def _release_view(release: dict[str, Any]) -> dict[str, Any]:
         "version": release["version"],
         "date": release["date"],
         "sections": [
-            {
-                "title": section["title"],
-                "items": list(section["items"]),
-            }
-            for section in release["sections"]
-            if section["items"]
+            {**section, "items": list(section["items"])} for section in release["sections"] if section["items"]
         ],
     }
 
@@ -197,9 +213,12 @@ def render_document(document: dict[str, Any]) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def finalize_unreleased(document: dict[str, Any], version: str, release_date: str) -> dict[str, Any]:
+def finalize_unreleased(
+    document: dict[str, Any], version: str, release_date: str, *, categories: tuple[str, ...] = CHANGELOG_CATEGORIES
+) -> dict[str, Any]:
     validate_changelog(
         document,
+        categories=categories,
         require_unreleased=True,
         next_version=version,
     )
@@ -219,7 +238,7 @@ def finalize_unreleased(document: dict[str, Any], version: str, release_date: st
     next_unreleased = {
         "version": "Unreleased",
         "date": None,
-        "sections": [{"title": title, "items": []} for title in CHANGELOG_CATEGORIES],
+        "sections": [{"title": title, "items": []} for title in categories],
     }
     released = {
         "version": version,

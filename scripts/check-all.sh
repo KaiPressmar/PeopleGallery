@@ -17,21 +17,32 @@ frontend() {
   stage 'TypeScript and both builds' npm --prefix "${PROJECT_ROOT}/frontend" run check
 }
 
+if (( $# )); then
+  if [[ "$#" != 1 || "$1" != --frontend ]]; then
+    echo "Usage: $0 [--frontend]" >&2
+    exit 2
+  fi
+  stage 'Frontend lint' npm --prefix "${PROJECT_ROOT}/frontend" run lint
+  frontend
+  printf 'Frontend-only checks passed (%ds).\n' "$SECONDS"
+  exit 0
+fi
+
 stage Version "${SCRIPT_DIR}/check-version.sh"
 stage Changelog python3 "${SCRIPT_DIR}/changelog.py" check
 stage Packaging python3 "${SCRIPT_DIR}/check-packaging.py"
-stage 'Code quality' "${SCRIPT_DIR}/check-code-quality.sh"
 
 # The backend uses a disposable library; only the frontend writes dist/.
 # Keep both failure reports and avoid interleaving TAP with unittest output.
 if [[ "${CHECK_SERIAL:-0}" == 1 ]] || ! command -v setsid >/dev/null; then
+  stage 'Code quality' "${SCRIPT_DIR}/check-code-quality.sh"
   stage Backend "${SCRIPT_DIR}/check-backend.sh"
   frontend
 else
   log="$(mktemp)"
   started=$SECONDS
   printf 'Checking backend in parallel…\n'
-  setsid "${SCRIPT_DIR}/check-backend.sh" >"$log" 2>&1 &
+  setsid "${SCRIPT_DIR}/check-backend.sh" --parallel >"$log" 2>&1 &
   backend=$!
   cleanup() {
     if [[ -n "$backend" ]]; then
@@ -43,6 +54,7 @@ else
   trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
+  stage 'Code quality' "${SCRIPT_DIR}/check-code-quality.sh"
   frontend
   status=0
   wait "$backend" || status=$?

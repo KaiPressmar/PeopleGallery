@@ -64,7 +64,7 @@ from .api.suggestions import (
 )
 from .api.visual_search import create_visual_search_router
 from .api.visual_model_setup import create_visual_model_setup_router
-from .changelog import ChangelogError, find_release, load_changelog, released_versions
+from .changelog import ChangelogError, find_release, load_localized_changelog as load_changelog, released_versions
 from .config import (
     APP_VERSION,
     DB_PATH,

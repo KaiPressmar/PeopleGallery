@@ -77,8 +77,8 @@ export default function MapJourney({
     };
   }, [hasStops]);
   const locations = useMemo(
-    () => describeJourneyPlaces(journey.stops, places ?? undefined),
-    [journey.stops, places],
+    () => describeJourneyPlaces(journey.stops, places ?? undefined, locale),
+    [journey.stops, places, locale],
   );
   const legs = useMemo(
     () =>

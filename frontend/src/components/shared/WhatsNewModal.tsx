@@ -1,3 +1,4 @@
+import { ReleaseSections } from "./ReleaseSections";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../shared/ActionButton";
 import React, { useRef } from "react";
@@ -15,17 +16,6 @@ interface Props {
   error?: string;
   onRetry?: () => void;
 }
-
-const englishSummaries: Record<string, string> = {
-  "0.33.0":
-    "Edit face boxes without losing assignments, name a face directly in a photo, and review uncertain matches in context. You can also hide face markers across galleries.",
-};
-
-const CATEGORY_ICONS: Record<string, string> = {
-  Neu: "+",
-  Verbessert: "↑",
-  Behoben: "✓",
-};
 
 function formatReleaseDate(date: string | null, locale: string): string | null {
   if (!date) return null;
@@ -129,22 +119,7 @@ const WhatsNewModal: React.FC<Props> = ({
                     {releaseDate && <span>{releaseDate}</span>}
                   </div>
                 )}
-                {i18n.resolvedLanguage === "en" && englishSummaries[release.version] && (
-                  <p lang="en">{englishSummaries[release.version]}</p>
-                )}
-                {release.sections.map((section) => (
-                  <section lang="de" className="whats-new-section" key={section.title}>
-                    <h4>
-                      <span aria-hidden="true">{CATEGORY_ICONS[section.title] ?? "•"}</span>
-                      {section.title}
-                    </h4>
-                    <ul>
-                      {section.items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
+                <ReleaseSections sections={release.sections} history />
               </article>
             );
           })}

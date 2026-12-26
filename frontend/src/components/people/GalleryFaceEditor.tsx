@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { ActionButton } from "../shared/ActionButton";
 import DialogFrame from "../shared/DialogFrame";
@@ -33,6 +34,8 @@ export default function GalleryFaceEditor({
   onSaved: (message: string) => void;
   onNavigateToCluster: NavigateToFaceGroup;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const openGroup = () => {
     if (face.cluster_id === null) return;
     onClose();
@@ -102,9 +105,7 @@ export default function GalleryFaceEditor({
     try {
       setAdjustment(await prepareCorrection(image, face, libraryId));
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : "Der Rahmen konnte nicht geladen werden.",
-      );
+      setError(failure instanceof Error ? failure.message : copy("couldntLoadTheFaceBox"));
     } finally {
       setPreparing(false);
     }
@@ -132,8 +133,7 @@ export default function GalleryFaceEditor({
             scope: "detail",
           },
         ]);
-        if (result.accepted_count !== 1)
-          throw new Error("Der Vorschlag konnte nicht übernommen werden.");
+        if (result.accepted_count !== 1) throw new Error(copy("couldntAcceptTheSuggestion"));
       } else {
         await saveGalleryFace(
           image,
@@ -143,13 +143,11 @@ export default function GalleryFaceEditor({
           target,
         );
       }
-      onSaved(target ? `Gesicht „${target.name}“ zugewiesen` : "Als unbekannt markiert");
-    } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Die Änderung konnte nicht gespeichert werden.",
+      onSaved(
+        target ? copy("faceAssignedToValue", { value: target.name }) : copy("markedAsUnknown"),
       );
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : copy("couldntSaveYourChanges"));
       setSaving(false);
     }
   }
@@ -171,7 +169,7 @@ export default function GalleryFaceEditor({
         }}
       >
         <DialogFrame
-          title="Dieses Gesicht bearbeiten"
+          title={copy("editThisFace")}
           className="manual-face-dialog gallery-face-editor"
           busy={saving}
           deferEscape={(target) =>
@@ -181,7 +179,7 @@ export default function GalleryFaceEditor({
           onClose={pending ? () => setPending(undefined) : onClose}
           headerActions={
             <ActionButton variant="quiet" icon="close" disabled={saving} onClick={onClose}>
-              Schließen
+              {copy("close")}
             </ActionButton>
           }
         >
@@ -197,10 +195,13 @@ export default function GalleryFaceEditor({
               {proposal && (
                 <div className="gallery-face-proposal" data-uncertain={uncertain}>
                   {proposal.reference_face_ids?.[0] && (
-                    <img src={faceCropUrl(proposal.reference_face_ids[0])} alt="Vergleichsfoto" />
+                    <img
+                      src={faceCropUrl(proposal.reference_face_ids[0])}
+                      alt={copy("comparisonPhoto")}
+                    />
                   )}
                   <div>
-                    <small>{uncertain ? "Unsicherer Vorschlag" : "Vorschlag"}</small>
+                    <small>{uncertain ? copy("uncertainSuggestion") : copy("suggestion")}</small>
                     <strong>{proposal.person_name}</strong>
                   </div>
                   <ActionButton
@@ -208,11 +209,11 @@ export default function GalleryFaceEditor({
                     disabled={preparing}
                     onClick={() => setPending({ name: proposal.person_name, proposal })}
                   >
-                    Vorschlag übernehmen
+                    {copy("acceptSuggestion")}
                   </ActionButton>
                 </div>
               )}
-              {proposal && <p>Andere Person auswählen</p>}
+              {proposal && <p>{copy("chooseAnotherPerson")}</p>}
               <PersonAssignment
                 people={people ?? []}
                 peopleStatus={failed ? "error" : libraryId && people ? "ready" : "loading"}
@@ -234,7 +235,7 @@ export default function GalleryFaceEditor({
                       void adjustFrame();
                     }}
                   >
-                    {preparing ? "Rahmen wird geladen …" : "Rahmen bearbeiten"}
+                    {preparing ? copy("loadingFaceBox") : copy("editFaceBox")}
                   </ActionButton>
                 )}
                 {face.review_status !== "unknown_person" && (
@@ -243,7 +244,7 @@ export default function GalleryFaceEditor({
                     disabled={!libraryId || preparing}
                     onClick={() => setPending("unknown")}
                   >
-                    Als unbekannt markieren
+                    {copy("markAsUnknown")}
                   </ActionButton>
                 )}
               </div>
@@ -255,9 +256,11 @@ export default function GalleryFaceEditor({
                     icon={face.review_status === "active" ? "people" : "archive"}
                     onClick={openGroup}
                   >
-                    {face.review_status === "active" ? "Gesichtsgruppe öffnen" : "Im Archiv öffnen"}
+                    {face.review_status === "active"
+                      ? copy("openFaceGroup")
+                      : copy("openInArchive")}
                   </ActionButton>
-                  <small>Alle Gesichter dieser Gruppe ansehen und gemeinsam bearbeiten</small>
+                  <small>{copy("viewAndEditAllFacesInThis")}</small>
                 </div>
               )}
             </div>
@@ -265,13 +268,13 @@ export default function GalleryFaceEditor({
               <>
                 <p>
                   {pending === "unknown"
-                    ? "Dieses Gesicht als unbekannt ins Archiv verschieben?"
+                    ? copy("moveThisFaceToTheArchiveAs")
                     : pending.id || pending.proposal
-                      ? `Dieses Gesicht „${pending.name}“ zuweisen?`
-                      : `„${pending.name}“ neu anlegen und dieses Gesicht zuweisen?`}
+                      ? copy("assignThisFaceToValue", { value: pending.name })
+                      : copy("createAndAssign", { name: pending.name })}
                   {face.person_name &&
-                    ` Die bisherige Zuordnung zu „${face.person_name}“ wird aufgehoben.`}{" "}
-                  Andere Gesichter bleiben unverändert.
+                    copy("thisWillRemoveThePreviousAssignmentTo", { value: face.person_name })}{" "}
+                  {copy("otherFacesWontChange")}
                 </p>
                 {error && <p role="alert">{error}</p>}
                 <div className="manual-face-actions">
@@ -281,7 +284,7 @@ export default function GalleryFaceEditor({
                     disabled={saving}
                     onClick={() => setPending(undefined)}
                   >
-                    Zurück
+                    {copy("back")}
                   </ActionButton>
                   <ActionButton
                     variant="primary"
@@ -289,7 +292,7 @@ export default function GalleryFaceEditor({
                     disabled={saving}
                     onClick={() => void save()}
                   >
-                    {saving ? "Wird gespeichert …" : "Änderung speichern"}
+                    {saving ? copy("saving") : copy("saveChanges")}
                   </ActionButton>
                 </div>
               </>
@@ -301,7 +304,7 @@ export default function GalleryFaceEditor({
         <ManualFaceEditor
           {...adjustment}
           onClose={() => setAdjustment(undefined)}
-          onCorrected={() => onSaved("Gesichtsrahmen gespeichert")}
+          onCorrected={() => onSaved(copy("faceBoxSaved"))}
         />
       )}
     </>

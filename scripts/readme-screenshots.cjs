@@ -28,6 +28,36 @@ const EILEEN = fixture.persons.eileen;
 const debugDir = process.env.README_SCREENSHOT_DEBUG_DIR;
 let lastPage;
 
+// The setup steps use the existing German selectors. Render the documentation
+// in English via the real picker, then restore the language for the next step.
+async function captureEnglish(page, name, { element, clip } = {}) {
+  const target = element ? await element.elementHandle() : page;
+  const switchTo = async (language) => {
+    await page.evaluate((choice) => window.chooseReadmeLanguage(choice), language);
+    await page.locator('html[lang|="' + language + '"]').waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+  };
+  try {
+    await switchTo("en");
+    const save = (directory) =>
+      target.screenshot({
+        path: path.join(directory, name + ".png"),
+        ...(!element && clip ? { clip } : {}),
+      });
+    await save(pngDir);
+    if (process.env.README_SCREENSHOT_LIGHT_OUT) {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.locator('html[data-color-scheme="light"]').waitFor({ state: "attached" });
+      await page.waitForTimeout(300);
+      await save(process.env.README_SCREENSHOT_LIGHT_OUT);
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
+  } finally {
+    await switchTo("de");
+  }
+}
+
 async function apiJson(route, init) {
   const response = await fetch(`${api}${route}`, init);
   if (!response.ok) throw new Error(`${route}: HTTP ${response.status}`);
@@ -199,7 +229,7 @@ async function capture(page, name, { element, clip, from, size, pad = 16, live =
       await page.waitForTimeout(400);
     }
   }
-  const file = path.join(pngDir, `${name}.png`);
+
   if (from) {
     const box = await from.boundingBox();
     const viewport = page.viewportSize();
@@ -212,18 +242,7 @@ async function capture(page, name, { element, clip, from, size, pad = 16, live =
       height: Math.min(size.height, viewport.height - y),
     };
   }
-  if (element) await element.screenshot({ path: file });
-  else await page.screenshot({ path: file, ...(clip ? { clip } : {}) });
-  if (process.env.README_SCREENSHOT_LIGHT_OUT) {
-    // Recheck the same state and viewport in light mode, including any open panel.
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.locator('html[data-color-scheme="light"]').waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    const lightFile = path.join(process.env.README_SCREENSHOT_LIGHT_OUT, `${name}.png`);
-    if (element) await element.screenshot({ path: lightFile });
-    else await page.screenshot({ path: lightFile, ...(clip ? { clip } : {}) });
-    await page.emulateMedia({ colorScheme: "dark" });
-  }
+  await captureEnglish(page, name, { element, clip });
   console.log(`captured ${name}`);
 }
 
@@ -363,6 +382,8 @@ async function photobookScrollTo(locator) {
 
 // Scenes run in this order; the ones that change the library come last.
 const scenes = {
+  ...require("./readme-face-scenes.cjs")({ newPage, open, capture, DESKTOP, COMPACT, fixture }),
+  ...require("./readme-video-scenes.cjs")({ newPage, open, capture, DESKTOP, COMPACT, fixture }),
   async appearance(browser) {
     const page = await newPage(browser, { width: 1440, height: 1000 });
     await open(page, "#/einstellungen");
@@ -877,7 +898,7 @@ const scenes = {
     await open(page, "#/einstellungen/daten");
     await page.getByText("Bibliothek verwalten", { exact: true }).first().waitFor();
     await capture(page, "settings-tasks");
-    await page.getByRole("searchbox", { name: "Einstellungen finden" }).fill("Modell");
+    await page.getByRole("searchbox", { name: "Einstellungen finden" }).fill("Model");
     await capture(page, "settings-find");
   },
   async settings(browser) {
@@ -1188,6 +1209,13 @@ const scenes = {
           sections: [
             {
               title: "Verbessert",
+              english: {
+                title: "Improved",
+                items: [
+                  "Sort people by name or number of faces.",
+                  "Content and similarity searches show up to 200 results.",
+                ],
+              },
               items: [
                 "Die Personenliste lässt sich nach Name oder nach Anzahl der Gesichter sortieren.",
                 "Die Suche nach Inhalt und nach ähnlichen Fotos zeigt bis zu 200 Treffer.",
@@ -1827,7 +1855,7 @@ const wlanScenes = {
       Array.from(document.images).every((image) => image.complete && image.naturalWidth > 0),
     );
     await iphone.phone.waitForTimeout(1500);
-    await iphone.phone.screenshot({ path: path.join(pngDir, "wlan-mobile.png") });
+    await captureEnglish(iphone.phone, "wlan-mobile");
     console.log("captured wlan-mobile");
     // A second invitation next to the connected device, as in the pairing dialog's usual state.
     await desktop.getByRole("button", { name: "Weiteres Gerät verbinden" }).click();

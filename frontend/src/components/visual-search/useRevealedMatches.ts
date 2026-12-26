@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { useState } from "react";
 
 /** Matches added to the grid per click on "Weitere Treffer anzeigen". */
@@ -45,7 +46,10 @@ export function revealMore(
 }
 
 export function revealedCountLabel(shown: number, total: number) {
-  return `${shown.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} Treffern angezeigt`;
+  return i18n.t("workspace:shownResults", {
+    shown: shown.toLocaleString(i18n.language),
+    total: total.toLocaleString(i18n.language),
+  });
 }
 
 /**

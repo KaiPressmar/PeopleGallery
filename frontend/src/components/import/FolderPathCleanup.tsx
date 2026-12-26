@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -62,13 +63,11 @@ export default function FolderPathCleanup({
           if (isWorking(next)) timer = window.setTimeout(refresh, 1000);
         } else if (running) {
           setSnapshot(undefined);
-          setError("Diese Prüfung ist nicht mehr aktuell. Prüfe den Ordner erneut.");
+          setError(t("thisCheckIsOutOfDateCheckTheFolder"));
         }
       } catch {
         if (!controller.signal.aborted) {
-          setStatusError(
-            "Der Stand der Prüfung konnte nicht geladen werden. Face Manager versucht es erneut.",
-          );
+          setStatusError(t("couldNotLoadTheCheckStatusFaceManagerWill"));
           timer = window.setTimeout(refresh, 3000);
         }
       }
@@ -95,7 +94,7 @@ export default function FolderPathCleanup({
       const next = await requestFolderImagePathCleanup(scope, controller.signal, token);
       if (controller.signal.aborted) return;
       if (next.scope?.source_id !== sourceId || next.scope.library_id !== libraryId) {
-        setError("Die Bibliothek hat sich geändert. Prüfe den Ordner erneut.");
+        setError(t("theLibraryHasChangedCheckTheFolderAgain"));
         return;
       }
       setSnapshot(next);
@@ -103,9 +102,7 @@ export default function FolderPathCleanup({
     } catch (requestError) {
       if (!controller.signal.aborted) {
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Die Speicherortprüfung konnte nicht gestartet werden.",
+          requestError instanceof Error ? requestError.message : t("couldNotStartTheLocationCheck"),
         );
       }
     } finally {
@@ -119,18 +116,25 @@ export default function FolderPathCleanup({
   const review = snapshot?.reason === "manual_review" ? snapshot.review : null;
   const detail =
     error ||
-    (snapshot?.status === "failed"
-      ? snapshot.error || "Die Speicherortprüfung ist fehlgeschlagen."
-      : "") ||
+    (snapshot?.status === "failed" ? snapshot.error || t("theLocationCheckFailed") : "") ||
     statusError;
   const result =
     snapshot?.status === "completed"
       ? snapshot.reason === "manual"
-        ? `${countWithLabel(snapshot.removed_paths, "fehlender Speicherort", "fehlende Speicherorte")} und ${countWithLabel(
-            snapshot.removed_images,
-            "Foto",
-            "Fotos",
-          )} aus der Bibliothek entfernt.`
+        ? i18next.t("tasks:removedFromLibrary", {
+            removed: countWithLabel(
+              snapshot.removed_paths,
+              "fehlender Speicherort",
+              "fehlende Speicherorte",
+              i18next.language,
+            ),
+            kept: countWithLabel(
+              snapshot.removed_images,
+              t("photo"),
+              t("photos"),
+              i18next.language,
+            ),
+          })
         : review?.paths
           ? t("cleanupReady")
           : t("noneRemovable")
@@ -141,7 +145,14 @@ export default function FolderPathCleanup({
       : snapshot?.status === "queued"
         ? t("cleanupWaiting")
         : running && snapshot.scanned_paths > 0
-          ? `${countWithLabel(snapshot.scanned_paths, "Speicherort", "Speicherorte")} geprüft…`
+          ? i18next.t("tasks:scannedCurrent", {
+              total: countWithLabel(
+                snapshot.scanned_paths,
+                t("location"),
+                t("locations"),
+                i18next.language,
+              ),
+            })
           : t("impactLoading");
   const unavailable = disabled || Boolean(submitting) || running;
 
@@ -173,13 +184,13 @@ export default function FolderPathCleanup({
         <>
           <p role="status">{progress}</p>
           <button type="button" className="secondary-button" onClick={openActivities}>
-            In Aktivitäten ansehen
+            {t("viewActivity")}
           </button>
         </>
       )}
       {!previewOpen && result && (
         <p role="status">
-          {!relativePath && currentPath && `„${currentPath}“: `}
+          {!relativePath && currentPath && t("quotedFolderPrefix", { path: currentPath })}
           {result}
         </p>
       )}

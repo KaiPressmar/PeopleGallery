@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   createContext,
   useCallback,
@@ -29,6 +30,8 @@ export type ModelActivity = { method: ModelMethod } & (
 );
 
 function useSemanticSearchController() {
+  const { t: copy } = useTranslation("workspace");
+
   const [status, setStatus] = useState<SemanticSearchStatus>();
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -93,9 +96,7 @@ function useSemanticSearchController() {
         }
       } catch (failure) {
         if (controller.signal.aborted) return;
-        setError(
-          failure instanceof Error ? failure.message : "Status konnte nicht geladen werden.",
-        );
+        setError(failure instanceof Error ? failure.message : copy("couldntLoadStatus"));
         timer = window.setTimeout(() => void read(), retryDelay);
         retryDelay = Math.min(retryDelay * 2, MAX_STATUS_RETRY_MS);
       }
@@ -128,10 +129,7 @@ function useSemanticSearchController() {
       return true;
     } catch (failure) {
       readRequest.current?.abort();
-      const message =
-        failure instanceof Error
-          ? failure.message
-          : "Die Änderung konnte nicht gespeichert werden.";
+      const message = failure instanceof Error ? failure.message : copy("couldntSaveYourChanges");
       if (model) {
         setStatus((current) =>
           current?.model_operation ? { ...current, model_operation: undefined } : current,

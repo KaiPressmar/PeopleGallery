@@ -197,7 +197,8 @@ export default function MapVisits({
                     ))
                   : suggestions.slice(0, limit).map((s) => {
                       const album = saved.get(s.id);
-                      const title = album?.name ?? describeSuggestion(s, places).title;
+                      const title =
+                        album?.name ?? describeSuggestion(s, places, i18n.language).title;
                       const matching = month ? s.matching_months[month] : s.matching_count;
                       return (
                         <button

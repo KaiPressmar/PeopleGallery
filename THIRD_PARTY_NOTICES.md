@@ -1,123 +1,142 @@
-# Hinweise zu Software und Daten von Dritten
+<a id="hinweise-zu-software-und-daten-von-dritten"></a>
 
-Der eigene Quellcode von Face Manager steht unter der [MIT-Lizenz](LICENSE). Die Anwendung nutzt Software, Modelle und Daten von Dritten, die eigenen Bedingungen unterliegen. Diese Datei nennt die wichtigsten Komponenten und ihre Lizenzen. Maßgeblich sind die Bedingungen der konkret verwendeten Dateien und ihrer Quellen.
+# Third-party software and data notices
 
-Die Angaben mit „geprüft“ stammen aus Paketmetadaten, Lizenzdateien, veröffentlichten Wheels bzw. aus `frontend/package-lock.json`. Wo es auf die Quelle ankommt, steht sie in der Spalte „Stand“. Angaben mit „nicht geprüft“ stammen aus der Dokumentation der Projekte und wurden nicht an einem installierten Paket bestätigt. Das Quellinventar (`scripts/inventory-dependencies.py`) enthält die deklarierten Python-Anforderungen und das Frontend-Lockfile, aber keine Liste der tatsächlich gebündelten Python-Paketversionen oder nativen Bibliotheken. Ubuntu-Pakete enthalten mit `/opt/face-manager/bundle-manifest.json` eine separate Liste der eingebauten Python-Paketversionen.
+Face Manager’s own source code is available under the [MIT License](LICENSE). Third-party software, models and data used by the application have their own terms. This document identifies the main components and their licenses. The terms that apply to the particular files used and to their sources govern.
 
-## Python-Laufzeitabhängigkeiten
+“Verified” means that the information was checked against package metadata, license files, published wheels or `frontend/package-lock.json`. The “Verification” column identifies the source where it matters. “Not verified” means that the information comes from project documentation and was not confirmed against an installed package. The source inventory (`scripts/inventory-dependencies.py`) covers declared Python requirements and the frontend lockfile. It does not list the Python package versions or native libraries actually bundled. Ubuntu packages include a separate list of bundled Python package versions in `/opt/face-manager/bundle-manifest.json`.
 
-Quellen: `backend/requirements.txt`, `backend/requirements-desktop-gpu.txt` und `packaging/linux/requirements.txt`.
+<a id="python-laufzeitabhängigkeiten"></a>
 
-| Paket | Lizenz | Stand |
+## Python runtime dependencies
+
+Sources: `backend/requirements.txt`, `backend/requirements-desktop-gpu.txt` and `packaging/linux/requirements.txt`.
+
+| Package | License | Verification |
 | --- | --- | --- |
-| aioquic | BSD-3-Clause | geprüft |
-| cryptography | Apache-2.0 oder BSD-3-Clause | geprüft |
-| fastapi | MIT | geprüft |
-| hnswlib | Apache-2.0 | geprüft |
-| insightface 0.7.3 (Code) | MIT, siehe Abschnitt zu InsightFace | geprüft (PyPI-Metadaten und README des Pakets) |
-| numpy | BSD-3-Clause und weitere (0BSD, MIT, Zlib, CC0-1.0 für gebündelte Teile) | geprüft |
-| onnxruntime-gpu | MIT | geprüft (PyPI-Metadaten 1.23.2 und 1.26.0) |
-| onnxruntime-ep-openvino | MIT (nur der Plugin-Code; die mitgelieferten OpenVINO-Bibliotheken siehe Abschnitt „OpenVINO“) | geprüft (Wheel-Metadaten 1.8.1 für Windows) |
-| opentelemetry-api | Apache-2.0 | geprüft |
-| pillow | MIT-CMU | geprüft |
-| psutil | BSD-3-Clause | geprüft |
-| pywebview | BSD-3-Clause | geprüft (PyPI-Metadaten 5.4) |
-| tokenizers | Apache-2.0 | geprüft |
-| uvicorn | BSD-3-Clause | geprüft |
-| PyInstaller (nur Windows-Build) | GPL-2.0-or-later mit Sonderausnahme, die die Nutzung zum Erstellen und Verteilen auch nicht-freier Programme erlaubt. Der Bootloader im Installer fällt unter diese Ausnahme. | geprüft (PyPI-Metadaten 6.22.3) |
+| aioquic | BSD-3-Clause | Verified |
+| cryptography | Apache-2.0 or BSD-3-Clause | Verified |
+| fastapi | MIT | Verified |
+| hnswlib | Apache-2.0 | Verified |
+| insightface 0.7.3 (code) | MIT; see the section on InsightFace | Verified (PyPI metadata and package README) |
+| numpy | BSD-3-Clause and others (0BSD, MIT, Zlib and CC0-1.0 for bundled components) | Verified |
+| onnxruntime-gpu | MIT | Verified (PyPI metadata for 1.23.2 and 1.26.0) |
+| onnxruntime-ep-openvino | MIT for the plugin code only; for bundled OpenVINO libraries, see “OpenVINO” | Verified (Windows wheel metadata for 1.8.1) |
+| opentelemetry-api | Apache-2.0 | Verified |
+| pillow | MIT-CMU | Verified |
+| psutil | BSD-3-Clause | Verified |
+| pywebview | BSD-3-Clause | Verified (PyPI metadata for 5.4) |
+| tokenizers | Apache-2.0 | Verified |
+| uvicorn | BSD-3-Clause | Verified |
+| PyInstaller (Windows build only) | GPL-2.0-or-later with a special exception permitting its use to build and distribute non-free programs as well. The exception covers the bootloader in the installer. | Verified (PyPI metadata for 6.22.3) |
 
-Wichtige mitgelieferte Folgeabhängigkeiten: starlette (BSD-3-Clause), pydantic (MIT), onnx (Apache-2.0), scipy (BSD-3-Clause, geprüft: PyPI-Metadaten), scikit-image (BSD-3-Clause, geprüft: PyPI-Metadaten), requests (Apache-2.0), protobuf (BSD-3-Clause), ml_dtypes (Apache-2.0), typing_extensions (PSF-2.0), websockets (BSD-3-Clause), httptools (MIT), uvloop (MIT oder Apache-2.0), watchfiles (MIT), PyYAML (MIT), python-dotenv (BSD-3-Clause), click (BSD-3-Clause), h11 (MIT), anyio (MIT). Die vollständige Liste liefert der Paketinventar-Lauf.
+Key bundled transitive dependencies: starlette (BSD-3-Clause), pydantic (MIT), onnx (Apache-2.0), scipy (BSD-3-Clause, verified against PyPI metadata), scikit-image (BSD-3-Clause, verified against PyPI metadata), requests (Apache-2.0), protobuf (BSD-3-Clause), ml_dtypes (Apache-2.0), typing_extensions (PSF-2.0), websockets (BSD-3-Clause), httptools (MIT), uvloop (MIT or Apache-2.0), watchfiles (MIT), PyYAML (MIT), python-dotenv (BSD-3-Clause), click (BSD-3-Clause), h11 (MIT) and anyio (MIT). Run the package inventory for the full list.
 
-Weitere Folgeabhängigkeiten von InsightFace 0.7.3 (geprüft an `setup.py` des Pakets und den PyPI-Metadaten der genannten Versionen):
+Additional transitive dependencies of InsightFace 0.7.3, verified against the package’s `setup.py` and PyPI metadata for the versions listed:
 
-| Paket | Lizenz | Enthalten in |
+| Package | License | Included in |
 | --- | --- | --- |
-| opencv-python-headless (OpenCV-Python) | Apache-2.0; das Wheel bringt FFmpeg und weitere Bibliotheken unter LGPL (Version 2.1 bzw. 3.0 je nach Bibliothek, laut `LICENSE-3RD-PARTY.txt`) und libvpx (BSD-3-Clause) als getrennte, austauschbare Shared Libraries mit | Windows und Ubuntu |
-| albumentations 2.0.x (inkl. albucore) | MIT | Windows und Ubuntu (wird beim Import von `insightface.app` geladen) |
-| tqdm | MPL-2.0 und MIT | Windows und Ubuntu |
-| certifi (über requests) | MPL-2.0 | Windows und Ubuntu |
-| matplotlib | Matplotlib-Lizenz (PSF-basiert) | Ubuntu (im privaten Paketverzeichnis); unter Windows nur, falls importiert |
-| scikit-learn | BSD-3-Clause | Ubuntu; unter Windows nur, falls importiert |
-| prettytable | BSD-3-Clause | Ubuntu; unter Windows nur, falls importiert |
-| cython (nur Build-Abhängigkeit von InsightFace) | Apache-2.0 | Ubuntu (im privaten Paketverzeichnis); wird nicht ausgeführt |
-| easydict | LGPL-3.0 | Ubuntu (im privaten Paketverzeichnis, als lesbarer und austauschbarer Python-Quelltext); wird von Face Manager nicht importiert |
+| opencv-python-headless (OpenCV-Python) | Apache-2.0. The wheel bundles FFmpeg and other libraries under the LGPL (version 2.1 or 3.0, depending on the library, according to `LICENSE-3RD-PARTY.txt`), and libvpx (BSD-3-Clause), as separate, replaceable shared libraries. | Windows and Ubuntu |
+| albumentations 2.0.x (including albucore) | MIT | Windows and Ubuntu (loaded when `insightface.app` is imported) |
+| tqdm | MPL-2.0 and MIT | Windows and Ubuntu |
+| certifi (via requests) | MPL-2.0 | Windows and Ubuntu |
+| matplotlib | Matplotlib license (PSF-based) | Ubuntu (in the private package directory); on Windows only if imported |
+| scikit-learn | BSD-3-Clause | Ubuntu; on Windows only if imported |
+| prettytable | BSD-3-Clause | Ubuntu; on Windows only if imported |
+| cython (InsightFace build dependency only) | Apache-2.0 | Ubuntu (in the private package directory); not executed |
+| easydict | LGPL-3.0 | Ubuntu (as readable, replaceable Python source in the private package directory); not imported by Face Manager |
 
-Nur Windows (Abhängigkeiten von pywebview 5.4, geprüft an den PyPI-Metadaten): bottle (MIT), proxy_tools (MIT), pythonnet (MIT), clr_loader (MIT, geprüft an der Lizenzdatei im Wheel 0.3.1).
+Windows only: pywebview 5.4 depends on bottle (MIT), proxy_tools (MIT), pythonnet (MIT) and clr_loader (MIT). These are verified against PyPI metadata; the clr_loader license was verified against the license file in wheel 0.3.1.
 
-Hinweis zu albumentations: InsightFace 0.7.3 verlangt `albumentations` ohne Versionsgrenze. Die Release-Anforderungen begrenzen es auf `<2.1` (MIT). Der Nachfolger AlbumentationsX steht unter AGPL-3.0, und `scripts/check-python-dependencies.py` bricht ab, wenn er installiert ist.
+InsightFace 0.7.3 requires `albumentations` without a version limit. The release requirements constrain it to `<2.1` (MIT). Its successor, AlbumentationsX, is licensed under AGPL-3.0; `scripts/check-python-dependencies.py` fails if it is installed.
 
-Die enthaltenen Versionen können sich zwischen Releases ändern. Die Lizenztexte der tatsächlich enthaltenen Pakete liegen der App bei (siehe „Mitgelieferte Lizenztexte“).
+Bundled versions may vary by release. The application includes the license texts for the packages it actually contains (see “Bundled license texts”).
 
-## Mitgelieferte Lizenztexte
+<a id="mitgelieferte-lizenztexte"></a>
 
-Die Installer legen die Lizenzdateien der enthaltenen Python-Pakete (aus den `*.dist-info`-Ordnern) ab, darunter die NVIDIA-Lizenztexte `License.txt` sowie `LICENSE.txt` und `LICENSE-3RD-PARTY.txt` von OpenCV:
-- Windows: `<Installationsordner>\_internal-<Version>\licenses\<Paket>-<Version>\`
-- Ubuntu: `/usr/share/doc/face-manager/third-party/<Paket>-<Version>/`
+## Bundled license texts
 
-**MPL-2.0-Komponenten (certifi, tqdm)** werden unverändert verwendet. Ihr Quelltext ist auf den Projektseiten verfügbar: [certifi](https://pypi.org/project/certifi/) · [tqdm](https://github.com/tqdm/tqdm).
+The installers copy license files from the bundled Python packages’ `*.dist-info` directories, including NVIDIA’s `License.txt` files and OpenCV’s `LICENSE.txt` and `LICENSE-3RD-PARTY.txt`, to the following locations:
 
-**LGPL-Komponenten** (FFmpeg und weitere Bibliotheken im OpenCV-Wheel, auf Ubuntu zusätzlich easydict) werden unverändert eingebunden. Die Bibliotheken im OpenCV-Wheel liegen als eigene Shared Libraries bei; easydict liegt auf Ubuntu als Python-Quelltext vor. Allgemeine Links zu Upstream-Quellen ersetzen nicht den Nachweis für die tatsächlich weitergegebenen Binärdateien: Für jedes Release sind die genauen Bibliotheken und Versionen, der passende Quelltext einschließlich Änderungen und Build-Konfiguration sowie die Bedingungen der jeweils geltenden LGPL-Fassung zu prüfen. Das betrifft auch Austauschbarkeit und Reverse Engineering für das Debugging geänderter Bibliotheken. [FFmpeg-Lizenzhinweise und Checkliste](https://ffmpeg.org/legal.html) · [opencv-python](https://github.com/opencv/opencv-python/releases) · [easydict](https://github.com/makinacorpus/easydict).
+- Windows: `<installation directory>\_internal-<version>\licenses\<package>-<version>\`
+- Ubuntu: `/usr/share/doc/face-manager/third-party/<package>-<version>/`
 
-## Frontend-Laufzeitabhängigkeiten
+**MPL-2.0 components (certifi, tqdm)** are used without modification. Their source is available from the respective projects: [certifi](https://pypi.org/project/certifi/) · [tqdm](https://github.com/tqdm/tqdm).
 
-Desktop und öffentliche WLAN-Startseite liefern im Build eine `LICENSES.txt` mit der Projektlizenz und den vollständigen Lizenztexten der tatsächlich enthaltenen npm-Komponenten. Bei der WLAN-Startseite steht die Datei direkt neben der Startseite. Die Desktop-Pakete enthalten sie neben der gebauten App-Oberfläche.
+**LGPL components** (FFmpeg and other libraries in the OpenCV wheel, plus easydict on Ubuntu) are included without modification. The OpenCV wheel provides its libraries as separate shared libraries; easydict is included as Python source on Ubuntu. General links to upstream sources do not establish compliance for the particular binaries redistributed. For each release, verify the exact libraries and versions, the corresponding source including changes and build configuration, and the terms of the applicable LGPL version. This includes the requirements concerning replacement of libraries and reverse engineering for debugging modified libraries. [FFmpeg legal notices and checklist](https://ffmpeg.org/legal.html) · [opencv-python](https://github.com/opencv/opencv-python/releases) · [easydict](https://github.com/makinacorpus/easydict).
 
-| Paket | Lizenz |
+<a id="frontend-laufzeitabhängigkeiten"></a>
+
+## Frontend runtime dependencies
+
+Both the desktop build and the public Wi-Fi landing page include a `LICENSES.txt` file containing the project license and the full license texts for the npm components actually included. For the Wi-Fi landing page, the file is alongside the page itself. Desktop packages place it alongside the built application interface.
+
+| Package | License |
 | --- | --- |
 | react | MIT |
 | react-dom | MIT |
 | react-masonry-css | MIT |
 | qrcode-generator | MIT |
-| scheduler (von react-dom) | MIT |
+| scheduler (from react-dom) | MIT |
 
-Entwicklungswerkzeuge werden nicht als Programme mitgeliefert. Lizenzhinweise für eingebettete Vite-Hilfsfunktionen stehen ebenfalls in `LICENSES.txt`.
+Development tools are not bundled as programs. Notices for embedded Vite helper functions are also included in `LICENSES.txt`.
 
-## Mitgelieferte Modell- und Datenbestände
+<a id="mitgelieferte-modell--und-datenbestände"></a>
 
-**MobileNetV2 (frühere Bildsuche).** Mitgeliefert ist der aus TorchVision abgeleitete ONNX-Graph ohne die externen Gewichte. Für den Graphen liegt BSD-3-Clause (Copyright Soumith Chintala 2016) in `backend/models/visual-assets/LICENSE` bei. Die frühere Bildsuche verwendete den TorchVision-Checkpoint `IMAGENET1K_V2` (`7ebf99e0.pth`). Die BSD-Lizenz des TorchVision-Codes ist kein Nachweis für die Rechte an den Gewichten oder Trainingsdaten; [TorchVision weist ausdrücklich auf gesonderte Bedingungen hin](https://docs.pytorch.org/vision/0.22/models.html#general-information-on-pre-trained-weights).
+## Bundled models and data
 
-**SigLIP 2 Base Patch16 224 (Bildähnlichkeit und Inhaltssuche).** Die [fest referenzierte Google-Modellkarte](https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2) nennt Apache-2.0. Das INT8-Paket ist nicht Bestandteil der Installer, wird aber vom Projekt als eigenes GitHub Release Asset weitergegeben und auf Wunsch von GitHub geladen. Das geprüfte Archiv enthält den Apache-2.0-Lizenztext sowie Hinweise zu Google, zum nachgelagerten Timich-ONNX-Export und zur Quantisierung durch Face Manager. Die Lizenz- und Herkunftskette des Zwischenexports ist bei Änderungen gesondert zu prüfen. Details stehen in [model-assets/README.md](model-assets/README.md).
+**MobileNetV2 (former image search).** The distribution includes the ONNX graph derived from TorchVision but not the external weights. The graph’s BSD-3-Clause license (Copyright Soumith Chintala 2016) is included in `backend/models/visual-assets/LICENSE`. The former image search used TorchVision’s `IMAGENET1K_V2` checkpoint (`7ebf99e0.pth`). The BSD license for the TorchVision code does not establish rights to the weights or training data; [TorchVision explicitly notes that separate terms may apply](https://docs.pytorch.org/vision/0.22/models.html#general-information-on-pre-trained-weights).
 
-**Karten- und Reliefdaten.**
-- Natural Earth (Land, Grenzen, Länder, Seen, Flüsse, Orte, Schummerung, Druckrelief unter `frontend/public/map/print-relief/`): gemeinfrei. [Nutzungsbedingungen](https://www.naturalearthdata.com/about/terms-of-use/)
-- NASA Blue Marble Next Generation (`world-satellite.webp`): Bildmaterial der NASA Earth Observatory (Reto Stöckli, NASA Goddard Space Flight Center), nutzbar mit Quellenangabe. [Richtlinien](https://www.nasa.gov/nasa-brand-center/images-and-media/)
-- Herkunft und Verarbeitung: `frontend/src/components/map/world-land.LICENSE.md`.
+**SigLIP 2 Base Patch16 224 (image similarity and content search).** The [pinned Google model card](https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2) lists Apache-2.0. The INT8 package is not part of the installers. The project distributes it as a separate GitHub Release Asset, which users can choose to download from GitHub. The verified archive contains the Apache-2.0 license text and notices identifying Google, the downstream Timich ONNX export and Face Manager’s quantization. Changes to the intermediate export require a separate check of its licensing and provenance. See [model-assets/README.md](model-assets/README.md).
 
-**Online-Kartenkacheln (optional, nach Aktivierung).**
-- OpenFreeMap-Vektorkacheln mit Daten der OpenStreetMap-Mitwirkenden (ODbL) und dem OpenMapTiles-Schema. [OpenFreeMap](https://openfreemap.org/tos/) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
-- EOX Terrain Light: Geländekarte von EOX mit Daten der OpenStreetMap-Mitwirkenden und weiteren Quellen. [EOX-Quellen und Namensnennung](https://maps.eox.at/#data)
-- EOxCloudless (EOX IT Services GmbH, geänderte Copernicus-Sentinel-Daten 2016 und 2017, CC BY 4.0). [EOxCloudless](https://cloudless.eox.at/documentation/faq) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+**Map and relief data.**
 
-Die Namensnennung erscheint in der Karte und in exportierten Bildern.
+- Natural Earth (land, boundaries, countries, lakes, rivers, places, shaded relief and print relief under `frontend/public/map/print-relief/`): public domain. [Terms of use](https://www.naturalearthdata.com/about/terms-of-use/)
+- NASA Blue Marble Next Generation (`world-satellite.webp`): imagery from the NASA Earth Observatory (Reto Stöckli, NASA Goddard Space Flight Center), usable with attribution. [Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)
+- Sources and processing: `frontend/src/components/map/world-land.LICENSE.md`.
 
-**Fotos in README und Dokumentation.** Quellen stehen in den [Bildnachweisen](docs/screenshots/photo-credits.md). Die Rechte am Foto und die Rechte erkennbarer Personen sind getrennt zu beurteilen; ein als gemeinfrei ausgewiesenes Bild ist keine generelle Freigabe zur Namens-, Porträt- oder Werbenutzung.
+**Online map tiles (optional, once enabled).**
 
-## OpenCV Zoo für die lokale Gesichtserkennung
+- OpenFreeMap vector tiles use data from OpenStreetMap contributors (ODbL) and the OpenMapTiles schema. [OpenFreeMap](https://openfreemap.org/tos/) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
+- EOX Terrain Light: terrain map from EOX using data from OpenStreetMap contributors and other sources. [EOX sources and attribution](https://maps.eox.at/#data)
+- EOxCloudless (EOX IT Services GmbH, modified Copernicus Sentinel data from 2016 and 2017, CC BY 4.0). [EOxCloudless](https://cloudless.eox.at/documentation/faq) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-Face Manager lädt auf Wunsch zwei unveränderte Modelldateien von OpenCV Zoo. Bilder werden dafür nicht übertragen. Der veröffentlichte Lizenzstand ist unter den jeweiligen Modellordnern dokumentiert.
+Attribution appears on the map and in exported images.
+
+**Photos in the README and documentation.** Sources are listed in the [photo credits](docs/screenshots/photo-credits.md). Rights in the photograph and the rights of identifiable people must be assessed separately. A photograph marked as public domain does not grant blanket permission to use a person’s name or likeness, or to use it for advertising.
+
+<a id="opencv-zoo-für-die-lokale-gesichtserkennung"></a>
+
+## OpenCV Zoo for local face recognition
+
+On request, Face Manager downloads two unmodified model files from OpenCV Zoo. No images are sent as part of this download. The published licensing information is documented in each model’s directory.
 
 - [YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) · `face_detection_yunet_2026may.onnx` · MIT · Copyright (c) 2020 Shiqi Yu
 - [SFace](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface) · `face_recognition_sface_2021dec.onnx` · Apache License 2.0
 
-Die Lizenztexte für beide Modelle sind am Ende dieser Datei enthalten.
+The license texts for both models appear at the end of this file.
 
-## InsightFace und das Gesichtsmodell `buffalo_l`
+<a id="insightface-und-das-gesichtsmodell-buffalo_l"></a>
 
-Face Manager verwendet die Bibliothek [InsightFace](https://github.com/deepinsight/insightface). Der Bibliotheks-Code steht unter der MIT-Lizenz.
+## InsightFace and the `buffalo_l` face model
 
-Die vortrainierten Gewichte `buffalo_l` gehören **nicht** zum Lieferumfang von Face Manager. Die aktuelle Version lädt sie weder herunter noch unterstützt sie deren Installation oder Verwendung. Der [Lizenzhinweis von InsightFace](https://github.com/deepinsight/insightface#license) beschränkt die öffentliche Freigabe auf nichtkommerzielle Forschung, unabhängig davon, ob der Download automatisch oder manuell erfolgt. Private Fotoverwaltung ist nicht automatisch Forschung. Für eine anderweitige Nutzung ist eine passende Freigabe von InsightFace zu klären (`recognition-oss-pack@insightface.ai`). Die MIT-Lizenz von Face Manager gilt nicht für die Gewichte.
+Face Manager uses the [InsightFace](https://github.com/deepinsight/insightface) library. The library code is licensed under the MIT License.
 
-Face Manager prüft die heruntergeladenen Gewichte anhand fest hinterlegter SHA-256-Werte.
+Face Manager does **not** distribute the pretrained `buffalo_l` weights. The current version neither downloads them nor supports their installation or use. The [InsightFace license notice](https://github.com/deepinsight/insightface#license) restricts the public release to noncommercial research, regardless of whether the download is automatic or manual. Private photo management does not automatically qualify as research. For other uses, clarify the appropriate permission with InsightFace (`recognition-oss-pack@insightface.ai`). Face Manager’s MIT License does not apply to the weights.
 
-## NVIDIA-CUDA-Laufzeitbibliotheken
+Face Manager verifies downloaded weights against pinned SHA-256 values.
 
-Der Windows-Installer und das Ubuntu-Paket enthalten diese Bibliotheken, damit die Grafikkartenbeschleunigung ohne weitere Installation funktioniert. Sie stehen unter der proprietären NVIDIA-Lizenz (NVIDIA Software License Agreement bzw. CUDA Toolkit EULA) und nicht unter der MIT-Lizenz. Enthaltene Pakete: `nvidia-cuda-runtime-cu12`, `nvidia-cuda-nvrtc-cu12`, `nvidia-nvjitlink-cu12`, `nvidia-cublas-cu12`, `nvidia-cufft-cu12`, `nvidia-curand-cu12` und `nvidia-cudnn-cu12`. Der Grafiktreiber gehört nicht dazu. Die Lizenztexte (`License.txt` aus den Paketen) liegen dem Installer bei, siehe „Mitgelieferte Lizenztexte“ (geprüft: jedes der genannten Wheels enthält eine `License.txt`). [CUDA Toolkit EULA](https://docs.nvidia.com/cuda/eula/index.html)
+<a id="nvidia-cuda-laufzeitbibliotheken"></a>
 
-Die beiliegenden Texte allein belegen keine Freigabe für jede gebündelte Datei. Maßgeblich sind die Bedingungen der tatsächlich verwendeten Version und die darin genannten weiterverteilbaren Dateien, für cuDNN einschließlich der [eigenen Lizenzbedingungen](https://docs.nvidia.com/deeplearning/cudnn/latest/reference/sla.html).
+## NVIDIA CUDA runtime libraries
+
+The Windows installer and Ubuntu package include these libraries so GPU acceleration works without a separate installation. The proprietary NVIDIA license terms (NVIDIA Software License Agreement or CUDA Toolkit EULA, as applicable) apply, not the MIT License. The packages are `nvidia-cuda-runtime-cu12`, `nvidia-cuda-nvrtc-cu12`, `nvidia-nvjitlink-cu12`, `nvidia-cublas-cu12`, `nvidia-cufft-cu12`, `nvidia-curand-cu12` and `nvidia-cudnn-cu12`. The graphics driver is not included. The installer includes the packages’ `License.txt` files (see “Bundled license texts”); each listed wheel was verified to contain a `License.txt`. [CUDA Toolkit EULA](https://docs.nvidia.com/cuda/eula/index.html)
+
+The accompanying texts alone do not establish permission to redistribute every bundled file. The terms for the specific version used and the redistributable files listed in those terms govern. For cuDNN this includes its [separate license terms](https://docs.nvidia.com/deeplearning/cudnn/latest/reference/sla.html).
 
 ## OpenVINO
 
-Unter Windows stammt die OpenVINO-Laufzeit (`openvino.dll`, Geräte-Plugins, Frontends und Intel TBB) aus dem Wheel `onnxruntime-ep-openvino`, nicht aus dem Paket `openvino` (siehe `packaging/windows/openvino_runtime.py`). Dieses Wheel steht laut Metadaten unter der **MIT-Lizenz** (geprüft am Windows-Wheel 1.8.1); es enthält keine eigene Lizenzdatei. Das Ubuntu-Wheel wurde nicht untersucht; es soll gleich aufgebaut sein (nicht geprüft). Das OpenVINO-Projekt steht unter Apache-2.0 ([openvino auf PyPI](https://pypi.org/project/openvino/), geprüft), und Intel TBB steht unter Apache-2.0 (nicht geprüft). Dass jede im Wheel enthaltene Bibliothek (etwa die NPU-Compiler-Bibliotheken) ebenfalls unter Apache-2.0 steht, ist **nicht geprüft**. Beide Komponenten sind für die Beschleunigung auf Intel-Hardware enthalten. [OpenVINO](https://github.com/openvinotoolkit/openvino) · [onnxruntime-ep-openvino](https://pypi.org/project/onnxruntime-ep-openvino/)
+On Windows, the OpenVINO runtime (`openvino.dll`, device plugins, frontends and Intel TBB) comes from the `onnxruntime-ep-openvino` wheel, not from the `openvino` package (see `packaging/windows/openvino_runtime.py`). The wheel metadata specifies the **MIT License** (verified against Windows wheel 1.8.1); the wheel does not contain its own license file. The Ubuntu wheel is reported to have the same structure but was not examined (not verified). The OpenVINO project is licensed under Apache-2.0 ([OpenVINO on PyPI](https://pypi.org/project/openvino/), verified), and Intel TBB is licensed under Apache-2.0 (not verified). It has **not been verified** that every library in the wheel, such as the NPU compiler libraries, is also licensed under Apache-2.0. Both components are included for acceleration on Intel hardware. [OpenVINO](https://github.com/openvinotoolkit/openvino) · [onnxruntime-ep-openvino](https://pypi.org/project/onnxruntime-ep-openvino/)
 
 ## OpenCV Zoo · face_detection_yunet
 

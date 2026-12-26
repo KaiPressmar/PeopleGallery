@@ -9,14 +9,13 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
-- Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Einzelne Bereiche sind noch auf Deutsch.
+- Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Auch frühere Versionshinweise kannst du in beiden Sprachen lesen.
 
 ### Verbessert
 
 - Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
 - Die Suche in den Einstellungen zeigt passende Ziele statt einer zweiten Liste. Beim Zurückgehen bleibt deine Suche erhalten.
-
 - Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
 - Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.

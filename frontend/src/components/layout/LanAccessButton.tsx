@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
@@ -26,8 +27,6 @@ type LanStatus = {
 type LanApi = { lan_access(command: LanCommand, payload?: LanPayload): Promise<LanStatus> };
 
 const DEFAULT_TARGET = "#/bilder";
-const TITLE = "Auf anderem Gerät öffnen";
-const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
 
 export function lanApi() {
   const api = (window as Window & { pywebview?: { api?: LanApi } }).pywebview?.api;
@@ -49,9 +48,11 @@ function currentBrowserTarget() {
   return currentTarget(window.location.hash);
 }
 
-function timeLabel(value?: string) {
+function timeLabel(locale: string, value?: string) {
   const date = new Date(value ?? "");
-  return Number.isFinite(date.getTime()) ? timeFormat.format(date) : undefined;
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleTimeString(locale, { timeStyle: "short" })
+    : undefined;
 }
 
 function qrImage(url: string) {
@@ -77,6 +78,7 @@ function DeviceList({
   busy: boolean;
   send: SendCommand;
 }) {
+  const { t, i18n } = useTranslation("shell");
   const [editing, setEditing] = useState<{ id: string; name: string }>();
   const heading = useId();
 
@@ -89,20 +91,18 @@ function DeviceList({
 
   return (
     <section className="lan-access__section" aria-labelledby={heading}>
-      <h3 id={heading}>Verbundene Geräte</h3>
-      <p>
-        {connected} verbunden · {devices.length} gekoppelt
-      </p>
-      {!devices.length && <p>Es ist noch kein Gerät gekoppelt.</p>}
+      <h3 id={heading}>{t("devices.devices")}</h3>
+      <p>{t("devices.count", { connected, paired: devices.length })}</p>
+      {!devices.length && <p>{t("devices.empty")}</p>}
       <ul className="lan-access__devices">
         {devices.map((device) => {
-          const lastSeen = timeLabel(device.lastSeenAt);
+          const lastSeen = timeLabel(i18n.language, device.lastSeenAt);
           return (
             <li key={device.id}>
               {editing?.id === device.id ? (
                 <form className="lan-access__rename" onSubmit={(event) => void save(event)}>
                   <label>
-                    Gerätename
+                    {t("devices.name")}
                     <input
                       value={editing.name}
                       maxLength={60}
@@ -117,7 +117,7 @@ function DeviceList({
                       className="secondary-button"
                       disabled={busy || !editing.name.trim()}
                     >
-                      Speichern
+                      {t("devices.save")}
                     </button>
                     <button
                       type="button"
@@ -125,7 +125,7 @@ function DeviceList({
                       disabled={busy}
                       onClick={() => setEditing(undefined)}
                     >
-                      Abbrechen
+                      {t("devices.cancel")}
                     </button>
                   </div>
                 </form>
@@ -135,10 +135,10 @@ function DeviceList({
                     <strong>{device.name}</strong>
                     <span>
                       {device.connected
-                        ? "Verbunden"
+                        ? t("devices.connected")
                         : lastSeen
-                          ? `Zuletzt aktiv um ${lastSeen}`
-                          : "Derzeit nicht verbunden"}
+                          ? t("devices.lastSeen", { lastSeen })
+                          : t("devices.offline")}
                     </span>
                   </div>
                   <div className="lan-access__actions">
@@ -146,19 +146,19 @@ function DeviceList({
                       type="button"
                       className="secondary-button"
                       disabled={busy}
-                      aria-label={`${device.name} umbenennen`}
+                      aria-label={t("devices.renameDevice", { name: device.name })}
                       onClick={() => setEditing({ id: device.id, name: device.name })}
                     >
-                      Umbenennen
+                      {t("devices.rename")}
                     </button>
                     <button
                       type="button"
                       className="secondary-button"
                       disabled={busy}
-                      aria-label={`${device.name} trennen`}
+                      aria-label={t("devices.disconnectDevice", { name: device.name })}
                       onClick={() => void send("revoke", { id: device.id })}
                     >
-                      Gerät trennen
+                      {t("devices.disconnect")}
                     </button>
                   </div>
                 </>
@@ -188,6 +188,7 @@ function LanDialog({
   send: SendCommand;
   trigger: RefObject<HTMLButtonElement>;
 }) {
+  const { t, i18n } = useTranslation("shell");
   const dialog = useRef<HTMLElement>(null);
   const titleId = useId();
   const [openCurrentView, setOpenCurrentView] = useState(target !== DEFAULT_TARGET);
@@ -196,8 +197,8 @@ function LanDialog({
   const pending = status?.pending ?? [];
   const devices = status?.devices ?? [];
   const connected = devices.filter((entry) => entry.connected).length;
-  const expiresAt = timeLabel(status?.expiresAt);
-  const inviteExpiresAt = timeLabel(invitation?.expiresAt);
+  const expiresAt = timeLabel(i18n.language, status?.expiresAt);
+  const inviteExpiresAt = timeLabel(i18n.language, invitation?.expiresAt);
   const requestedTarget = openCurrentView ? target : DEFAULT_TARGET;
   const qrUrl = useMemo(() => {
     if (!invitation?.url) return undefined;
@@ -230,60 +231,44 @@ function LanDialog({
         aria-labelledby={titleId}
       >
         <header className="lan-access__header">
-          <h2 id={titleId}>{TITLE}</h2>
+          <h2 id={titleId}>{t("devices.title")}</h2>
           <button type="button" className="secondary-button" onClick={onClose}>
-            Schließen
+            {t("devices.close")}
           </button>
         </header>
         <div className="lan-access__body">
-          {!status && !error && <p role="status">Verbindung wird geprüft …</p>}
+          {!status && !error && <p role="status">{t("devices.checking")}</p>}
           {error && (
             <p className="lan-access__error" role="alert">
               {error}
             </p>
           )}
-          {status?.available === false && !error && (
-            <p>Der WLAN-Zugang ist derzeit auf diesem Rechner nicht verfügbar.</p>
-          )}
+          {status?.available === false && !error && <p>{t("devices.unavailable")}</p>}
           {status && !status.active && (
             <>
-              <p>
-                Öffne Face Manager auf einem Handy oder Tablet im selben Heimnetz. Zugelassene
-                Geräte sehen Fotos, Personennamen und Kartenorte der aktiven Bibliothek und können
-                Favoriten ändern.
-              </p>
-              <p>
-                Das Handy lädt die Verbindungsseite aus dem Internet. Face Manager überträgt die
-                Bibliotheksdaten direkt zwischen deinen Geräten. Lass Face Manager auf diesem
-                Rechner geöffnet.
-              </p>
+              <p>{t("devices.description")}</p>
+              <p>{t("devices.local")}</p>
             </>
           )}
           {status?.active && (
-            <p>
-              Freigabe aktiv{expiresAt ? ` bis ${expiresAt} Uhr` : ""}. Neue Geräte brauchen deine
-              Zustimmung.
-            </p>
+            <p>{expiresAt ? t("devices.activeUntil", { expiresAt }) : t("devices.active")}</p>
           )}
           <span className="lan-access__announcement" role="status">
-            {pending.length > 0 ? "Neues Gerät möchte sich verbinden." : ""}
+            {pending.length > 0 ? t("devices.request") : ""}
           </span>
           {pending.map((request, index) => (
             <section key={request.id} className="lan-access__section lan-access__request">
               <h3 data-initial-focus={index === 0 ? true : undefined} tabIndex={-1}>
-                Neues Gerät verbinden?
+                {t("devices.allowTitle")}
               </h3>
-              <p>
-                {request.name} möchte zugreifen. Prüfe, ob auf deinem anderen Gerät derselbe Code
-                erscheint.
-              </p>
-              <p className="lan-access__code" aria-label={`Vergleichscode ${request.code}`}>
+              <p>{t("devices.verify", { name: request.name })}</p>
+              <p
+                className="lan-access__code"
+                aria-label={t("devices.code", { code: request.code })}
+              >
                 {request.code}
               </p>
-              <p>
-                Das Gerät kann Fotos, Personennamen und Kartenorte der gesamten aktiven Bibliothek
-                sehen und Favoriten ändern.
-              </p>
+              <p>{t("devices.access")}</p>
               <div className="lan-access__actions">
                 <button
                   type="button"
@@ -291,7 +276,7 @@ function LanDialog({
                   disabled={busy}
                   onClick={() => void send("approve", { id: request.id })}
                 >
-                  Zulassen
+                  {t("devices.allow")}
                 </button>
                 <button
                   type="button"
@@ -299,34 +284,27 @@ function LanDialog({
                   disabled={busy}
                   onClick={() => void send("reject", { id: request.id })}
                 >
-                  Ablehnen
+                  {t("devices.deny")}
                 </button>
               </div>
             </section>
           ))}
           {invitation && !pending.length && (
             <section className="lan-access__section lan-access__invitation">
-              <h3>Einladung zum Verbinden</h3>
-              <p>
-                Scanne den QR-Code mit der Handykamera oder öffne den Link im Browser. Erlaube den
-                Zugriff auf das lokale Netzwerk, falls dein Browser danach fragt.
-              </p>
-              {qrUrl && (
-                <img className="lan-access__qr" src={qrUrl} alt="QR-Code für diese Einladung" />
-              )}
-              {inviteExpiresAt && <p>Einladung gültig bis {inviteExpiresAt} Uhr</p>}
+              <h3>{t("devices.invitation")}</h3>
+              <p>{t("devices.instructions")}</p>
+              {qrUrl && <img className="lan-access__qr" src={qrUrl} alt={t("devices.qr")} />}
+              {inviteExpiresAt && <p>{t("devices.expires", { time: inviteExpiresAt })}</p>}
               <label className="lan-access__link">
-                Einladungslink
+                {t("devices.link")}
                 <input value={invitation.url} readOnly onFocus={(event) => event.target.select()} />
               </label>
               <button type="button" className="secondary-button" onClick={() => void copyLink()}>
-                Link kopieren
+                {t("devices.copy")}
               </button>
               <span role="status">
                 {copy?.url === invitation.url &&
-                  (copy.error
-                    ? "Kopieren fehlgeschlagen. Du kannst den Link im Feld auswählen."
-                    : "Link kopiert.")}
+                  (copy.error ? t("devices.failedCopy") : t("devices.copied"))}
               </span>
             </section>
           )}
@@ -340,7 +318,7 @@ function LanDialog({
                     disabled={busy}
                     onChange={(event) => setOpenCurrentView(event.target.checked)}
                   />{" "}
-                  Aktuelle Ansicht öffnen
+                  {t("devices.current")}
                 </label>
               )}
               <button
@@ -353,9 +331,9 @@ function LanDialog({
               >
                 {status.active
                   ? devices.length
-                    ? "Weiteres Gerät verbinden"
-                    : "Neue Einladung erstellen"
-                  : "Freigabe starten"}
+                    ? t("devices.another")
+                    : t("devices.newInvitation")
+                  : t("devices.start")}
               </button>
             </div>
           )}
@@ -363,12 +341,8 @@ function LanDialog({
             <>
               <DeviceList devices={devices} connected={connected} busy={busy} send={send} />
               <details className="lan-access__section">
-                <summary>Verbindungsprobleme?</summary>
-                <p>
-                  Prüfe, ob beide Geräte im selben Heimnetz sind, die Verbindungsseite lädt und der
-                  Browser auf das lokale Netzwerk zugreifen darf. Ein Gastnetz, ein VPN oder eine
-                  Firewall kann die Geräte voneinander trennen.
-                </p>
+                <summary>{t("devices.troubleshoot")}</summary>
+                <p>{t("devices.troubleshootHint")}</p>
               </details>
               <footer className="lan-access__actions">
                 <button
@@ -377,7 +351,7 @@ function LanDialog({
                   disabled={busy}
                   onClick={() => void send("stop")}
                 >
-                  Freigabe beenden
+                  {t("devices.end")}
                 </button>
               </footer>
             </>
@@ -390,6 +364,7 @@ function LanDialog({
 }
 
 export default function LanAccessButton() {
+  const { t } = useTranslation("shell");
   const [hasBridge, setHasBridge] = useState(() => Boolean(lanApi()));
   const [status, setStatus] = useState<LanStatus>();
   const [target, setTarget] = useState<string>();
@@ -460,7 +435,7 @@ export default function LanAccessButton() {
       setError(next.error ?? "");
       return !next.error;
     } catch {
-      setError("Die Aktion konnte nicht ausgeführt werden. Versuche es erneut.");
+      setError(t("devices.failed"));
       return false;
     } finally {
       mutating.current = false;
@@ -469,14 +444,13 @@ export default function LanAccessButton() {
   };
 
   if (!hasBridge) return null;
+  const title = t("devices.title");
   const label = waiting
-    ? `${TITLE}, neue Verbindungsanfrage`
+    ? t("devices.pending", { title })
     : active
-      ? `${TITLE}, ${connected} verbunden`
-      : TITLE;
-  const statusError =
-    status?.error ??
-    (readError ? "Der Status konnte nicht gelesen werden. Face Manager versucht es erneut." : "");
+      ? t("devices.connectedTitle", { title, connected })
+      : title;
+  const statusError = status?.error ?? (readError ? t("devices.unreadable") : "");
   return (
     <>
       <button
@@ -496,7 +470,7 @@ export default function LanAccessButton() {
       >
         <span className="lan-access-trigger__phone" aria-hidden="true" />
         <span className="lan-access-trigger__label" aria-hidden="true">
-          Geräte
+          {t("devices.devicesShort")}
         </span>
         {active && (
           <span className="lan-access-trigger__count" aria-hidden="true">
@@ -510,7 +484,7 @@ export default function LanAccessButton() {
         )}
       </button>
       <span className="lan-access__announcement" role="status">
-        {waiting > 0 ? "Neues Gerät möchte sich mit Face Manager verbinden." : ""}
+        {waiting > 0 ? t("devices.wantsConnect") : ""}
       </span>
       {target !== undefined && (
         <LanDialog

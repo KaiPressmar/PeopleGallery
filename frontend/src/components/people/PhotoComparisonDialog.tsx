@@ -96,6 +96,8 @@ function PhotoPane({
   visibleInCompact,
   separateZoom,
 }: PhotoPaneProps) {
+  const { t: copy } = useTranslation("workspace");
+
   const { t } = useTranslation("media");
 
   const view = useRef<HTMLDivElement | null>(null);
@@ -104,7 +106,7 @@ function PhotoPane({
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [media, setMedia] = useState<PhotoMedia>({ kind: "loading", source: "original" });
   const [retry, setRetry] = useState<number>();
-  const name = photo.filename || `Foto ${index + 1}`;
+  const name = photo.filename || copy("photoValue", { value: index + 1 });
   const fit =
     media.kind === "ready"
       ? Math.min(viewport.width / media.width, viewport.height / media.height)
@@ -147,7 +149,13 @@ function PhotoPane({
             showLabel
           />
         )}
-        {separateZoom && <ComparisonZoom label={`Zoom für ${name}`} zoom={zoom} onZoom={onZoom} />}
+        {separateZoom && (
+          <ComparisonZoom
+            label={copy("zoomForValue", { value: name })}
+            zoom={zoom}
+            onZoom={onZoom}
+          />
+        )}
       </header>
       <div
         className="photo-comparison__viewport"
@@ -156,7 +164,7 @@ function PhotoPane({
           viewRef(element);
         }}
         tabIndex={0}
-        aria-label={`Bildausschnitt für ${name}`}
+        aria-label={copy("cropForValue", { value: name })}
         aria-describedby={hintId}
         onScroll={() => {
           if (!view.current || media.kind !== "ready") return;

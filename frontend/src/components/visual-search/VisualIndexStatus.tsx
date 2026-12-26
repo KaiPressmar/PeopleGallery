@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   createContext,
   useCallback,
@@ -16,6 +17,8 @@ import { fetchVisualSearchStatus, type VisualSearchStatus } from "./visualSearch
 import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
 
 function useVisualIndex() {
+  const { t: copy } = useTranslation("workspace");
+
   const { status: semantic, retry: retrySemantic } = useSemanticSearchStatus(false);
   const identity = useRef(getVerifiedWorkspaceLibraryId());
   const request = useRef<AbortController>();
@@ -69,9 +72,7 @@ function useVisualIndex() {
       } catch (failure) {
         if (controller.signal.aborted) return;
         setError(
-          failure instanceof Error
-            ? failure.message
-            : "Der Stand der Bildähnlichkeit konnte nicht geladen werden.",
+          failure instanceof Error ? failure.message : copy("couldntLoadImageSimilarityStatus"),
         );
         timer = window.setTimeout(() => void read(), 5000);
       }

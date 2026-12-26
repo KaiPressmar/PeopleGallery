@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const { canShowMoreHistory, describeFaceHistoryAction, describeHistorySource, nextHistoryLimit } =
   load("src/utils/faceHistoryLabel.ts");
 
@@ -92,4 +93,18 @@ test("the button appears only after a full page that is below the server maximum
   assert.equal(canShowMoreHistory(4, 10), false);
   assert.equal(canShowMoreHistory(20, 20), true);
   assert.equal(canShowMoreHistory(50, 50), false);
+});
+
+test("English history keeps the recorded person and formats counts in the active locale", async () => {
+  const language = require("i18next");
+  await language.changeLanguage("en");
+  try {
+    assert.equal(
+      describeFaceHistoryAction(entry("assign_person", { face_count: 1234 }), label),
+      "Assigned 1,234 faces to “Anna”",
+    );
+    assert.equal(describeHistorySource(["A", "B", "C"]), "From “A”, “B” and 1 more");
+  } finally {
+    await language.changeLanguage("de");
+  }
 });

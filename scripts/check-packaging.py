@@ -59,8 +59,8 @@ def main() -> None:
         raise RuntimeError("UPX must remain disabled for Windows release artifacts")
     if "version=str(version_info_path)" not in spec:
         raise RuntimeError("PyInstaller is not configured with Windows version metadata")
-    if 'project_root / "CHANGELOG.md"' not in spec:
-        raise RuntimeError("PyInstaller is not configured to bundle CHANGELOG.md")
+    if any(f'project_root / "{name}"' not in spec for name in ("CHANGELOG.md", "CHANGELOG.en.md")):
+        raise RuntimeError("PyInstaller is not configured to bundle both changelogs")
     if (
         'build_variant_path.write_text("windows\\n", encoding="ascii")' not in spec
         or '(str(build_variant_path), ".")' not in spec

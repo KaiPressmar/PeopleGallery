@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { useTranslation } from "react-i18next";
 import React, {
   useCallback,
@@ -158,6 +159,8 @@ const ImageCard = React.memo(function ImageCard({
   previews: Map<string, CachedPreview>;
   onPreviewRatioChanged: () => void;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const { t } = useTranslation("media");
   // Cards unmount when they leave the window or change columns on resize. Retain their
   // preview state across those remounts, but render thumbnail load/retry updates in each card.
@@ -332,7 +335,7 @@ const ImageCard = React.memo(function ImageCard({
           className="image-location-count"
           title={img.locations.map((location) => location.path).join("\n")}
         >
-          {img.location_count} Speicherorte
+          {img.location_count} {copy("fileLocations")}
         </span>
       )}
 
@@ -353,14 +356,14 @@ const ImageCard = React.memo(function ImageCard({
       {isVideo && !selecting && (
         <span className="image-gallery-card__duration" aria-hidden="true">
           <Icon name="play" size={14} />
-          {img.duration_ms ? formatMediaTime(img.duration_ms) : "Video"}
+          {img.duration_ms ? formatMediaTime(img.duration_ms) : copy("videoLabel")}
         </span>
       )}
 
       {preview !== "error" && !selecting && !showPendingAnalysis && !isVideo && (
         <span className="image-open-cue" aria-hidden="true">
           <span className="image-open-cue__icon">↗</span>
-          <span>Vollbild öffnen</span>
+          <span>{copy("openFullScreen")}</span>
         </span>
       )}
 
@@ -439,6 +442,8 @@ const ImageGrid: React.FC<ImageGridProps> = ({
   onAddToAlbum,
   emptyState,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const { t, i18n } = useTranslation("media");
 
   const [editing, setEditing] = useState<{ image: FaceImage; face: FaceImage["faces"][number] }>();
@@ -860,7 +865,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
             ? favorite
               ? t("markedAsFavorite")
               : t("removedFromFavorites")
-            : `${count.toLocaleString("de-DE")} Fotos ${favorite ? "zu Favoriten hinzugefügt" : "aus Favoriten entfernt"}`,
+            : `${count.toLocaleString(i18n.language)} ${t("photosLabel")} ${favorite ? copy("addedToFavorites") : copy("removedFromFavorites")}`,
         );
       } catch (error) {
         showFileActionMessage(error instanceof Error ? error.message : t("couldNotSaveFavorites"));
@@ -1065,7 +1070,9 @@ const ImageGrid: React.FC<ImageGridProps> = ({
               }}
             >
               {menuSelection && menuSelection.size > 1
-                ? `${menuSelection.size.toLocaleString("de-DE")} Fotos zum Album hinzufügen`
+                ? copy("addValuePhotosToAlbum", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })
                 : t("addToAlbum")}
             </button>
             <button
@@ -1090,7 +1097,11 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                     dismissPhotoMenu(true);
                     void changeFavorites([...menuSelection], true);
                   }}
-                >{`Auswahl zu Favoriten hinzufügen (${menuSelection.size.toLocaleString("de-DE")})`}</button>
+                >
+                  {copy("addSelectionToFavoritesValue", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })}
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -1100,7 +1111,11 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                     dismissPhotoMenu(true);
                     void changeFavorites([...menuSelection], false);
                   }}
-                >{`Auswahl aus Favoriten entfernen (${menuSelection.size.toLocaleString("de-DE")})`}</button>
+                >
+                  {copy("removeSelectionFromFavoritesValue", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })}
+                </button>
               </>
             ) : (
               <SingleFavoriteMenuItem
@@ -1123,7 +1138,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                 }}
               >
                 {menuSelection && menuSelection.size > 1
-                  ? `${menuSelection.size.toLocaleString("de-DE")} Fotos aus Album entfernen`
+                  ? copy("removeSelection", { count: menuSelection.size })
                   : t("removeFromAlbum")}
               </button>
             )}

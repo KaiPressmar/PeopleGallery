@@ -1,4 +1,4 @@
-import { countWithLabel } from "./germanFormatting";
+import i18next from "i18next";
 
 /** The part of a history entry the labels depend on. Extra fields appear once the server sends them. */
 export interface FaceHistoryLabelEntry {
@@ -14,38 +14,46 @@ export interface FaceHistoryLabelEntry {
 
 type Labeler = (name: string) => string;
 
-/** One German sentence for a history entry. `label` shortens full names for display. */
+/** One localized sentence for a history entry. `label` shortens full names for display. */
 export function describeFaceHistoryAction(action: FaceHistoryLabelEntry, label: Labeler): string {
   // Full names: after an undo the person store may not know the other name any more.
-  const previous = `„${action.previous_name ?? "Person"}“`;
-  const current = `„${action.person_name ?? "Person"}“`;
+  const quoted = (name: string | null | undefined) =>
+    i18next.t("review:historyQuoted", { name: name ?? i18next.t("review:person") });
+  const previous = quoted(action.previous_name);
+  const current = quoted(action.person_name);
   if (action.action === "merge_persons")
-    return `Personen zusammengeführt: ${previous} → ${current}`;
+    return i18next.t("review:historyMerge", { previous, current });
   if (action.action === "rename_person") {
     return action.previous_name === action.person_name
-      ? `Namen von ${current} bearbeitet`
-      : `Person umbenannt: ${previous} → ${current}`;
+      ? i18next.t("review:historyNamesEdited", { current })
+      : i18next.t("review:historyRename", { previous, current });
   }
-  const count = countWithLabel(action.face_count, "Gesicht", "Gesichter");
-  if (action.action === "assign_person")
-    return `${count} „${action.person_name ? label(action.person_name) : "Person"}“ zugeordnet`;
-  if (action.action === "accept_person_batch")
-    return `${count} „${action.person_name ? label(action.person_name) : "Person"}“ aus Sammelvorschlag zugeordnet`;
-  if (action.action === "accept_person_suggestions")
-    return `${count} aus bestätigten Vorschlägen zugeordnet`;
-  if (action.action === "accept_review_suggestions")
-    return `${count} aus bestätigten Vorschlägen aussortiert`;
-  if (action.action === "move_to_unnamed") return `${count} zu „Ohne Namen“ verschoben`;
-  if (action.action === "restore_to_review") return `${count} erneut zur Prüfung gegeben`;
-  if (action.action === "split_weak_pair") return `${count} aus einer unbenannten Gruppe getrennt`;
-  if (action.action === "confirm_weak_pair") return `${count} als gemeinsame Gruppe bestätigt`;
-  if (action.action === "trust_example") return `${count} als Referenz bestätigt`;
-  if (action.action === "untrust_example") return `${count} als Referenz entfernt`;
-  if (action.action === "reject_person")
-    return `${count} von Vorschlägen für diese Person ausgeschlossen`;
-  return action.action === "mark_unknown_person"
-    ? `${count} als unbekannt aussortiert`
-    : `${count} als „Kein Gesicht“ aussortiert`;
+  const faces = i18next.t("review:faces", { count: action.face_count });
+  if (action.action === "assign_person" || action.action === "accept_person_batch") {
+    return i18next.t(
+      action.action === "assign_person" ? "review:historyAssign" : "review:historyBatch",
+      {
+        faces,
+        name: action.person_name ? label(action.person_name) : i18next.t("review:person"),
+      },
+    );
+  }
+  const keys = {
+    accept_person_suggestions: "review:historySuggestions",
+    accept_review_suggestions: "review:historyReview",
+    move_to_unnamed: "review:historyUnnamed",
+    restore_to_review: "review:historyRestore",
+    split_weak_pair: "review:historySplit",
+    confirm_weak_pair: "review:historyPair",
+    trust_example: "review:historyTrust",
+    untrust_example: "review:historyUntrust",
+    reject_person: "review:historyRejected",
+    mark_unknown_person: "review:historyUnknown",
+  } as const;
+  const key = Object.prototype.hasOwnProperty.call(keys, action.action)
+    ? keys[action.action as keyof typeof keys]
+    : "review:historyNotFace";
+  return i18next.t(key, { faces });
 }
 
 /**
@@ -61,10 +69,13 @@ export function describeHistorySource(
 ): string {
   const unique = [...new Set((names ?? []).filter(Boolean))];
   if (unique.length === 0) return "";
-  const shown = unique.slice(0, 2).map((name) => `„${name}“`);
+  const shown = unique.slice(0, 2).map((name) => i18next.t("review:historyQuoted", { name }));
   const rest = unique.length - shown.length;
-  if (rest > 0) return `Von ${shown.join(", ")} und ${rest} weiteren`;
-  return `Von ${shown.join(" und ")}`;
+  if (rest > 0)
+    return i18next.t("review:historyExtraSources", { names: shown.join(", "), other: rest });
+  return i18next.t("review:historySources", {
+    names: new Intl.ListFormat(i18next.language).format(shown),
+  });
 }
 
 export const HISTORY_PAGE_SIZE = 10;

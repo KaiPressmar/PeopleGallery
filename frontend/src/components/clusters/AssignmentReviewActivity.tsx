@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { createContext, useContext, type ReactNode } from "react";
 import { useVerifiedActivitySnapshot } from "../../hooks/useVerifiedActivitySnapshot";
 import { API_BASE, requestJson } from "../../utils/api";
@@ -16,22 +18,23 @@ const ActivityContext = createContext<AssignmentReviewSnapshot | undefined>(unde
 export function assignmentReviewActivityLabel(snapshot: AssignmentReviewSnapshot) {
   const phase =
     snapshot.phase === "running"
-      ? "Gesichter werden auf mögliche Fehler geprüft."
+      ? i18next.t("review:checkingFacesForPossibleMistakes")
       : snapshot.checked_faces > 0
-        ? "Weitere Gesichter stehen zur Prüfung an."
-        : "Die Prüfung steht noch aus.";
+        ? i18next.t("review:moreFacesAreAwaitingReviewLabel")
+        : i18next.t("review:theCheckIsPending");
   return snapshot.checked_faces > 0
-    ? `${phase} ${countWithLabel(snapshot.checked_faces, "Gesicht geprüft", "Gesichter geprüft")}.`
+    ? `${phase} ${countWithLabel(snapshot.checked_faces, i18next.t("review:faceReviewed"), i18next.t("review:facesReviewed"), i18next.language)}.`
     : phase;
 }
 
 export function AssignmentReviewActivityProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("review");
   const snapshot = useVerifiedActivitySnapshot(
     (signal) =>
       requestJson<AssignmentReviewSnapshot>(
         `${API_BASE}/assignment-review/activity`,
         { signal },
-        "Der Stand der Prüfung konnte nicht geladen werden.",
+        t("couldNotLoadTheReviewStatus"),
       ),
     (activity) => activity.phase !== "idle",
     {

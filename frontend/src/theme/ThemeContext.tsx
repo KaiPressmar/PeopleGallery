@@ -148,7 +148,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .then((settings) => {
           if (cancelled || pendingRead.current !== request) return;
           if (expectedLibraryId && settings.library_id !== expectedLibraryId)
-            throw new Error("Bibliothek gewechselt.");
+            throw new Error("Library changed.");
           if (readRevision === revision.current) adoptPersistedSettings(settings);
           else if (
             settings.library_id &&
@@ -219,7 +219,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const settings = await fetchSettings();
           if (nextRevision !== revision.current) return;
           if (!settings.library_id || (verifiedId && verifiedId !== settings.library_id)) {
-            throw new Error("Bibliothek konnte nicht bestätigt werden.");
+            throw new Error("Could not verify the library.");
           }
           hydrateAppearance(settings, unhydratedEdits.current);
           verifiedId = settings.library_id;

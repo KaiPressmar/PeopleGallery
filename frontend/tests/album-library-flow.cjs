@@ -215,6 +215,79 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     const addToAlbum = page.getByRole("button", { name: "Zum Album hinzufügen", exact: true });
     assert.equal((await addToAlbum.innerText()).trim(), "Zum Album hinzufügen");
     await addToAlbum.click();
+    const findTrips = picker.getByRole("button", { name: "Passende Reisen suchen" });
+    const reverse = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === "/api/album-suggestions/find",
+    );
+    await findTrips.click();
+    const lookup = (await reverse).postDataJSON();
+    assert.deepEqual(
+      lookup.image_ids.slice().sort((a, b) => a - b),
+      chosen,
+    );
+    assert.ok(lookup.expected_library_id);
+    await picker.locator(".trip-finder").waitFor();
+    await findTrips.click();
+    // A reverse hit need not retrieve both selected photos in the forward search.
+    const reverseId = "cd".repeat(16);
+    const match = {
+      id: reverseId,
+      kind: "trip",
+      year: 2024,
+      from_date: "2024-06-01",
+      to_date: "2024-06-03",
+      title: "Rückblick",
+      reason: "Test",
+      cover_image_id: chosen[0],
+      photo_count: 1,
+    };
+    const matchRoute = /\/api\/album-suggestions(?:\/|\?|$)/;
+    let reviewWrite;
+    await page.route(matchRoute, (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/find"))
+        return route.fulfill({ json: { suggestions: [match], search_status: "limited" } });
+      if (pathname.endsWith("/review")) {
+        reviewWrite = route.request().postDataJSON();
+        return route.fulfill({ json: { ...reviewWrite, revision: 1 } });
+      }
+      return route.fulfill({
+        json: {
+          ...match,
+          expected_library_id: lookup.expected_library_id,
+          evidence_id: "test-snapshot",
+          image_ids: [chosen[0]],
+          inferred_ids: [],
+          optional_images: [],
+          review: { revision: 0, included: [], excluded: [], rejected: false },
+        },
+      });
+    });
+    await findTrips.click();
+    await picker.getByRole("button", { name: "Vorschlag Rückblick prüfen" }).click();
+    const found = page.getByRole("dialog", { name: "Rückblick" });
+    const manual = found.getByRole("checkbox", { name: /Weitere Fotos aus deiner Auswahl/ });
+    assert.equal(await manual.isChecked(), false);
+    await manual.check();
+    await found.getByRole("button", { name: "Album mit 2 Fotos erstellen" }).waitFor();
+    await found
+      .getByRole("checkbox", { name: /Foto 1 aus/ })
+      .last()
+      .uncheck();
+    await found.getByRole("button", { name: "Auswahl merken" }).click();
+    await found.getByText("Auswahl für diesen Vorschlag gespeichert.").waitFor();
+    assert.deepEqual(reviewWrite, {
+      expected_library_id: lookup.expected_library_id,
+      evidence_id: "test-snapshot",
+      revision: 0,
+      rejected: false,
+      excluded: [chosen[0]],
+      included: [],
+    });
+    await page.keyboard.press("Escape");
+    await picker.waitFor();
+    await page.unroute(matchRoute);
+    await findTrips.click();
     await create("Sommerwege");
     await page.getByRole("status").filter({ hasText: "Album „Sommerwege“ erstellt." }).waitFor();
     const afterSaving = await onScreen();
@@ -486,8 +559,14 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
               ...albumSuggestion,
               image_ids: firstPhotos.slice(0, 2).map(({ id }) => id),
               inferred_ids: [firstPhotos[1].id],
+              review: { rejected: false, revision: 0, included: [], excluded: [] },
+              search_status: "limited",
               optional_images: [
-                { id: firstPhotos[2].id, reason: "Ähnliches Motiv zur selben Zeit" },
+                {
+                  id: firstPhotos[2].id,
+                  evidence: ["clock", "missing_location", "conflict"],
+                  clock_offset_seconds: -7620,
+                },
               ],
               expected_library_id,
             }
@@ -507,6 +586,15 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     const extra = review.getByRole("checkbox", { name: /Mögliche Ergänzungen/ });
     await extra.waitFor();
     assert.equal(await extra.isChecked(), false);
+    await review.getByText("Warum dieses Foto?").click();
+    await review.getByText(/−2:07/).waitFor();
+    await review.getByText("Ort unbekannt").waitFor();
+    await review.getByRole("button", { name: /Foto .* ausschließen/ }).click();
+    await review.getByText("Ausgeschlossen", { exact: true }).waitFor();
+    await review.getByRole("button", { name: "Rückgängig" }).click();
+    await review.getByRole("button", { name: /Foto .* ausschließen/ }).waitFor();
+    assert.equal(await extra.isChecked(), false);
+    assert.ok(await review.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
     await page.keyboard.press("Escape");
     await card.and(page.locator(":focus")).waitFor();
     await card.click();

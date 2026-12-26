@@ -20,7 +20,42 @@ export type TripSelection = {
 };
 
 const dayStart = (value: string) => value.slice(0, 10);
-const dayMs = (value: string) => Date.parse(dayStart(value) + "T00:00:00Z");
+const hour = 3600000;
+const startMs = (stop: JourneyStop) => Date.parse(stop.start_utc || stop.start + "Z");
+const endMs = (stop: JourneyStop) => Date.parse(stop.end_utc || stop.end + "Z");
+
+function plausible(distance: number, elapsedHours: number) {
+  return elapsedHours >= 0 && elapsedHours <= 48 && distance <= 1 + 1100 * elapsedHours;
+}
+
+function measuredIds(stop: JourneyStop) {
+  const inferred = new Set(stop.inferred_image_ids);
+  return stop.image_ids.filter((id) => !inferred.has(id));
+}
+
+function hasTravel(core: JourneyStop[]) {
+  const first = core[0];
+  const last = core[core.length - 1];
+  const away = core.filter((stop) => !stop.uncertain && kilometers(first, stop) >= 15);
+  if (!away.length) return false;
+  const distant = away.filter((stop) => kilometers(first, stop) >= 60);
+  if (kilometers(first, last) > 5) {
+    return (
+      distant.length > 0 ||
+      (dayStart(first.start) !== dayStart(last.end) && endMs(last) - startMs(first) >= 6 * hour)
+    );
+  }
+  // An isolated remote GPS fix followed by a return cannot establish an outing.
+  if (
+    distant.length >= 2 ||
+    distant.some((stop) => endMs(stop) > startMs(stop) && measuredIds(stop).length >= 2)
+  )
+    return true;
+  return (
+    endMs(away[away.length - 1]) - startMs(away[0]) >= hour / 2 &&
+    away.reduce((count, stop) => count + measuredIds(stop).length, 0) >= 3
+  );
+}
 const radians = Math.PI / 180;
 
 export function kilometers(first: Position, second: Position) {
@@ -52,11 +87,7 @@ function fitsBetweenStops(
   if (!before.end_utc || !after.start_utc || before.section !== after.section) return false;
   const elapsedHours = (Date.parse(after.start_utc) - Date.parse(before.end_utc)) / 3600000;
   const distance = kilometers(before, after);
-  if (
-    !(elapsedHours > 0 && elapsedHours <= 24) ||
-    (distance > 200 && distance / elapsedHours > 1100)
-  )
-    return false;
+  if (!(elapsedHours > 0 && elapsedHours <= 24) || !plausible(distance, elapsedHours)) return false;
 
   // A camera without a reliable clock can interrupt an otherwise continuous
   // visit. Require nearby, timed photos on both sides of the interruption.
@@ -64,6 +95,8 @@ function fitsBetweenStops(
   const afterStart = Date.parse(after.start + "Z");
   const nearTime = 30 * 60000;
   return uncertain.every((stop) => {
+    // The backend verifies both impossible legs before marking a GPS spike.
+    if (stop.isolated) return true;
     const start = Date.parse(stop.start + "Z");
     const end = Date.parse(stop.end + "Z");
     return (
@@ -83,17 +116,17 @@ export function suggestTrips(journey: Journey, home?: TravelHome): TripSuggestio
   const connections = new Set(
     journey.connections.map((leg) => `${leg.from_stop_id}:${leg.to_stop_id}`),
   );
-  const isHome = (stop: JourneyStop) => Boolean(home && kilometers(home, stop) <= 40);
+  const isHome = (stop: JourneyStop) =>
+    Boolean(home && !stop.uncertain && kilometers(home, stop) <= 40);
   let start = 0;
   const addTrip = (end: number) => {
-    const core = journey.stops.slice(start, end);
+    const core = journey.stops.slice(start, end).filter((stop) => !stop.uncertain);
     const first = core[0];
     const last = core[core.length - 1];
     if (
       !first ||
-      (!home &&
-        dayStart(first.start) === dayStart(last.end) &&
-        (core.length < 2 || !core.some((stop) => kilometers(first, stop) >= 60)))
+      (!home && !hasTravel(core)) ||
+      (home && core.length === 1 && measuredIds(first).length < 2)
     )
       return;
     const before = home ? journey.stops[start - 1] : undefined;
@@ -123,6 +156,7 @@ export function suggestTrips(journey: Journey, home?: TravelHome): TripSuggestio
         firstUncertain > start &&
         next &&
         !isHome(next) &&
+        endMs(next) - startMs(journey.stops[start]) <= 21 * 24 * hour &&
         fitsBetweenStops(
           journey.stops[firstUncertain - 1],
           journey.stops.slice(firstUncertain, index + 1),
@@ -145,9 +179,9 @@ export function suggestTrips(journey: Journey, home?: TravelHome): TripSuggestio
         ? (Date.parse(stop.start_utc) - Date.parse(previous.end_utc)) / 3600000
         : null;
     if (
-      dayMs(stop.start) - dayMs(previous.end) > 2 * 86400000 ||
-      ((!linked || previous.section !== stop.section) && distance > 35) ||
-      (hours !== null && hours > 0 && distance > 200 && distance / hours > 1100)
+      endMs(stop) - startMs(journey.stops[start]) > 21 * 24 * hour ||
+      ((!linked || previous.section !== stop.section) && distance > 20) ||
+      (hours === null ? startMs(stop) - endMs(previous) > 48 * hour : !plausible(distance, hours))
     ) {
       addTrip(index);
       start = index;
@@ -160,9 +194,9 @@ export function suggestTrips(journey: Journey, home?: TravelHome): TripSuggestio
 export function photoIdsForTrip(selection: TripSelection) {
   const { trip, includeArrival, includeDeparture } = selection;
   return new Set([
-    ...(includeArrival && trip.arrival ? trip.arrival.image_ids : []),
-    ...trip.core.flatMap((stop) => stop.image_ids),
-    ...(includeDeparture && trip.departure ? trip.departure.image_ids : []),
+    ...(includeArrival && trip.arrival ? measuredIds(trip.arrival) : []),
+    ...trip.core.flatMap((stop) => (stop.uncertain ? [] : measuredIds(stop))),
+    ...(includeDeparture && trip.departure ? measuredIds(trip.departure) : []),
   ]);
 }
 

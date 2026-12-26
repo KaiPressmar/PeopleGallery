@@ -354,3 +354,64 @@
 .albums-grid .albums-draft + .albums-draft {
   display: flex;
 }
+
+.trip-review-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.album-suggestion-photos > .album-suggestion-details {
+  margin-block: 4px 10px;
+  font-size: var(--font-meta);
+}
+.album-suggestion-grid[data-extras="true"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 16px;
+}
+.album-suggestion-grid details {
+  font-size: var(--font-control);
+  margin-top: 4px;
+}
+.album-suggestion-grid summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--theme-action);
+}
+.album-suggestion-grid details ul {
+  padding-inline-start: 1.15em;
+  color: var(--theme-text-secondary);
+}
+.album-suggestion-grid details button.action-button {
+  max-inline-size: 100%;
+  white-space: normal;
+  margin-top: 4px;
+}
+.album-suggestion-grid[data-extras="true"] li > button.action-button {
+  margin-top: 4px;
+  font-size: var(--font-control);
+}
+.trip-finder {
+  display: grid;
+  min-inline-size: 0;
+  gap: 6px;
+}
+.trip-finder > button.action-button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.photo-album-dialog.album-suggestion-dialog > header {
+  flex-wrap: nowrap;
+}
+.album-suggestion-dialog > header > h2 {
+  min-inline-size: 0;
+}
+.album-suggestion-dialog > header > button.action-button {
+  flex: none;
+}
+.album-suggestion-photos > .album-suggestion-details:empty {
+  margin: 0;
+}
+.trip-review-tools {
+  margin-bottom: 8px;
+}

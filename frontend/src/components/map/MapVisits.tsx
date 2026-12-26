@@ -215,7 +215,7 @@ export default function MapVisits({
                           />
                           <span>
                             <small>
-                              {album ? "Album · " : ""}
+                              {album ? "Album · " : s.rejected ? t("albums.rejected") + " · " : ""}
                               {t(
                                 album?.kind
                                   ? album.kind
@@ -262,6 +262,7 @@ export default function MapVisits({
           year={current.year}
           onClose={() => setOpening(undefined)}
           onOpenAlbum={openAlbum}
+          onReviewed={reload}
           onOpenSuggestion={(_, title, ids) =>
             onOpen({ image_ids: [...ids], album_suggestion_label: title })
           }

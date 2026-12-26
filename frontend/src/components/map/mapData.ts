@@ -24,6 +24,7 @@ export interface JourneyStop {
   image_ids: number[];
   inferred_image_ids?: number[];
   uncertain: boolean;
+  isolated?: boolean;
 }
 
 interface JourneyPoint {

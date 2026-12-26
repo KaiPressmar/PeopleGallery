@@ -98,7 +98,7 @@ test("a missing link cannot supply a transfer and uncertain observations break s
   assert.equal(filtered.stops[0].uncertain, true);
 });
 
-test("unconnected distant observations do not form a trip and an overnight stay can be one stop", () => {
+test("unconnected distant observations do not form a trip and an overnight stay alone is not travel", () => {
   const source = journey([
     stop(1, "2025-07-01", paris),
     { ...stop(2, "2025-07-02", { latitude: 35.6762, longitude: 139.6503 }), section: 2 },
@@ -106,7 +106,7 @@ test("unconnected distant observations do not form a trip and an overnight stay 
   source.connections = [];
   assert.deepEqual(suggestTrips(source), []);
   const overnight = { ...stop(3, "2025-08-01", lyon), end: "2025-08-02T00:15:00" };
-  assert.deepEqual(suggestTrips(journey([overnight]))[0].days, ["2025-08-01", "2025-08-02"]);
+  assert.deepEqual(suggestTrips(journey([overnight])), []);
 });
 
 const timed = (id, date, place, start, end) => ({
@@ -140,12 +140,12 @@ function journeyWithUncertainPhoto(
   return source;
 }
 
-test("nearby photos with an uncertain clock remain in the same travel suggestion without adding a connection", () => {
+test("nearby uncertain clocks preserve continuity without default membership or connections", () => {
   const source = journeyWithUncertainPhoto();
   const [trip] = suggestTrips(source);
   assert.deepEqual(
     trip.core.map(({ id }) => id),
-    ["1", "2", "3", "4", "5"],
+    ["1", "2", "4", "5"],
   );
   const route = applyTripSelection(
     source,
@@ -158,7 +158,10 @@ test("nearby photos with an uncertain clock remain in the same travel suggestion
       ["4", "5"],
     ],
   );
-  assert.equal(route.stops[2].uncertain, true);
+  assert.deepEqual(
+    route.stops.map(({ id }) => id),
+    ["1", "2", "4", "5"],
+  );
 });
 
 test("uncertain photos cannot join remote, separated, or implausibly distant travel periods", () => {
@@ -171,10 +174,58 @@ test("uncertain photos cannot join remote, separated, or implausibly distant tra
   ]) {
     assert.deepEqual(
       suggestTrips(source).map((trip) => trip.core.map(({ id }) => id)),
-      [
-        ["4", "5"],
-        ["1", "2"],
-      ],
+      [],
     );
   }
+});
+
+test("a one-minute 71 km jump and an overnight party offer no trip", () => {
+  const a = { latitude: 50, longitude: 0 };
+  const b = { latitude: 50, longitude: 1 };
+  const first = timed(1, "2025-01-01", a, "13:00", "13:00");
+  assert.deepEqual(suggestTrips(journey([first, timed(2, "2025-01-01", b, "13:01", "13:01")])), []);
+  assert.equal(
+    suggestTrips(journey([first, timed(2, "2025-01-01", b, "14:30", "14:30")])).length,
+    1,
+  );
+  assert.deepEqual(
+    suggestTrips(
+      journey([
+        timed(1, "2025-12-31", a, "23:55", "23:55"),
+        timed(2, "2026-01-01", a, "00:05", "00:05"),
+      ]),
+    ),
+    [],
+  );
+});
+
+test("year boundary preserves plausible motion but not a gap over 48 hours", () => {
+  const first = timed(1, "2025-12-31", paris, "09:00", "10:00");
+  const second = timed(2, "2026-01-02", lyon, "10:00", "11:00");
+  assert.equal(suggestTrips(journey([first, second])).length, 1);
+  assert.deepEqual(
+    suggestTrips(journey([first, timed(2, "2026-01-02", lyon, "10:01", "11:00")])),
+    [],
+  );
+});
+
+test("one isolated remote fix between two home-base observations does not prove a trip", () => {
+  const base = { latitude: 50, longitude: 0 };
+  const source = journey([
+    timed(1, "2025-08-03", base, "09:00", "09:05"),
+    { ...timed(2, "2025-08-03", { ...base, longitude: 1 }, "11:00", "11:00"), image_ids: [10] },
+    timed(3, "2025-08-03", base, "17:00", "17:10"),
+  ]);
+  assert.deepEqual(suggestTrips(source), []);
+});
+
+test("an isolated GPS spike cannot interrupt a supported journey or become a member", () => {
+  const journeyData = journeyWithUncertainPhoto(berlin);
+  journeyData.stops[2].isolated = true;
+  const [trip] = suggestTrips(journeyData);
+  assert.deepEqual(
+    trip.core.map((stop) => stop.id),
+    ["1", "2", "4", "5"],
+  );
+  assert.equal(photoIdsForTrip({ trip }).has(30), false);
 });

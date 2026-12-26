@@ -15,8 +15,8 @@ matrix. Browser evidence is not a usability study or package certification.
 | Settings · high              | Search for model downloads → open the result → return to the query. Cancel a restore, retry a failed preference write. | Filtering the existing section list alone left deep targets unclear. [Search replaces navigation](../screenshots/settings-find.webp); [compact mode](../screenshots/settings-compact.webp) separates navigation and content. Immediate appearance and explicitly saved edits retain different behavior.                                                                        |
 | Setup and recovery · high    | Choose features or defer, then reopen updates from the toolbar.                                                        | A fixed upgrade notice covered photos. [First run](../screenshots/model-setup-compact.webp) and [upgrade](../screenshots/model-upgrade-compact.webp) now have distinct entry points. Opening an upgrade does not write policy. Restore cancellation, disabled searches and retry were exercised.                                                                               |
 | Photos and albums · high     | Filter → select photos → open original or album → return.                                                              | Preserve the [photo grid](../screenshots/photo-library.webp), not a permanent tool panel. History, saved filters, album edits, viewer refresh, missing originals, keyboard focus and compact navigation exercised.                                                                                                                                                             |
-| People · high                | Directory → profile or review → inspect evidence → assign a subset.                                                    | Show the affected crops at the decision. Directory, inbox and assignment checks included stale results, keyboard and archive paths. Further manual face editing and correction variants need review.                                                                                                                                                                           |
-| Supporting surfaces · medium | Folder → import → Activities; filenames → preview → apply. Help → topic → return.                                      | Localized primary paths, guided help and shortcuts. Discovery, retry, keyboard and verified relinking passed; no full rename retest. Shared folder management, archive repair, secondary activity types, legacy errors, historical release text and some media tools retain German copy.                                                                                       |
+| People · high                | Directory → profile or review → inspect evidence → assign a subset.                                                    | Show the affected crops at the decision. Directory, inbox and assignment checks included stale results, keyboard and archive paths. Manual face editing and correction passed the focused browser checks.                                                                                                                                                                      |
+| Supporting surfaces · medium | Folder → import → Activities; filenames → preview → apply. Help → topic → return.                                      | Localized primary paths, guided help and shortcuts. Discovery, retry, keyboard and verified relinking passed; no full rename retest. Shared folders, archive repair, secondary activities and media tools now use localized labels. Server diagnostics may still use the server language.                                                                                      |
 | LAN and desktop · high       | Pair two clients, change one language, revoke one session; reopen the desktop with a saved preference.                 | Two simultaneous DE/EN Chromium clients passed pairing, favorite, revocation and stop. Native preference and startup tests are not installed Windows or Ubuntu checks.                                                                                                                                                                                                         |
 
 Desktop photos and settings use 1440 × 900, map entry 1366 × 768, compact
@@ -24,6 +24,15 @@ photos and setup 390 × 844. Selected journeys also use 1024 × 768. Focus,
 reduced motion and zoom were sampled, not exhaustively crossed with every
 locale, theme and screen. The full 1920 × 1080 matrix and independent
 first-time user observation remain open.
+
+## Bilingual integration follow-up
+
+With the public fixture, the appearance check exercised language persistence,
+unsaved accent changes, help and release history. Manual face editing, face
+correction and visual search passed in Chromium. Both release catalogs cover
+the same versions and categories. The English README links to 124 English UI
+captures. These captures document the workflows, not exhaustive verification
+of every translation. Installed Windows and Ubuntu builds remain unverified.
 
 ## Skill sources and probe review
 
@@ -58,7 +67,7 @@ if task scope, keyboard access or local operation regresses.
 ## Validation cost
 
 The full gate reports elapsed stages and overlaps isolated backend checks
-with frontend tests and builds. Use `CHECK_SERIAL=1` for constrained hosts.
+with code quality, frontend tests and builds. Backend modules run in isolated groups except for the machine-wide decoder leak check. During UI work, use `./scripts/check-all.sh --frontend` to skip unrelated backend and packaging checks. Use `CHECK_SERIAL=1` for constrained hosts.
 For a focused UI change, select the named flows via `UI_SMOKE_ONLY`; they
 share the fixture startup. An installed legacy model pack caused the first randomized case to wait 120 seconds for ineligible faces. With a disposable home the same seed passed in about two seconds. Keep both the library and user profile isolated. No CI workflow, persistent test cache, random
 case reduction or repeated timing benchmark was introduced for develop.

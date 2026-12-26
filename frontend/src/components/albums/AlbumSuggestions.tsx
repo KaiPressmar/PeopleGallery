@@ -1,7 +1,10 @@
+import { useTranslation } from "react-i18next";
+import { mapCopy } from "../map/mapLocale";
+import de from "../../i18n/map/de.json";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useApiResource } from "../../hooks/useApiResource";
 import { imageThumbnailUrl } from "../../utils/api";
-import { countWithLabel, formatCount } from "../../utils/germanFormatting";
+
 import {
   albumKindLabels,
   createPhotoAlbum,
@@ -38,18 +41,55 @@ interface Props {
   onOpenSuggestion?: OpenSuggestion;
 }
 
-const dates = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" });
-const photoCount = (count: number) => countWithLabel(count, "Foto", "Fotos");
 const normalize = (value: string) =>
   value.toLocaleLowerCase("de").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ß", "ss");
 
-function describeDates({ from_date, to_date }: AlbumSuggestion) {
+function describeDates({ from_date, to_date }: AlbumSuggestion, locale: string) {
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const first = dates.format(new Date(from_date));
   return from_date === to_date ? first : `${first} – ${dates.format(new Date(to_date))}`;
 }
 
+function suggestedTitle(suggestion: AlbumSuggestion, locale: string) {
+  const local = (day: string) => day.split("-").reverse().join(".");
+  const { kind, from_date: from, to_date: to, title } = suggestion;
+  const legacyKind = de[kind];
+  const generated =
+    from === to
+      ? legacyKind + " am " + local(from)
+      : legacyKind + " vom " + local(from) + " bis " + local(to);
+  if (title !== generated || locale.startsWith("de")) return title;
+  const t = mapCopy(locale);
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  return t(from === to ? "albums.singleDate" : "albums.range", {
+    kind: t(kind),
+    from: dates.format(new Date(from)),
+    to: dates.format(new Date(to)),
+  });
+}
+
+const reasonKeys = [
+  "eventReason",
+  "tripReason",
+  "similar",
+  "samePeople",
+  "similarPeople",
+  "createError",
+  "suggestionError",
+  "suggestionsError",
+  "albumsError",
+] as const;
+export function albumMessage(message: string, locale: string) {
+  const key = reasonKeys.find((key) => de.albums[key] === message);
+  return key ? mapCopy(locale)(`albums.${key}`) : message;
+}
+
 /** Keep names shared between the map, suggestions and the album preview. */
-export function describeSuggestion(suggestion: AlbumSuggestion, places?: JourneyPlace[]) {
+export function describeSuggestion(
+  suggestion: AlbumSuggestion,
+  places?: JourneyPlace[],
+  locale = "de-DE",
+) {
   const locations = new Map<string, string>();
   for (const { latitude, longitude } of suggestion.location_hints ?? []) {
     const place = places && findNearbyPlace(places, latitude, longitude);
@@ -61,23 +101,27 @@ export function describeSuggestion(suggestion: AlbumSuggestion, places?: Journey
   }
   const names = [...new Set([...locations.values()].filter(Boolean))];
   const title =
-    names.length > 1 ? `${names[0]} – ${names[names.length - 1]}` : (names[0] ?? suggestion.title);
+    names.length > 1
+      ? `${names[0]} – ${names[names.length - 1]}`
+      : (names[0] ?? suggestedTitle(suggestion, locale));
   return { title, names, locations };
 }
 
 export const isOuting = (s: AlbumSuggestion) => s.kind === "trip" && s.from_date === s.to_date;
-export function suggestionKind(s: AlbumSuggestion) {
-  return isOuting(s)
-    ? "Ausflug"
-    : s.possible_vacation
-      ? "Möglicher Urlaub"
-      : albumKindLabels[s.kind];
+export function suggestionKind(s: AlbumSuggestion, locale = "de-DE") {
+  return mapCopy(locale)(
+    isOuting(s) ? "outing" : s.possible_vacation ? "possibleVacation" : s.kind,
+  );
 }
 
-function indexSuggestions(suggestions: readonly AlbumSuggestion[], places?: JourneyPlace[]) {
+function indexSuggestions(
+  suggestions: readonly AlbumSuggestion[],
+  places?: JourneyPlace[],
+  locale = "de-DE",
+) {
   const periods = new Map<string, { firstEnd: string; lastStart: string }>();
   const entries = suggestions.map((suggestion) => {
-    const { title, names, locations } = describeSuggestion(suggestion, places);
+    const { title, names, locations } = describeSuggestion(suggestion, places, locale);
     for (const key of locations.keys()) {
       const range = periods.get(key);
       if (!range)
@@ -92,8 +136,8 @@ function indexSuggestions(suggestions: readonly AlbumSuggestion[], places?: Jour
       locations,
       searchable: normalize(
         [
-          suggestion.title,
-          describeDates(suggestion),
+          title,
+          describeDates(suggestion, locale),
           suggestion.from_date,
           suggestion.to_date,
           ...names,
@@ -119,6 +163,8 @@ export default function AlbumSuggestions({
   onOpenAlbum,
   onOpenSuggestion,
 }: Props) {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language;
   const searchField = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState<{ suggestion: AlbumSuggestion; year: number }>();
   const { data, loading, error, reload } = useApiResource(
@@ -153,8 +199,8 @@ export default function AlbumSuggestions({
     albums.flatMap((album) => (album.suggestion_id ? [[album.suggestion_id, album] as const] : [])),
   );
   const entries = useMemo(
-    () => indexSuggestions(data?.suggestions ?? [], places),
-    [data?.suggestions, places],
+    () => indexSuggestions(data?.suggestions ?? [], places, locale),
+    [data?.suggestions, places, locale],
   );
   const hits = entries.filter(({ suggestion, recurring, searchable }) => {
     const { kind, status } = filters;
@@ -182,29 +228,29 @@ export default function AlbumSuggestions({
           pageSearch
           className="albums-search"
           inputRef={searchField}
-          label="Albumvorschlag suchen"
-          placeholder="Titel, Ort oder Aufnahmedatum"
-          clearLabel="Vorschlagssuche leeren"
+          label={t("albums.search")}
+          placeholder={t("albums.searchHint")}
+          clearLabel={t("albums.clear")}
           value={filters.query}
           onChange={(query) => onFiltersChange({ ...filters, query })}
         />
         <select
-          aria-label="Vorschlagstyp"
+          aria-label={t("albums.kind")}
           value={filters.kind}
           onChange={(event) =>
             onFiltersChange({ ...filters, kind: event.target.value as SuggestionFilters["kind"] })
           }
         >
-          <option value="">Alle Vorschläge</option>
-          <option value="event">Ereignisse</option>
-          <option value="outing">Ausflüge</option>
-          <option value="trip">Reisen</option>
-          <option value="vacation">Mögliche Urlaube</option>
-          <option value="recurring">Wiederkehrende Orte</option>
+          <option value="">{t("albums.all")}</option>
+          <option value="event">{t("albums.events")}</option>
+          <option value="outing">{t("albums.outings")}</option>
+          <option value="trip">{t("albums.trips")}</option>
+          <option value="vacation">{t("albums.vacations")}</option>
+          <option value="recurring">{t("albums.recurring")}</option>
         </select>
         {(years.length > 0 || filters.year !== undefined) && (
           <select
-            aria-label="Aufnahmejahr"
+            aria-label={t("albums.year")}
             value={filters.year ?? ""}
             onChange={(event) =>
               onFiltersChange({
@@ -213,7 +259,10 @@ export default function AlbumSuggestions({
               })
             }
           >
-            <option value="">Neuestes Jahr{data?.year ? ` (${data.year})` : ""}</option>
+            <option value="">
+              {t("albums.latest")}
+              {data?.year ? ` (${data.year})` : ""}
+            </option>
             {filters.year !== undefined && !years.includes(filters.year) && (
               <option value={filters.year}>{filters.year}</option>
             )}
@@ -225,7 +274,7 @@ export default function AlbumSuggestions({
           </select>
         )}
         <select
-          aria-label="Vorschlagsstatus"
+          aria-label={t("albums.status")}
           value={filters.status ?? ""}
           onChange={(event) =>
             onFiltersChange({
@@ -234,40 +283,35 @@ export default function AlbumSuggestions({
             })
           }
         >
-          <option value="">Alle anzeigen</option>
-          <option value="open">Offen</option>
-          <option value="saved">Gespeichert</option>
+          <option value="">{t("albums.showAll")}</option>
+          <option value="open">{t("albums.open")}</option>
+          <option value="saved">{t("albums.saved")}</option>
         </select>
         {!loading && !error && (
-          <span role="status">{countWithLabel(hits.length, "Vorschlag", "Vorschläge")}</span>
+          <span role="status">{t("albums.hits", { count: hits.length })}</span>
         )}
       </div>
-      {loading && <p role="status">Albumvorschläge werden geladen …</p>}
+      {loading && <p role="status">{t("albums.loading")}</p>}
       {error && (
         <p role="alert">
-          {error} <ActionButton onClick={reload}>Erneut versuchen</ActionButton>
+          {albumMessage(error, locale)}{" "}
+          <ActionButton onClick={reload}>{t("albums.retry")}</ActionButton>
         </p>
       )}
       {!loading && !error && !hits.length && (
         <div className="albums-empty">
-          <p>Keine passenden Albumvorschläge gefunden.</p>
-          {filters.kind === "recurring" && (
-            <p>
-              Hier findest du Orte, die du im gewählten Jahr zu verschiedenen Zeiten besucht hast.
-            </p>
-          )}
+          <p>{t("albums.empty")}</p>
+          {filters.kind === "recurring" && <p>{t("albums.recurringHint")}</p>}
           {(filters.kind || filters.query || filters.status || filters.year !== undefined) && (
             <ActionButton onClick={() => onFiltersChange({ kind: "", query: "" })}>
-              Filter zurücksetzen
+              {t("albums.reset")}
             </ActionButton>
           )}
         </div>
       )}
-      {data?.truncated && (
-        <p className="albums-tools">Für dieses Jahr wird eine begrenzte Auswahl angezeigt.</p>
-      )}
+      {data?.truncated && <p className="albums-tools">{t("albums.limited")}</p>}
       {!!hits.length && (
-        <ul className="albums-grid" aria-label="Albumvorschläge">
+        <ul className="albums-grid" aria-label={t("albums.suggestions")}>
           {hits.map(({ suggestion, recurring }) => {
             const album = saved.get(suggestion.id);
             return (
@@ -275,9 +319,11 @@ export default function AlbumSuggestions({
                 <button
                   type="button"
                   className="albums-cover"
-                  aria-description={`${describeDates(suggestion)} · ${photoCount(album?.photo_count ?? suggestion.photo_count)}`}
+                  aria-description={`${describeDates(suggestion, locale)} · ${t("photoCount", { count: album?.photo_count ?? suggestion.photo_count })}`}
                   aria-label={
-                    album ? `Album ${album.name} öffnen` : `Vorschlag ${suggestion.title} prüfen`
+                    album
+                      ? t("albums.openAlbum", { name: album.name })
+                      : t("albums.review", { title: suggestion.title })
                   }
                   onClick={() => {
                     if (album) openAlbum(album.id);
@@ -301,18 +347,18 @@ export default function AlbumSuggestions({
                   </span>
                   <small className="album-suggestion-state" data-saved={!!album}>
                     <Icon name={album ? "check" : "suggestion"} size={16} />
-                    {album ? "Gespeichert" : "Offen"} ·{" "}
-                    {album?.kind ? albumKindLabels[album.kind] : suggestionKind(suggestion)}
+                    {album ? t("albums.saved") : t("albums.open")} ·{" "}
+                    {album?.kind ? t(album.kind) : suggestionKind(suggestion, locale)}
                   </small>
                   <strong>{album?.name ?? suggestion.title}</strong>
                   <small>
-                    {(album?.name ?? suggestion.title).includes(describeDates(suggestion))
+                    {(album?.name ?? suggestion.title).includes(describeDates(suggestion, locale))
                       ? ""
-                      : describeDates(suggestion) + " · "}
+                      : describeDates(suggestion, locale) + " · "}
                     {suggestion.kind === "event" &&
                       suggestion.start_time &&
-                      suggestion.start_time + " Uhr · "}
-                    {photoCount(album?.photo_count ?? suggestion.photo_count)}
+                      t("eventTime", { time: suggestion.start_time }) + " · "}
+                    {t("photoCount", { count: album?.photo_count ?? suggestion.photo_count })}
                   </small>
                 </button>
                 {recurring && normalize(filters.query.trim()) !== normalize(recurring) && (
@@ -325,7 +371,7 @@ export default function AlbumSuggestions({
                     }}
                   >
                     <Icon name="history" size={16} />
-                    Besuche in {recurring}
+                    {t("albums.visits", { place: recurring })}
                   </button>
                 )}
               </li>
@@ -361,6 +407,8 @@ export function SuggestionDialog({
   onOpenAlbum,
   onOpenSuggestion,
 }: DialogProps) {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language;
   const statusId = useId();
   const [pending, setPending] = useState(false);
   const { data, loading, error, reload } = useApiResource(
@@ -382,17 +430,18 @@ export function SuggestionDialog({
         describedBy={statusId}
         headerActions={
           <ActionButton disabled={pending} onClick={onClose}>
-            Schließen
+            {t("albums.close")}
           </ActionButton>
         }
       >
         <p className="album-suggestion-details" id={statusId}>
-          {describeDates(suggestion)} · {suggestion.reason}
+          {describeDates(suggestion, locale)} · {albumMessage(suggestion.reason, locale)}
         </p>
-        {loading && <p role="status">Fotos werden geladen …</p>}
+        {loading && <p role="status">{t("albums.loadingPhotos")}</p>}
         {error && (
           <p role="alert">
-            {error} <ActionButton onClick={reload}>Erneut versuchen</ActionButton>
+            {albumMessage(error, locale)}{" "}
+            <ActionButton onClick={reload}>{t("albums.retry")}</ActionButton>
           </p>
         )}
         {data && (
@@ -431,10 +480,14 @@ function SuggestionSelection({
   onSaved: (id: string) => void;
   onOpenSuggestion?: OpenSuggestion;
 }) {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language;
   const [name, setName] = useState(() => {
     const date =
-      describeDates(detail) +
-      (detail.kind === "event" && detail.start_time ? " · " + detail.start_time + " Uhr" : "");
+      describeDates(detail, locale) +
+      (detail.kind === "event" && detail.start_time
+        ? " · " + t("eventTime", { time: detail.start_time })
+        : "");
     return detail.location_hints?.length && !detail.title.includes(detail.from_date.slice(0, 4))
       ? `${detail.title.slice(0, 117 - date.length)} · ${date}`
       : detail.title.slice(0, 120);
@@ -451,7 +504,7 @@ function SuggestionSelection({
   const inferred = new Set(detail.inferred_ids);
   const core = detail.image_ids.map((id) => ({
     id,
-    reason: inferred.has(id) ? "Nach Aufnahmezeit zugeordnet" : undefined,
+    reason: inferred.has(id) ? t("albums.inferred") : undefined,
   }));
   const toggle = (photos: readonly { id: number }[], include: boolean) =>
     setSelected((previous) => {
@@ -485,9 +538,7 @@ function SuggestionSelection({
       );
       onSaved(album.id);
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "Das Album konnte nicht erstellt werden.",
-      );
+      setSaveError(error instanceof Error ? error.message : t("albums.createError"));
     } finally {
       request.current = false;
       setPending(false);
@@ -499,15 +550,16 @@ function SuggestionSelection({
       <div className="album-suggestion-photos">
         <SuggestionPhotos
           photos={core}
-          title="Vorgeschlagene Fotos"
+          title={t("albums.proposed")}
           selected={selected}
           disabled={pending}
           onToggle={toggle}
         />
         {!!optional.length && (
           <SuggestionPhotos
+            extras
             photos={optional}
-            title="Mögliche Ergänzungen"
+            title={t("albums.extras")}
             selected={selected}
             disabled={pending}
             onToggle={toggle}
@@ -517,7 +569,7 @@ function SuggestionSelection({
       <footer>
         <div className="album-suggestion-fields">
           <label>
-            Albumname
+            {t("albums.name")}
             <input
               disabled={pending}
               required
@@ -527,21 +579,21 @@ function SuggestionSelection({
             />
           </label>
           <label>
-            Albumtyp
+            {t("albums.albumType")}
             <select
               disabled={pending}
               value={kind}
               onChange={(event) => setKind(event.target.value as AlbumKind)}
             >
-              {Object.entries(albumKindLabels).map(([value, label]) => (
+              {(Object.keys(albumKindLabels) as AlbumKind[]).map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(value)}
                 </option>
               ))}
             </select>
           </label>
         </div>
-        {saveError && <p role="alert">{saveError}</p>}
+        {saveError && <p role="alert">{albumMessage(saveError, locale)}</p>}
         <div className="album-suggestion-actions">
           {onOpenSuggestion && (
             <ActionButton
@@ -549,7 +601,7 @@ function SuggestionSelection({
               disabled={pending || !ids.length}
               onClick={() => onOpenSuggestion(detail.id, detail.title, ids)}
             >
-              Auswahl in Bilder öffnen
+              {t("albums.selection")}
             </ActionButton>
           )}
           <ActionButton
@@ -557,7 +609,9 @@ function SuggestionSelection({
             variant="primary"
             disabled={pending || !name.trim() || !ids.length}
           >
-            {pending ? "Wird gespeichert …" : `Album mit ${photoCount(ids.length)} erstellen`}
+            {pending
+              ? t("albums.saving")
+              : t("albums.create", { photos: t("photoCount", { count: ids.length }) })}
           </ActionButton>
         </div>
       </footer>
@@ -566,18 +620,22 @@ function SuggestionSelection({
 }
 
 function SuggestionPhotos({
+  extras = false,
   photos,
   title,
   selected,
   disabled,
   onToggle,
 }: {
+  extras?: boolean;
   photos: readonly { id: number; reason?: string }[];
   title: string;
   selected: ReadonlySet<number>;
   disabled: boolean;
   onToggle: (photos: readonly { id: number }[], include: boolean) => void;
 }) {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language;
   const [visible, setVisible] = useState(previewSize);
   const selectedCount = photos.reduce((sum, photo) => sum + Number(selected.has(photo.id)), 0);
   const all = selectedCount === photos.length;
@@ -585,11 +643,9 @@ function SuggestionPhotos({
     <fieldset className="album-suggestion-group" disabled={disabled}>
       <legend>{title}</legend>
       <div className="album-suggestion-group-actions">
-        <span>
-          {formatCount(selectedCount)} von {formatCount(photos.length)} ausgewählt
-        </span>
+        <span>{t("albums.selected", { selected: selectedCount, total: photos.length })}</span>
         <ActionButton variant="quiet" onClick={() => onToggle(photos, !all)}>
-          {all ? "Auswahl aufheben" : "Alle auswählen"}
+          {all ? t("albums.clearSelection") : t("albums.selectAll")}
         </ActionButton>
       </div>
       <ul className="album-suggestion-grid">
@@ -599,18 +655,21 @@ function SuggestionPhotos({
               <img src={imageThumbnailUrl(id)} alt="" loading="lazy" />
               <input
                 type="checkbox"
-                aria-label={`Foto ${formatCount(index + 1)} aus „${title}“${reason ? ` – ${reason}` : ""}`}
+                aria-label={
+                  t("albums.photo", { number: index + 1, title }) +
+                  (reason ? " – " + albumMessage(reason, locale) : "")
+                }
                 checked={selected.has(id)}
                 onChange={(event) => onToggle([{ id }], event.currentTarget.checked)}
               />
-              {reason && <small>{reason}</small>}
+              {reason && <small>{albumMessage(reason, locale)}</small>}
             </label>
           </li>
         ))}
       </ul>
       {photos.length > visible && (
         <ActionButton onClick={() => setVisible((previous) => previous + previewSize)}>
-          {title === "Mögliche Ergänzungen" ? "Weitere Ergänzungen zeigen" : "Weitere Fotos zeigen"}
+          {extras ? t("albums.moreExtras") : t("albums.morePhotos")}
         </ActionButton>
       )}
     </fieldset>

@@ -1,8 +1,8 @@
+import { useTranslation } from "react-i18next";
 import React, { useId, useRef, useState, type RefObject } from "react";
 import type { SharedLibraryController } from "../../hooks/useSharedLibrary";
 import { navigationHash } from "../../utils/navigation";
 import { pathBasename } from "../../utils/pathDisplay";
-import { countWithLabel } from "../../utils/germanFormatting";
 import {
   selectImportFolder,
   updateSharedLibrary,
@@ -14,16 +14,6 @@ import {
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
 import OpenPathFolder from "./OpenPathFolder";
 import "./shared-library.css";
-
-const STATUS_LABEL: Record<SharedLibraryState["status"], string> = {
-  off: "Abgleich aus",
-  checking: "Freigabe wird geprüft …",
-  online: "Freigabe verbunden",
-  offline: "Freigabe nicht erreichbar",
-  read_only: "Freigabe schreibgeschützt",
-  paused: "Abgleich pausiert",
-  attention: "Gemeinsamen Ordner prüfen",
-};
 
 function configOf(state: SharedLibraryFolder): SharedLibraryConfig {
   const { source_path, sync_path, paused, share_embeddings, write_enabled, assist_paused } = state;
@@ -82,6 +72,7 @@ function SharedFolderEditor({
   const writeAvailable = (folder?.write_available ?? resource.write_available) === true;
   const analysisAvailable = (folder?.analysis_available ?? resource.analysis_available) === true;
   const folderId = folder?.folder_id ?? (resource.folders && !folder ? "new" : undefined);
+  const { t } = useTranslation("settings");
   const [draft, setDraft] = useState<SharedLibraryConfig | null>(null);
   const draftRef = useRef<SharedLibraryConfig | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -113,7 +104,7 @@ function SharedFolderEditor({
       withUnapprovedPaths(draftRef.current ?? inputs, { source_path: path, sync_path: null }),
     );
     setActionError(null);
-    setNotice("Der Fotoordner steht im Entwurf. Prüfe die Pfade und speichere die Einrichtung.");
+    setNotice(t("sharing.draft"));
     if (editor.current) editor.current.open = true;
     sourceInput.current?.focus();
   };
@@ -128,11 +119,9 @@ function SharedFolderEditor({
     try {
       const path = await selectImportFolder();
       if (path) changePath(field, path);
-      else setNotice("Kein Ordner ausgewählt.");
+      else setNotice(t("sharing.notSelected"));
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "Die Ordnerauswahl konnte nicht geöffnet werden.",
-      );
+      setActionError(error instanceof Error ? error.message : t("sharing.pickerFailed"));
     } finally {
       browseInFlight.current = false;
       setBrowsingField(null);
@@ -158,15 +147,14 @@ function SharedFolderEditor({
     } = {},
   ) => {
     if (browseInFlight.current) {
-      if (options.surfaceDialogError) throw new Error("Schließe zuerst die Ordnerauswahl.");
+      if (options.surfaceDialogError) throw new Error(t("sharing.closePicker"));
       return;
     }
     setNotice(null);
     setActionError(null);
     try {
       const next = await mutate(() => updateSharedLibrary(config));
-      if (!next && options.surfaceDialogError)
-        throw new Error("Eine andere Änderung wird gespeichert. Versuche es erneut.");
+      if (!next && options.surfaceDialogError) throw new Error(t("sharing.alreadySaving"));
       if (next) {
         if (!options.keepDraft) setConfigDraft(null);
         if (!configured || options.focusSection) onSaved(success);
@@ -174,9 +162,7 @@ function SharedFolderEditor({
       }
     } catch (error) {
       if (options.surfaceDialogError) throw error;
-      setActionError(
-        error instanceof Error ? error.message : "Die Änderung konnte nicht gespeichert werden.",
-      );
+      setActionError(error instanceof Error ? error.message : t("sharing.saveFailed"));
     }
   };
 
@@ -184,44 +170,35 @@ function SharedFolderEditor({
     <div className="shared-library__folder">
       {folder && (
         <div className="shared-library__status">
-          <h4>{pathBasename(folder.source_path ?? "") || "Fotoordner"}</h4>
+          <h4>{pathBasename(folder.source_path ?? "") || t("sharing.photoFolder")}</h4>
           <dl className="shared-library__overview">
             <div>
-              <dt>Verbindung</dt>
-              <dd>{readError ? "Letzter bekannter Stand" : STATUS_LABEL[folder.status]}</dd>
+              <dt>{t("sharing.connection")}</dt>
+              <dd>{readError ? t("sharing.lastKnown") : t(`sharing.${folder.status}`)}</dd>
             </div>
             {!readError && (folder.status === "online" || folder.status === "read_only") && (
               <div>
-                <dt>Zugriff</dt>
-                <dd>{folder.status === "online" ? "Lesen und schreiben" : "Nur lesen"}</dd>
+                <dt>{t("sharing.access")}</dt>
+                <dd>
+                  {folder.status === "online" ? t("sharing.writable") : t("sharing.readonly")}
+                </dd>
               </div>
             )}
             {!readError && (
               <div>
-                <dt>Offene Fälle</dt>
-                <dd>{countWithLabel(conflictCount, "Fall", "Fälle")} zu prüfen</dd>
+                <dt>{t("sharing.cases")}</dt>
+                <dd>{t("sharing.reviewCount", { count: conflictCount })}</dd>
               </div>
             )}
           </dl>
           {!readError && folder.preview && folder.proposed_count !== undefined && (
-            <p>{folder.proposed_count} eindeutig zuordenbar</p>
+            <p>{t("sharing.proposed", { count: folder.proposed_count })}</p>
           )}
           {!readError && !folder.preview && folder.imported_decisions !== undefined && (
-            <p>
-              {countWithLabel(folder.imported_decisions, "Zuordnung", "Zuordnungen")} übernommen
-            </p>
+            <p>{t("sharing.imported", { count: folder.imported_decisions })}</p>
           )}
-          {!readError && folder.status === "offline" && (
-            <p>
-              Die lokale Bibliothek bleibt verfügbar. Der Abgleich läuft weiter, sobald der Ordner
-              erreichbar ist.
-            </p>
-          )}
-          {!readError && folder.status === "read_only" && (
-            <p>
-              Dieses Gerät kann den gemeinsamen Stand lesen. Änderungen benötigen Schreibzugriff.
-            </p>
-          )}
+          {!readError && folder.status === "offline" && <p>{t("sharing.offlineHint")}</p>}
+          {!readError && folder.status === "read_only" && <p>{t("sharing.readHint")}</p>}
           {!readError && folder.error && (
             <p className="settings-feedback settings-feedback--error" role="alert">
               {folder.error}
@@ -232,7 +209,7 @@ function SharedFolderEditor({
               <small className="shared-library__source-path">{folder.source_path}</small>
               <OpenPathFolder
                 path={folder.source_path}
-                label="Fotoordner öffnen"
+                label={t("sharing.openPhotos")}
                 disabled={disabled}
               />
             </div>
@@ -240,11 +217,11 @@ function SharedFolderEditor({
           {savedSyncPath && (
             <div className="shared-library__path-actions">
               <small className="shared-library__source-path">
-                <strong>Abgleichordner</strong> {savedSyncPath}
+                <strong>{t("sharing.syncFolder")}</strong> {savedSyncPath}
               </small>
               <OpenPathFolder
                 path={savedSyncPath}
-                label="Abgleichordner öffnen"
+                label={t("sharing.openSync")}
                 disabled={disabled}
               />
             </div>
@@ -260,11 +237,11 @@ function SharedFolderEditor({
                   aria-describedby={`${scope}-parent`}
                   onClick={() => selectParentFolder(parentPath)}
                 >
-                  Übergeordneten Fotoordner auswählen
+                  {t("sharing.pickParent")}
                 </button>
                 <OpenPathFolder
                   path={parentPath}
-                  label="Übergeordneten Ordner öffnen"
+                  label={t("sharing.openParent")}
                   disabled={disabled}
                 />
               </div>
@@ -274,7 +251,7 @@ function SharedFolderEditor({
       )}
       {folder?.linked_paths && folder.linked_paths.length > 0 && (
         <div className="shared-library__status">
-          <p>Mit diesem Abgleich verknüpfte Ordner</p>
+          <p>{t("sharing.linkedFolders")}</p>
           <ul className="shared-library__alias-list">
             {folder.linked_paths.map((path) => (
               <li key={path}>
@@ -287,7 +264,11 @@ function SharedFolderEditor({
                     disabled={disabled}
                     onClick={() => setConfirmation({ type: "unlink", path })}
                   >
-                    Verknüpfung lösen<span className="shared-library__sr-only"> mit {path}</span>
+                    {t("sharing.unlink")}
+                    <span className="shared-library__sr-only">
+                      {" "}
+                      {t("sharing.withPath", { path })}
+                    </span>
                   </button>
                 )}
               </li>
@@ -297,8 +278,13 @@ function SharedFolderEditor({
       )}
       <details ref={editor} open={onCancel ? true : undefined}>
         <summary>
-          {configured ? "Einrichtung bearbeiten" : "Gemeinsamen Ordner einrichten"}
-          {folder && <span className="shared-library__sr-only"> für {folder.source_path}</span>}
+          {configured ? t("sharing.edit") : t("sharing.setup")}
+          {folder && (
+            <span className="shared-library__sr-only">
+              {" "}
+              {t("sharing.forPath", { path: folder.source_path })}
+            </span>
+          )}
         </summary>
         <form
           className="shared-library__form"
@@ -324,7 +310,7 @@ function SharedFolderEditor({
                   inputs.write_enabled === true &&
                   inputs.share_embeddings === true,
               },
-              "Die Einrichtung wurde gespeichert.",
+              t("sharing.saved"),
             );
           }}
         >
@@ -332,10 +318,7 @@ function SharedFolderEditor({
             folder.blocked_paths.length > 0 &&
             folder.source_path === inputs.source_path && (
               <div className="shared-library__status">
-                <p>
-                  Diese Unterordner sind von diesem Abgleich ausgenommen. Ihre Inhalte bleiben
-                  getrennt.
-                </p>
+                <p>{t("sharing.excluded")}</p>
                 <ul className="shared-library__alias-list">
                   {folder.blocked_paths.map((path) => (
                     <li key={path}>
@@ -346,18 +329,11 @@ function SharedFolderEditor({
                 </ul>
               </div>
             )}
-          <p>
-            Trage auf jedem Gerät den Pfad zum selben Fotoordner und zum selben Abgleichordner ein.
-            Der Fotoordner darf schreibgeschützt sein.
-          </p>
+          <p>{t("sharing.instructions")}</p>
           {(
             [
-              ["source_path", "Fotoordner", "Hier liegen die Originale. Lesezugriff genügt."],
-              [
-                "sync_path",
-                "Abgleichordner (optional)",
-                "Ohne eigenen Pfad nutzt Face Manager den Fotoordner. Zum Beitragen braucht das Gerät hier Schreibzugriff.",
-              ],
+              ["source_path", t("sharing.photoFolder"), t("sharing.photosHint")],
+              ["sync_path", t("sharing.optionalSync"), t("sharing.syncHint")],
             ] as const
           ).map(([field, label, help]) => {
             const isSource = field === "source_path";
@@ -388,27 +364,26 @@ function SharedFolderEditor({
                     onClick={(event) => void browse(field, event.currentTarget)}
                   >
                     {browsingField === field
-                      ? "Ordnerauswahl wird geöffnet …"
+                      ? t("sharing.opening")
                       : isSource
-                        ? "Fotoordner auswählen"
-                        : "Abgleichordner auswählen"}
+                        ? t("sharing.choosePhotos")
+                        : t("sharing.chooseSync")}
                   </button>
                   {effectivePath !== savedPath && (
                     <OpenPathFolder
                       path={effectivePath}
-                      label={isSource ? "Fotoordner öffnen" : "Abgleichordner öffnen"}
+                      label={isSource ? t("sharing.openPhotos") : t("sharing.openSync")}
                       disabled={disabled}
                     />
                   )}
                 </div>
-                <p id={`${scope}-${field}`}>{help} Du kannst den Pfad auch eingeben.</p>
+                <p id={`${scope}-${field}`}>
+                  {help} {t("sharing.typePath")}
+                </p>
               </div>
             );
           })}
-          <p>
-            Wer auf den Abgleichordner zugreifen kann, kann gemeinsame Personennamen und Fotobezüge
-            sehen.
-          </p>
+          <p>{t("sharing.privacy")}</p>
           {writeAvailable && (
             <>
               <label className="shared-library__toggle">
@@ -427,14 +402,9 @@ function SharedFolderEditor({
                     })
                   }
                 />
-                Schreibenden Abgleich für diese Ordner erlauben
+                {t("sharing.allowWrite")}
               </label>
-              <p id={`${scope}-write`}>
-                Face Manager kann bestätigte Personennamen und Fotobezüge für diese Ordner
-                veröffentlichen und eindeutig passende Zuordnungen des geprüften Geräts übernehmen.
-                Vor dem ersten Schreibabgleich sichert die App deine bestehende Fotobibliothek auf
-                diesem Gerät.
-              </p>
+              <p id={`${scope}-write`}>{t("sharing.writeHint")}</p>
               {inputs.write_enabled === true && (
                 <label className="shared-library__toggle">
                   <input
@@ -445,7 +415,7 @@ function SharedFolderEditor({
                       setConfigDraft({ ...inputs, initialize_share: event.target.checked })
                     }
                   />
-                  Gemeinsamen Stand hier erstmals anlegen
+                  {t("sharing.initialize")}
                 </label>
               )}
               {inputs.write_enabled === true && analysisAvailable && (
@@ -464,13 +434,9 @@ function SharedFolderEditor({
                         })
                       }
                     />
-                    Gesichtsmerkmale mit anderen Geräten teilen
+                    {t("sharing.shareFeatures")}
                   </label>
-                  <p id={`${scope}-analysis`}>
-                    Geräte mit Leserechten für den Abgleichordner können numerische Gesichtsmerkmale
-                    wiederverwenden. Dafür brauchen sie ein kompatibles Erkennungsmodell. Die
-                    Bilddateien bleiben an ihrem Speicherort.
-                  </p>
+                  <p id={`${scope}-analysis`}>{t("sharing.featuresHint")}</p>
                   {inputs.share_embeddings && (
                     <label className="shared-library__toggle">
                       <input
@@ -482,14 +448,11 @@ function SharedFolderEditor({
                           setConfigDraft({ ...inputs, assist_paused: event.target.checked })
                         }
                       />
-                      Eigene Rechenhilfe pausieren
+                      {t("sharing.pauseAssist")}
                     </label>
                   )}
                   {inputs.share_embeddings && (
-                    <p id={`${scope}-assist`}>
-                      Dieses Gerät beginnt keine neuen gemeinsamen Analyseaufträge. Es kann
-                      weiterhin fertige Ergebnisse und Zuordnungen empfangen.
-                    </p>
+                    <p id={`${scope}-assist`}>{t("sharing.assistHint")}</p>
                   )}
                 </>
               )}
@@ -503,12 +466,12 @@ function SharedFolderEditor({
                 disabled={disabled}
                 onChange={(event) => setConfigDraft({ ...inputs, paused: event.target.checked })}
               />
-              Abgleich auf diesem Gerät pausieren
+              {t("sharing.pauseSync")}
             </label>
           )}
           <div className="settings-actions">
             <button type="submit" className="primary-button" disabled={disabled || !canSave}>
-              Einrichtung speichern
+              {t("sharing.save")}
             </button>
             {configured && (
               <button
@@ -517,7 +480,7 @@ function SharedFolderEditor({
                 disabled={disabled}
                 onClick={() => setConfirmation({ type: "disable" })}
               >
-                Abgleich ausschalten
+                {t("sharing.disable")}
               </button>
             )}
             {onCancel && (
@@ -527,39 +490,39 @@ function SharedFolderEditor({
                 disabled={disabled}
                 onClick={onCancel}
               >
-                Abbrechen
+                {t("sharing.cancel")}
               </button>
             )}
           </div>
           {draft && (
             <p className="settings-save-state settings-save-state--pending" role="status">
-              Änderungen gelten nach „Einrichtung speichern“.
+              {t("sharing.applyHint")}
             </p>
           )}
         </form>
       </details>
       {confirmation?.type === "unlink" && (
         <ConfirmActionDialog
-          title="Ordnerverknüpfung lösen?"
-          confirmLabel="Verknüpfung lösen"
+          title={t("sharing.unlinkTitle")}
+          confirmLabel={t("sharing.unlink")}
           returnFocusRef={heading}
           onClose={() => setConfirmation(null)}
           onConfirm={() =>
             save(
               { folder_id: folderId, remove_linked_path: confirmation.path },
-              "Die Ordnerverknüpfung wurde gelöst.",
+              t("sharing.unlinked"),
               { keepDraft: true, focusSection: true, surfaceDialogError: true },
             )
           }
-          errorMessage="Die Ordnerverknüpfung konnte nicht gelöst werden."
+          errorMessage={t("sharing.unlinkFailed")}
         >
-          <p>Die Verknüpfung mit „{confirmation.path}“ wird auf diesem Gerät gelöst.</p>
+          <p>{t("sharing.unlinkCopy", { path: confirmation.path })}</p>
         </ConfirmActionDialog>
       )}
       {confirmation?.type === "disable" && (
         <ConfirmActionDialog
-          title="Abgleich ausschalten?"
-          confirmLabel="Abgleich ausschalten"
+          title={t("sharing.disableTitle")}
+          confirmLabel={t("sharing.disable")}
           returnFocusRef={heading}
           onClose={() => setConfirmation(null)}
           onConfirm={() =>
@@ -572,16 +535,13 @@ function SharedFolderEditor({
                 share_embeddings: false,
                 write_enabled: writeAvailable ? false : undefined,
               },
-              "Der Abgleich für diesen Ordner wurde auf diesem Gerät ausgeschaltet.",
+              t("sharing.disabled"),
               { focusSection: true, surfaceDialogError: true },
             )
           }
-          errorMessage="Der Abgleich konnte nicht ausgeschaltet werden."
+          errorMessage={t("sharing.disableFailed")}
         >
-          <p>
-            Der Abgleich für „{folder?.source_path}“ wird auf diesem Gerät ausgeschaltet. Deine
-            Originaldateien bleiben am Speicherort.
-          </p>
+          <p>{t("sharing.disableCopy", { path: folder?.source_path })}</p>
         </ConfirmActionDialog>
       )}
       {notice && (
@@ -604,6 +564,7 @@ export default function SharedLibrarySettings({
   controller: SharedLibraryController;
 }) {
   const { resource, folders, readError, working, refresh } = controller;
+  const { t } = useTranslation("settings");
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -621,12 +582,10 @@ export default function SharedLibrarySettings({
   return (
     <section className="settings-card shared-library" aria-labelledby="shared-library-title">
       <h3 id="shared-library-title" className="settings-card__title" tabIndex={-1} ref={heading}>
-        Gemeinsame Ordner
+        {t("sharing.heading")}
       </h3>
       <p className="settings-card__copy">
-        {resource?.preview
-          ? "Die Vorschau prüft vorhandene Zuordnungen zu freigegebenen Fotoordnern. Sie speichert keine Änderungen an der Freigabe oder an der Fotobibliothek."
-          : "Face Manager gleicht bestätigte Zuordnungen für freigegebene Fotoordner ab. Die Originaldateien bleiben an ihrem Speicherort."}
+        {resource?.preview ? t("sharing.previewHint") : t("sharing.description")}
       </p>
       {readError && (
         <div className="settings-feedback settings-feedback--error">
@@ -637,21 +596,23 @@ export default function SharedLibrarySettings({
             disabled={working || browsing}
             onClick={() => void refresh(true)}
           >
-            Erneut prüfen
+            {t("sharing.retry")}
           </button>
         </div>
       )}
       {resource && (
         <>
           {folders.length > 0 && resource.device_name && (
-            <p>Dieses Gerät: {resource.device_name}</p>
+            <p>
+              {t("sharing.device")} {resource.device_name}
+            </p>
           )}
           {conflictCount > 0 && (
             <a
               className="secondary-button shared-library__review"
               href={navigationHash({ page: "review", reviewView: "shared" })}
             >
-              Abgleich prüfen ({conflictCount})
+              {t("sharing.review", { count: conflictCount })}
             </a>
           )}
           {!folders.length && resource.error && (
@@ -706,12 +667,12 @@ export default function SharedLibrarySettings({
                 setAdding(true);
               }}
             >
-              Weiteren gemeinsamen Ordner hinzufügen
+              {t("sharing.add")}
             </button>
           )}
         </>
       )}
-      {working && <p role="status">Änderung wird gespeichert …</p>}
+      {working && <p role="status">{t("sharing.saving")}</p>}
       {notice && (
         <p className="settings-feedback" role="status">
           {notice}

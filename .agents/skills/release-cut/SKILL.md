@@ -2,8 +2,8 @@
 name: release-cut
 description: >
   Cut the next Face Manager version end to end. Runs the release-preparation
-  runbook: bumps VERSION via scripts/release-version.sh, finalizes the German
-  CHANGELOG Unreleased section into a dated release, merges the locally checked
+  runbook: bumps VERSION via scripts/release-version.sh, finalizes both
+  changelogs into a dated release, merges the locally checked
   release-prep PR into develop, then opens and auto-merges the release PR from
   develop into main,
   monitors publishing, recovers transient artifact failures, and reports the
@@ -21,7 +21,7 @@ published version.
 - Never push directly to `develop` or `main`. Both hops go through PRs.
 - Never `git tag` or `gh release create`. On a merge to `main`, CI runs, and on
   success `.github/workflows/release.yml` creates the annotated tag `vX.Y.Z`, the
-  GitHub Release (notes rendered from `CHANGELOG.md`), and the desktop installers.
+  GitHub Release (notes rendered from both changelogs), and the desktop installers.
   Doing any of this by hand corrupts the release.
 - Let `scripts/release-version.sh` do all version/changelog edits — do not hand-edit
   `VERSION`, `frontend/package.json`, `frontend/package-lock.json`, or move the
@@ -68,28 +68,28 @@ Land any fixes into `develop` via **release-commit** before continuing. Reuse
 fresh captures from the feature PR if the documented UI still matches the
 release candidate. Record the screenshot check and any refresh PR in the
 release PR validation notes. Keep this work separate from the scripted
-four-file version bump.
+five-file version bump.
 
 ### 4. Prepare on a release branch
 
 ```bash
 git switch -c chore/release-preparation
 ./scripts/release-version.sh <major|minor|patch|X.Y.Z>
-git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 ```
 
-Confirm the diff touches exactly those four files: `VERSION`, both frontend
-manifests, and the finalized `CHANGELOG.md` (`Unreleased` → `## [X.Y.Z] - DATE`,
+Confirm the diff touches exactly those five files: `VERSION`, both frontend
+manifests, and both finalized changelogs (`CHANGELOG.md` and `CHANGELOG.en.md`) (`Unreleased` → `## [X.Y.Z] - DATE`,
 with a fresh empty `Unreleased`).
 
 The script validates the generated files in a temporary directory before
-updating the checkout. If preparation fails, inspect the error and the four
+updating the checkout. If preparation fails, inspect the error and the five
 release files before retrying. Review the full staged and unstaged diff before
 committing the version bump.
 
 This is the last chance to polish wording before it ships. Read every bullet in
 the new `## [X.Y.Z]` section as a non-technical user would: each one must plainly
-say what changes for them, in everyday German, with no technical terms. Refine any
+say what changes for them, in everyday German and English, with no technical terms. Refine any
 unclear bullet now, while it is part of this unmerged release prep — do **not**
 touch sections from earlier, already-released versions.
 
@@ -105,7 +105,7 @@ Copy `assets/release-prep-pr.md` from this skill into a temporary file. Fill the
 validation evidence and check only the boxes supported by that evidence.
 
 ```bash
-git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 git commit -m "Release v$(cat VERSION)"
 git push -u origin HEAD
 gh pr create --base develop --title "Release v$(cat VERSION)" \

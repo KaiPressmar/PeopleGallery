@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { personLabel, usePersonStore } from "../../utils/personNames";
 import type { SharedLibraryController } from "../../hooks/useSharedLibrary";
@@ -14,15 +16,14 @@ import DialogFrame from "../shared/DialogFrame";
 import "../settings/shared-library.css";
 import "./shared-library-review.css";
 
-const CONFLICT_REASON: Record<string, string> = {
-  concurrent_choices:
-    "Zwei Geräte haben für dieses Gesicht unterschiedliche Entscheidungen gespeichert.",
-  different_person: "Dieses Gesicht wurde unterschiedlichen Personen zugeordnet.",
-  unmatched: "Das Gesicht konnte nicht eindeutig zugeordnet werden.",
-  ambiguous_geometry: "Mehrere Gesichtsausschnitte kommen für den Abgleich infrage.",
-  missing_source: "Das benötigte Foto ist zurzeit nicht erreichbar.",
-  photo_match_limit: "Für dieses Foto gibt es zu viele mögliche Treffer.",
-};
+const CONFLICT_REASON = {
+  concurrent_choices: "deviceDisagreement",
+  different_person: "personDisagreement",
+  unmatched: "noClearAssignment",
+  ambiguous_geometry: "multipleCrops",
+  missing_source: "sourcePhotoUnavailable",
+  photo_match_limit: "tooManyPossibleMatches",
+} as const satisfies Record<string, string>;
 const DECISION_SIDES = ["local", "shared"] as const;
 
 /** The shared side keeps the remote name; a local decision shows the local display name. */
@@ -33,17 +34,17 @@ function decisionLabel(decision: SharedLibraryDecision, local = false) {
         ? local
           ? personLabel(decision.person_name)
           : decision.person_name
-        : "Einer Person zugeordnet";
+        : i18next.t("review:assignedToAPerson");
     case "unknown_person":
-      return "Als unbekannte Person aussortiert";
+      return i18next.t("review:markedAsAnUnknownPerson");
     case "not_face":
-      return "Als kein Gesicht aussortiert";
+      return i18next.t("review:markedAsNotAFace");
     case "unassigned":
-      return "Ohne Namen";
+      return i18next.t("review:section_open");
     case "detected":
-      return "Erkannt, noch nicht geprüft";
+      return i18next.t("review:detectedNotReviewedYet");
     case "missing":
-      return "Kein Gesicht erkannt";
+      return i18next.t("review:noFaceDetected");
   }
 }
 
@@ -64,6 +65,7 @@ function DecisionPreview({
   onDecoded: (valid: boolean) => void;
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation("review");
   usePersonStore();
   const [imageError, setImageError] = useState(false);
   const canShow = image?.startsWith("data:image/jpeg;base64,") && !imageError;
@@ -77,7 +79,7 @@ function DecisionPreview({
         {canShow ? (
           <img
             src={image}
-            alt={`Gesichtsausschnitt · ${label}`}
+            alt={i18next.t("review:cropDescription", { name: label })}
             onLoad={(event) => {
               const element = event.currentTarget;
               void element.decode().then(
@@ -96,7 +98,7 @@ function DecisionPreview({
             }}
           />
         ) : (
-          <p>{loading ? "Ausschnitt wird geladen …" : "Ausschnitt nicht verfügbar"}</p>
+          <p>{loading ? t("loadingCrop") : t("cropUnavailable")}</p>
         )}
       </div>
       <strong>{decisionLabel(decision, local)}</strong>
@@ -112,6 +114,7 @@ export default function SharedLibraryReview({
   controller: SharedLibraryController;
   folderId?: string;
 }) {
+  const { t } = useTranslation("review");
   usePersonStore();
   const { resource, folders, readError, working, configured, refresh, mutate } = controller;
   const [selectedCase, setSelectedCase] = useState<SharedLibraryConflict | null>(null);
@@ -267,35 +270,27 @@ export default function SharedLibraryReview({
       if (next) {
         closeCase();
         if (!sharedLibraryConflictFolder(next, selectedCase)?.resolution_pending) {
-          setNotice("Die Auswahl wurde zur Prüfung weitergegeben.");
+          setNotice(t("theSelectionWasSentForReview"));
         }
       }
     } catch (error) {
       if (error instanceof Error && "status" in error && error.status === 409) setNeedsReload(true);
-      else
-        setActionError(
-          error instanceof Error
-            ? error.message
-            : "Die Entscheidung konnte nicht gespeichert werden.",
-        );
+      else setActionError(error instanceof Error ? error.message : t("couldNotSaveTheDecision"));
     }
   };
 
   const reviewMessage = (() => {
-    if (folder?.resolution_pending) return "Eine Entscheidung ist zur Prüfung vorgemerkt.";
-    if (folder?.status === "read_only") return "Nur ansehen. Diese Freigabe ist schreibgeschützt.";
-    if (folder?.preview)
-      return "Nur ansehen. In der Vorschau lassen sich keine Entscheidungen übernehmen.";
+    if (folder?.resolution_pending) return t("aDecisionIsQueuedForReview");
+    if (folder?.status === "read_only") return t("viewOnlyThisShareIsReadOnly");
+    if (folder?.preview) return t("viewOnlyDecisionsCannotBeAppliedInPreview");
     if (folder?.paused || folder?.status === "paused")
-      return "Nur ansehen. Zum Übernehmen musst du den Abgleich fortsetzen.";
-    if (!editable)
-      return "Nur ansehen. Zum Übernehmen muss die Freigabe verbunden und beschreibbar sein.";
-    if (choices.length === 0)
-      return "Der Fall bleibt offen, bis eine eindeutige Zuordnung möglich ist.";
+      return t("viewOnlyResumeSyncToApplyADecision");
+    if (!editable) return t("viewOnlyConnectAWritableShareToApplyA");
+    if (choices.length === 0) return t("theCaseStaysOpenUntilTheAssignmentCanBe");
     if (previewFailed) return null;
     if (!selectedCase?.evidence_available)
-      return "Zum Übernehmen fehlen die geprüften Ausschnitte.";
-    if (!cropsDecoded) return "Zum Übernehmen müssen beide Ausschnitte geladen sein.";
+      return t("reviewedCropsAreMissingTheDecisionCannotBeApplied");
+    if (!cropsDecoded) return t("bothCropsMustBeLoadedBeforeApplyingADecision");
     return null;
   })();
 
@@ -311,8 +306,8 @@ export default function SharedLibraryReview({
         ref={conflictsHeading}
       >
         {scopedFolder?.source_path
-          ? `Abgleich prüfen · ${pathBasename(scopedFolder.source_path)}`
-          : "Abgleich prüfen"}
+          ? i18next.t("review:reviewSyncFolder", { folder: pathBasename(scopedFolder.source_path) })
+          : t("section_shared")}
       </h2>
       {readError && (
         <div className="settings-feedback settings-feedback--error">
@@ -323,63 +318,53 @@ export default function SharedLibraryReview({
             disabled={working}
             onClick={() => void refresh(true)}
           >
-            Erneut prüfen
+            {t("reviewAgain")}
           </button>
         </div>
       )}
-      {!resource && !readError && <p role="status">Gemeinsamer Stand wird geladen …</p>}
+      {!resource && !readError && <p role="status">{t("loadingSharedStatus")}</p>}
       {!selectedCase && folderId && resource && !scopedFolder && (
-        <p role="status">
-          Die Fallliste für diesen Ordner ist nicht verfügbar. Hier siehst du die Übersicht aller
-          Ordner.
-        </p>
+        <p role="status">{t("theCaseListForThisFolderIsUnavailableShowing")}</p>
       )}
       {!selectedCase && scopedFolder && (
-        <a href={navigationHash({ page: "review", reviewView: "shared" })}>Alle Ordner ansehen</a>
+        <a href={navigationHash({ page: "review", reviewView: "shared" })}>{t("viewAllFolders")}</a>
       )}
-      {resource?.available === false && (
-        <p>Der gemeinsame Abgleich ist auf diesem Gerät nicht verfügbar.</p>
-      )}
+      {resource?.available === false && <p>{t("sharedReviewIsUnavailableOnThisDevice")}</p>}
       {resource && resource.available !== false && !configured && (
-        <p>Hier erscheinen offene Fälle eines eingerichteten gemeinsamen Ordners.</p>
+        <p>{t("openCasesForAConfiguredSharedFolderAppearHere")}</p>
       )}
       {configured && (
         <>
           {!selectedCase && (
             <p role="status">
               {scope?.status === "checking"
-                ? "Freigabe wird geprüft …"
+                ? t("checkingShare")
                 : count === 0
                   ? scope?.status === "online"
-                    ? "Gerade sind keine Fälle offen."
-                    : "Keine offenen Fälle im letzten verfügbaren Stand."
+                    ? t("thereAreNoOpenCasesRightNow")
+                    : t("noOpenCasesInTheLastAvailableStatus")
                   : count === 1
-                    ? "1 Fall zu prüfen"
-                    : `${count} Fälle zu prüfen`}
+                    ? t("text1CaseToReview")
+                    : i18next.t("review:reviewCaseCount", { total: count })}
             </p>
           )}
           {scope?.error && <p role="alert">{scope.error}</p>}
           {!selectedCase && resolutionPending && (
-            <p role="status">Die Entscheidung ist zur Prüfung vorgemerkt.</p>
+            <p role="status">{t("theDecisionIsQueuedForReview")}</p>
           )}
           {scope?.concurrent_choices &&
             !conflicts.some(({ reason }) => reason === "concurrent_choices") && (
-              <p role="status">
-                Für ein Gesicht liegen unterschiedliche Entscheidungen vor. Sobald der Fall
-                verfügbar ist, kannst du ihn hier prüfen.
-              </p>
+              <p role="status">{t("thereAreConflictingDecisionsForAFaceYouCan")}</p>
             )}
           {scope?.choice_error && (
             <p className="settings-feedback" role="alert">
               {scope.choice_error}
             </p>
           )}
-          {!conflicts.length && count > 0 && (
-            <p>Die Fälle sind noch nicht verfügbar. Lade den Stand erneut.</p>
-          )}
+          {!conflicts.length && count > 0 && <p>{t("casesAreNotAvailableYetReloadTheStatus")}</p>}
           {!conflicts.length && count > 0 && (
             <button className="secondary-button" type="button" onClick={() => void refresh(true)}>
-              Stand neu laden
+              {t("reloadStatus")}
             </button>
           )}
           <div className="shared-library__conflicts">
@@ -393,38 +378,39 @@ export default function SharedLibraryReview({
                     type="button"
                     className="secondary-button shared-library__case-back"
                     disabled={working}
-                    aria-label="Zur Fallliste"
-                    title="Zur Fallliste"
+                    aria-label={t("backToCaseList")}
+                    title={t("backToCaseList")}
                     onClick={closeCase}
                   >
                     <span aria-hidden="true">←</span>
-                    <span className="shared-library__case-back-label">Zur Fallliste</span>
+                    <span className="shared-library__case-back-label">{t("backToCaseList")}</span>
                   </button>
                   <div>
                     <h3 id="shared-library-case" tabIndex={-1} ref={caseHeading}>
-                      Welche Zuordnung soll gelten?
+                      {t("whichAssignmentShouldBeUsed")}
                     </h3>
                     <p>{pathBasename(selectedCase.relative_path)}</p>
                   </div>
                 </header>
                 {stale ? (
                   <div className="settings-feedback settings-feedback--error">
-                    <p role="alert">Der Fall hat sich geändert.</p>
+                    <p role="alert">{t("theCaseHasChanged")}</p>
                     <button
                       type="button"
                       className="secondary-button"
                       disabled={working}
                       onClick={() => void reloadCase()}
                     >
-                      Aktuellen Fall laden
+                      {t("loadCurrentCase")}
                     </button>
                   </div>
                 ) : (
                   <>
                     {selectedCase.reason !== "different_decision" && (
                       <p>
-                        {CONFLICT_REASON[selectedCase.reason] ??
-                          "Dieser Fall braucht eine Prüfung."}
+                        {Object.prototype.hasOwnProperty.call(CONFLICT_REASON, selectedCase.reason)
+                          ? t(CONFLICT_REASON[selectedCase.reason as keyof typeof CONFLICT_REASON])
+                          : t("thisCaseNeedsReview")}
                       </p>
                     )}
                     <div className="shared-library__decisions">
@@ -432,16 +418,16 @@ export default function SharedLibraryReview({
                         const decision = selectedCase[side];
                         const label = concurrent
                           ? side === "local"
-                            ? "Erste Entscheidung"
-                            : "Zweite Entscheidung"
+                            ? t("firstDecision")
+                            : t("secondDecision")
                           : side === "local"
-                            ? "Auf diesem Gerät"
-                            : "Auf der Freigabe";
+                            ? t("onThisDevice")
+                            : t("onTheShare");
                         const actionLabel = concurrent
-                          ? `${label} übernehmen`
+                          ? i18next.t("review:adoptChoice", { choice: label })
                           : side === "local"
-                            ? "Entscheidung dieses Geräts übernehmen"
-                            : "Entscheidung der Freigabe übernehmen";
+                            ? t("useThisDeviceSDecision")
+                            : t("useTheDecisionFromTheShare");
                         return (
                           <DecisionPreview
                             key={`${side}-${previewKey}`}
@@ -460,7 +446,7 @@ export default function SharedLibraryReview({
                                 aria-label={`${actionLabel} · ${decisionLabel(decision, side === "local")}`}
                                 onClick={() => void resolve(side)}
                               >
-                                Übernehmen
+                                {t("apply")}
                               </button>
                             )}
                           </DecisionPreview>
@@ -474,14 +460,14 @@ export default function SharedLibraryReview({
                     )}
                     {previewFailed && (
                       <div className="settings-feedback settings-feedback--error">
-                        <p role="alert">Die geprüfte Vorschau konnte nicht geladen werden.</p>
+                        <p role="alert">{t("couldNotLoadTheReviewedPreview")}</p>
                         <button
                           className="secondary-button"
                           type="button"
                           disabled={working}
                           onClick={() => setPreviewRetry((previous) => previous + 1)}
                         >
-                          Vorschau erneut laden
+                          {t("reloadPreview")}
                         </button>
                       </div>
                     )}
@@ -493,13 +479,13 @@ export default function SharedLibraryReview({
                           aria-haspopup="dialog"
                           onClick={() => setShowPhoto(true)}
                         >
-                          Ganzes Foto ansehen
+                          {t("viewFullPhoto")}
                         </button>
                         {showPhoto && (
                           <div className="modal-backdrop">
                             <DialogFrame
                               className="shared-library__original"
-                              title="Geprüftes Foto"
+                              title={t("reviewedPhoto")}
                               onClose={() => setShowPhoto(false)}
                               headerActions={
                                 <button
@@ -507,7 +493,7 @@ export default function SharedLibraryReview({
                                   className="secondary-button"
                                   onClick={() => setShowPhoto(false)}
                                 >
-                                  Schließen
+                                  {t("close")}
                                 </button>
                               }
                             >
@@ -522,12 +508,14 @@ export default function SharedLibraryReview({
                 {(selectedCase.relative_path !== pathBasename(selectedCase.relative_path) ||
                   selectedCase.source_path) && (
                   <details className="shared-library__case-location">
-                    <summary>Speicherort des Fotos</summary>
+                    <summary>{t("photoLocation")}</summary>
                     {selectedCase.relative_path !== pathBasename(selectedCase.relative_path) && (
                       <p>{selectedCase.relative_path}</p>
                     )}
                     {selectedCase.source_path && (
-                      <p>Gemeinsamer Ordner: {selectedCase.source_path}</p>
+                      <p>
+                        {t("sharedFolder")} {selectedCase.source_path}
+                      </p>
                     )}
                   </details>
                 )}
@@ -546,10 +534,15 @@ export default function SharedLibraryReview({
                   <button
                     type="button"
                     className="secondary-button"
-                    aria-label={`Fall prüfen: ${item.relative_path}${item.source_path ? ` · ${item.source_path}` : ""} · ${index + 1} von ${conflicts.length}`}
+                    aria-label={i18next.t("review:reviewCasePosition", {
+                      folder: item.relative_path,
+                      suffix: item.source_path ? ` · ${item.source_path}` : "",
+                      position: index + 1,
+                      total: conflicts.length,
+                    })}
                     onClick={(event) => openCase(item, event.currentTarget)}
                   >
-                    Fall prüfen
+                    {t("reviewCase")}
                   </button>
                 </li>
               ))}
@@ -557,7 +550,7 @@ export default function SharedLibraryReview({
           </div>
         </>
       )}
-      {working && <p role="status">Änderung wird gespeichert …</p>}
+      {working && <p role="status">{t("savingChange")}</p>}
       {notice && !resolutionPending && (
         <p className="settings-feedback" role="status">
           {notice}
@@ -570,7 +563,7 @@ export default function SharedLibraryReview({
       )}
       {!selectedCase && resource?.available !== false && (
         <a href={navigationHash({ page: "settings", settingsSection: "daten" })}>
-          Gemeinsame Ordner in den Einstellungen
+          {t("sharedFoldersInSettings")}
         </a>
       )}
     </section>

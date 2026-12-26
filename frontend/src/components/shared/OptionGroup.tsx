@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { moveMenuFocus } from "./menuKeyboard";
@@ -12,6 +13,8 @@ interface Props<T extends string> {
 
 /** One visible choice per row. The enclosing surface decides when to dismiss. */
 export function OptionGroup<T extends string>({ label, value, options, onChange }: Props<T>) {
+  const { t: copy } = useTranslation("workspace");
+
   const [focused, setFocused] = useState<T>();
   const stop = options.some((option) => option.value === (focused ?? value))
     ? (focused ?? value)
@@ -21,7 +24,7 @@ export function OptionGroup<T extends string>({ label, value, options, onChange 
       role="group"
       aria-label={label}
       className="option-group"
-      aria-description="Mit den Pfeiltasten auf und ab wechseln, mit Eingabe auswählen. Tab springt zur nächsten Steuerung."
+      aria-description={copy("useTheUpAndDownArrowsTo")}
       onKeyDown={(event) => moveMenuFocus(event)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(undefined);

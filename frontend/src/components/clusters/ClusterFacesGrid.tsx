@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ClusterFace, faceCropUrl } from "../../utils/api";
@@ -44,6 +46,7 @@ const FaceTile: React.FC<{
   loadImage: boolean;
   onFocusTile: () => void;
 }> = ({ face, isSelected, isNew, selecting, onToggle, onOpenImage, loadImage, onFocusTile }) => {
+  const { t } = useTranslation("review");
   // Once a crop was requested the tile keeps it, so scrolling back does not flash.
   const requested = useRef(false);
   if (loadImage) requested.current = true;
@@ -64,12 +67,12 @@ const FaceTile: React.FC<{
       <img ref={imageRef} src={source} decoding="async" className="face-grid-tile__image" alt="" />
       {isNew && (
         <span className="face-grid-tile__new" aria-hidden="true">
-          Neu
+          {t("new")}
         </span>
       )}
     </>
   );
-  const openLabel = `Originalfoto zu Gesicht ${face.id} öffnen`;
+  const openLabel = i18next.t("review:openFaceOriginal", { faceId: face.id });
   return (
     <div className="face-grid-entry" onFocus={onFocusTile}>
       <div
@@ -85,7 +88,10 @@ const FaceTile: React.FC<{
                 checked={isSelected}
                 onChange={() => onToggle(face.id)}
                 className="face-grid-tile__checkbox"
-                aria-label={`${isNew ? "Neues Gesicht" : "Gesicht"} ${face.id} auswählen`}
+                aria-label={i18next.t("review:selectFaceDescription", {
+                  type: isNew ? t("newFace") : t("face"),
+                  name: face.id,
+                })}
               />
             </span>
           </label>
@@ -103,7 +109,7 @@ const FaceTile: React.FC<{
           <button
             type="button"
             className="face-grid-tile__expand"
-            title="Originalfoto öffnen"
+            title={t("openOriginal")}
             aria-label={openLabel}
             onClick={(event) => onOpenImage(face, event.currentTarget)}
           >

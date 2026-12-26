@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { API_BASE, requestJson } from "./api";
 
 /** One face declined for a person with „Nicht diese Person“. */
@@ -29,7 +30,7 @@ export async function fetchPersonBatchDismissals(
   return requestJson<PersonBatchDismissals>(
     `${API_BASE}/person-batch-suggestions/dismissals?${params}`,
     { signal },
-    "Die abgelehnten Vorschläge konnten nicht geladen werden.",
+    i18next.t("review:loadDismissedFailed"),
   );
 }
 
@@ -45,7 +46,7 @@ export async function restorePersonBatchDismissals(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: personId, face_ids: faceIds }),
     },
-    "Die Gesichter konnten nicht wieder vorgeschlagen werden.",
+    i18next.t("review:restoreDismissedFailed"),
   );
   return Number(payload?.restored_count) || 0;
 }

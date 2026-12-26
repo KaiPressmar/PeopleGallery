@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -129,6 +131,7 @@ export function usePersonBatchSuggestions({
   onAccepted,
   onMessage,
 }: Options) {
+  const { t } = useTranslation("review");
   const [state, setState] = useState<BatchState>(INITIAL);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -198,8 +201,7 @@ export function usePersonBatchSuggestions({
           }
           const next = toPerson(item);
           if (before && before.token !== item.token && item.person_id === current.activeId) {
-            next.notice =
-              "Die Vorschläge für diese Person wurden aktualisiert. Deine Abwahl bleibt erhalten.";
+            next.notice = t("suggestionsForThisPersonHaveBeenUpdatedYourDeselections");
           }
           const excluded = exclusions[item.person_id];
           if (excluded)
@@ -293,10 +295,7 @@ export function usePersonBatchSuggestions({
         update((current) => ({
           ...current,
           loading: false,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Die Sammelvorschläge konnten nicht geladen werden.",
+          error: error instanceof Error ? error.message : t("couldNotLoadBatchSuggestions"),
         }));
       } finally {
         if (request.current === controller) {
@@ -368,9 +367,7 @@ export function usePersonBatchSuggestions({
       } catch (error) {
         callbacks.current.onMessage(
           "error",
-          error instanceof Error
-            ? error.message
-            : "Die Sammelvorschläge konnten nicht geladen werden.",
+          error instanceof Error ? error.message : t("couldNotLoadBatchSuggestions"),
         );
       }
     },
@@ -408,9 +405,7 @@ export function usePersonBatchSuggestions({
         if (!entry || entry.token !== person.token) {
           await refreshPerson(
             id,
-            entry
-              ? "Die Vorschläge für diese Person wurden aktualisiert. Deine Abwahl bleibt erhalten."
-              : undefined,
+            entry ? t("suggestionsForThisPersonHaveBeenUpdatedYourDeselections") : undefined,
           );
           return;
         }
@@ -432,10 +427,7 @@ export function usePersonBatchSuggestions({
       } catch (error) {
         patch({
           loadingGroups: false,
-          groupError:
-            error instanceof Error
-              ? error.message
-              : "Weitere Gruppen konnten nicht geladen werden.",
+          groupError: error instanceof Error ? error.message : t("couldNotLoadMoreGroups"),
         });
       }
     },
@@ -469,7 +461,7 @@ export function usePersonBatchSuggestions({
     } catch (error) {
       callbacks.current.onMessage(
         "error",
-        error instanceof Error ? error.message : "Weitere Personen konnten nicht geladen werden.",
+        error instanceof Error ? error.message : t("couldNotLoadMorePeople"),
       );
     }
   }, [hidden, scope, unlistedInFlight, update]);
@@ -582,7 +574,7 @@ export function usePersonBatchSuggestions({
           ? result.items.find((item) => item.person_id === person.person_id)
           : undefined;
         if (!entry || entry.token !== person.token)
-          throw new StalePersonBatch("Die Vorschläge für diese Person wurden aktualisiert.");
+          throw new StalePersonBatch(t("suggestionsForThisPersonHaveBeenUpdated"));
         pages[index] = entry.groups;
       }
     };
@@ -688,13 +680,13 @@ export function usePersonBatchSuggestions({
           const chunks = planAcceptChunks(groups, excluded, unavailable, MAX_BATCH_ACCEPT_FACES);
           total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
           if (expectedCount !== undefined && total !== expectedCount) {
-            const notice = "Die Auswahl hat sich geändert. Prüfe den Umfang und bestätige erneut.";
+            const notice = t("theSelectionHasChangedCheckItsScopeAndConfirm");
             restore({ notice });
             await refreshPerson(id, notice);
             return;
           }
           if (!total) {
-            restore({ notice: "Es sind keine Gesichter mehr ausgewählt." });
+            restore({ notice: t("noFacesAreSelectedAnymore") });
             return;
           }
           const conflicts = blockingConflictFaces(
@@ -749,7 +741,11 @@ export function usePersonBatchSuggestions({
           inFlight.current.delete(id);
           const partialWrite = accepted.length > 0;
           const done = partialWrite
-            ? `${accepted.length.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} Gesichtern wurden „${name}“ bereits zugeordnet. `
+            ? i18next.t("review:alreadyAssignedProgress", {
+                assigned: accepted.length.toLocaleString(i18next.language),
+                total: total.toLocaleString(i18next.language),
+                name,
+              })
             : "";
           if (partialWrite)
             callbacks.current.onAccepted({
@@ -783,7 +779,10 @@ export function usePersonBatchSuggestions({
             });
           } else if (error instanceof StalePersonBatch) {
             restore({ notice: undefined });
-            await refreshPerson(id, `${done}${error.message} Deine Abwahl bleibt erhalten.`);
+            await refreshPerson(
+              id,
+              i18next.t("review:savedDeselection", { progress: done, message: error.message }),
+            );
           } else {
             restore({
               ...afterPartial,
@@ -792,7 +791,7 @@ export function usePersonBatchSuggestions({
             });
             callbacks.current.onMessage(
               "error",
-              `${done}${error instanceof Error ? error.message : "Die Gesichter konnten nicht zugeordnet werden."}`,
+              `${done}${error instanceof Error ? error.message : t("couldNotAssignTheFaces")}`,
             );
           }
         } finally {
@@ -839,8 +838,8 @@ export function usePersonBatchSuggestions({
         callbacks.current.onMessage(
           "success",
           dismissed === 1
-            ? "Ein Gesicht wird dieser Person nicht mehr vorgeschlagen."
-            : `${faces.length} Gesichter werden dieser Person nicht mehr vorgeschlagen.`,
+            ? t("oneFaceWillNoLongerBeSuggestedForThis")
+            : i18next.t("review:dismissedFaceCount", { total: faces.length }),
         );
         echo.settle(write, ["batch"]);
         if (stateRef.current.persons.some((item) => item.person_id === id)) await refreshPerson(id);
@@ -848,7 +847,7 @@ export function usePersonBatchSuggestions({
       } catch (error) {
         callbacks.current.onMessage(
           "error",
-          error instanceof Error ? error.message : "Die Gesichter konnten nicht abgelehnt werden.",
+          error instanceof Error ? error.message : t("couldNotDismissTheFaces"),
         );
         return false;
       }

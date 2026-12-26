@@ -1,7 +1,7 @@
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import type { FC, MouseEvent } from "react";
 import type { ImportIssueKind } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { navigationHash } from "../../utils/navigation";
 import { pathBasename } from "../../utils/pathDisplay";
 import LoadingStatus from "../shared/LoadingStatus";
@@ -10,38 +10,46 @@ import type { BackgroundTaskView } from "./activityTaskView";
 import { ActivityProgress } from "./ActivityProgress";
 import TaskActionIcon from "./TaskActionIcon";
 
-const issueLabels: Record<ImportIssueKind, string> = {
-  directory_unavailable: "Ordner nicht erreichbar",
-  image_unavailable: "Datei nicht erreichbar",
-  image_unreadable: "Datei kann nicht als Bild gelesen werden",
-  analysis_interrupted: "Analyse wurde wiederholt abgebrochen",
-  image_changed: "Datei wurde geändert",
-  image_failed: "Datei konnte nicht verarbeitet werden",
-};
+const issueLabels = {
+  directory_unavailable: "issueFolder",
+  image_unavailable: "issueFile",
+  image_unreadable: "issueImage",
+  analysis_interrupted: "issueAnalysis",
+  image_changed: "issueChanged",
+  image_failed: "issueFailed",
+} as const satisfies Record<ImportIssueKind, string>;
 
 export function formatFriendlyDuration(seconds: number | null): string | null {
   if (seconds == null || !Number.isFinite(seconds)) return null;
   const rounded = Math.max(0, Math.round(seconds));
-  if (rounded < 45) return "weniger als 1 Min.";
-  if (rounded < 3600) return `${Math.max(1, Math.ceil(rounded / 60))} Min.`;
+  if (rounded < 45) return i18next.t("tasks:lessThanMinute");
+  if (rounded < 3600)
+    return i18next.t("tasks:minutesShort", { minutes: Math.max(1, Math.ceil(rounded / 60)) });
   const hours = Math.floor(rounded / 3600);
   const minutes = Math.ceil((rounded % 3600) / 300) * 5;
-  if (minutes >= 60) return `${hours + 1} Std.`;
-  return minutes > 0 ? `${hours} Std. ${minutes} Min.` : `${hours} Std.`;
+  if (minutes >= 60) return i18next.t("tasks:hoursShort", { hours: hours + 1 });
+  return minutes > 0
+    ? i18next.t("tasks:hoursMinutes", { hours, minutes })
+    : i18next.t("tasks:hoursShort", { hours: hours });
 }
 
 function finishedLabel(timestamp: string | null): string {
-  if (!timestamp) return "Kürzlich";
+  if (!timestamp) return i18next.t("tasks:recently");
   const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "Kürzlich";
+  if (Number.isNaN(date.getTime())) return i18next.t("tasks:recently");
   const today = new Date();
   const sameDay = date.toDateString() === today.toDateString();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const time = date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  if (sameDay) return `Heute, ${time}`;
-  if (date.toDateString() === yesterday.toDateString()) return `Gestern, ${time}`;
-  return date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = date.toLocaleTimeString(i18next.language, { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return i18next.t("tasks:todayAt", { time });
+  if (date.toDateString() === yesterday.toDateString())
+    return i18next.t("tasks:yesterdayAt", { time });
+  return date.toLocaleDateString(i18next.language, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 const ActivityTaskRow: FC<{
@@ -99,7 +107,7 @@ const ActivityTaskRow: FC<{
     >
       <div className="activity-task__topline">
         <strong>{task.title}</strong>
-        {task.status && task.status !== "In Arbeit" && <span>{task.status}</span>}
+        {task.status && task.status !== t("inProgress") && <span>{task.status}</span>}
       </div>
       {task.summary &&
         (task.animateUnknownProgress &&
@@ -127,23 +135,27 @@ const ActivityTaskRow: FC<{
             {task.issues.map((issue, index) => (
               <li key={`${issue.kind}:${issue.path}:${index}`}>
                 <strong>{pathBasename(issue.path)}</strong>
-                <span>{issueLabels[issue.kind]}</span>
+                <span>{t(issueLabels[issue.kind])}</span>
                 <small>{issue.path}</small>
               </li>
             ))}
           </ul>
           {(task.issueCount ?? 0) > task.issues.length && (
-            <p>
-              {task.issues.length} von {task.issueCount} betroffenen Pfaden werden angezeigt.
-            </p>
+            <p>{t("affectedPathWindow", { shown: task.issues.length, total: task.issueCount })}</p>
           )}
         </details>
       )}
       <div className="activity-task__actions">
         {(history || (duration && task.controlState === "running")) && (
           <div className="activity-task__meta">
-            <span>{history ? finishedLabel(task.finishedAt) : `Noch ca. ${duration}`}</span>
-            {history && duration && <span>Dauer: {duration}</span>}
+            <span>
+              {history ? finishedLabel(task.finishedAt) : i18next.t("tasks:timeLeft", { duration })}
+            </span>
+            {history && duration && (
+              <span>
+                {t("duration")} {duration}
+              </span>
+            )}
           </div>
         )}
         {task.details && (
@@ -260,9 +272,7 @@ const ActivityTaskRow: FC<{
             )}
             {pendingFaceAnalysis > 0 && (
               <div>
-                <span>
-                  Gesichtsanalyse ausstehend: {countWithLabel(pendingFaceAnalysis, "Foto", "Fotos")}
-                </span>
+                <span>{t("pendingPhotos", { count: pendingFaceAnalysis })}</span>
               </div>
             )}
             {(canReviewProcessedFaces ||

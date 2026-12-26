@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
@@ -29,7 +31,7 @@ import {
   groupOutgrowsCore,
   groupSizeLabel,
   groupTargets,
-  GROUP_SIZE_HINT,
+  groupSizeHint,
   isFlagged,
   moveFocus,
   OUTLIER_PAGE_SIZE,
@@ -61,7 +63,7 @@ import {
   coreHint,
   coreIsGuess,
   hintEmphasised,
-  OUTLIERS_PENDING_TEXT,
+  outliersPendingText,
   referenceCandidates,
   referenceFaces,
   referenceFeedback,
@@ -117,7 +119,8 @@ const errorText = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
 const isConflict = (error: unknown) =>
   error instanceof Error && "status" in error && error.status === 409;
-const faces = (count: number) => countWithLabel(count, "Gesicht", "Gesichter");
+const faces = (count: number) =>
+  countWithLabel(count, i18next.t("review:face"), i18next.t("review:faces"), i18next.language);
 
 function refreshAfterChange(topic: string, event?: { reason?: string }) {
   if (event?.reason === "database_import") return "reset" as const;
@@ -141,6 +144,7 @@ export default function PersonOutlierReview({
   onNavigateReview,
   onNavigateToCluster,
 }: Props) {
+  const { t } = useTranslation("review");
   const labelOf = usePersonLabeler();
   const activity = useSuggestionActivity();
   const outliersPhase = activity && suggestionWorkLabel(activity, "outliers");
@@ -217,10 +221,10 @@ export default function PersonOutlierReview({
     () => new Set((groupResource.data?.items ?? []).flatMap((group) => group.face_ids)),
     [groupResource.data],
   );
+  const namesById = useMemo(() => new Map(people.map(({ id, name }) => [id, name])), [people]);
   const items = useMemo(() => {
     // A face you assigned yourself has no proposal, but the card still says "Liegt nah an <Person>".
     // That person is then the target of M, so the key and the card never contradict each other.
-    const named = new Map(people.map((candidate) => [candidate.id, candidate.name]));
     const withTarget = (data?.items ?? [])
       .filter((item) => !removed.has(item.face_id))
       .map((item) => {
@@ -229,14 +233,14 @@ export default function PersonOutlierReview({
           item.suggested_person_id === null &&
           item.related_person_id !== null &&
           item.related_person_id !== personId
-            ? named.get(item.related_person_id)
+            ? namesById.get(item.related_person_id)
             : undefined;
         return related
           ? { ...item, suggested_person_id: item.related_person_id, suggested_person_name: related }
           : item;
       });
     return withoutGroupFaces(withTarget, groupResource.data?.items ?? []);
-  }, [data, removed, groupResource.data, people, personId]);
+  }, [data, removed, groupResource.data, namesById, personId]);
   const removedOutsideGroups = [...removed].filter((id) => !groupFaceIds.has(id)).length;
   const total = Math.max(0, (data?.total ?? 0) - groupFaceIds.size - removedOutsideGroups);
   const hasMore = !!data && data.items.length > 0 && data.total > data.items.length;
@@ -355,11 +359,12 @@ export default function PersonOutlierReview({
       setFeedback({
         text:
           destinations > 1
-            ? `${faces(done)} zu ${countWithLabel(destinations, "Person", "Personen")} verschoben. „Rückgängig“ macht den letzten Schritt rückgängig.`
+            ? i18next.t("review:movedLastStep", {
+                faces: faces(done),
+                target: countWithLabel(destinations, t("person"), t("people"), i18next.language),
+              })
             : outlierFeedback(request.kind, done, only ? personLabel(only) : undefined) +
-              (calls > 1
-                ? " „Rückgängig“ nimmt nur den letzten Teilschritt zurück; weitere findest du im Änderungsverlauf."
-                : ""),
+              (calls > 1 ? t("undoOnlyReversesTheLastStepEarlierStepsAre") : ""),
         undoActionId: lastAction,
       });
       if (request.kind !== "remove" && request.kind !== "not_face") void refreshPersons();
@@ -367,14 +372,16 @@ export default function PersonOutlierReview({
       if (done > 0)
         setFeedback({
           error: true,
-          text: `${faces(done)} wurden verschoben. ${errorText(error, "Der Rest konnte nicht gespeichert werden.")}`,
+          text: i18next.t("review:partialMove", {
+            faces: faces(done),
+            detail: errorText(error, t("couldNotSaveTheRemainingChanges")),
+          }),
         });
       else
         setFeedback({
           error: true,
           text:
-            errorText(error, "Die Änderung konnte nicht gespeichert werden.") +
-            (isConflict(error) ? " Die Liste wird neu geladen." : ""),
+            errorText(error, t("saveFailed")) + (isConflict(error) ? t("reloadingTheList") : ""),
         });
     } finally {
       mutating.current = false;
@@ -391,7 +398,7 @@ export default function PersonOutlierReview({
     if (picked.length === 0) {
       setFeedback({
         error: true,
-        text: "Diese Gesichter sind schon bestätigt oder lassen sich nicht bestätigen.",
+        text: t("theseFacesAreAlreadyConfirmedOrCannotBeConfirmed"),
       });
       return;
     }
@@ -411,8 +418,8 @@ export default function PersonOutlierReview({
       setFeedback({
         error: true,
         text:
-          errorText(error, "Die Referenzen konnten nicht bestätigt werden.") +
-          (isConflict(error) ? " Die Liste wird neu geladen." : ""),
+          errorText(error, t("couldNotConfirmReferenceFaces")) +
+          (isConflict(error) ? t("reloadingTheList") : ""),
       });
     } finally {
       mutating.current = false;
@@ -435,7 +442,7 @@ export default function PersonOutlierReview({
     if (withSuggestion.length === 0) {
       setFeedback({
         error: true,
-        text: "Für dieses Gesicht gibt es keinen Vorschlag. Wähle über „Andere Person …“ eine Person.",
+        text: t("thereIsNoSuggestionForThisFaceUseAnother"),
       });
       return;
     }
@@ -455,7 +462,7 @@ export default function PersonOutlierReview({
           if (!image.faces.some(({ id }) => id === item.face_id)) {
             setFeedback({
               error: true,
-              text: "Das Gesicht ist auf diesem Foto nicht mehr verfügbar. Die Liste wird neu geladen.",
+              text: t("thisFaceIsNoLongerAvailableInThePhoto"),
             });
             reload();
             return;
@@ -466,7 +473,7 @@ export default function PersonOutlierReview({
           if (!controller.signal.aborted)
             setFeedback({
               error: true,
-              text: errorText(error, "Das Originalfoto konnte nicht geöffnet werden."),
+              text: errorText(error, t("couldNotOpenTheOriginalPhoto")),
             });
         },
       )
@@ -559,7 +566,7 @@ export default function PersonOutlierReview({
         <div>
           <div className="person-outliers__title">
             <h1 ref={titleRef} tabIndex={-1} data-workspace-entry-heading>
-              Auffällige Gesichter
+              {t("outliers")}
             </h1>
             <GlossaryHint term="faceFit" />
           </div>
@@ -595,7 +602,7 @@ export default function PersonOutlierReview({
         <div className="review-workflow-feedback" role="alert">
           <span>{groupResource.error}</span>
           <button type="button" className="secondary-button" onClick={groupResource.reload}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}
@@ -603,18 +610,18 @@ export default function PersonOutlierReview({
         <div className="review-workflow-feedback" role="alert">
           <span>{resource.error}</span>
           <button type="button" className="secondary-button" onClick={reload}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}
       {loadingPhoto && (
         <p className="person-outliers__scope" role="status">
-          Foto wird geladen …
+          {t("loadingPhoto")}
         </p>
       )}
       {!data && !resource.error && (
         <p className="person-outliers__scope" role="status">
-          Gesichter werden geladen …
+          {t("loadingFaces")}
         </p>
       )}
       {pending && (
@@ -622,8 +629,8 @@ export default function PersonOutlierReview({
           <p role="status">
             {rankingPhase ??
               (outliersPending && data?.pending !== true && !groupsPending
-                ? OUTLIERS_PENDING_TEXT
-                : "Die Reihenfolge steht zur Aktualisierung an.")}
+                ? outliersPendingText()
+                : t("theOrderIsWaitingToBeUpdated"))}
           </p>
           {rankingPhase && (
             <button
@@ -631,7 +638,7 @@ export default function PersonOutlierReview({
               className="secondary-button"
               onClick={() => showActivity(blockingImport ?? SUGGESTION_ACTIVITY_ID)}
             >
-              {blockingImport ? "Import in Aktivitäten ansehen" : "In Aktivitäten ansehen"}
+              {blockingImport ? t("viewImport") : t("inActivities")}
             </button>
           )}
         </div>
@@ -639,7 +646,7 @@ export default function PersonOutlierReview({
 
       {data && groups.length > 0 && (
         <section className="person-outliers__groups" aria-labelledby={`${feedbackId}-groups`}>
-          <h2 id={`${feedbackId}-groups`}>Auffällige Gruppen</h2>
+          <h2 id={`${feedbackId}-groups`}>{t("unusualGroups")}</h2>
           {guessedCore && (
             <CoreCard
               core={guessedCore}
@@ -686,31 +693,31 @@ export default function PersonOutlierReview({
             ref={selectionToolbarRef}
             className="person-outliers__toolbar"
             role="toolbar"
-            aria-label="Auswahl und Sammelaktionen"
+            aria-label={t("selectionAndBulkActions")}
           >
             <span role="status" className="person-outliers__count">
               {selectedItems.length > 0
-                ? `${faces(selectedItems.length)} ausgewählt`
-                : "Einzelne Gesichter"}
+                ? i18next.t("review:selectionCountLabel", { total: faces(selectedItems.length) })
+                : t("individualFaces")}
             </span>
             {selectedItems.length === 0 ? (
               <>
-                <ActionPopover label="Mehrfachauswahl" triggerText="Auswahl">
+                <ActionPopover label={t("multipleSelection")} triggerText={t("selection")}>
                   <button
                     type="button"
                     className="secondary-button"
                     disabled={disabled || everySelectable.length === 0}
                     onClick={() => setToolbarSelection(everySelectable)}
                   >
-                    Automatisch zugeordnete auswählen
+                    {t("selectAutomaticallyAssignedFaces")}
                   </button>
                 </ActionPopover>
                 <button
                   type="button"
                   className="secondary-button person-outliers__keys"
                   aria-haspopup="dialog"
-                  aria-label="Tastenkürzel"
-                  title="Tastenkürzel"
+                  aria-label={t("keyboardShortcuts")}
+                  title={t("keyboardShortcuts")}
                   onClick={() => setShortcutsOpen(true)}
                 >
                   <span aria-hidden="true">?</span>
@@ -726,8 +733,12 @@ export default function PersonOutlierReview({
                     onClick={() => moveToSuggestion(selectedItems)}
                   >
                     {selectedItems.length === 1 && selectedItems[0].suggested_person_name
-                      ? `Zu „${labelOf(selectedItems[0].suggested_person_name)}“ verschieben`
-                      : `Vorschläge übernehmen (${selectedWithSuggestion.length})`}
+                      ? i18next.t("review:moveToNamed", {
+                          name: labelOf(selectedItems[0].suggested_person_name),
+                        })
+                      : i18next.t("review:acceptSuggestionsCount", {
+                          total: selectedWithSuggestion.length,
+                        })}
                   </button>
                 )}
                 <button
@@ -736,11 +747,11 @@ export default function PersonOutlierReview({
                   disabled={disabled}
                   onClick={() => setChooser({ targets: selectedItems })}
                 >
-                  Andere Person …
+                  {t("anotherPerson")}
                 </button>
                 <ActionPopover
-                  label="Weitere Aktionen für die Auswahl"
-                  triggerText="Weitere Aktionen"
+                  label={t("moreActionsForTheSelection")}
+                  triggerText={t("moreActionsLabel")}
                 >
                   <button
                     type="button"
@@ -748,7 +759,7 @@ export default function PersonOutlierReview({
                     disabled={disabled}
                     onClick={() => request({ kind: "remove", targets: selectedItems })}
                   >
-                    Aus Person entfernen
+                    {t("removeFromPerson")}
                   </button>
                   <button
                     type="button"
@@ -756,7 +767,7 @@ export default function PersonOutlierReview({
                     disabled={disabled}
                     onClick={() => request({ kind: "not_face", targets: selectedItems })}
                   >
-                    Kein Gesicht
+                    {t("notFace")}
                   </button>
                 </ActionPopover>
                 <button
@@ -765,7 +776,7 @@ export default function PersonOutlierReview({
                   disabled={disabled}
                   onClick={() => setToolbarSelection([])}
                 >
-                  Auswahl aufheben
+                  {t("clearSelection")}
                 </button>
               </>
             )}
@@ -773,13 +784,16 @@ export default function PersonOutlierReview({
           <ul
             ref={gridRef}
             className="person-outliers__grid"
-            aria-label="Gesichter, unsicherste zuerst"
+            aria-label={t("facesLeastCertainFirst")}
             onKeyDown={onKeyDown}
           >
             {items.map((item) => (
               <OutlierCard
                 key={item.face_id}
                 item={item}
+                relatedName={
+                  item.related_person_id == null ? undefined : namesById.get(item.related_person_id)
+                }
                 focused={item.face_id === currentFocus}
                 selected={selected.has(item.face_id)}
                 disabled={disabled}
@@ -797,8 +811,8 @@ export default function PersonOutlierReview({
       {data && items.length === 0 && groups.length === 0 && !pending && !resource.error && (
         <p className="person-outliers__empty">
           {total === 0 && !hasMore
-            ? "Für diese Person gibt es keine Gesichter zu prüfen."
-            : "Keine weiteren Gesichter in diesem Abschnitt."}
+            ? t("thereAreNoFacesToReviewForThisPerson")
+            : t("noMoreFacesInThisSection")}
         </p>
       )}
       {hasMore && (
@@ -811,12 +825,12 @@ export default function PersonOutlierReview({
             reload();
           }}
         >
-          Weitere laden
+          {t("loadMoreLabel")}
         </button>
       )}
       {data && items.length > 0 && (
         <p className="person-outliers__scope">
-          {items.length.toLocaleString("de-DE")} von {total.toLocaleString("de-DE")} geladen
+          {t("loadedProgress", { loaded: items.length, total })}
         </p>
       )}
       <div className="person-outliers__links">
@@ -825,14 +839,14 @@ export default function PersonOutlierReview({
           className="secondary-button"
           onClick={() => onNavigateReview({ reviewView: "assignments", personId })}
         >
-          Zu den möglichen Fehlern
+          {t("goToPossibleMistakes")}
         </button>
         <button
           type="button"
           className="secondary-button"
           onClick={() => onNavigateReview({ reviewView: "people", personId })}
         >
-          Gesichter korrigieren
+          {t("correctFaces")}
         </button>
       </div>
 
@@ -845,7 +859,7 @@ export default function PersonOutlierReview({
       {shortcutsOpen && (
         <div className="modal-backdrop">
           <DialogFrame
-            title="Tastenkürzel"
+            title={t("keyboardShortcuts")}
             className="person-outliers__dialog"
             onClose={() => setShortcutsOpen(false)}
           >
@@ -853,38 +867,36 @@ export default function PersonOutlierReview({
               <dt>
                 <kbd>J</kbd> / <kbd>K</kbd>
               </dt>
-              <dd>Nächstes oder vorheriges Gesicht</dd>
+              <dd>{t("nextOrPreviousFace")}</dd>
               <dt>
-                <kbd>Leertaste</kbd>
+                <kbd>{t("space")}</kbd>
               </dt>
-              <dd>Gesicht auswählen</dd>
+              <dd>{t("selectFaceLabel")}</dd>
               <dt>
                 <kbd>M</kbd>
               </dt>
-              <dd>Zu Vorschlägen verschieben</dd>
+              <dd>{t("moveToSuggestions")}</dd>
               <dt>
                 <kbd>R</kbd>
               </dt>
-              <dd>Aus Person entfernen</dd>
+              <dd>{t("removeFromPerson")}</dd>
               <dt>
-                <kbd>Eingabe</kbd>
+                <kbd>{t("enter")}</kbd>
               </dt>
-              <dd>Originalfoto öffnen</dd>
+              <dd>{t("openOriginal")}</dd>
               <dt>
                 <kbd>Esc</kbd>
               </dt>
-              <dd>Auswahl aufheben</dd>
+              <dd>{t("clearSelection")}</dd>
             </dl>
-            <p className="person-outliers__scope">
-              Ohne Auswahl wirken M und R auf das aktive Gesicht.
-            </p>
+            <p className="person-outliers__scope">{t("whenNothingIsSelectedMAndRActOn")}</p>
             <div className="person-outliers__dialog-actions">
               <button
                 type="button"
                 className="secondary-button"
                 onClick={() => setShortcutsOpen(false)}
               >
-                Schließen
+                {t("close")}
               </button>
             </div>
           </DialogFrame>
@@ -893,16 +905,14 @@ export default function PersonOutlierReview({
       {confirmation && (
         <ConfirmActionDialog
           title={
-            confirmation.group
-              ? "Bestätigte Gesichter ändern?"
-              : "Selbst zugeordnete Gesichter ändern?"
+            confirmation.group ? t("changeConfirmedFaces") : t("changeFacesYouAssignedYourself")
           }
           confirmLabel={
             confirmation.kind === "remove"
-              ? "Trotzdem entfernen"
+              ? t("removeAnyway")
               : confirmation.kind === "not_face"
-                ? "Trotzdem aussortieren"
-                : "Trotzdem verschieben"
+                ? t("setAsideAnyway")
+                : t("moveAnyway")
           }
           onClose={() => setConfirmation(undefined)}
           onConfirm={() => {
@@ -911,7 +921,9 @@ export default function PersonOutlierReview({
             void apply(next);
           }}
         >
-          <p>{confirmation.warning} Du kannst die Änderung danach rückgängig machen.</p>
+          <p>
+            {confirmation.warning} {t("youCanUndoThisChangeLater")}
+          </p>
         </ConfirmActionDialog>
       )}
       {gallery && (
@@ -939,6 +951,7 @@ export default function PersonOutlierReview({
 
 function OutlierCard({
   item,
+  relatedName,
   focused,
   selected,
   disabled,
@@ -948,6 +961,7 @@ function OutlierCard({
   onOpen,
 }: {
   item: PersonOutlier;
+  relatedName?: string;
   focused: boolean;
   selected: boolean;
   disabled: boolean;
@@ -956,8 +970,28 @@ function OutlierCard({
   onSelect: (selected: boolean) => void;
   onOpen: (opener: HTMLElement) => void;
 }) {
+  const { t } = useTranslation("review");
   const [missing, setMissing] = useState(false);
   const badge = outlierBadge(item);
+  const related = relatedName ?? item.suggested_person_name;
+  const reason = (() => {
+    switch (item.reason_code) {
+      case "foreign_group":
+        return t("outlierDifferentGroup");
+      case "other_person":
+        return related ? t("outlierOtherPerson", { name: related }) : t("outlierAtypical");
+      case "closer_to_other":
+        return related ? t("outlierCloserPerson", { name: related }) : t("outlierAtypical");
+      case "atypical":
+        return t("outlierAtypical");
+      case "few_similar":
+        return t("outlierFewSimilar");
+      case "typical":
+        return t("outlierTypical");
+      default:
+        return item.reason;
+    }
+  })();
   const suggestion = item.suggested_person_name ? labelOf(item.suggested_person_name) : undefined;
   return (
     <li
@@ -968,18 +1002,22 @@ function OutlierCard({
       data-selected={selected || undefined}
       data-flagged={isFlagged(item) || undefined}
       data-decided={badge ? "" : undefined}
-      aria-label={`Gesicht ${item.face_id}: ${item.reason}${badge ? `, ${badge}` : ""}`}
+      aria-label={i18next.t("review:faceState", {
+        faceId: item.face_id,
+        reason,
+        badge: badge ? `, ${badge}` : "",
+      })}
     >
       <button
         type="button"
         className="person-outliers__photo"
         disabled={disabled}
         tabIndex={-1}
-        aria-label={`Originalfoto zu Gesicht ${item.face_id} öffnen`}
+        aria-label={i18next.t("review:openFaceOriginal", { faceId: item.face_id })}
         onClick={(event) => onOpen(event.currentTarget)}
       >
         {missing ? (
-          <span className="person-outliers__missing">Vorschau fehlt</span>
+          <span className="person-outliers__missing">{t("missingPreview")}</span>
         ) : (
           <img
             src={faceCropUrl(item.face_id)}
@@ -995,16 +1033,14 @@ function OutlierCard({
           checked={selected}
           disabled={disabled}
           onChange={(event) => onSelect(event.currentTarget.checked)}
-          aria-label={`Gesicht ${item.face_id} auswählen`}
+          aria-label={i18next.t("review:selectNumberedFace", { faceId: item.face_id })}
         />
       </label>
       {badge && (
         <span
           className="person-outliers__badge"
           title={
-            badge === "Bestätigt"
-              ? "Du hast diese Zuordnung bestätigt."
-              : "Du hast dieses Gesicht selbst zugeordnet."
+            item.is_confirmed ? t("youConfirmedThisAssignment") : t("youAssignedThisFaceYourself")
           }
         >
           {badge}
@@ -1012,12 +1048,12 @@ function OutlierCard({
       )}
       {item.reason_code !== "typical" && (
         <p className="person-outliers__reason" data-reason={item.reason_code}>
-          {item.reason}
+          {reason}
         </p>
       )}
       {suggestion && (
         <p className="person-outliers__suggestion">
-          Vorschlag: <strong>{suggestion}</strong>
+          {t("suggestion")} <strong>{suggestion}</strong>
         </p>
       )}
     </li>
@@ -1038,6 +1074,7 @@ function CoreCard({
   emphasised: boolean;
   onConfirm: (faces: ConfirmableFace[]) => void;
 }) {
+  const { t } = useTranslation("review");
   const titleId = useId();
   const candidates = referenceCandidates(core.preview_faces);
   return (
@@ -1049,7 +1086,7 @@ function CoreCard({
       <p className="person-outliers__core-hint" role="note">
         {coreHint(personName, core)}
       </p>
-      <h3 id={titleId}>Als typisch verwendet</h3>
+      <h3 id={titleId}>{t("usedAsAReference")}</h3>
       <ul className="person-outliers__group-preview" aria-hidden="true">
         {core.preview_faces.slice(0, CORE_PREVIEW_COUNT).map((face) => (
           <li key={face.face_id}>
@@ -1099,13 +1136,14 @@ function GroupCard({
   onOther: (targets: PersonOutlier[]) => void;
   onRemove: (targets: PersonOutlier[]) => void;
 }) {
+  const { t } = useTranslation("review");
   const [expanded, setExpanded] = useState(false);
   const [deselected, setDeselected] = useState<ReadonlySet<number>>(new Set());
   const kept = group.faces.filter((face) => !deselected.has(face.face_id));
   const targets = groupTargets(group, deselected);
   const partial = deselected.size > 0 && kept.length < group.faces.length;
   const suggestion = group.suggested_person_name ? labelOf(group.suggested_person_name) : undefined;
-  const count = partial ? ` (${kept.length.toLocaleString("de-DE")})` : "";
+  const count = partial ? ` (${kept.length.toLocaleString(i18next.language)})` : "";
   const asOutlier = (id: number) =>
     groupTargets(group, new Set(group.face_ids.filter((other) => other !== id)))[0];
   const references = onConfirm ? referenceCandidates(group.faces) : [];
@@ -1130,16 +1168,16 @@ function GroupCard({
           <strong>{groupSizeLabel(group.face_count)}</strong>
           {suggestion && (
             <span className="person-outliers__suggestion">
-              Vorschlag: <strong>{suggestion}</strong>
+              {t("suggestion")} <strong>{suggestion}</strong>
             </span>
           )}
         </p>
         <p className="person-outliers__reason" data-reason="foreign_group">
-          {group.reason}
+          {t("outlierDifferentGroup")}
         </p>
         {groupOutgrowsCore(group) && (
           <p className="person-outliers__group-hint" role="note">
-            {GROUP_SIZE_HINT}
+            {groupSizeHint()}
           </p>
         )}
         <div className="person-outliers__group-actions">
@@ -1149,7 +1187,7 @@ function GroupCard({
             aria-haspopup="dialog"
             onClick={() => setExpanded(true)}
           >
-            Gesichter ansehen
+            {t("viewFaces")}
           </button>
           {onConfirm && (
             <button
@@ -1166,7 +1204,7 @@ function GroupCard({
         {expanded && (
           <div className="modal-backdrop">
             <DialogFrame
-              title="Gesichter der Gruppe prüfen"
+              title={t("reviewTheFacesInThisGroup")}
               className="person-outliers__dialog person-outliers__group-dialog"
               onClose={() => setExpanded(false)}
               headerActions={
@@ -1175,13 +1213,16 @@ function GroupCard({
                   className="secondary-button"
                   onClick={() => setExpanded(false)}
                 >
-                  Schließen
+                  {t("close")}
                 </button>
               }
             >
               <p className="person-outliers__scope" role="status">
-                {faceWord(kept.length)} von {group.faces.length.toLocaleString("de-DE")} ausgewählt.
-                Entferne das Häkchen bei Gesichtern, die in „{personName}“ bleiben sollen.
+                {t("keepFacesHint", {
+                  faces: faceWord(kept.length),
+                  total: group.faces.length,
+                  name: personName,
+                })}
               </p>
               <ul className="person-outliers__group-faces">
                 {group.faces.map((face) => (
@@ -1190,7 +1231,7 @@ function GroupCard({
                       type="button"
                       className="person-outliers__group-photo"
                       disabled={disabled}
-                      aria-label={`Originalfoto zu Gesicht ${face.face_id} öffnen`}
+                      aria-label={i18next.t("review:openFaceOriginal", { faceId: face.face_id })}
                       onClick={(event) => onOpen(asOutlier(face.face_id), event.currentTarget)}
                     >
                       <img
@@ -1206,7 +1247,7 @@ function GroupCard({
                       type="checkbox"
                       checked={!deselected.has(face.face_id)}
                       disabled={disabled}
-                      aria-label={`Gesicht ${face.face_id} verschieben`}
+                      aria-label={i18next.t("review:moveNumberedFace", { faceId: face.face_id })}
                       onChange={(event) => {
                         const keep = event.currentTarget.checked;
                         setDeselected((current) => toggleSelection(current, face.face_id, !keep));
@@ -1214,7 +1255,7 @@ function GroupCard({
                     />
                     {face.is_confirmed && (
                       <span className="person-outliers__badge person-outliers__badge--small">
-                        Bestätigt
+                        {t("confirmed")}
                       </span>
                     )}
                   </li>
@@ -1228,7 +1269,8 @@ function GroupCard({
                     disabled={disabled || targets.length === 0}
                     onClick={() => onMove(targets)}
                   >
-                    Zu „{suggestion}“ verschieben{count}
+                    {t("moveToNamed", { name: suggestion })}
+                    {count}
                   </button>
                 )}
                 <button
@@ -1237,7 +1279,8 @@ function GroupCard({
                   disabled={disabled || targets.length === 0}
                   onClick={() => onOther(targets)}
                 >
-                  Andere Person …{count}
+                  {t("anotherPerson")}
+                  {count}
                 </button>
                 <button
                   type="button"
@@ -1245,7 +1288,8 @@ function GroupCard({
                   disabled={disabled || targets.length === 0}
                   onClick={() => onRemove(targets)}
                 >
-                  Aus „{personName}“ entfernen{count}
+                  {t("removeFromName", { name: personName })}
+                  {count}
                 </button>
               </div>
             </DialogFrame>
@@ -1257,7 +1301,7 @@ function GroupCard({
 }
 
 const faceWord = (count: number) =>
-  `${count.toLocaleString("de-DE")} ${count === 1 ? "Gesicht" : "Gesichter"}`;
+  `${count.toLocaleString(i18next.language)} ${count === 1 ? i18next.t("review:face") : i18next.t("review:faces")}`;
 
 function PersonChooser({
   targets,
@@ -1276,6 +1320,7 @@ function PersonChooser({
   onClose: () => void;
   onChoose: (name: string) => void;
 }) {
+  const { t } = useTranslation("review");
   const dialog = useRef<HTMLElement>(null);
   const titleId = useId();
   useModalFocus(dialog, onClose, !busy);
@@ -1293,10 +1338,9 @@ function PersonChooser({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <h2 id={titleId}>Andere Person wählen</h2>
+        <h2 id={titleId}>{t("chooseOther")}</h2>
         <p className="person-outliers__scope">
-          {faces(targets.length)} aus „{personLabel(personName)}“ verschieben. Gib einen Namen ein,
-          um eine neue Person anzulegen.
+          {t("movePersonHint", { faces: faces(targets.length), name: personLabel(personName) })}
         </p>
         <PersonAssignment
           people={people}
@@ -1311,7 +1355,7 @@ function PersonChooser({
         />
         <div className="person-outliers__dialog-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>
-            Abbrechen
+            {t("cancel")}
           </button>
         </div>
       </section>

@@ -288,7 +288,7 @@ export function fetchImageMotionDetails(imageId: number, signal: AbortSignal) {
   return requestJson<ImageMotionDetails>(
     `${API_BASE}/images/${imageId}/media`,
     { signal },
-    "Die Wiedergabedaten konnten nicht geladen werden.",
+    i18n.t("apiLoadPlaybackData"),
   );
 }
 
@@ -346,6 +346,7 @@ export interface RuntimeInfo {
 }
 
 export interface ReleaseNotesSection {
+  english?: { title: "New" | "Improved" | "Fixed"; items: string[] };
   title: "Neu" | "Verbessert" | "Behoben";
   items: string[];
 }
@@ -802,7 +803,7 @@ export async function fetchPhotoSourceAvailability(
   signal: AbortSignal,
 ): Promise<PhotoSourceAvailability> {
   const response = await apiFetch(`${API_BASE}/photo-sources/availability`, { signal });
-  if (!response.ok) throw new Error("Die Foto-Speicherorte konnten nicht geprüft werden.");
+  if (!response.ok) throw new Error(i18n.t("apiCheckPhotoLocations"));
   return await response.json();
 }
 
@@ -810,31 +811,31 @@ export async function recheckPhotoSources(signal?: AbortSignal): Promise<void> {
   await requestOk(
     `${API_BASE}/photo-sources/recheck`,
     { method: "POST", signal },
-    "Die Prüfung konnte nicht gestartet werden.",
+    i18n.t("apiStartTheCheck"),
   );
 }
 
 export async function fetchRuntimeInfo(signal?: AbortSignal): Promise<RuntimeInfo> {
   const res = await apiFetch(`${API_BASE}/runtime`, { signal });
   if (!res.ok) {
-    throw new Error("Informationen zur Bilderkennung sind nicht verfügbar.");
+    throw new Error(i18n.t("apiImageRecognitionInformationUnavailable"));
   }
   return await res.json();
 }
 
 export async function fetchLibraryIdentity(signal: AbortSignal): Promise<string> {
   const res = await apiFetch(`${API_BASE}/library-identity`, { signal });
-  if (!res.ok) throw new Error("Die Bibliothek konnte noch nicht geprüft werden.");
+  if (!res.ok) throw new Error(i18n.t("apiCheckTheLibraryYet"));
   const payload = (await res.json()) as { library_id?: string };
   if (typeof payload.library_id !== "string" || !payload.library_id)
-    throw new Error("Die Bibliothek konnte noch nicht geprüft werden.");
+    throw new Error(i18n.t("apiCheckTheLibraryYet"));
   return payload.library_id;
 }
 
 export function fetchUnseenReleaseNotes(signal?: AbortSignal): Promise<UnseenReleaseNotes> {
   return sharedRead("changelog/current", signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Die Versionshinweise sind nicht verfügbar.");
+      throw new Error(i18n.t("apiReleaseNotesUnavailable"));
     }
     return await res.json();
   });
@@ -843,7 +844,7 @@ export function fetchUnseenReleaseNotes(signal?: AbortSignal): Promise<UnseenRel
 export function fetchFullChangelog(signal?: AbortSignal): Promise<ReleaseNotes[]> {
   return sharedRead("changelog", signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Das Änderungsprotokoll ist nicht verfügbar.");
+      throw new Error(i18n.t("apiReleaseHistoryUnavailable"));
     }
     const payload = await res.json();
     return Array.isArray(payload?.versions) ? payload.versions : [];
@@ -856,12 +857,12 @@ export async function acknowledgeCurrentReleaseNotes(): Promise<void> {
     {
       method: "POST",
     },
-    "Die Versionshinweise konnten nicht bestätigt werden.",
+    i18n.t("apiMarkTheReleaseNotesAsRead"),
   );
 }
 
 export function checkForUpdates(force = false): Promise<AvailableUpdate> {
-  const fallback = "Die Update-Prüfung ist fehlgeschlagen.";
+  const fallback = i18n.t("apiUpdateCheckFailed");
   // A check the person asked for always asks the server itself.
   if (force) return requestJson(`${API_BASE}/updates/check?force=true`, undefined, fallback);
   return sharedRead("updates/check?force=false", undefined, async (res) => {
@@ -878,7 +879,7 @@ export async function skipUpdate(version: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     },
-    "Die Version konnte nicht übersprungen werden.",
+    i18n.t("apiSkipThisVersion"),
   );
 }
 
@@ -890,14 +891,14 @@ export async function startUpdateDownload(version: string): Promise<UpdateDownlo
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     },
-    "Die Installationsdatei konnte nicht geladen werden.",
+    i18n.t("apiDownloadTheInstaller"),
   );
 }
 
 export function fetchUpdateDownloadState(signal?: AbortSignal): Promise<UpdateDownloadState> {
   return sharedRead("updates/download", signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Der Downloadstatus ist nicht verfügbar.");
+      throw new Error(i18n.t("apiDownloadStatusUnavailable"));
     }
     return await res.json();
   });
@@ -911,7 +912,7 @@ export async function openUpdateRelease(version: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     },
-    "Die Release-Seite konnte nicht geöffnet werden.",
+    i18n.t("apiOpenTheReleasePage"),
   );
 }
 
@@ -923,7 +924,7 @@ export async function installDownloadedUpdate(version: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     },
-    "Das Update konnte nicht gestartet werden.",
+    i18n.t("apiStartTheUpdate"),
   );
 }
 
@@ -931,7 +932,7 @@ export function fetchSettings(signal?: AbortSignal): Promise<AppSettings> {
   return sharedRead("settings", signal, async (res) => {
     if (!res.ok) {
       const recoveryRequired = await requiresLibraryRecovery(res);
-      const message = await readApiError(res, "Die Einstellungen sind nicht verfügbar.");
+      const message = await readApiError(res, i18n.t("apiSettingsUnavailable"));
       if (recoveryRequired) throw new LibraryRecoveryRequired(message);
       throw new Error(message);
     }
@@ -1032,7 +1033,7 @@ async function sharedLibraryRequest(
 }
 
 export function fetchSharedLibrary(signal?: AbortSignal): Promise<SharedLibraryState> {
-  return sharedLibraryRequest("", { signal }, "Der gemeinsame Ordner konnte nicht geprüft werden.");
+  return sharedLibraryRequest("", { signal }, i18n.t("apiCheckTheSharedFolder"));
 }
 
 export type SharedLibraryUpdate =
@@ -1047,7 +1048,7 @@ export function updateSharedLibrary(config: SharedLibraryUpdate): Promise<Shared
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config),
     },
-    "Der gemeinsame Ordner konnte nicht gespeichert werden.",
+    i18n.t("apiSaveTheSharedFolder"),
   );
 }
 
@@ -1062,7 +1063,7 @@ export function resolveSharedLibrary(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: conflict.id, revision: conflict.revision, choice }),
     },
-    "Die Zuordnung konnte nicht übernommen werden.",
+    i18n.t("apiApplyTheAssignment"),
   );
 }
 
@@ -1079,7 +1080,7 @@ export async function fetchSharedConflictEvidence(
     `${API_BASE}/shared-library/conflicts/${encodeURIComponent(conflict.id)}/evidence?${query}`,
     { signal },
   );
-  if (!response.ok) throw new Error("Das geprüfte Foto ist gerade nicht verfügbar.");
+  if (!response.ok) throw new Error(i18n.t("apiPhotoUnavailableRightNow"));
   return response.json();
 }
 
@@ -1097,14 +1098,14 @@ export async function updateSettings(
       },
       body: JSON.stringify(payload),
     },
-    "Die Einstellungen konnten nicht gespeichert werden.",
+    i18n.t("apiSaveSettings"),
   );
 }
 
 export function fetchImagePathCleanup(signal?: AbortSignal): Promise<ImagePathCleanupStatus> {
   return sharedRead("maintenance/image-paths", signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Die Pfadprüfung ist nicht verfügbar.");
+      throw new Error(i18n.t("apiPathCheckUnavailable"));
     }
     return await res.json();
   });
@@ -1118,7 +1119,7 @@ export async function startImagePathCleanup(
     {
       method: "POST",
     },
-    "Die Pfadprüfung konnte nicht gestartet werden.",
+    i18n.t("apiStartThePathCheck"),
   );
 }
 
@@ -1131,7 +1132,7 @@ export async function autoTuneClusterThreshold(
       method: "POST",
       headers: expectedLibraryId ? { "X-Library-ID": expectedLibraryId } : undefined,
     },
-    "Die Gruppierung konnte nicht automatisch optimiert werden.",
+    i18n.t("apiOptimizeGroupingAutomatically"),
   );
 }
 
@@ -1146,7 +1147,7 @@ export async function reclusterAllFaces(): Promise<ReclusterResult> {
     {
       method: "POST",
     },
-    "Die Gesichtsgruppen konnten nicht neu geordnet werden.",
+    i18n.t("apiReorganizeFaceGroups"),
   );
   return {
     scheduled: Boolean(payload?.scheduled),
@@ -1157,7 +1158,7 @@ export async function reclusterAllFaces(): Promise<ReclusterResult> {
 export async function exportDatabase(): Promise<Blob> {
   const res = await apiFetch(`${API_BASE}/database/export`);
   if (!res.ok) {
-    throw new Error(await readApiError(res, "Die Sicherung konnte nicht erstellt werden."));
+    throw new Error(await readApiError(res, i18n.t("apiCreateTheBackup")));
   }
   return await res.blob();
 }
@@ -1165,7 +1166,7 @@ export async function exportDatabase(): Promise<Blob> {
 export async function fetchAutoClusterTaskState(): Promise<AutoClusterTaskState> {
   const res = await apiFetch(`${API_BASE}/autocluster-tasks`);
   if (!res.ok) {
-    throw new Error("Der Status der automatischen Gruppierung ist nicht verfügbar.");
+    throw new Error(i18n.t("apiAutomaticGroupingStatusUnavailable"));
   }
   return await res.json();
 }
@@ -1173,7 +1174,7 @@ export async function fetchAutoClusterTaskState(): Promise<AutoClusterTaskState>
 export async function fetchThumbnailWarmupState(): Promise<ThumbnailWarmupState> {
   const res = await apiFetch(`${API_BASE}/thumbnail-warmup`);
   if (!res.ok) {
-    throw new Error("Der Status der Gesichtsvorschauen ist nicht verfügbar.");
+    throw new Error(i18n.t("apiFacePreviewStatusUnavailable"));
   }
   return await res.json();
 }
@@ -1190,9 +1191,7 @@ export async function importDatabase(
     body: file,
   });
   if (!res.ok) {
-    throw new Error(
-      await readApiError(res, "Die Sicherung konnte nicht wiederhergestellt werden."),
-    );
+    throw new Error(await readApiError(res, i18n.t("apiRestoreTheBackup")));
   }
   if (res.status === 204) return {};
   return res.json();
@@ -1208,7 +1207,7 @@ export async function fetchImageDetail(
   return requestJson(
     `${API_BASE}/images/${imageId}/detail${query}`,
     { signal },
-    "Das Bild konnte nicht geladen werden.",
+    i18n.t("apiLoadTheImage"),
   );
 }
 
@@ -1221,7 +1220,7 @@ export async function fetchFaceImage(
   return requestJson(
     `${API_BASE}/faces/${faceId}/image?${query}`,
     { signal },
-    "Das Foto konnte nicht geöffnet werden.",
+    i18n.t("apiOpenThePhoto"),
   );
 }
 
@@ -1260,8 +1259,7 @@ export async function fetchImageTimeline({
   sortDirection = "desc",
   signal,
 }: Omit<FetchImagesParams, "limit" | "offset" | "prefetch"> = {}): Promise<ImageTimeline> {
-  if (selection?.image_ids !== undefined)
-    throw new Error("Für diese Auswahl gibt es keine Zeitleiste.");
+  if (selection?.image_ids !== undefined) throw new Error(i18n.t("apiNoTimelineForThisSelection"));
   const params = new URLSearchParams();
   folders.forEach((folder) => params.append("folders", folder));
   persons.forEach((person) => params.append("persons", person));
@@ -1274,8 +1272,7 @@ export async function fetchImageTimeline({
   if (selection?.import_job_id) params.set("import_job_id", selection.import_job_id);
   appendImageSelectionParams(params, selection);
   const res = await apiFetch(`${API_BASE}/images/timeline?${params}`, { signal });
-  if (!res.ok)
-    throw new Error(await readApiError(res, "Die Zeitleiste konnte nicht geladen werden."));
+  if (!res.ok) throw new Error(await readApiError(res, i18n.t("apiLoadTheTimeline")));
   return await res.json();
 }
 
@@ -1328,13 +1325,13 @@ export async function fetchImages({
     });
   }
   if (!res.ok) {
-    throw new Error(await readApiError(res, "Die Bilder konnten nicht geladen werden."));
+    throw new Error(await readApiError(res, i18n.t("apiLoadPhotos")));
   }
   return await res.json();
 }
 
 export async function fetchFolders(): Promise<FolderTree> {
-  return requestJson(`${API_BASE}/folders`, undefined, "Die Ordner konnten nicht geladen werden.");
+  return requestJson(`${API_BASE}/folders`, undefined, i18n.t("apiLoadFolders"));
 }
 
 const personsInvalidationListeners = new Set<() => void>();
@@ -1358,8 +1355,7 @@ export async function fetchPersonsRaw(): Promise<{
 }> {
   return sharedReads.run("persons", undefined, async (signal) => {
     const res = await apiFetch(`${API_BASE}/persons`, { signal });
-    if (!res.ok)
-      throw new Error(await readApiError(res, "Die Personenliste konnte nicht geladen werden."));
+    if (!res.ok) throw new Error(await readApiError(res, i18n.t("apiLoadPeople")));
     const data = await res.json();
     return {
       items: Array.isArray(data) ? data : [],
@@ -1383,10 +1379,10 @@ async function loadClusters(signal: AbortSignal, prefetch = false): Promise<Clus
     signal,
     headers: prefetchHeaders(prefetch),
   });
-  if (!res.ok) throw new Error("Die Gesichtsgruppen konnten nicht geladen werden.");
+  if (!res.ok) throw new Error(i18n.t("apiLoadFaceGroups"));
   const payload = await res.json();
   if (!Array.isArray(payload)) {
-    throw new Error("Die Liste der Gesichtsgruppen ist ungültig.");
+    throw new Error(i18n.t("apiInvalidFaceGroupList"));
   }
   return payload.map(normalizeClusterSummaryItem).filter((item) => item.cluster_id > 0);
 }
@@ -1413,7 +1409,7 @@ function normalizeReviewGroupItem(item: any): FaceReviewGroupSummary {
       item?.group_key === "unknown_person" || item?.group_key === "not_face"
         ? item.group_key
         : "unassigned",
-    label: typeof item?.label === "string" ? item.label : "Noch zu prüfen",
+    label: typeof item?.label === "string" ? item.label : i18n.t("apiToReview"),
     face_count: Number(item?.face_count ?? 0),
     cluster_count: Number(item?.cluster_count ?? item?.face_count ?? 0),
   };
@@ -1448,11 +1444,11 @@ export interface ClusterOverview {
 export async function fetchClusterOverview(signal?: AbortSignal): Promise<ClusterOverview> {
   const res = await apiFetch(`${API_BASE}/clusters-overview`, { signal });
   if (!res.ok) {
-    throw new Error("Die Übersicht der Gesichtsgruppen ist nicht verfügbar.");
+    throw new Error(i18n.t("apiFaceGroupOverviewUnavailable"));
   }
   const payload = await res.json();
   if (!Array.isArray(payload?.clusters)) {
-    throw new Error("Die Liste der Gesichtsgruppen ist ungültig.");
+    throw new Error(i18n.t("apiInvalidFaceGroupList"));
   }
   const clusters = payload.clusters
     .map(normalizeClusterSummaryItem)
@@ -1481,10 +1477,10 @@ export function fetchClusterFaces(
 async function loadClusterFaces(id: number, signal: AbortSignal): Promise<ClusterDetails | null> {
   const res = await apiFetch(`${API_BASE}/clusters/${id}/faces`, { signal });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Die Gesichter dieser Gruppe konnten nicht geladen werden.");
+  if (!res.ok) throw new Error(i18n.t("apiLoadFacesInThisGroup"));
   const payload = await res.json();
   if (!Array.isArray(payload?.faces)) {
-    throw new Error("Die Gesichtsgruppe konnte nicht gelesen werden.");
+    throw new Error(i18n.t("apiReadThisFaceGroup"));
   }
   return {
     cluster_id: Number((payload as { cluster_id?: number }).cluster_id ?? id),
@@ -1525,10 +1521,10 @@ async function loadFaceReviewGroups(
     signal,
     headers: prefetchHeaders(prefetch),
   });
-  if (!res.ok) throw new Error("Die Archivübersicht konnte nicht geladen werden.");
+  if (!res.ok) throw new Error(i18n.t("apiLoadTheArchiveOverview"));
   const payload = await res.json();
   if (!Array.isArray(payload)) {
-    throw new Error("Die Archivübersicht konnte nicht gelesen werden.");
+    throw new Error(i18n.t("apiReadTheArchiveOverview"));
   }
   return payload.map(normalizeReviewGroupItem).filter((item) => item.face_count >= 0);
 }
@@ -1546,17 +1542,17 @@ export async function fetchFaceReviewGroupFaces(
     signal,
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Die Gesichter im Archiv konnten nicht geladen werden.");
+  if (!res.ok) throw new Error(i18n.t("apiLoadArchivedFaces"));
   const payload = await res.json();
   if (!Array.isArray(payload?.faces)) {
-    throw new Error("Die Gesichter im Archiv konnten nicht gelesen werden.");
+    throw new Error(i18n.t("apiReadArchivedFaces"));
   }
   return {
     group_key: (payload as { group_key?: FaceReviewGroupKey }).group_key ?? groupKey,
     label:
       typeof (payload as { label?: unknown }).label === "string"
         ? (payload as { label: string }).label
-        : "Noch zu prüfen",
+        : i18n.t("apiToReview"),
     face_count: Number((payload as { face_count?: number }).face_count ?? 0),
     cluster_count: Number(
       (payload as { cluster_count?: number; face_count?: number }).cluster_count ??
@@ -1575,7 +1571,7 @@ export async function removeFaceFromCluster(clusterId: number, faceId: number) {
     method: "POST",
   });
   if (!res.ok) {
-    throw new Error("Das Gesicht konnte nicht aus der Gesichtsgruppe entfernt werden.");
+    throw new Error(i18n.t("apiRemoveTheFaceFromThisGroup"));
   }
 }
 
@@ -1586,7 +1582,7 @@ export async function assignClusterToPerson(clusterId: number, personName: strin
     body: JSON.stringify({ person_name: personName }),
   });
   if (!res.ok) {
-    throw new Error("Die Person konnte der Gesichtsgruppe nicht zugewiesen werden.");
+    throw new Error(i18n.t("apiAssignThePersonToThisGroup"));
   }
   invalidatePersonsCache();
 }
@@ -1609,7 +1605,7 @@ export function fetchPersonSuggestions(
 async function loadPersonSuggestions(query: string, signal: AbortSignal) {
   const res = await apiFetch(`${API_BASE}/person-suggestions${query}`, { signal });
   if (!res.ok) {
-    throw new Error("Die Personenvorschläge konnten nicht geladen werden.");
+    throw new Error(i18n.t("apiLoadPersonSuggestions"));
   }
   const payload = await res.json();
   const items: PersonSuggestion[] = Array.isArray(payload)
@@ -1665,7 +1661,7 @@ export function fetchPersonSuggestionPage(
   if (personId !== undefined) params.set("person_id", String(personId));
   if (cursor) params.set("cursor", cursor);
   return sharedRead(`person-suggestions?${params}`, signal, async (res) => {
-    if (!res.ok) throw new Error("Die Personenvorschläge konnten nicht geladen werden.");
+    if (!res.ok) throw new Error(i18n.t("apiLoadPersonSuggestions"));
     return parsePersonSuggestionPage(res.headers, await res.json());
   });
 }
@@ -1712,7 +1708,7 @@ export function fetchPersonSuggestion(
     async (shared) => {
       const res = await apiFetch(`${API_BASE}/${path}`, { signal: shared });
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error("Der Personenvorschlag konnte nicht geladen werden.");
+      if (!res.ok) throw new Error(i18n.t("apiLoadThePersonSuggestion"));
       if (
         expectedLibraryId &&
         (res.headers.get("X-Assignment-Library-Id") !== expectedLibraryId ||
@@ -1749,7 +1745,7 @@ export async function acceptPersonSuggestionsWithHistory(
     body: JSON.stringify({ assignments, record_history: true }),
   });
   if (!res.ok) {
-    const fallback = "Die Vorschläge konnten nicht übernommen werden.";
+    const fallback = i18n.t("apiAcceptSuggestions");
     if (res.status === 409) {
       const payload = await res
         .clone()
@@ -1787,7 +1783,7 @@ export async function dismissPersonSuggestion(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ proposal_token: item.proposal_token }),
     },
-    "Der Vorschlag konnte nicht verworfen werden.",
+    i18n.t("apiDismissTheSuggestion"),
   );
 }
 
@@ -1798,7 +1794,7 @@ export function fetchReviewSuggestions(signal?: AbortSignal): Promise<ReviewSugg
 async function loadReviewSuggestions(signal: AbortSignal): Promise<ReviewSuggestion[]> {
   const res = await apiFetch(`${API_BASE}/review-suggestions`, { signal });
   if (!res.ok) {
-    throw new Error("Die Vorschläge für aussortierte Gesichter konnten nicht geladen werden.");
+    throw new Error(i18n.t("apiLoadSuggestionsForFacesSetAside"));
   }
   const payload = await res.json();
   return Array.isArray(payload) ? payload : [];
@@ -1813,7 +1809,7 @@ export async function acceptReviewSuggestionsWithHistory(
 ): Promise<AcceptedSuggestions> {
   const libraryId = suggestions[0]?.library_id;
   if (!libraryId || suggestions.some((item) => item.library_id !== libraryId)) {
-    throw new Error("Lade die Aussortiervorschläge neu und prüfe die Gesichter erneut.");
+    throw new Error(i18n.t("apiReloadSuggestionsForFacesSetAside"));
   }
   const payload = await requestJson<any>(
     `${API_BASE}/review-suggestions/accept`,
@@ -1832,7 +1828,7 @@ export async function acceptReviewSuggestionsWithHistory(
         ),
       }),
     },
-    "Die Vorschläge konnten nicht übernommen werden.",
+    i18n.t("apiAcceptSuggestions"),
   );
   invalidatePersonsCache();
   return {
@@ -1849,7 +1845,7 @@ export async function dismissReviewSuggestion(item: ReviewSuggestion): Promise<v
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ library_id: item.library_id, review_status: item.review_status }),
     },
-    "Der Vorschlag konnte nicht verworfen werden.",
+    i18n.t("apiDismissTheSuggestion"),
   );
 }
 
@@ -1974,10 +1970,7 @@ export function fetchPersonBatchSuggestions(
   const search = params.toString() ? `?${params}` : "";
   return sharedReads.run(`person-batch-suggestions${search}`, signal, async (shared) => {
     const res = await apiFetch(`${API_BASE}/person-batch-suggestions${search}`, { signal: shared });
-    if (!res.ok)
-      throw new Error(
-        await readApiError(res, "Die Sammelvorschläge konnten nicht geladen werden."),
-      );
+    if (!res.ok) throw new Error(await readApiError(res, i18n.t("apiLoadBatchSuggestions")));
     const payload = await res.json();
     const items = (Array.isArray(payload?.items) ? payload.items : [])
       .map(normalizeBatchEntry)
@@ -2022,7 +2015,7 @@ export async function acceptPersonBatchSuggestions(
     body: JSON.stringify({ ...decision, record_history: true }),
   });
   if (!res.ok) {
-    const fallback = "Die Gesichter konnten nicht zugeordnet werden.";
+    const fallback = i18n.t("apiAssignFaces");
     if (res.status === 409) {
       const payload = await res
         .clone()
@@ -2041,10 +2034,7 @@ export async function acceptPersonBatchSuggestions(
         }
       }
       throw new StalePersonBatch(
-        await readApiError(
-          res,
-          "Die Vorschläge haben sich geändert. Prüfe die aktualisierte Auswahl.",
-        ),
+        await readApiError(res, i18n.t("apiSuggestionsChangedCheckTheUpdatedSelection")),
       );
     }
     throw Object.assign(new Error(await readApiError(res, fallback)), { status: res.status });
@@ -2069,7 +2059,7 @@ export async function dismissPersonBatchSuggestions(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: personId, face_ids: faceIds }),
     },
-    "Die Gesichter konnten nicht abgelehnt werden.",
+    i18n.t("apiRejectFaces"),
   );
   return Number(payload?.dismissed_count) || 0;
 }
@@ -2081,7 +2071,7 @@ export async function lookupFaceGroup(
 ): Promise<number | null> {
   const res = await apiFetch(`${API_BASE}/faces/${faceId}/image`, { signal });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Die Gesichtsgruppe konnte nicht ermittelt werden.");
+  if (!res.ok) throw new Error(i18n.t("apiFindTheFaceGroup"));
   const image = (await res.json()) as FaceImage;
   return image.faces?.find((face) => face.id === faceId)?.cluster_id ?? null;
 }
@@ -2123,11 +2113,7 @@ export interface FaceActionHistory {
 
 export function fetchFaceActionHistory(signal?: AbortSignal): Promise<FaceActionHistory> {
   return sharedReads.run("faces/action-history", signal, (shared) =>
-    requestJson(
-      `${API_BASE}/faces/action-history`,
-      { signal: shared },
-      "Änderungen konnten nicht geladen werden.",
-    ),
+    requestJson(`${API_BASE}/faces/action-history`, { signal: shared }, i18n.t("apiLoadChanges")),
   );
 }
 
@@ -2146,10 +2132,9 @@ export async function replayFaceAction(
     }),
   });
   if (!response.ok) {
-    throw Object.assign(
-      new Error(await readApiError(response, "Die Änderung konnte nicht übernommen werden.")),
-      { status: response.status },
-    );
+    throw Object.assign(new Error(await readApiError(response, i18n.t("apiApplyTheChange"))), {
+      status: response.status,
+    });
   }
   invalidatePersonsCache();
   return response.json();
@@ -2182,12 +2167,9 @@ export async function batchUpdateFaces(payload: {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    throw Object.assign(
-      new Error(
-        await readApiError(res, "Die ausgewählten Gesichter konnten nicht aktualisiert werden."),
-      ),
-      { status: res.status },
-    );
+    throw Object.assign(new Error(await readApiError(res, i18n.t("apiUpdateSelectedFaces"))), {
+      status: res.status,
+    });
   }
   invalidatePersonsCache();
   return await res.json();
@@ -2311,9 +2293,7 @@ async function assignmentReviewRequest<Result>(
   );
   if (!response.ok) {
     throw Object.assign(
-      new Error(
-        await readApiError(response, "Die Zuordnungsprüfung konnte nicht abgeschlossen werden."),
-      ),
+      new Error(await readApiError(response, i18n.t("apiFinishCheckingAssignments"))),
       { status: response.status },
     );
   }
@@ -2502,7 +2482,7 @@ export function applyAssignmentReviewFaces(
 ) {
   const personId = faces[0]?.person_id;
   if (personId == null || faces.some((face) => face.person_id !== personId)) {
-    throw new Error("Wähle Gesichter aus dem Profil einer Person aus.");
+    throw new Error(i18n.t("apiSelectFacesFromAPersonsProfile"));
   }
   return batchUpdateFaces({
     action,
@@ -2523,7 +2503,7 @@ export async function renameCluster(clusterId: number, label: string) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ label }),
     },
-    "Die Gesichtsgruppe konnte nicht umbenannt werden.",
+    i18n.t("apiRenameTheFaceGroup"),
   );
 }
 
@@ -2545,10 +2525,9 @@ export async function renamePerson(
     }),
   });
   if (!res.ok) {
-    throw Object.assign(
-      new Error(await readApiError(res, "Die Person konnte nicht umbenannt werden.")),
-      { status: res.status },
-    );
+    throw Object.assign(new Error(await readApiError(res, i18n.t("apiRenameThePerson"))), {
+      status: res.status,
+    });
   }
   invalidatePersonsCache();
   return await res.json();
@@ -2603,11 +2582,8 @@ export async function updatePersonNames(
     const conflict = payload?.detail?.conflict as PersonNameConflict | undefined;
     const message =
       res.status === 409 && !conflict
-        ? await readApiError(
-            res,
-            "Die Person wurde inzwischen geändert. Lade die Person neu und versuche es noch einmal.",
-          )
-        : await readApiError(res, "Der Name konnte nicht gespeichert werden.");
+        ? await readApiError(res, i18n.t("apiThisPersonsDetailsChangedReloadThe"))
+        : await readApiError(res, i18n.t("apiSaveTheName"));
     throw Object.assign(new Error(message), { status: res.status, conflict });
   }
   invalidatePersonsCache();
@@ -2662,7 +2638,7 @@ export async function previewPersonName(
       body: JSON.stringify({ person_id: personId ?? undefined, ...rest }),
       signal,
     },
-    "Die Vorschau des Namens konnte nicht geladen werden.",
+    i18n.t("apiLoadTheNamePreview"),
   );
   const preview = data !== null && typeof data === "object" ? data : {};
   return {
@@ -2690,7 +2666,7 @@ export async function deletePerson(
     {
       method: "DELETE",
     },
-    "Die Person konnte nicht gelöscht werden.",
+    i18n.t("apiDeleteThePerson"),
   );
   invalidatePersonsCache();
 }
@@ -2703,7 +2679,7 @@ export async function processFolder(folderPath: string): Promise<ImportJob> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ folder_path: folderPath }),
     },
-    "Der Bilderordner konnte nicht hinzugefügt werden.",
+    i18n.t("apiAddThePhotoFolder"),
   );
   window.dispatchEvent(new Event("face-manager:imports-changed"));
   return job;
@@ -2715,7 +2691,7 @@ export async function selectImportFolder(): Promise<string | null> {
     {
       method: "POST",
     },
-    "Der Ordnerdialog konnte nicht geöffnet werden.",
+    i18n.t("apiOpenTheFolderPicker"),
   );
   return payload.folder_path;
 }
@@ -2723,7 +2699,7 @@ export async function selectImportFolder(): Promise<string | null> {
 export function fetchImportQueue(signal?: AbortSignal): Promise<ImportQueueState> {
   return sharedRead("imports", signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Der Status der laufenden Bildimporte ist nicht erreichbar.");
+      throw new Error(i18n.t("apiImportStatusUnavailable"));
     }
     return await res.json();
   });
@@ -2735,12 +2711,12 @@ export async function removeImportJob(jobId: string) {
     {
       method: "DELETE",
     },
-    "Die Aufgabe konnte nicht entfernt werden.",
+    i18n.t("apiRemoveTheTask"),
   );
 }
 
 async function runBackgroundTaskAction(url: string, method: "POST" | "DELETE" = "POST") {
-  return requestJson(`${API_BASE}${url}`, { method }, "Die Aufgabe konnte nicht geändert werden.");
+  return requestJson(`${API_BASE}${url}`, { method }, i18n.t("apiChangeTheTask"));
 }
 
 export const pauseImportJob = (jobId: string) => runBackgroundTaskAction(`/imports/${jobId}/pause`);
@@ -2777,7 +2753,7 @@ export async function openImageLocation(imageId: number, imagePath: string) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image_path: imagePath }),
     },
-    "Der Dateispeicherort konnte nicht geöffnet werden.",
+    i18n.t("apiOpenTheFileLocation"),
   );
 }
 
@@ -2789,7 +2765,7 @@ export async function setImageFavorite(
   return requestJson(
     `${API_BASE}/images/${imageId}/favorite`,
     { method: favorite ? "PUT" : "DELETE" },
-    "Der Favorit konnte nicht gespeichert werden.",
+    i18n.t("apiSaveTheFavorite"),
   );
 }
 
@@ -2820,7 +2796,7 @@ export async function setFavorites(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ favorite, image_ids: imageIds, library_id: libraryId }),
     },
-    "Die Favoriten konnten nicht gespeichert werden.",
+    i18n.t("apiSaveFavorites"),
   );
 }
 
@@ -2830,7 +2806,7 @@ export async function deleteImage(imageId: number) {
     {
       method: "DELETE",
     },
-    "Das Bild konnte nicht aus Face Manager entfernt werden.",
+    i18n.t("apiRemoveThisPhotoFromFaceManager"),
   );
 }
 
@@ -2925,7 +2901,7 @@ export function fetchImageRenameCandidates({
   params.set("include_total", "false");
   return sharedRead(`image-renames?${params.toString()}`, signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Die Umbenennungsvorschau konnte nicht geladen werden.");
+      throw new Error(i18n.t("apiLoadTheRenamePreview"));
     }
     return await res.json();
   });
@@ -2945,7 +2921,7 @@ export function fetchImageRenameCandidateCount({
   params.set("sort_direction", sortDirection);
   return sharedRead(`image-renames/count?${params.toString()}`, signal, async (res) => {
     if (!res.ok) {
-      throw new Error("Die Anzahl der Umbenennungsvorschläge konnte nicht geladen werden.");
+      throw new Error(i18n.t("apiCountRenameSuggestions"));
     }
     const payload = (await res.json()) as { total: number };
     return payload.total;
@@ -2962,7 +2938,7 @@ export async function applyImageRenames(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     },
-    "Die Dateinamen konnten nicht aktualisiert werden.",
+    i18n.t("apiUpdateFilenames"),
   );
 }
 
@@ -2978,7 +2954,7 @@ export async function previewImageRenames(
       body: JSON.stringify(payload),
       signal,
     },
-    "Die Dateinamen konnten nicht geprüft werden.",
+    i18n.t("apiCheckFilenames"),
   );
 }
 
@@ -3066,11 +3042,7 @@ async function fetchMapData<T>(
     request.headers = { "Content-Type": "application/json" };
     request.body = JSON.stringify({ selection });
   }
-  return requestJson(
-    `${API_BASE}/map/${endpoint}?${params}`,
-    request,
-    "Die Kartendaten konnten nicht geladen werden.",
-  );
+  return requestJson(`${API_BASE}/map/${endpoint}?${params}`, request, i18n.t("apiLoadMapData"));
 }
 
 export function fetchMapPoints(

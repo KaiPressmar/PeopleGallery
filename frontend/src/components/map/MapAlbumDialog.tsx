@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import { useTranslation } from "react-i18next";
 import { downloadFile, pngBase64, type NativeSaveResult } from "../../utils/fileExport";
 import { Icon } from "../shared/Icon";
@@ -138,7 +139,7 @@ type NativeAlbumSave = {
   save_album_png?: (name: string, data: string) => Promise<NativeSaveResult>;
   save_album_zip?: (name: string, pages: string[]) => Promise<NativeSaveResult>;
 };
-const dateFormatter = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" });
+
 const nominalPrintSizes: Record<string, readonly [number, number]> = {
   a4: [297, 210],
   portrait: [210, 297],
@@ -186,7 +187,7 @@ const normalizedColors = (colors?: AlbumCustomColors): AlbumCustomColors =>
       return normalized ? [[field, normalized]] : [];
     }),
   );
-const day = (value: string) => dateFormatter.format(new Date(value.slice(0, 10) + "T12:00:00Z"));
+
 const legKey = (leg: { from_stop_id: string; to_stop_id: string }) =>
   `${leg.from_stop_id}:${leg.to_stop_id}`;
 const isChoice = <Choice extends string>(
@@ -283,7 +284,10 @@ function readAlbumDraft(value: unknown) {
   };
 }
 
-function albumPeriod(opening: MapAlbumOpening) {
+function albumPeriod(opening: MapAlbumOpening, locale: string) {
+  const t = mapCopy(locale);
+  const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
+  const day = (value: string) => dateFormatter.format(new Date(value.slice(0, 10) + "T12:00:00Z"));
   const { fromDate, toDate, journey } = opening;
   if (journey?.stops.length) {
     const observations = journey.stops
@@ -295,8 +299,8 @@ function albumPeriod(opening: MapAlbumOpening) {
   }
   if (fromDate && toDate)
     return fromDate === toDate ? day(fromDate) : `${day(fromDate)} – ${day(toDate)}`;
-  if (fromDate) return `Ab ${day(fromDate)}`;
-  if (toDate) return `Bis ${day(toDate)}`;
+  if (fromDate) return t("dateFrom", { day: day(fromDate) });
+  if (toDate) return t("dateTo", { day: day(toDate) });
   return undefined;
 }
 
@@ -370,7 +374,7 @@ export default function MapAlbumDialog({
   );
   const hasJourney = Boolean(restoredSource ? restoredSource.journey : opening.journey);
   const defaultTitle =
-    opening.scopeTitle?.trim().slice(0, 72) || (hasJourney ? "Meine Reise" : "Meine Fotokarte");
+    opening.scopeTitle?.trim().slice(0, 72) || t(hasJourney ? "print.myTrip" : "print.myMap");
   const [title, setTitle] = useState(draft?.title ?? defaultTitle);
   const [subtitle, setSubtitle] = useState(draft?.subtitle ?? "");
   const [foldGuide, setFoldGuide] = useState(draft?.foldGuide ?? true);
@@ -456,7 +460,7 @@ export default function MapAlbumDialog({
     fileTitle
       .replace(/[^\p{L}\p{N} ._-]+/gu, "-")
       .replace(/^\.+|[ .-]+$/g, "")
-      .trim() || "Fotokarte";
+      .trim() || t("print.mapFile");
   const desktop = (window as Window & { pywebview?: { api?: NativeAlbumSave } }).pywebview?.api;
   const bounds = useViewport ? viewportSnapshot : opening.bounds;
   const framingChanged = framing.zoom !== 100 || framing.horizontal !== 0 || framing.vertical !== 0;
@@ -546,19 +550,19 @@ export default function MapAlbumDialog({
   const defaultColors = albumPaletteColors(palette, accent, Boolean(opening.journey), style);
   const stops = useMemo(() => {
     if (!opening.journey) return undefined;
-    const places = describeJourneyPlaces(opening.journey.stops, data?.places);
+    const places = describeJourneyPlaces(opening.journey.stops, data?.places, i18n.language);
     return opening.journey.stops.map((stop) => {
       const location = places.get(stop.id);
       return {
         ...stop,
         title: location?.nearby
-          ? `Bei ${location.nearby.name}`
-          : (location?.coordinates ?? `Stopp ${stop.number}`),
+          ? t("print.near", { place: location.nearby.name })
+          : (location?.coordinates ?? t("stopNumber", { number: stop.number })),
         placeName: location?.nearby?.name,
-        subtitle: `${location?.sharedName ? `${location.coordinates} · ` : ""}${journeyStopLabel(stop)}${stop.uncertain ? " · Zeitfolge unsicher" : ""}`,
+        subtitle: `${location?.sharedName ? `${location.coordinates} · ` : ""}${journeyStopLabel(stop, i18n.language)}${stop.uncertain ? " · " + t("print.uncertain") : ""}`,
       };
     });
-  }, [opening, data?.places]);
+  }, [opening, data?.places, i18n.language, t]);
   const stopsById = useMemo(() => new Map(stops?.map((stop) => [stop.id, stop])), [stops]);
   const stopToName = stopsById.get(nameStopId) ?? stops?.[0];
   const placeIndex = data?.places;
@@ -616,16 +620,17 @@ export default function MapAlbumDialog({
         const { nearby, coordinates } = describeJourneyPlaces(
           [{ id: stop.id, latitude, longitude }],
           placeIndex,
+          i18n.language,
         ).get(stop.id)!;
         return [
           {
             ...stop,
             latitude,
             longitude,
-            title: name || (nearby ? `Bei ${nearby.name}` : coordinates),
+            title: name || (nearby ? t("print.near", { place: nearby.name }) : coordinates),
             placeName: name || nearby?.name,
             customPlaceName: Boolean(name),
-            subtitle: `${journeyStopLabel(stop)}${stop.uncertain ? " · Zeitfolge unsicher" : ""}`,
+            subtitle: `${journeyStopLabel(stop, i18n.language)}${stop.uncertain ? " · " + t("print.uncertain") : ""}`,
           },
         ];
       }
@@ -658,13 +663,15 @@ export default function MapAlbumDialog({
     opening.journey,
     transports,
     annotationLegs,
+    i18n.language,
+    t,
   ]);
   const allStopsHidden = Boolean(stops?.length && !printRoute.stops?.length);
   const unresolvedHiddenStop = annotations.overrides.unresolved.some(
     (id) => stopOverrides[id].hidden,
   );
   const canBuildPreview = canRender && !unresolvedHiddenStop && !allStopsHidden;
-  const renderKey = `${printDesignKey}:${retry}:${onlineExportDetails}:${onlineSatelliteDetails}:${localPrintRelief}:${detailRetry}`;
+  const renderKey = `${i18n.language}:${printDesignKey}:${retry}:${onlineExportDetails}:${onlineSatelliteDetails}:${localPrintRelief}:${detailRetry}`;
   const pages =
     canBuildPreview &&
     rendered?.key === renderKey &&
@@ -763,9 +770,7 @@ export default function MapAlbumDialog({
             source: restoredSource,
             retry,
             error:
-              failure instanceof Error
-                ? failure.message
-                : "Die gespeicherte Fotoauswahl konnte nicht geladen werden.",
+              failure instanceof Error ? failure.message : mapCopy()("print.savedSelectionError"),
           });
       }
     };
@@ -811,9 +816,7 @@ export default function MapAlbumDialog({
           .catch((failure) => {
             if (!controller.signal.aborted)
               setDataError(
-                failure instanceof Error
-                  ? failure.message
-                  : "Die Karte konnte nicht geladen werden.",
+                failure instanceof Error ? failure.message : mapCopy()("print.loadError"),
               );
           });
       },
@@ -831,12 +834,13 @@ export default function MapAlbumDialog({
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void buildMapAlbumArtwork({
+        locale: i18n.language,
         format,
         dimensions: savedDimensions,
         dpi,
         title: fileTitle,
         subtitle: subtitle.trim(),
-        period: showPeriod ? albumPeriod(opening) : undefined,
+        period: showPeriod ? albumPeriod(opening, i18n.language) : undefined,
         palette,
         accent,
         colors: validColors,
@@ -890,10 +894,7 @@ export default function MapAlbumDialog({
           if (current)
             setRenderError({
               key: renderKey,
-              text:
-                failure instanceof Error
-                  ? failure.message
-                  : "Die Vorschau konnte nicht erstellt werden.",
+              text: failure instanceof Error ? failure.message : mapCopy()("print.previewError"),
             });
         });
     }, 120);
@@ -905,6 +906,7 @@ export default function MapAlbumDialog({
   }, [
     data,
     canBuildPreview,
+    i18n.language,
     fileTitle,
     format,
     savedDimensions,
@@ -1042,7 +1044,7 @@ export default function MapAlbumDialog({
         result = await desktop.save_album_zip(filename, nativePages);
       } else {
         setExportStage("packing");
-        const archive = await archiveMapAlbumPages(pngFiles);
+        const archive = await archiveMapAlbumPages(pngFiles, t("print.pageFile"));
         if (!active.current) return;
         downloadFile(archive, filename);
       }
@@ -1779,7 +1781,7 @@ export default function MapAlbumDialog({
                   <p className="gps-album-dialog__feedback">
                     {format === "custom" && sizeUnit === "px"
                       ? t("book.resolutionHelp")
-                      : "300 dpi eignen sich für Fotobücher. Eine höhere Auflösung vergrößert die Datei, kann aber fehlende Kartendetails nicht ergänzen."}
+                      : t("print.resolutionHelp")}
                   </p>
                   {format === "square-300" && (
                     <p className="gps-album-dialog__feedback">{t("book.squareDpi")}</p>
@@ -2485,7 +2487,10 @@ export default function MapAlbumDialog({
                       >
                         {matchingStops?.every((stop) => stop.id !== stopToName.id) && (
                           <option value={stopToName.id}>
-                            {stopToName.number}. {stopToName.title} · aktuell gewählt
+                            {t("print.currentChoice", {
+                              number: stopToName.number,
+                              title: stopToName.title,
+                            })}
                           </option>
                         )}
                         {matchingStops?.map((stop) => (
@@ -2575,7 +2580,7 @@ export default function MapAlbumDialog({
                         const selectedMode = transports[annotationLegs[key]];
                         const suggestion =
                           !hidden && !unresolved && !selectedMode
-                            ? journeyTransportSuggestion(start, end)
+                            ? journeyTransportSuggestion(start, end, i18n.language)
                             : undefined;
                         const changeTransport = (mode?: AlbumTransport) => {
                           if (!annotationLegs[key] && mode)
@@ -2669,7 +2674,7 @@ export default function MapAlbumDialog({
         <footer className="gps-album-dialog__footer">
           {!saving && lastExport?.key !== designKey && exportError?.key !== designKey && page && (
             <p className="gps-album-dialog__file">
-              {canExportArchive ? `${page.total} Seiten · ein PNG pro Seite im ZIP` : pageFilename}
+              {canExportArchive ? t("print.archiveSummary", { count: page.total }) : pageFilename}
             </p>
           )}
           <div className="gps-album-dialog__exports" role="group" aria-label={t("book.exportFile")}>
@@ -2713,7 +2718,7 @@ export default function MapAlbumDialog({
                 : exportStage === "packing"
                   ? t("book.packing")
                   : saving === "archive"
-                    ? `Seite ${archivePage} von ${pages.length} wird für das ZIP vorbereitet.`
+                    ? t("print.archiveProgress", { page: archivePage, total: pages.length })
                     : t("book.rendering")}
             </p>
           )}

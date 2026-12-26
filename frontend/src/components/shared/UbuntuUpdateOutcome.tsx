@@ -1,21 +1,34 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import type { UbuntuInstallResult } from "../../utils/api";
 
 const OUTCOMES = {
-  pending:
-    "Für diesen Installationsversuch wurde noch kein Abschluss gemeldet. Prüfe das Terminal.",
-  installed: "APT hat die Installation abgeschlossen.",
-  shutdown_timeout: "Face Manager hat sich vor Ablauf der Wartezeit nicht geschlossen.",
-  checksum_failed: "Das Installationspaket konnte im Terminal nicht verifiziert werden.",
-  apt_failed: "APT konnte das Paket nicht installieren oder die Installation wurde abgebrochen.",
+  get pending() {
+    return locale.t("workspace:checkTheTerminalInstallationHasntReportedA");
+  },
+  get installed() {
+    return locale.t("workspace:aptCompletedTheInstallation");
+  },
+  get shutdown_timeout() {
+    return locale.t("workspace:faceManagerDidntCloseInTime");
+  },
+  get checksum_failed() {
+    return locale.t("workspace:theTerminalCouldntVerifyTheInstaller");
+  },
+  get apt_failed() {
+    return locale.t("workspace:aptCouldntInstallThePackageOrInstallation");
+  },
 } satisfies Record<UbuntuInstallResult["status"], string>;
 
 export default function UbuntuUpdateOutcome({ result }: { result?: UbuntuInstallResult | null }) {
+  const { t: copy } = useTranslation("workspace");
+
   if (!result) return null;
   const failed = result.status !== "installed" && result.status !== "pending";
   return (
     <p role={failed ? "alert" : "status"}>
-      Letzter Ubuntu-Installationsversuch für Version {result.version}. {OUTCOMES[result.status]}{" "}
-      {result.status === "apt_failed" && `APT-Status ${result.exit_code}.`}
+      {copy("lastUbuntuInstallationAttemptForVersion")} {result.version}. {OUTCOMES[result.status]}{" "}
+      {result.status === "apt_failed" && copy("aptStatus", { code: result.exit_code })}
     </p>
   );
 }

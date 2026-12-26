@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { REVIEW_TERMS, type ExplainedTermKey } from "./reviewTerms";
@@ -18,6 +19,8 @@ export default function GlossaryHint({
   term: ExplainedTermKey;
   className?: string;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const { label, explanation } = REVIEW_TERMS[term];
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -77,7 +80,7 @@ export default function GlossaryHint({
         ref={buttonRef}
         type="button"
         className="glossary-hint__button"
-        aria-label={`Was bedeutet „${label}“?`}
+        aria-label={copy("whatDoesValueMean", { value: label })}
         aria-expanded={open}
         aria-controls={panelId}
         aria-describedby={open ? panelId : undefined}

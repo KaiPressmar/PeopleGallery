@@ -105,7 +105,19 @@ Run the complete local check before pushing:
 ./scripts/check-all.sh
 ```
 
-The command reports elapsed time per stage. After the first four stages, the backend (with a disposable home and library) and frontend checks run concurrently on systems with `setsid`. Use `CHECK_SERIAL=1` on constrained machines or `CHECK_DURATIONS=1` for the ten slowest backend tests (Python 3.12+). No test result is cached.
+For UI development, use `./scripts/check-all.sh --frontend` to run ESLint,
+frontend behavior tests, TypeScript and both builds without Python or packaging.
+For a single backend change, run the affected unittest module in an isolated
+library. Neither replaces the full check before pushing. Documentation-only
+edits need only relevant link, text and formatting checks during development.
+
+The full command reports elapsed time per stage. On hosts with `setsid`,
+backend tests overlap lint and frontend checks. Each backend worker gets a
+disposable home and library. The decoder leak check runs separately because
+it observes system-wide shared memory. The default is one worker per two
+available CPUs, up to four. Set `CHECK_WORKERS` to 1–4 to choose the group count,
+`CHECK_SERIAL=1` to disable it, or `CHECK_DURATIONS=1` to list slow tests
+per group (Python 3.12+). No test result is cached.
 
 1. Semantic-version consistency checks.
 2. Changelog format checks.
@@ -188,11 +200,12 @@ comment, internal log, dependency refresh without changed behavior, or release
 automation.
 
 For every user-visible outcome, add or refine an entry under `## [Unreleased]`
-in `CHANGELOG.md`:
+in `CHANGELOG.md` (German) and `CHANGELOG.en.md` (English):
 
-- Write concise German for people using the application, not for developers.
-- Use `Neu` for new capabilities, `Verbessert` for better existing behavior, and
-  `Behoben` for corrected user-facing problems.
+- Write for people using the app. Keep meaning and order aligned across both files.
+  The existing changelog check compares versions, dates, categories and bullet counts; reviewers check meaning.
+- Use `Neu` / `New` for new capabilities, `Verbessert` / `Improved` for better existing behavior, and
+  `Behoben` / `Fixed` for corrected user-facing problems.
 - Describe the outcome rather than files, endpoints, database changes, classes,
   algorithms, dependencies, tests, or internal architecture.
 - Combine related changes and update existing bullets instead of producing a
@@ -223,7 +236,7 @@ python3 scripts/changelog.py check
 ```
 
 Classify each pull request in its description. User-visible application changes
-must update `CHANGELOG.md`; internal-only changes may omit it. On release pull
+must update both changelogs; internal-only changes may omit them. On release pull
 requests into `main`, **Metadata and scripts** checks the classification and
 changelog against the base branch.
 
@@ -231,8 +244,8 @@ changelog against the base branch.
 
 Review the README, screenshots, and related in-app help whenever a user-facing
 workflow or label changes. Update the affected material in the same pull request.
-Write repository documentation in English. Use the actual UI labels for each
-locale and keep in-app help concise in both English and German. Replace
+Write repository documentation and the README in English. Capture only the English UI for the [README tour](docs/screenshots/maintenance.md). Verify the German interface separately
+and use actual labels for each locale and keep in-app help concise in both English and German. Replace
 screenshots when the controls or steps they illustrate change. Mention in the
 pull request what you checked and which material you updated.
 
@@ -358,7 +371,7 @@ and does not commit or tag anything:
 - `VERSION`
 - `frontend/package.json`
 - `frontend/package-lock.json`
-- `CHANGELOG.md`: moves non-empty `Unreleased` categories into a dated
+- `CHANGELOG.md` and `CHANGELOG.en.md`: moves non-empty `Unreleased` categories into a dated
   `vX.Y.Z` section and creates a new empty `Unreleased` template.
 
 Release preparation fails if `Unreleased` has no user-facing item or if the
@@ -368,14 +381,14 @@ changelog.
 Review and validate the release preparation:
 
 ```bash
-git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 ./scripts/check-all.sh
 ```
 
 Commit and push the version bump on the preparation branch:
 
 ```bash
-git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 git commit -m "Release v$(cat VERSION)"
 git push -u origin HEAD
 ```
@@ -426,7 +439,7 @@ commit and proceeds only after that CI run succeeds.
 The publication then performs these steps:
 
 1. Check out the exact successful `main` commit and validate its version.
-2. Extract the curated `vX.Y.Z` section from `CHANGELOG.md`.
+2. Extract the curated `vX.Y.Z` sections from both changelogs.
 3. Create and push the annotated `vX.Y.Z` tag if it does not exist.
 4. Create a GitHub Release draft from the curated notes or refresh the draft
    for an unchanged retry.
@@ -448,7 +461,7 @@ The publication then performs these steps:
 Users continue to see the previous latest release until these checks succeed.
 
 GitHub Release notes are never maintained as a separate changelog. The workflow
-always renders them from the matching released section in `CHANGELOG.md`. On a
+always renders them from the matching released sections in both changelogs. On a
 retry for the same unchanged release commit, it synchronizes the draft title
 and notes before continuing with the artifacts.
 

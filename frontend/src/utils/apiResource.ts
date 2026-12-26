@@ -1,3 +1,4 @@
+import i18next from "i18next";
 export interface ApiResourceState<T> {
   data: T | undefined;
   error: string;
@@ -32,7 +33,7 @@ export function createApiResource<T, Topic extends string = string>(
     subscribe,
     shouldReload,
     debounceMs = 0,
-    fallbackError = "Daten konnten nicht geladen werden.",
+    fallbackError,
     onChange,
   } = options;
   let state: ApiResourceState<T> = { data: undefined, error: "", loading: true };
@@ -58,7 +59,10 @@ export function createApiResource<T, Topic extends string = string>(
       (failure) => {
         if (current.signal.aborted) return;
         update({
-          error: failure instanceof Error ? failure.message : fallbackError,
+          error:
+            failure instanceof Error
+              ? failure.message
+              : (fallbackError ?? i18next.t("tasks:genericLoadFailed")),
           loading: false,
         });
       },

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlparse
 
+from ..changelog import CHANGELOG_CATEGORIES, ENGLISH_CATEGORIES
 from ..config import get_build_variant, get_project_root
 from . import update_signing
 from .events import event_hub
@@ -77,7 +78,17 @@ def _release_sections(body: str) -> list[dict[str, object]]:
             sections.append(current)
         elif line.startswith("- ") and current is not None:
             current["items"].append(line[2:].strip())
-    return [section for section in sections if section["items"]]
+    populated = [section for section in sections if section["items"]]
+    titles = dict(zip(ENGLISH_CATEGORIES, CHANGELOG_CATEGORIES, strict=True))
+    originals = {section["title"]: section for section in populated}
+    result = []
+    for section in populated:
+        original = originals.get(titles.get(section["title"]))
+        if original is not None:
+            original["english"] = section
+        else:
+            result.append(section)
+    return result
 
 
 def _asset_name(version: str, variant: str) -> str | None:

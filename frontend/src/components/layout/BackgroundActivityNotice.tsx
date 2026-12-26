@@ -1,11 +1,19 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 
 import { AutoClusterTaskState, ImportQueueState, OPERATION_BLOCKED_EVENT } from "../../utils/api";
 import { subscribeToTopic } from "../../utils/events";
 
-type Notice = { id: number; title: string; message: string };
+type Notice = {
+  id: number;
+  title:
+    "background.imported" | "background.regrouped" | "background.failed" | "background.blocked";
+  messageKey?: "background.importComplete" | "background.regroupComplete" | "background.retained";
+  message?: string;
+};
 
 const BackgroundActivityNotice: React.FC = () => {
+  const { t } = useTranslation("shell");
   const [importsBusy, setImportsBusy] = useState(false);
   const [clusteringBusy, setClusteringBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -20,9 +28,8 @@ const BackgroundActivityNotice: React.FC = () => {
       if (receivedImportsSnapshot.current && importsWereBusy.current && !busy) {
         setNotice({
           id: Date.now(),
-          title: "Bilder wurden hinzugefügt",
-          message:
-            "Neue Gesichter und Gesichtsgruppen wurden geladen. Geöffnete Ansichten werden automatisch aktualisiert.",
+          title: "background.imported",
+          messageKey: "background.importComplete",
         });
       }
       receivedImportsSnapshot.current = true;
@@ -41,18 +48,16 @@ const BackgroundActivityNotice: React.FC = () => {
       ) {
         setNotice({
           id: Date.now(),
-          title: "Gesichtsgruppen wurden aktualisiert",
-          message:
-            "Gesichter können jetzt anders gruppiert oder sortiert sein. Die geöffneten Ansichten wurden automatisch neu geladen.",
+          title: "background.regrouped",
+          messageKey: "background.regroupComplete",
         });
       }
       if (task?.status === "failed" && clusteringWasBusy.current) {
         setNotice({
           id: Date.now(),
-          title: "Gruppierung nicht abgeschlossen",
-          message:
-            task.last_error ||
-            "Die bisherigen Zuordnungen bleiben erhalten. Du kannst den Vorgang später erneut starten.",
+          title: "background.failed",
+          message: task.last_error,
+          messageKey: "background.retained",
         });
       }
       receivedClusteringSnapshot.current = true;
@@ -64,7 +69,7 @@ const BackgroundActivityNotice: React.FC = () => {
       const message = (event as CustomEvent<string>).detail;
       setNotice({
         id: Date.now(),
-        title: "Aktion sicher angehalten",
+        title: "background.blocked",
         message,
       });
     };
@@ -80,9 +85,9 @@ const BackgroundActivityNotice: React.FC = () => {
   // Background work no longer blocks anything: an interactive change simply
   // asks a running clustering pass to step aside. So this is pure information.
   const activityMessage = clusteringBusy
-    ? "Die Gruppen werden im Hintergrund aktualisiert. Du kannst ganz normal weiterarbeiten – deine Änderungen haben immer Vorrang."
+    ? t("background.clustering")
     : importsBusy
-      ? "Bilder werden im Hintergrund hinzugefügt. Du kannst ganz normal weiterarbeiten."
+      ? t("background.importing")
       : null;
 
   if (!activityMessage && !notice) return null;
@@ -93,7 +98,7 @@ const BackgroundActivityNotice: React.FC = () => {
         <section className="activity-safety-banner activity-safety-banner--busy">
           <span className="activity-safety-banner__pulse" aria-hidden="true" />
           <div>
-            <strong>Hintergrundarbeit läuft</strong>
+            <strong>{t("background.busy")}</strong>
             <p>{activityMessage}</p>
           </div>
         </section>
@@ -101,10 +106,14 @@ const BackgroundActivityNotice: React.FC = () => {
       {notice && (
         <section key={notice.id} className="activity-safety-banner activity-safety-banner--notice">
           <div>
-            <strong>{notice.title}</strong>
-            <p>{notice.message}</p>
+            <strong>{t(notice.title)}</strong>
+            <p>{notice.message || (notice.messageKey && t(notice.messageKey))}</p>
           </div>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Hinweis schließen">
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label={t("background.dismiss")}
+          >
             ×
           </button>
         </section>

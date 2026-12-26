@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { AutoClusterTask, AutoClusterTaskState } from "../../utils/api";
 import { subscribeToConnectionStatus, subscribeToTopic } from "../../utils/events";
@@ -5,15 +7,17 @@ import { subscribeToConnectionStatus, subscribeToTopic } from "../../utils/event
 function formatDuration(seconds: number | null) {
   if (seconds === null || !Number.isFinite(seconds)) return null;
   const rounded = Math.max(0, Math.round(seconds));
-  if (rounded < 60) return `${rounded} Sek.`;
+  if (rounded < 60) return i18next.t("tasks:secondsShort", { seconds: rounded });
   const minutes = Math.floor(rounded / 60);
   const remainingSeconds = rounded % 60;
   if (minutes < 60) {
-    return remainingSeconds > 0 ? `${minutes} Min. ${remainingSeconds} Sek.` : `${minutes} Min.`;
+    return remainingSeconds > 0
+      ? i18next.t("tasks:minutesSeconds", { minutes, seconds: remainingSeconds })
+      : i18next.t("tasks:minutesShort", { minutes: minutes });
   }
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
-  return `${hours} Std. ${remainingMinutes} Min.`;
+  return i18next.t("tasks:hoursMinutes", { hours, minutes: remainingMinutes });
 }
 
 function progressPercent(task: AutoClusterTask) {
@@ -24,26 +28,26 @@ function progressPercent(task: AutoClusterTask) {
 function reasonLabel(reason: string) {
   switch (reason) {
     case "startup":
-      return "Beim Start";
+      return i18next.t("tasks:atStartup");
     case "database_import":
-      return "Nach dem Wiederherstellen einer Sicherung";
+      return i18next.t("tasks:afterRestoringABackup");
     case "database_import_recovery":
-      return "Nach der Datenbank-Reparatur";
+      return i18next.t("tasks:afterDatabaseRepair");
     case "threshold_change":
-      return "Nach einer Änderung der Gruppierung";
+      return i18next.t("tasks:afterAGroupingChange");
     default:
-      return "Hintergrundaufgabe";
+      return i18next.t("tasks:backgroundTask");
   }
 }
 
 function taskTitle(task: AutoClusterTask) {
   if (task.kind === "full_recluster") {
-    return "Alle Gesichtsgruppen werden neu geordnet";
+    return i18next.t("tasks:allFaceGroupsAreBeingReorganized");
   }
   if (task.kind === "unassigned_recluster") {
-    return "Offene Gesichtsgruppen werden neu aufgebaut";
+    return i18next.t("tasks:rebuildingOpenFaceGroups");
   }
-  return "Neue Gesichter werden geordnet";
+  return i18next.t("tasks:organizingNewFaces");
 }
 
 function taskStageLabel(task: AutoClusterTask) {
@@ -51,24 +55,25 @@ function taskStageLabel(task: AutoClusterTask) {
   if (task.stage === "preparing") {
     return isRecluster
       ? task.kind === "full_recluster"
-        ? "Bereite die Neuordnung aller Gesichtsgruppen vor"
-        : "Bereite offene Gesichtsgruppen neu vor"
-      : "Bereite die automatische Gruppierung vor";
+        ? i18next.t("tasks:preparingToReorganizeAllFaceGroups")
+        : i18next.t("tasks:preparingToRebuildOpenFaceGroups")
+      : i18next.t("tasks:preparingAutomaticGrouping");
   }
   if (task.stage === "processing") {
     return isRecluster
       ? task.kind === "full_recluster"
-        ? "Untergruppen von Personen und nicht zugewiesene Gesichtsgruppen werden neu geordnet"
-        : "Offene Gesichtsgruppen werden neu aufgebaut"
-      : "Neue Gesichter werden zu Gruppen geordnet";
+        ? i18next.t("tasks:reorganizingProfileSubgroupsAndUnassignedFaceGroups")
+        : i18next.t("tasks:rebuildingOpenFaceGroups")
+      : i18next.t("tasks:sortingNewFacesIntoGroups");
   }
   if (task.stage === "failed") {
-    return "Automatische Gruppierung fehlgeschlagen";
+    return i18next.t("tasks:automaticGroupingFailed");
   }
-  return "Automatische Gruppierung abgeschlossen";
+  return i18next.t("tasks:automaticGroupingCompleted");
 }
 
 const AutoClusterProgress = () => {
+  const { t } = useTranslation("tasks");
   const [task, setTask] = useState<AutoClusterTask | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,9 +83,7 @@ const AutoClusterProgress = () => {
       setError(null);
     });
     const unsubscribeStatus = subscribeToConnectionStatus((status) => {
-      setError(
-        status === "closed" ? "Status der automatischen Gruppierung nicht erreichbar" : null,
-      );
+      setError(status === "closed" ? t("automaticGroupingStatusUnavailable") : null);
     });
     return () => {
       unsubscribeTask();
@@ -96,17 +99,18 @@ const AutoClusterProgress = () => {
   return (
     <section className="import-queue">
       <div className="import-queue__title">
-        <span>Automatische Gruppierung</span>
+        <span>{t("automaticGrouping")}</span>
         {task && <div>{reasonLabel(task.reason)}</div>}
       </div>
       {task && (
         <>
           <div className="import-queue__summary">
             <span>
-              Status: {isActive ? "Läuft" : task.status === "failed" ? "Fehler" : "Fertig"}
+              {t("statusField")}{" "}
+              {isActive ? t("running") : task.status === "failed" ? t("fileError") : t("doneLabel")}
             </span>
             <span>
-              Gesichter: {task.processed_faces} / {task.total_faces}
+              {t("faces")} {task.processed_faces} / {task.total_faces}
             </span>
           </div>
           <article
@@ -124,14 +128,18 @@ const AutoClusterProgress = () => {
               <div style={{ width: `${progressPercent(task)}%` }} />
             </div>
             <div className="import-job__meta">
-              Gesichter geprüft: {task.processed_faces} / {task.total_faces}
+              {t("facesChecked")} {task.processed_faces} / {task.total_faces}
             </div>
             {!isActive && task.status === "completed" && (
-              <div className="import-job__meta">Korrigiert: {task.repaired_faces}</div>
+              <div className="import-job__meta">
+                {t("corrected")} {task.repaired_faces}
+              </div>
             )}
             {elapsed && (
               <div className="import-job__timing">
-                <span>Laufzeit: {elapsed}</span>
+                <span>
+                  {t("runTime")} {elapsed}
+                </span>
               </div>
             )}
             {task.last_error && (

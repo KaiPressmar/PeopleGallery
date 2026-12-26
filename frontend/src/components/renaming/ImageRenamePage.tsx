@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { type TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../shared/ActionButton";
@@ -78,7 +79,7 @@ async function requestRenameRecovery(
   return requestJson(
     `${API_BASE}/image-renames/recovery`,
     { method, signal },
-    "Unterbrochene Umbenennungen konnten nicht geprüft werden.",
+    i18next.t("tasks:couldNotCheckInterruptedRenames"),
   );
 }
 
@@ -294,9 +295,7 @@ const ImageRenamePage: React.FC<{
       },
       (error: unknown) => {
         if (!controller.signal.aborted) {
-          setReviewError(
-            error instanceof Error ? error.message : "Die Prüfung konnte nicht geladen werden.",
-          );
+          setReviewError(error instanceof Error ? error.message : t("couldNotLoadTheCheck"));
         }
       },
     );
@@ -318,9 +317,7 @@ const ImageRenamePage: React.FC<{
         (failure: unknown) => {
           if (controller.signal.aborted) return;
           setRecoveryReadError(
-            failure instanceof Error
-              ? failure.message
-              : "Unterbrochene Umbenennungen konnten nicht geprüft werden.",
+            failure instanceof Error ? failure.message : t("couldNotCheckInterruptedRenames"),
           );
         },
       )
@@ -415,11 +412,7 @@ const ImageRenamePage: React.FC<{
       if (controller.signal.aborted || background) {
         return;
       }
-      setLoadError(
-        error instanceof Error
-          ? error.message
-          : "Die Umbenennungsvorschläge konnten nicht geladen werden.",
-      );
+      setLoadError(error instanceof Error ? error.message : t("couldNotLoadRenameSuggestions"));
     } finally {
       if (activeRequestRef.current === requestId) {
         activeAbortRef.current = null;

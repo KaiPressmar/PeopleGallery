@@ -1,9 +1,9 @@
 /** Sort orders of the person directory. The server sorts, because it only sends one page at a time. */
 export type DirectorySort = "name" | "faces";
 
-export const DIRECTORY_SORTS: readonly { value: DirectorySort; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "faces", label: "Anzahl Gesichter" },
+export const DIRECTORY_SORTS: readonly { value: DirectorySort }[] = [
+  { value: "name" },
+  { value: "faces" },
 ];
 
 export const DIRECTORY_SORT_STORAGE_KEY = "face-manager:person-directory-sort";

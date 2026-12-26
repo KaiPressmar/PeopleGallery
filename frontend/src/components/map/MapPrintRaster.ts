@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import type { MapBounds } from "./WorldMap";
 import {
   fetchRasterTiles,
@@ -29,7 +30,7 @@ async function embedTile(image: Blob) {
     const bitmap = await createImageBitmap(image);
     const fullSize = bitmap.width === 1024 && bitmap.height === 1024;
     bitmap.close();
-    if (!fullSize) throw new Error("Die Rasterkachel hat nicht die erwartete Auflösung.");
+    if (!fullSize) throw new Error(mapCopy()("print.rasterSize"));
   }
   const data = new Uint8Array(await image.arrayBuffer());
   let binary = "";
@@ -98,10 +99,11 @@ export async function loadPrintRelief(
       if (!pending) {
         pending = fetch(`${assetBase}${pack}`, options).then(async (packed) => {
           if (!packed.ok || Number(packed.headers.get("content-length")) > MAX_RELIEF_PACK_BYTES) {
-            throw new Error("Reliefdaten sind nicht verfügbar.");
+            throw new Error(mapCopy()("print.reliefData"));
           }
           const data = await packed.arrayBuffer();
-          if (data.byteLength > MAX_RELIEF_PACK_BYTES) throw new Error("Reliefdaten sind zu groß.");
+          if (data.byteLength > MAX_RELIEF_PACK_BYTES)
+            throw new Error(mapCopy()("print.reliefSize"));
           return data;
         });
         packs.set(pack, pending);

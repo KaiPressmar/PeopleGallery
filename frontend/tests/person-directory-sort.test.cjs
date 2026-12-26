@@ -44,8 +44,8 @@ test("a chosen order is written to the session and only a non-default order is s
   assert.equal(sort.directorySortParam("faces"), "faces");
   assert.equal(sort.directorySortParam("name"), undefined);
   assert.deepEqual(
-    sort.DIRECTORY_SORTS.map((option) => option.label),
-    ["Name", "Anzahl Gesichter"],
+    sort.DIRECTORY_SORTS.map((option) => option.value),
+    ["name", "faces"],
   );
   assert.equal(sort.isDirectorySort("faces"), true);
   assert.equal(sort.isDirectorySort("photos"), false);

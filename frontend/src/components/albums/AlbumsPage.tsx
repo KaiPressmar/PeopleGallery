@@ -10,7 +10,7 @@ import { ActionButton } from "../shared/ActionButton";
 import { Icon } from "../shared/Icon";
 import { SectionNavigation } from "../shared/SectionNavigation";
 import AlbumPickerDialog, { AlbumLibraryDialog } from "../shared/AlbumPickerDialog";
-import AlbumSuggestions, { type SuggestionFilters } from "./AlbumSuggestions";
+import AlbumSuggestions, { albumMessage, type SuggestionFilters } from "./AlbumSuggestions";
 import "./albums.css";
 
 type View = "all" | "trips" | "drafts" | "suggestions";
@@ -35,7 +35,8 @@ export default function AlbumsPage({
   onDraft,
   onOpenSuggestion,
 }: Props) {
-  const { t } = useTranslation("media");
+  const { t, i18n } = useTranslation("media");
+  const { t: mapText } = useTranslation("map");
 
   const { albums, loading, error, reload } = usePhotoAlbums(active);
   const [filters, setFilters] = useState<Filters>(() =>
@@ -129,20 +130,23 @@ export default function AlbumsPage({
                 }
               >
                 <option value="">{t("allAlbumTypes")}</option>
-                {Object.entries(albumKindLabels).map(([value, label]) => (
+                {(Object.keys(albumKindLabels) as AlbumKind[]).map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {mapText(value)}
                   </option>
                 ))}
               </select>
             )}
             {!loading && !error && matches.length > 0 && (
-              <span role="status">{countWithLabel(matches.length, t("album"), t("albums"))}</span>
+              <span role="status">
+                {countWithLabel(matches.length, t("album"), t("albums"), i18n.language)}
+              </span>
             )}
           </div>
           {error && (
             <p role="alert">
-              {error} <ActionButton onClick={reload}>{t("tryAgain")}</ActionButton>
+              {albumMessage(error, i18n.language)}{" "}
+              <ActionButton onClick={reload}>{t("tryAgain")}</ActionButton>
             </p>
           )}
           {loading && !albums.length && (
@@ -180,10 +184,7 @@ export default function AlbumsPage({
               ) : view === "drafts" ? (
                 <p>{t("openAnAlbumOnTheMap")}</p>
               ) : (
-                <p>
-                  Erstelle dein erstes Album oder wähle unter „Bilder“ mehrere Fotos aus und füge
-                  sie einem Album hinzu.
-                </p>
+                <p>{mapText("albums.firstAlbum")}</p>
               )}
             </div>
           )}
@@ -195,7 +196,7 @@ export default function AlbumsPage({
                     type="button"
                     className="albums-cover"
                     onClick={() => onOpen(album.id)}
-                    aria-label={`Album ${album.name} anzeigen`}
+                    aria-label={mapText("albums.showAlbum", { name: album.name })}
                   >
                     <span>
                       {album.cover_image_id ? (
@@ -214,9 +215,14 @@ export default function AlbumsPage({
                     <strong>{album.name}</strong>
                     <small>
                       {album.kind
-                        ? `${albumKindLabels[album.kind]} · `
+                        ? `${mapText(album.kind)} · `
                         : album.kind === undefined && album.journey && t("tripAlbum")}
-                      {countWithLabel(album.photo_count, t("photo"), t("photosLabel"))}
+                      {countWithLabel(
+                        album.photo_count,
+                        t("photo"),
+                        t("photosLabel"),
+                        i18n.language,
+                      )}
                     </small>
                   </button>
                   {album.journey && album.photo_count > 0 && (
@@ -224,7 +230,7 @@ export default function AlbumsPage({
                       type="button"
                       className="albums-draft"
                       onClick={() => onMap(album.id)}
-                      aria-label={`Reise auf Karte zeigen · ${album.name}`}
+                      aria-label={mapText("albums.showTrip", { name: album.name })}
                     >
                       <Icon name="map" size={16} /> {t("tripOnMap")}
                     </button>
@@ -234,7 +240,7 @@ export default function AlbumsPage({
                       type="button"
                       className="albums-draft"
                       onClick={() => onDraft(album.id)}
-                      aria-label={`Fotobuchentwurf öffnen · ${album.name}`}
+                      aria-label={mapText("albums.openDraft", { name: album.name })}
                     >
                       <Icon name="rename" size={16} />
                       {t("openDraft")}

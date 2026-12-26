@@ -17,6 +17,10 @@ export const selectedLanguage = () => choice;
 export const isDesktop = () => desktop;
 
 export function initializeLanguage(entry: "app" | "lan" | "preview", resources: Resource) {
+  // Only the documentation build exposes the real picker to the capture script.
+  if (import.meta.env.MODE === "readme") {
+    Object.assign(window, { chooseReadmeLanguage: chooseLanguage });
+  }
   const params = new URLSearchParams(location.search);
   preview = entry === "preview";
   desktop = entry === "app" && params.has("desktopLanguage");

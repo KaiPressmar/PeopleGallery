@@ -1,6 +1,6 @@
+import { useTranslation } from "react-i18next";
 import { useId, useRef } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
-import { countWithLabel } from "../../utils/germanFormatting";
 import type { ReviewedImagePathCleanupStatus } from "../../utils/libraryMaintenance";
 import LoadingStatus from "../shared/LoadingStatus";
 import "./LibraryMaintenance.css";
@@ -28,10 +28,11 @@ export default function ImagePathCleanupPreviewDialog({
   onConfirm: (token: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const heading = useId();
   const confirmation = useRef<HTMLElement>(null);
   useModalFocus(confirmation, onClose, canClose);
-  const progressText = progress || "Die Auswirkungen werden geprüft …";
+  const progressText = progress || t("impact.checking");
   return (
     <div className="modal-backdrop">
       <section
@@ -42,17 +43,13 @@ export default function ImagePathCleanupPreviewDialog({
         aria-modal="true"
         aria-labelledby={heading}
       >
-        <h2 id={heading}>Auswirkungen der Bereinigung</h2>
+        <h2 id={heading}>{t("impact.heading")}</h2>
         {folder && (
           <p>
-            Nur in diesem Ordner und seinen Unterordnern: <strong>{folder}</strong>
+            {t("impact.folder")} <strong>{folder}</strong>
           </p>
         )}
-        <p>
-          Die Bereinigung entfernt Einträge aus der Bibliothek. Fehlt der letzte Speicherort eines
-          Fotos, werden dessen Gesichter, Zuordnungen, Albumzugehörigkeiten und Favoriten-Markierung
-          entfernt.
-        </p>
+        <p>{t("impact.description")}</p>
         {error ? (
           <p role="alert">{error}</p>
         ) : busy ? (
@@ -64,51 +61,29 @@ export default function ImagePathCleanupPreviewDialog({
         ) : review?.paths > 0 ? (
           <>
             <ul>
+              <li>{t("impact.paths", { count: review.paths })}</li>
+              <li>{t("impact.photos", { count: review.photos })}</li>
               <li>
-                {countWithLabel(review.paths, "fehlender Speicherort", "fehlende Speicherorte")}
+                {t("impact.faces", { count: review.faces })}
+                {t("impact.including")} {t("impact.assignments", { count: review.assignments })}
               </li>
               <li>
-                {countWithLabel(
-                  review.photos,
-                  "Foto vollständig betroffen",
-                  "Fotos vollständig betroffen",
-                )}
-              </li>
-              <li>
-                {countWithLabel(review.faces, "Gesicht", "Gesichter")}, davon{" "}
-                {countWithLabel(
-                  review.assignments,
-                  "bestätigte Personenzuordnung",
-                  "bestätigte Personenzuordnungen",
-                )}
-              </li>
-              <li>
-                {countWithLabel(
-                  review.album_memberships,
-                  "Albumzugehörigkeit",
-                  "Albumzugehörigkeiten",
-                )}
+                {t("impact.album_memberships", { count: review.album_memberships })}
                 {review.album_covers > 0 &&
-                  `, ${countWithLabel(review.album_covers, "Albumtitelbild", "Albumtitelbilder")}`}
+                  `, ${t("impact.album_covers", { count: review.album_covers })}`}
                 {(review.favorites ?? 0) > 0 &&
-                  `, ${countWithLabel(review.favorites ?? 0, "Favorit", "Favoriten")}`}
+                  `, ${t("impact.favorites", { count: review.favorites ?? 0 })}`}
               </li>
             </ul>
-            <p>
-              Face Manager prüft diese Auswahl vor dem Entfernen erneut. Bei Änderungen ist eine
-              neue Vorschau erforderlich.
-            </p>
+            <p>{t("impact.recheck")}</p>
           </>
         ) : (
-          <p>
-            Es gibt keine sicher entfernbaren Einträge. Nicht erreichbare Laufwerke bleiben
-            geschützt.
-          </p>
+          <p>{t("impact.none")}</p>
         )}
         <div className="settings-actions">
           {onOpenActivities && (
             <button type="button" className="secondary-button" onClick={onOpenActivities}>
-              In Aktivitäten ansehen
+              {t("impact.activity")}
             </button>
           )}
           <button
@@ -118,7 +93,7 @@ export default function ImagePathCleanupPreviewDialog({
             disabled={!canClose}
             onClick={onClose}
           >
-            Abbrechen
+            {t("impact.cancel")}
           </button>
           <button
             type="button"
@@ -126,7 +101,7 @@ export default function ImagePathCleanupPreviewDialog({
             disabled={busy || !review?.paths || Boolean(error)}
             onClick={() => review && onConfirm(review.token)}
           >
-            Fehlende Einträge entfernen
+            {t("impact.remove")}
           </button>
         </div>
       </section>

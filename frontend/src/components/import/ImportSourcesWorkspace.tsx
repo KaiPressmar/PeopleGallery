@@ -183,9 +183,7 @@ export default function ImportSourcesWorkspace({
         if (result.sources.some(scanPending)) delay = 1000;
       } catch (error) {
         if (!controller.signal.aborted)
-          setReadError(
-            error instanceof Error ? error.message : "Die Bilderordner sind nicht erreichbar.",
-          );
+          setReadError(error instanceof Error ? error.message : t("thePhotoFoldersAreUnavailable"));
       } finally {
         if (!controller.signal.aborted) timer = window.setTimeout(load, delay);
       }

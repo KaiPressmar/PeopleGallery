@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { useTranslation } from "react-i18next";
 import React, {
   Suspense,
@@ -73,10 +74,30 @@ const IMAGE_GRID_SIZE_OPTIONS: Array<{
   value: ImageGridSize;
   label: string;
 }> = [
-  { value: "xsmall", label: "Sehr klein" },
-  { value: "small", label: "Klein" },
-  { value: "medium", label: "Mittel" },
-  { value: "large", label: "Groß" },
+  {
+    value: "xsmall",
+    get label() {
+      return locale.t("workspace:extraSmall");
+    },
+  },
+  {
+    value: "small",
+    get label() {
+      return locale.t("workspace:small");
+    },
+  },
+  {
+    value: "medium",
+    get label() {
+      return locale.t("workspace:medium");
+    },
+  },
+  {
+    value: "large",
+    get label() {
+      return locale.t("workspace:large");
+    },
+  },
 ];
 
 interface ResolvedImageGeometry {
@@ -225,6 +246,8 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
   onOpenPhotoMap,
   onManageFolders,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const { t, i18n } = useTranslation("media");
   const faceOptions = useFaceOptions();
 
@@ -784,7 +807,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         }
       } catch (error) {
         if (request.signal.aborted || !isMounted || latestQueryRef.current !== requestId) return;
-        console.error("Bilder konnten nicht geladen werden:", error);
+        console.error(copy("couldntLoadPhotos"), error);
         setLoadError(true);
       } finally {
         if (isMounted && latestQueryRef.current === requestId) {
@@ -1041,7 +1064,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         return true;
       } catch (error) {
         if (!request.signal.aborted && isMounted && latestQueryRef.current === requestId) {
-          console.error("Live-Aktualisierung der Bilder fehlgeschlagen:", error);
+          console.error(copy("livePhotoUpdateFailed"), error);
         }
         return false;
       } finally {
@@ -1057,7 +1080,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         return true;
       } catch (error) {
         if (isMounted && !libraryTotalRequest.signal.aborted)
-          console.error("Bibliotheksgröße konnte nicht geladen werden:", error);
+          console.error(copy("couldntLoadLibrarySize"), error);
         return false;
       }
     };
@@ -1266,7 +1289,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         loadMoreRequestRef.current !== loadMoreRequest
       )
         return;
-      console.error("Weitere Bilder konnten nicht geladen werden:", error);
+      console.error(copy("couldntLoadMorePhotos"), error);
       setLoadMoreError(true);
     } finally {
       if (loadingPageRef.current === loadMoreRequest) loadingPageRef.current = undefined;
@@ -1413,15 +1436,15 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         ? displayDate(startDate)
         : `${displayDate(startDate)} – ${displayDate(endDate)}`;
   } else if (startDate) {
-    dateRange = `Ab ${displayDate(startDate)}`;
+    dateRange = copy("fromValue", { value: displayDate(startDate) });
   } else if (endDate) {
-    dateRange = `Bis ${displayDate(endDate)}`;
+    dateRange = copy("untilValue", { value: displayDate(endDate) });
   }
   const searchPersonNames = selectedPersons.length ? selectedPersons : undefined;
   const searchScopeLabel = [
-    albumId && (activeAlbum ? `Album „${activeAlbum.name}“` : t("currentAlbum")),
+    albumId && (activeAlbum ? copy("albumValue", { value: activeAlbum.name }) : t("currentAlbum")),
     searchPersonNames?.join(", "),
-    dateRange && `Aufnahmezeitraum: ${dateRange}`,
+    dateRange && copy("dateTakenValue", { value: dateRange }),
     favoritesOnly && t("favoritesOnly"),
   ]
     .filter(Boolean)
@@ -1436,8 +1459,9 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
     mediaType,
   ].filter(Boolean).length;
   const selectionScope = [
-    albumId && (activeAlbum?.name ? `Album „${activeAlbum.name}“` : t("currentAlbum")),
-    displayedPhotoSearch && `Dateisuche „${displayedPhotoSearch}“`,
+    albumId &&
+      (activeAlbum?.name ? copy("albumValue", { value: activeAlbum.name }) : t("currentAlbum")),
+    displayedPhotoSearch && copy("fileSearchValue", { value: displayedPhotoSearch }),
     geoSelection?.visual_search === "semantic" && t("contentSearch"),
     geoSelection?.visual_search === true && t("similarPhotos"),
     geoSelection?.bounds && t("mapArea"),
@@ -1680,8 +1704,12 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         setAlbumStatus({
           text:
             totalImages > SELECT_ALL_CAP
-              ? `Es sind nur die ersten ${SELECT_ALL_CAP.toLocaleString(i18n.language)} Treffer gewählt.`
-              : `${countWithLabel(ids.length, t("results"), t("results"))} gewählt.`,
+              ? copy("onlyTheFirstValueResultsAreSelected", {
+                  value: SELECT_ALL_CAP.toLocaleString(i18n.language),
+                })
+              : copy("valueSelected", {
+                  value: countWithLabel(ids.length, t("results"), t("results")),
+                }),
         });
       },
       onError: (error) => {
@@ -1785,7 +1813,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
       }
       setSelectedAlbumImages(null);
       setAlbumStatus({
-        text: `${countWithLabel(ids.length, t("photo"), t("photosLabel"))} ${favorite ? "zu Favoriten hinzugefügt" : "aus Favoriten entfernt"}.`,
+        text: `${countWithLabel(ids.length, t("photo"), t("photosLabel"))} ${favorite ? copy("addedToFavorites") : copy("removedFromFavorites")}.`,
       });
       window.requestAnimationFrame(() =>
         albumSelectionButton.current?.focus({ preventScroll: true }),
@@ -1812,8 +1840,9 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           errorMessage={t("couldNotRemovePhotosFromThis")}
         >
           <p>
-            {countWithLabel(albumRemoval.ids.length, t("photo"), t("photosLabel"))} aus „
-            {albumRemoval.name}“ entfernen? Die Fotos bleiben in der Bibliothek.
+            {countWithLabel(albumRemoval.ids.length, t("photo"), t("photosLabel"))} {copy("from")}
+            {albumRemoval.name}
+            {copy("photosStayInYourLibrary")}
           </p>
         </ConfirmActionDialog>
       )}
@@ -1844,8 +1873,8 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             // The slot stays where the toolbar was; the album can be opened from it.
             setAlbumStatus({
               text: created
-                ? `Album „${album.name}“ erstellt.`
-                : `Fotos zu Album „${album.name}“ ergänzt.`,
+                ? copy("createdAlbumValue", { value: album.name })
+                : copy("addedPhotosToValue", { value: album.name }),
               action:
                 empty || album.id === albumId
                   ? undefined
@@ -2239,7 +2268,8 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             >
               <Icon name="select" />
               <span>
-                <span className="photo-library-select__noun">{t("photosLabel")} </span>auswählen
+                <span className="photo-library-select__noun">{t("photosLabel")} </span>
+                {copy("select")}
               </span>
             </button>
           )
@@ -2270,7 +2300,9 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         )}
         <label
           className="filter-bar__grid-size"
-          title={`Bildgröße im Raster: ${IMAGE_GRID_SIZE_OPTIONS[imageGridSizeIndex].label}`}
+          title={copy("gridPhotoSizeValue", {
+            value: IMAGE_GRID_SIZE_OPTIONS[imageGridSizeIndex].label,
+          })}
         >
           <span className="filter-bar__grid-size-label">{t("imageSize")}</span>
           <span
@@ -2358,7 +2390,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           >
             <span>
               {t("toAlbum")}
-              <span className="photo-selection-toolbar__album-label-suffix"> hinzufügen</span>
+              <span className="photo-selection-toolbar__album-label-suffix"> {copy("add")}</span>
             </span>
           </button>
           <div className="photo-selection-toolbar__actions">
@@ -2543,8 +2575,10 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             onClick={returnToStart}
             title={t("backToTheFirstPhoto")}
           >
-            {jump?.month ? `Ab ${monthLabel(jump.month)}` : t("fromPhotosWithoutADate")} · Zum
-            Anfang
+            {jump?.month
+              ? copy("fromValue", { value: monthLabel(jump.month) })
+              : t("fromPhotosWithoutADate")}{" "}
+            {copy("backToTop")}
           </button>
         </div>
       )}
@@ -2567,7 +2601,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
       )}
       {loadMoreError && !loadError && (
         <div className="image-grid-status" role="alert">
-          Weitere Bilder konnten nicht geladen werden.{" "}
+          {copy("couldntLoadMorePhotosLabel")}{" "}
           <button type="button" onClick={() => void loadMoreImages()}>
             {t("tryAgain")}
           </button>
@@ -2602,18 +2636,17 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           emptyState={
             emptyAlbumView
               ? {
-                  title: "Dieses Album ist noch leer.",
-                  text: "Öffne die Bilderübersicht, wähle mit „Fotos auswählen“ Fotos aus und füge sie mit „Zum Album hinzufügen“ hinzu.",
+                  title: copy("thisAlbumIsEmpty"),
+                  text: copy("goToPhotosChooseSelectPhotosThen"),
                 }
               : favoritesOnly
                 ? otherFiltersActive
                   ? {
-                      title: "Keine Favoriten für diese Filter.",
+                      title: copy("noFavoritesMatchTheseFilters"),
                       text: t("changeTheActiveFiltersToSee"),
                     }
                   : {
-                      title:
-                        "Noch keine Favoriten. Markiere Fotos mit dem Herz, um sie hier zu sammeln.",
+                      title: copy("noFavoritesYetSelectTheHeartOn"),
                     }
                 : undefined
           }

@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { API_BASE, requestJson } from "./api";
 import type { PersonDirectoryPage } from "./personDirectoryApi";
 
@@ -35,6 +36,6 @@ export async function fetchPersonDirectoryListing({
   return requestJson(
     `${API_BASE}/person-directory?${query}`,
     { signal },
-    "Das Personenverzeichnis konnte nicht geladen werden.",
+    i18next.t("review:directoryRequestFailed"),
   );
 }

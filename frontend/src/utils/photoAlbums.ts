@@ -1,9 +1,20 @@
+import locale from "i18next";
 import { useEffect } from "react";
 import { API_BASE, apiFetch, readApiError, requestJson } from "./api";
 import { useApiResource } from "../hooks/useApiResource";
 import type { GeoPhotoSelection } from "./geoPhotoSelection";
 
-export const albumKindLabels = { event: "Ereignis", trip: "Reise", vacation: "Urlaub" } as const;
+export const albumKindLabels = {
+  get event() {
+    return locale.t("map:event");
+  },
+  get trip() {
+    return locale.t("map:trip");
+  },
+  get vacation() {
+    return locale.t("map:vacation");
+  },
+} as const;
 export type AlbumKind = keyof typeof albumKindLabels;
 
 export interface PhotoAlbum {
@@ -64,14 +75,14 @@ export const fetchAlbumSuggestions = (year: number | undefined, signal: AbortSig
   requestJson<AlbumSuggestionList>(
     `${API_BASE}/album-suggestions${year === undefined ? "" : `?year=${year}`}`,
     { signal },
-    "Die Albumvorschläge konnten nicht geladen werden.",
+    locale.t("workspace:albumErrorLoadAlbumSuggestions"),
   );
 
 export const fetchAlbumSuggestion = (id: string, year: number, signal: AbortSignal) =>
   requestJson<AlbumSuggestionDetail>(
     `${API_BASE}/album-suggestions/${encodeURIComponent(id)}?year=${year}`,
     { signal },
-    "Der Albumvorschlag konnte nicht geladen werden.",
+    locale.t("workspace:albumErrorLoadTheAlbumSuggestion"),
   );
 
 const albumsEvent = "face-manager:albums-changed";
@@ -94,7 +105,9 @@ async function albumRequest<Result>(
 }
 
 export const fetchPhotoAlbums = (signal?: AbortSignal) =>
-  albumRequest<{ albums: PhotoAlbum[] }>("", "Die Alben konnten nicht geladen werden.", { signal });
+  albumRequest<{ albums: PhotoAlbum[] }>("", locale.t("workspace:albumErrorLoadAlbums"), {
+    signal,
+  });
 
 export const snapshotAlbumPhotos = (selection: GeoPhotoSelection, signal: AbortSignal) =>
   requestJson<Required<AlbumPhotos>>(
@@ -105,7 +118,7 @@ export const snapshotAlbumPhotos = (selection: GeoPhotoSelection, signal: AbortS
       body: JSON.stringify(selection),
       signal,
     },
-    "Die Fotoauswahl konnte nicht geladen werden.",
+    locale.t("workspace:albumErrorLoadThePhotoSelection"),
   );
 
 export const createPhotoAlbum = (
@@ -114,7 +127,7 @@ export const createPhotoAlbum = (
   journey?: AlbumJourney,
   classification?: { kind: AlbumKind; suggestion_id?: string },
 ) =>
-  albumRequest<PhotoAlbum>("", "Das Album konnte nicht erstellt werden.", {
+  albumRequest<PhotoAlbum>("", locale.t("workspace:albumErrorCreateTheAlbum"), {
     method: "POST",
     body: { name, ...photos, journey, ...classification },
   });
@@ -131,28 +144,28 @@ export const updatePhotoAlbum = (
 ) =>
   albumRequest<PhotoAlbum>(
     `/${encodeURIComponent(id)}`,
-    "Das Album konnte nicht bearbeitet werden.",
+    locale.t("workspace:albumErrorEditTheAlbum"),
     { method: "PATCH", body: changes },
   );
 
 export const deletePhotoAlbum = (id: string) =>
   albumRequest<{ status: "deleted" }>(
     `/${encodeURIComponent(id)}`,
-    "Das Album konnte nicht gelöscht werden.",
+    locale.t("workspace:albumErrorDeleteTheAlbum"),
     { method: "DELETE" },
   );
 
 export const addPhotoAlbumImages = (id: string, photos: AlbumPhotos) =>
   albumRequest<PhotoAlbum>(
     `/${encodeURIComponent(id)}/photos`,
-    "Die Fotos konnten nicht hinzugefügt werden.",
+    locale.t("workspace:albumErrorAddPhotos"),
     { method: "POST", body: photos },
   );
 
 export const removePhotoAlbumImages = (id: string, imageIds: readonly number[]) =>
   albumRequest<PhotoAlbum>(
     `/${encodeURIComponent(id)}/photos`,
-    "Die Fotos konnten nicht aus dem Album entfernt werden.",
+    locale.t("workspace:albumErrorRemovePhotosFromThisAlbum"),
     { method: "DELETE", body: { image_ids: imageIds } },
   );
 
@@ -168,7 +181,7 @@ export function usePhotoAlbums(active = true) {
       // A library swap invalidates every album, so none may stay visible meanwhile.
       shouldReload: (_topic, update: { reason?: string } | null) =>
         update?.reason === "database_import" ? "reset" : update?.reason === "albums_changed",
-      fallbackError: "Alben konnten nicht geladen werden.",
+      fallbackError: locale.t("workspace:albumErrorAlbumsUnavailable"),
     },
   );
 

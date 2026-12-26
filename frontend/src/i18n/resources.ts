@@ -1,3 +1,5 @@
+import deWorkspace from "./workspace/de.json";
+import enWorkspace from "./workspace/en.json";
 import deTasks from "./tasks/de.json";
 import enTasks from "./tasks/en.json";
 import deHelp from "./help/de.json";
@@ -15,6 +17,7 @@ import enShell from "./shell/en.json";
 
 export const resources = {
   en: {
+    workspace: enWorkspace,
     tasks: enTasks,
     help: enHelp,
     media: enMedia,
@@ -24,6 +27,7 @@ export const resources = {
     shell: enShell,
   },
   de: {
+    workspace: deWorkspace,
     tasks: deTasks,
     help: deHelp,
     media: deMedia,

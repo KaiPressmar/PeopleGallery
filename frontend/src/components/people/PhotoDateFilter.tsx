@@ -1,10 +1,27 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import { useId, useState } from "react";
 import { ModeSwitch } from "../shared/ModeSwitch";
 
 const modes = [
-  { value: "day", label: "Tag" },
-  { value: "range", label: "Von–bis" },
-  { value: "month", label: "Monat" },
+  {
+    value: "day",
+    get label() {
+      return locale.t("workspace:day");
+    },
+  },
+  {
+    value: "range",
+    get label() {
+      return locale.t("workspace:fromTo");
+    },
+  },
+  {
+    value: "month",
+    get label() {
+      return locale.t("workspace:month");
+    },
+  },
 ] as const;
 type Mode = (typeof modes)[number]["value"];
 
@@ -25,6 +42,8 @@ export default function PhotoDateFilter({
   to?: string;
   onApply: (from?: string, to?: string) => void;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const errorId = useId();
   const initialMode: Mode =
     from && from === to
@@ -52,9 +71,9 @@ export default function PhotoDateFilter({
   return (
     <section className="library-date-filter" data-help-anchor="photo-dates">
       <header>
-        <h3 className="filter-bar__row-label">Zeitraum</h3>
+        <h3 className="filter-bar__row-label">{copy("dateRange")}</h3>
         <ModeSwitch
-          label="Aufnahmedatum"
+          label={copy("dateTaken")}
           options={modes}
           value={mode}
           onChange={(next) => {
@@ -82,19 +101,19 @@ export default function PhotoDateFilter({
       >
         {mode === "month" ? (
           <label>
-            Aufnahmemonat
+            {copy("monthTaken")}
             <input
               type="month"
               required
               pattern="[0-9]{4}-(0[1-9]|1[0-2])"
-              placeholder="JJJJ-MM"
+              placeholder={copy("yyyyMM")}
               value={month}
               onChange={(event) => setMonth(event.target.value)}
             />
           </label>
         ) : (
           <label>
-            {mode === "day" ? "Aufgenommen am" : "Aufgenommen ab"}
+            {mode === "day" ? copy("takenOn") : copy("takenFrom")}
             <input
               type="date"
               name="from"
@@ -108,7 +127,7 @@ export default function PhotoDateFilter({
         )}
         {mode === "range" && (
           <label>
-            Aufgenommen bis
+            {copy("takenUntil")}
             <input
               type="date"
               name="to"
@@ -121,14 +140,14 @@ export default function PhotoDateFilter({
         )}
         <button type="submit" className="secondary-button">
           {mode === "day"
-            ? "Tag anzeigen"
+            ? copy("showDay")
             : mode === "month"
-              ? "Monat anzeigen"
-              : "Zeitraum anwenden"}
+              ? copy("showMonth")
+              : copy("applyDateRange")}
         </button>
         {rangeError && (
           <p role="alert" id={errorId}>
-            Das Enddatum muss am oder nach dem Startdatum liegen.
+            {copy("theEndDateMustBeOnOr")}
           </p>
         )}
       </form>

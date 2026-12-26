@@ -56,5 +56,10 @@
   "photoLoading": "Loading photo …",
   "taken": "Taken on",
   "sections": "Library sections",
-  "title": "Face Manager · Wi-Fi access"
+  "title": "Face Manager · Wi-Fi access",
+  "deviceResponseTooLarge": "Device response too large.",
+  "invalidDeviceResponse": "Invalid device response.",
+  "connectionClosed": "Connection closed.",
+  "theDeviceReturnedNoLibraryData": "The device returned no library data.",
+  "invalidPhotoPreview": "Invalid photo preview."
 }

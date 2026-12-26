@@ -1,60 +1,43 @@
-# Desktop-Performance messen
+<a id="desktop-performance-messen"></a>
 
-## Wiederholbarer Browserlauf
+# Measuring desktop performance
 
-Der Benchmark baut die Produktionsoberfläche, startet die echte FastAPI-Anwendung auf einem freien lokalen Port und verwendet eine temporäre Bibliothek mit 85 synthetischen JPEGs. Er braucht dieselben externen Playwright- und Chromium-Installationen wie `scripts/check-ui.sh`.
+Separate frontend response, backend startup, import throughput and inference. These measurements do not establish that one implementation language is faster for the product.
 
-```bash
-NODE_PATH=/pfad/zu/node_modules \
-PLAYWRIGHT_BROWSERS_PATH=/pfad/zu/playwright-browsern \
-./scripts/benchmark-desktop.sh > desktop-benchmark.json
-```
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/reviews/desktop-performance.md)
 
-Mit `DESKTOP_BENCHMARK_LARGE=1` verwendet der Lauf zusätzlich den großen synthetischen Reisebestand. Die Ergebnisdatei enthält die tatsächliche Fotomenge.
+<a id="wiederholbarer-browserlauf"></a>
 
-Der erste Aufruf läuft mit einem neuen Browserprofil und leeren Vorschau-Caches der Testbibliothek. Die Startmessung beginnt beim Aufruf der URL nach dem Start des Backends. Nach einem Aufwärmdurchlauf misst das Skript 20 Wiederholungen. `DESKTOP_BENCHMARK_SAMPLES` ändert die Zahl für Vergleichsläufe. Die Zeiten beinhalten Playwright und zwei Animationsframes nach dem beobachteten Ergebnis. Sie sind ein reproduzierbarer Näherungswert für die sichtbare Reaktion.
+## Repeatable browser benchmark
 
-| Messpunkt       | Ende der Messung                                                   |
-| --------------- | ------------------------------------------------------------------ |
-| Erste Vorschau  | Die Fotobibliothek zeigt das erste dekodierte Vorschaubild         |
-| Scrollen        | Ein Mausradschritt hat die Bibliothek um mehr als 300 Pixel bewegt |
-| Dateinamensuche | Nach Eingabe und Enter ist das erwartete Foto der einzige Treffer  |
-| Foto öffnen     | Das mit Enter geöffnete Original ist in der Galerie dekodiert      |
+Run `./scripts/benchmark-desktop.sh > desktop-benchmark.json` with `NODE_PATH` and `PLAYWRIGHT_BROWSERS_PATH` pointing to the same external tools used by the UI checks. The production frontend talks to a real FastAPI process on a free local port, using a temporary library of 85 synthetic JPEGs. Use `DESKTOP_BENCHMARK_LARGE=1` for the larger trip fixture, `DESKTOP_BENCHMARK_SAMPLES` for sample count and `DESKTOP_BENCHMARK_REVISION` for source archives. Cold timing starts at navigation after backend startup, not process launch. After warm-up, 20 samples include Playwright and two animation frames. Stop at first decoded preview, a wheel movement over 300 px, the expected sole filename match, or the decoded original opened with Enter. Repeat complete runs on the same host; a single scroll step is not scrolling FPS.
 
-Für einen Vergleich pro Stand mehrere vollständige Läufe auf demselben Rechner ausführen und die Verteilung der Laufwerte mit der JSON-Datei dokumentieren. Für einen archivierten Quellstand ohne Git-Metadaten `DESKTOP_BENCHMARK_REVISION` setzen. Der Standardlauf verwendet 85 Fotos. Beide Testbibliotheken verwenden lokale synthetische JPEGs. Die Scrollmessung erfasst eine einzelne Reaktion, die Bildrate beim kontinuierlichen Scrollen braucht eine eigene Aufzeichnung.
+<a id="vergleich-in-der-cloud"></a>
 
-### Vergleich in der Cloud
+### Cloud comparison
 
-Cloud-Linux x64, AMD EPYC 9V74, vier dem Prozess verfügbare logische CPUs, Chromium 156.0.8078.79 ohne sichtbares Fenster, 1280 × 800. Gemessen wurden der unveränderte Quellstand `f6dc966` aus einem Git-Archiv und der abschließende Stand der Desktop-Überarbeitung am 8. Dezember 2026. Der Vergleich lief nacheinander nach Ende der Paketbauten. Pro Quellstand gab es einen ersten Aufruf und 20 warme Wiederholungen.
+December 8, 2026: baseline `f6dc966` against the desktop revision on Linux x64, AMD EPYC 9V74, four logical CPUs, headless Chromium 156.0.8078.79, 1280 × 800. Warm p50/p95 before → after, in ms: scroll 82.8/100.0 → 99.4/100.6; filename search 66.3/128.3 → 66.7/122.4; open photo 69.5/131.6 → 50.2/85.9. Cold preview: 473.3 → 503.7 ms. Under concurrent builds a ten-sample, 2,920-photo run gave p95 401.1/615.3/817.5 ms respectively. It validates the harness under load, not a controlled comparison of library sizes.
 
-| Messpunkt       | Vorher p50 / p95 | Überarbeiteter Stand p50 / p95 |
-| --------------- | ---------------: | -----------------------------: |
-| Scrollen        |  82,8 / 100,0 ms |                99,4 / 100,6 ms |
-| Dateinamensuche |  66,3 / 128,3 ms |                66,7 / 122,4 ms |
-| Foto öffnen     |  69,5 / 131,6 ms |                 50,2 / 85,9 ms |
+<a id="installierte-anwendung"></a>
 
-Die erste Vorschau erschien nach 473,3 ms beziehungsweise 503,7 ms. Die Streuung zwischen vollständigen Läufen auf einem Referenzrechner und das Ergebnis der installierten WebViews stehen noch aus.
+## Installed app
 
-Der große Lauf mit 2.920 Fotos hat die wiederholbaren Abläufe zehnmal durchlaufen. Währenddessen liefen Paketbauten und weitere Prüfungen auf derselben Maschine. Unter dieser kombinierten Last lagen die 95. Perzentile bei 401,1 ms für den gemessenen Scrollschritt, 615,3 ms bis zum Suchergebnis und 817,5 ms bis zum dekodierten Original. Die Werte dienen zur Prüfung des Messablaufs unter Last. Für einen Größenvergleich braucht es beide Bibliotheksgrößen bei gleicher Hintergrundlast.
+Measure the installed Windows and Ubuntu packages on matched machines and record versions, scaling, resolution and power settings. Measure native startup and the first visible preview separately, cold and warm. Record continuous scrolling, long lists and perceived stalls in the installed WebViews; cloud Chromium is not a substitute.
 
-## Installierte Anwendung
+<a id="import-und-entscheidung-über-python-rust-oder-c"></a>
 
-1. Auf einem Windows- und einem Ubuntu-Referenzrechner dieselben Pakete, Displayauflösung, Skalierung und Energiesparoptionen für Vorher und Nachher festhalten. Je Paket Betriebssystem, WebView-Runtime, Auflösung, Prozessor, Grafikgerät und Speichermedium notieren. Die App mit einer isolierten Bibliothek starten. Vorher und Nachher benötigen wiederherstellbare getrennte Kopien mit denselben Pfaden und Vorschauen.
-2. Jeden Ablauf einmal nach einem Neustart und dann wiederholt mit warmen Caches aufzeichnen. Den Programmstart ab Auslösen im Programmmenü bis zur bedienbaren Bibliothek und zur ersten Vorschau erfassen. Bei Suche und Fotoöffnung die sichtbare Rückmeldung auf die Eingabe, die vollständigen Treffer und das dekodierte Original jeweils getrennt bewerten. Eine Bildschirmaufzeichnung mit mindestens 60 Bildern pro Sekunde liefert dafür vergleichbare Zeitpunkte. Die Auflösung einer solchen Messung beträgt etwa 17 ms.
-3. Scrollen in der üblichen Bibliothek und einer großen repräsentativen Bibliothek messen. Einmal im Leerlauf und einmal während eines Imports dieselbe Strecke mit dem Mausrad abfahren. In der Aufzeichnung sichtbare Ruckler zählen und die längste Unterbrechung angeben. Bei auffälligen Ergebnissen einen Leistungs-Trace des WebViews erfassen und Renderzeit, Netzwerkwartezeit und Bilddekodierung unterscheiden.
-4. Menüs, Fokus, Maus-Zurück, native Dateiauswahl und Wiederherstellung der Fenstergröße am tatsächlich installierten Paket prüfen. Das ist eine eigene Abnahme für WebView2 beziehungsweise WebKitGTK und die jeweiligen Betriebssystem-Dialoge.
+## Import: deciding between Python, Rust and C++
 
-## Import und Entscheidung über Python, Rust oder C++
+Record active ONNX provider and startup times from `GET /api/runtime`. Compare identical weights, inputs and outputs on CPU and GPU. Profile scheduling, reads, preview creation and rendering independently. If ONNX dominates, compare provider, detector size and threads first. Consider a small native prototype only for a repeatably significant Python bottleneck; include packaging and CPU fallback costs.
 
-- Einen vereinheitlichten Ordner mit repräsentativen Originalen und bekannten Ausgangsdaten in getrennte frische Bibliotheken importieren. Für jeden Lauf die Dateizahl, Dateiformate, Fehler, hinzugefügte Fotos, Gesichtszahl, Gesamtdauer, Durchsatz und Spitzenverbrauch erfassen. Den ersten Import nach Prozessstart und weitere Importe im selben Prozess getrennt messen. Der Prozessstart, Provider-Start, Speicher-I/O und die tatsächliche Modellausführung können unterschiedliche Engpässe haben. `GET /api/imports` liefert Status, Stationen und Laufzeit des Jobs.
-- `GET /api/runtime` liefert nach dem Import den tatsächlich aktiven ONNX-Anbieter und dessen Initialisierungszeiten. CPU-Basisläufe bei identischen Gewichten mit `FACE_MANAGER_CPU_ONLY=1` erzwingen. GPU-Läufe gesondert kennzeichnen und einen möglichen Rückfall auf CPU anhand von `execution_provider` prüfen. `POST /api/runtime/gpu-diagnostic` prüft die installierten Modelle in einem frischen Prozess außerhalb laufender Importe. Seine Initialisierungswerte sind keine Messung des Importdurchsatzes.
-- `scripts/benchmark-face-clustering.py extract --help` dokumentiert den vorhandenen CPU-Lauf zur Entnahme von Embeddings aus einem lokal erlaubten Korpus. Mit denselben Modellgewichten, demselben Korpus und festen Threadzahlen wiederholen. Die Option `--detector-pixels 1024` entspricht der Auflösung der App. Für diesen eigenständigen Lauf kann `python -m cProfile -o /tmp/fm-embeddings.prof scripts/benchmark-face-clustering.py extract …` Python-Zeit sichtbar machen. In der installierten App den vollständigen Prozessbaum betrachten, etwa mit Windows Performance Recorder unter Windows oder `perf` unter Ubuntu. Nur so lassen sich Kosten in Python, nativen Bibliotheken, WebView und Dateisystem voneinander unterscheiden.
-- Bei überwiegender Zeit in ONNX Runtime zuerst Ausführungsanbieter, Eingabegröße und Threadzahl im Vergleich untersuchen. Bei hoher Renderzeit die Fotoansicht profilieren. Bei I/O-Kosten Quelllaufwerk, Vorschau-Erzeugung und Cache prüfen. Erst ein wiederholt gemessener Python-Abschnitt, der die gesamte Wartezeit messbar bestimmt, ist ein Kandidat für einen kleinen Rust- oder C++-Prototyp. Den Prototyp mit denselben Eingaben, fachlichen Ergebnissen und Performance-Messungen vergleichen. Die Paketierung und einen sauberen CPU-Ausweichpfad auf Windows und Ubuntu in die Entscheidung einbeziehen.
+<a id="kleiner-cpu-import-in-der-cloud"></a>
 
-### Kleiner CPU-Import in der Cloud
+### Small cloud CPU import
 
-Der echte lokale Import lief mit geprüften InsightFace-Gewichten und dem Anbieter `CPUExecutionProvider`. Die vorbereitete QA-Bibliothek enthielt vor dem Versuch 400 Fotos. Für den ersten Ordner wurden vier neue Fotos und vier Gesichter verarbeitet. Der Auftrag dauerte 6,39 s, davon entfielen laut Laufzeitanzeige 2,45 s auf das Erstellen der ONNX-Sitzungen. Der nächste Ordner lief im selben Backend-Prozess, enthielt fünf Fotos einschließlich einer Dublette und dauerte 3,25 s. Der zweite Lauf verwendete das bereits geladene Modell. Die Ordner hatten unterschiedliche Eingaben und liefern keine isolierte Messung des Aufwärmeffekts. Diese Stichprobe belegt Modellinitialisierung als eigenen Kostenpunkt für den ersten Import. Die vollständige Import-Pipeline braucht dafür ein eigenes Profil.
+With verified InsightFace weights and `CPUExecutionProvider`, a 400-photo QA library imported four new photos/faces in 6.39 s, of which 2.45 s was ONNX session creation. The next folder had five photos including a duplicate and took 3.25 s with the loaded model. Different inputs prevent attributing the difference entirely to warm-up.
 
-### Stichprobe zur Gesichtserkennung
+<a id="stichprobe-zur-gesichtserkennung"></a>
 
-In einem separaten `cProfile`-Lauf rief der CPU-Anbieter die produktive Methode `FaceModel.detect_and_embed` auf den beiden öffentlichen QA-Porträts von Eileen Collins und Grace Hopper auf. Die Modelle wurden einmal initialisiert. Nach einem Aufwärmdurchlauf folgten zehn Wiederholungen pro Bild bei einer Detektorgröße von 1024 × 1024 Pixeln. Für die 20 Aufrufe maß das Profil 21,57 s, davon 21,32 s innerhalb von ONNX Runtime. Das sind 98,8 % der profilierten Laufzeit dieser isolierten Gesichtserkennung. Eine Portierung ihrer Python-Aufruflogik hat auf Basis dieser Stichprobe keine Priorität. Importplanung, Datei-I/O, Vorschauen und Rendering liegen außerhalb dieses Profils.
+### Face recognition sample
+
+After warm-up, the two public QA portraits of Eileen Collins and Grace Hopper were each processed ten times with a 1024 × 1024 detector. Of 21.57 s in `FaceModel.detect_and_embed`, 21.32 s (98.8%) was inside ONNX Runtime. Porting the Python call wrapper was not a priority on this evidence. The sample excludes file I/O, previews, import planning and rendering.

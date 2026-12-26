@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { API_BASE, requestJson, type FaceActionHistory } from "./api";
 import { HISTORY_MAX_ENTRIES, HISTORY_PAGE_SIZE } from "./faceHistoryLabel";
 
@@ -13,6 +14,6 @@ export function fetchFaceActionHistoryEntries(
   return requestJson(
     `${API_BASE}/faces/action-history${query}`,
     { signal },
-    "Änderungen konnten nicht geladen werden.",
+    i18next.t("review:couldNotLoadChanges"),
   );
 }

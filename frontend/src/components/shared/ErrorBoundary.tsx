@@ -1,3 +1,4 @@
+import locale from "i18next";
 import React from "react";
 
 interface Props {
@@ -18,7 +19,7 @@ class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error("Oberfläche konnte nicht dargestellt werden:", error, info);
+    console.error(locale.t("workspace:couldntDisplayInterface"), error, info);
   }
 
   private retry = () => {
@@ -30,16 +31,13 @@ class ErrorBoundary extends React.Component<Props, State> {
       return (
         <section className="page-error" role="alert">
           <span aria-hidden="true">!</span>
-          <h2>{this.props.title ?? "Diese Ansicht konnte nicht angezeigt werden"}</h2>
-          <p>
-            Lade diese Ansicht erneut. Falls der Fehler erneut auftritt, findest du unten die
-            technische Meldung.
-          </p>
+          <h2>{this.props.title ?? locale.t("workspace:couldntDisplayThisView")}</h2>
+          <p>{locale.t("workspace:reloadThisViewIfTheProblemPersists")}</p>
           <button className="neon-button" onClick={this.retry} type="button">
-            Ansicht erneut laden
+            {locale.t("workspace:reloadView")}
           </button>
           <details>
-            <summary>Technische Information</summary>
+            <summary>{locale.t("workspace:technicalDetails")}</summary>
             <code>{this.state.error.message}</code>
           </details>
         </section>

@@ -1,6 +1,6 @@
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { countWithLabel } from "../../utils/germanFormatting";
 import {
   confirmImportSourceCatalogVisibility,
   previewImportSourceCatalogVisibility,
@@ -80,6 +80,7 @@ function FolderBranchRow({
   hidden,
   disabled,
 }: FolderBranch & Omit<Parameters<typeof FolderBranches>[0], "folders">) {
+  const { t } = useTranslation("tasks");
   const [expanded, setExpanded] = useState(false);
   return (
     <li>
@@ -88,7 +89,7 @@ function FolderBranchRow({
           <button
             type="button"
             className="secondary-button source-folders__disclosure"
-            aria-label={`Unterordner von ${path}`}
+            aria-label={i18next.t("tasks:subfoldersOf", { path })}
             aria-expanded={expanded}
             disabled={disabled}
             onClick={() => setExpanded(!expanded)}
@@ -105,8 +106,8 @@ function FolderBranchRow({
           title={path}
         >
           {name}
-          {excluded.has(path) && " · Ausgeschlossen"}
-          {hidden.has(path) && " · Ausgeblendet"}
+          {excluded.has(path) && t("excluded")}
+          {hidden.has(path) && t("hidden")}
         </button>
       </div>
       {expanded && (
@@ -199,8 +200,7 @@ export default function SourceFolderExclusions({
     } catch (error) {
       if (!request.signal.aborted)
         setCatalogFeedback({
-          message:
-            error instanceof Error ? error.message : "Die Vorschau konnte nicht geladen werden.",
+          message: error instanceof Error ? error.message : t("couldNotLoadThePreview"),
           error: true,
         });
     } finally {
@@ -262,10 +262,10 @@ export default function SourceFolderExclusions({
             )}
             <p id={noticeId}>
               {excludedAncestor && !explicitlyExcluded
-                ? `Dieser Zweig ist bereits über „${excludedAncestor}“ ausgeschlossen.`
+                ? i18next.t("tasks:inheritedExclusion", { path: excludedAncestor })
                 : explicitlyExcluded
-                  ? "Auch Regeln anderer Quellen können diesen Zweig weiterhin ausschließen."
-                  : "Der Ordner muss nicht erreichbar sein. Der Ausschluss gilt auch für seine Unterordner; bereits importierte Fotos bleiben erhalten."}
+                  ? t("rulesFromOtherSourcesCanStillExcludeThisBranch")
+                  : t("theFolderDoesNotNeedToBeOnlineThis")}
             </p>
             {blocked && <p>{t("finishCheck")}</p>}
             {feedback && (
@@ -287,7 +287,7 @@ export default function SourceFolderExclusions({
             </div>
             <p>
               {hiddenAncestor && !explicitlyHidden
-                ? `Dieser Zweig ist bereits über „${hiddenAncestor}“ ausgeblendet.`
+                ? i18next.t("tasks:inheritedHiding", { path: hiddenAncestor })
                 : t("hiddenMeaning")}
             </p>
             {previewLoading && <p role="status">{t("checkingEffects")}</p>}
@@ -329,10 +329,10 @@ export default function SourceFolderExclusions({
         <ConfirmActionDialog
           title={
             preview.hidden
-              ? "Ordnerzweig aus Bibliothek ausblenden?"
-              : "Ordnerzweig in Bibliothek einblenden?"
+              ? t("hideThisFolderBranchFromTheLibrary")
+              : t("showThisFolderBranchInTheLibrary")
           }
-          confirmLabel={preview.hidden ? "Aus Bibliothek ausblenden" : "In Bibliothek einblenden"}
+          confirmLabel={preview.hidden ? t("hideFromLibrary") : t("showInLibraryLabel")}
           returnFocusRef={catalogActionRef}
           onClose={() => setPreview(undefined)}
           onConfirm={async () => {
@@ -344,8 +344,8 @@ export default function SourceFolderExclusions({
             onCatalogChanged(updated);
             setCatalogFeedback({
               message: preview.hidden
-                ? "Ordnerzweig ausgeblendet."
-                : "Ausblendung für diesen Zweig entfernt.",
+                ? t("folderBranchHidden")
+                : t("thisFolderBranchIsNoLongerHiddenByThis"),
             });
           }}
         >
@@ -353,21 +353,17 @@ export default function SourceFolderExclusions({
             {source.folder_path} / {preview.relative_path}
           </p>
           <p>
-            {countWithLabel(preview.locations, "Speicherort", "Speicherorte")} betroffen.{" "}
-            {countWithLabel(preview.photos, "Foto ändert", "Fotos ändern")} dadurch die
-            Sichtbarkeit.
+            {t("changeVisibilityLocations", { count: preview.locations })}{" "}
+            {t("changeVisibilityPhotos", { count: preview.photos })}
           </p>
           {preview.photos_with_other_locations > 0 && (
-            <p>
-              {countWithLabel(preview.photos_with_other_locations, "Foto bleibt", "Fotos bleiben")}{" "}
-              über andere Speicherorte sichtbar.
-            </p>
+            <p>{t("otherPathsVisible", { count: preview.photos_with_other_locations })}</p>
           )}
           <p>{t("preserveAssignments")}</p>
           <p>
             {preview.hidden
-              ? "Die Regel gilt auch für noch nicht neu verknüpfte Speicherorte dieses Bilderordners. Du kannst sie hier wieder entfernen."
-              : "Fotos, die noch über eine andere Regel ausgeblendet sind, bleiben ausgeblendet."}
+              ? t("thisRuleAlsoCoversLocationsInThisPhotoFolder")
+              : t("photosHiddenByAnotherRuleStayHidden")}
           </p>
         </ConfirmActionDialog>
       )}

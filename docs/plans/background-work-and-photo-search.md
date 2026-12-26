@@ -1,65 +1,69 @@
-# Aufgabensteuerung und lokale Fotosuche
+<a id="aufgabensteuerung-und-lokale-fotosuche"></a>
 
-## GitHub-Issues und geprüfter Umfang
+# Background work and local photo search
 
-Die offenen Issues wurden vor der Umsetzung und vor dem Abschluss der Folgeetappen geprüft. Der Plan wurde unabhängig geprüft. Bei der bestehenden Bildsuche und der neuen Inhaltssuche sind getrennte Indexdateien, Bibliotheks- und Modellprüfungen, erkennbare Teilergebnisse und ein reversibler Schnellmodus Teil derselben Umsetzung.
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/background-work-and-photo-search.md)
 
-| Issue                                                          | Bezug zu diesem Stand                                                                                                                                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [#196](https://github.com/KaiPressmar/face-manager/issues/196) | Die Übergabe an den Installer sperrt neue Änderungen und wartet auf laufende Indexarbeit. Der gemeldete Terminalfehler unter Ubuntu braucht eine Reproduktion mit Terminalausgabe.                         |
-| [#197](https://github.com/KaiPressmar/face-manager/issues/197) | Bereits geprüfte Zuordnungsvorschläge sind während der Berechnung weiterer Vorschläge bedienbar. Die Prüfung auf veraltete Vorschläge bleibt beim Annehmen aktiv.                                          |
-| [#198](https://github.com/KaiPressmar/face-manager/issues/198) | Der Importhinweis verdeckt das geöffnete Aktivitätenmenü nicht mehr. Die Aktivität selbst bleibt dort sichtbar.                                                                                            |
-| [#199](https://github.com/KaiPressmar/face-manager/issues/199) | Der Zustand vor der ersten Hardwareprüfung wird verständlich angezeigt und verweist auf die manuelle Prüfung. Das gemeldete Verhalten des Ubuntu-Installationspakets braucht einen Test auf dem Zielgerät. |
-| [#200](https://github.com/KaiPressmar/face-manager/issues/200) | Eigenständige Arbeit an der vollständigen Namensauswahl.                                                                                                                                                   |
-| [#201](https://github.com/KaiPressmar/face-manager/issues/201) | Eigenständige Arbeit an prüfbaren, gemeinsam bestätigbaren Vorschlägen je Person.                                                                                                                          |
-| [#202](https://github.com/KaiPressmar/face-manager/issues/202) | Eigenständige Prüfung von Tastenkombinationen und Gesten für Kartenzoom und Ansichtsgröße.                                                                                                                 |
+<a id="github-issues-und-geprüfter-umfang"></a>
 
-## Erster produktiver Schritt
+## Scope and related issues
 
-- Ein gemeinsames Budget steuert die Indexierung für MobileNetV2 und SigLIP 2. In der Automatik wird ein Foto gleichzeitig zugelassen. Der befristete Schnellmodus nutzt bis zu vier Inferenzplätze mit je einem ONNX-Thread, abhängig von der verfügbaren CPU-Kapazität. Bedienung und laufende Bibliotheksarbeiten können den Start weiterer Fotos zurückstellen.
-- Die Inhaltssuche ist optional und verwendet das geprüfte SigLIP‑2-INT8-Paket. Die Anwendung nimmt das bereitgestellte ZIP lokal entgegen und prüft das Archiv und die einzelnen Modelle. Die Vorschau setzt das separat bereitgestellte Paket voraus. Die Bilder bleiben im lokalen Arbeitsbereich der Anwendung.
-- MobileNet behält seine bestehenden Daten. Die Inhaltssuche speichert den Fortschritt pro Foto in einer zweiten Indexdatei. Treffer während des Aufbaus sind mit ihrer Abdeckung gekennzeichnet. Bei einer Wiederherstellung werden Abfragen beider Indizes geordnet abgewickelt.
-- Der Schnellmodus gilt für die aktuelle Sitzung. Auf „Beschleunigung beenden“, nach Abschluss, bei einem Restore und beim Beenden der App kehrt das Budget zur Automatik zurück. Ein Geräte-Benchmark mit verschiedenen CPU-, Speicher- und Datenträgerprofilen wird für spätere Anpassungen der Parallelität gebraucht.
+The reviewed design separates visual and semantic indexes. Both check the active library and model, label partial coverage, and support reversible acceleration. The issue review distinguished work delivered together from unrelated work:
 
-## App-weite Steuerung
+- [#196](https://github.com/KaiPressmar/face-manager/issues/196): installer handoff blocks new changes and waits for indexing; the Ubuntu terminal error still needs reproduction and terminal output.
+- [#197](https://github.com/KaiPressmar/face-manager/issues/197): published suggestions stay usable during recomputation; acceptance still checks for stale evidence.
+- [#198](https://github.com/KaiPressmar/face-manager/issues/198): the import notice must not cover the activity panel.
+- [#199](https://github.com/KaiPressmar/face-manager/issues/199): distinguish hardware not yet tested from failure. The reported Ubuntu package behavior requires a target-device test.
+- [#200](https://github.com/KaiPressmar/face-manager/issues/200), [#201](https://github.com/KaiPressmar/face-manager/issues/201) and [#202](https://github.com/KaiPressmar/face-manager/issues/202) track full name selection, per-person batch suggestions and map/zoom controls separately.
 
-| Etappe                                             | Umsetzung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reaktions- und Schreibzeiten messen                | `GET /api/photo-work/metrics` meldet Stichprobengröße und p95 je Arbeitsart. Für HTTP erfasst die App die Zeit bis zur Antwort, für Fotoquellen zusätzlich Warteschlange und Ausführung. Import und Neugruppierung messen auch das Warten auf die SQLite-Schreibtransaktion und ihren Commit. Die Werte bleiben im Arbeitsspeicher und enthalten keine Dateipfade oder Personen.                                                                                                                                                                        |
-| Importe pausieren und kürzere Schreibtransaktionen | Ein pausierter Import gibt am nächsten sicheren Bildzwischenstand seinen Worker frei. Bereits gespeicherte Bilder, Prüfzuordnungen und Warnungen bleiben beim Fortsetzen erhalten. Neugruppierung, Altbestandsreparatur und nachgelagerte Prüfvorschläge berechnen ihren Plan außerhalb der SQLite-Schreibtransaktion. Vor dem Commit prüfen sie die Identität und den Änderungsstand der Bibliothek.                                                                                                                                                   |
-| Gemeinsame Ressourcen                              | Die Fotoindizes, Import-Inferenz und Dateivorbereitung, Neugruppierung, Prüfung von Personen- und Gesichtsvorschlägen, Standortdaten, Ordnerinventur, Pfadprüfung, Vorschaubild-Vorbereitung und lokale Mithilfe bei geteilten Importen nutzen das gemeinsame Budget. Es schätzt Speicherbedarf pro Arbeitsschritt und berücksichtigt verfügbare CPU-Plätze, den GPU-Platz und die Anzahl gleichzeitiger Dateizugriffe. Sichtbare Vorschauen behalten ihre eigene begrenzte Warteschlange. Freigabezugriffe behalten die unterbrechbaren Hilfsprozesse. |
-| Sicherer Wiederanlauf                              | Vor einem Bibliothekswechsel werden neue Bibliotheksleser gesperrt und laufende Zugriffe bekommen Zeit zum Beenden. Ein dauerhafter Vermerk verweist auf eine separate geprüfte Sicherung. Wenn der Prozess während des Wechsels abbricht, lädt der nächste Start zuerst diesen Stand. Schlägt auch das Zurückspielen fehl, bleiben Vermerk und Sicherung erhalten. Beim Beenden erhalten alle Worker ein Stoppsignal mit gemeinsamer Wartefrist.                                                                                                       |
+<a id="erster-produktiver-schritt"></a>
 
-Die Automatik lässt jeweils eine spekulative Aufgabe laufen und wartet nach interaktiven Bibliothekszugriffen kurz auf Ruhe. Der Schnellmodus gibt bis zu vier Plätze für die Fotoindizes frei, soweit CPU, Speicher und Dateizugriff es erlauben. Laufende Arbeit endet an ihren jeweiligen Prüfpunkten. Die Wartefrist begrenzt das Warten der Anwendung. Ein blockierter nativer Dateizugriff kann länger laufen.
+## Initial implementation
 
-## Lastprüfung
+MobileNetV2 retained its index. Optional SigLIP 2 INT8 stores separate per-photo progress. An early preview used a separately supplied, locally verified ZIP. Photos stay local. While preparation runs, return available matches with their coverage. Restore coordinates reads from both indexes.
 
-Die Prüfung verwendete 2.400 öffentliche Beispielbilder, echte MobileNetV2- und SigLIP‑2-INT8-Modelle und ergänzte Standortdaten. Vor dem Indexieren und während der Beschleunigung wurden jeweils 20 Vorschaubilder, 20 Kartenansichten und 20 Albumaktionen in drei parallelen Abläufen angefragt. Die Bibliothek befand sich in einem temporären Verzeichnis.
+In the first version, automatic mode admitted one speculative photo; a temporary fast mode admitted up to four CPU inference slots, one ONNX thread each. Ending acceleration, finishing the job, restoring the library or quitting released the temporary budget. Do not treat this historical four-slot limit as the later scheduler policy.
 
-| HTTP-Antwort bis zum Handler-Ergebnis | p95 vor Indexierung | p95 nach Hinzunahme der Messreihe unter Last |
-| ------------------------------------- | ------------------: | -------------------------------------------: |
-| Vorschaubilder                        |             50,0 ms |                                      70,2 ms |
-| Kartenansichten                       |             28,0 ms |                                      28,0 ms |
-| Albumaktionen                         |             16,9 ms |                                      24,4 ms |
+<a id="app-weite-steuerung"></a>
 
-Beide Indizes erfassten alle 2.400 Fotos in rund 228 Sekunden im Schnellmodus. Während des Indexaufbaus lieferte die Suche nach „Ein Zug“ Teilergebnisse bei 104 erfassten Fotos. Am Ende zeigten die ersten fünf Treffer Züge. Die Angaben stammen aus einem einzelnen Linux-Lauf. Die kombinierte p95-Spalte umfasst pro Arbeitsart beide Messreihen und eignet sich als Vergleichswert für weitere Messungen auf Windows und Ubuntu.
+## Application-wide scheduling
 
-## Datenträger und ältere Bibliotheken
+Interactive reads and visible previews take priority. Background work shares CPU, GPU, memory and file-access budgets across both indexes, import, grouping, suggestions, locations, folder inventory, path checks, previews and local shared-folder assistance. Visible previews retain a separate bounded queue. Network share access retains interruptible helpers.
 
-Ein registrierter Bilderordner wird auch dann geprüft, wenn seine automatische Ordnerinventur ausgeschaltet ist. Die Prüfung läuft außerhalb der HTTP-Anfragen und bündelt Warnungen in „Aktivitäten“ nach bekanntem Einhängepunkt. Der Dateimanager bindet Datenträger ein. Face Manager prüft die Erreichbarkeit mit begrenzten Wiederholungen und bietet „Jetzt erneut prüfen“ an. Ein dauerhaft verschobener Ordner lässt sich über „Speicherort ändern“ neu verknüpfen.
+Pause imports at safe per-image checkpoints and release the worker. Preserve committed photos, review decisions and warnings. Plan regrouping and repairs outside write transactions, then recheck library identity and revision just before commit. Installer/restore handoff blocks new readers, drains active work, and records a durable pointer to a verified recovery backup. Keep both marker and backup if recovery fails. Shutdown signals all workers against a common deadline; a blocked OS call may return later.
 
-Ein erreichbarer Pfad allein bestätigt keine Rückkehr. Bekannte Mountpunkte müssen eingehängt sein. Wenn sich die gespeicherte Ordneridentität verändert hat, verifiziert Face Manager registrierte Originalbytes, bevor er fortsetzt. Die Pfadprüfung bewertet einen nicht eingehängten Speicherort als vorübergehend nicht verfügbar. Zwischengespeicherte Vorschauen und erreichbare Zweitkopien lassen sich weiter nutzen. Ein Bibliothekswechsel verwirft veraltete Prüfergebnisse.
+`GET /api/photo-work/metrics` exposes in-memory sample counts and p95 handler, file queue/execution, transaction wait and commit latencies, without paths or people.
 
-Ein gedrosselter Hintergrundlauf ergänzt fehlende Dateimerkmale, Aufnahmezeiten, Bildgeometrie und Fingerabdrücke aus überprüfbaren Originalen. Bereits zugeordnete Gesichter, Albumzugehörigkeiten und vorhandene Werte bleiben erhalten. Bei einem alten Eintrag ohne Hash braucht die automatische Übernahme eine nachprüfbare gespeicherte Dateiidentität. Hashkonflikte mit anderen Foto-IDs bleiben zur Prüfung offen.
+<a id="lastprüfung"></a>
 
-Fehlende oder ungültige Einträge in aktivierten Fotosuchen werden erneut berechnet. Beschädigte Suchindexdateien werden separat archiviert und neu aufgebaut. Pausierte und deaktivierte Suchen behalten ihren Zustand. Fehlende oder beschädigte Galerievorschauen und Gesichtsausschnitte werden innerhalb des eingestellten Vorschau-Speicherlimits neu erstellt.
+## Recorded load test
 
-## Modellverteilung
+One Linux run indexed 2,400 public sample photos with both real models in about 228 seconds in fast mode. It queried 20 previews, 20 maps and 20 album actions in parallel workflows before and during indexing. Partial results for „Ein Zug“ appeared after 104 indexed photos; the first five final matches showed trains.
 
-Das geprüfte SigLIP‑2-INT8-ZIP ist versionsgebunden als separates GitHub Release Asset verfügbar. Die App lädt es auf ausdrückliche Auswahl herunter, prüft Archiv und Modelldateien und veröffentlicht erst das geprüfte Paket lokal. Auch die Reparatur verwendet den geprüften Download. [Paket und Prüfsumme](../../model-assets/README.md)
+| Handler p95 | Before indexing | Combined baseline and load samples |
+| ----------- | --------------: | ---------------------------------: |
+| Preview     |         50.0 ms |                            70.2 ms |
+| Map         |         28.0 ms |                            28.0 ms |
+| Album       |         16.9 ms |                            24.4 ms |
 
-## Ausbau und unabhängige Prüfung
+These are comparison measurements, not guaranteed response times or Windows evidence.
 
-Der unabhängige Review verlangte einen geprüften Download, den Erhalt eines intakten Pakets bei Installationsfehlern, begrenzte Arbeitsschritte beim Lesen großer Indizes und Tests für die Rückkehr größerer Speicherorte. Der Schnellmodus ermittelt aus CPU-Affinität, Containergrenzen und Arbeitsspeicher höchstens zwölf parallele Fotoaufgaben. Interaktive Arbeit hat Vorrang. Die Beschleunigung kann bis zum Abschluss der aktuellen Vorbereitung laufen.
+<a id="datenträger-und-ältere-bibliotheken"></a>
 
-Die Fotoindizes verarbeiten jetzt auch Einträge jenseits der alten 50.000-Foto-Grenze. Vorhandene gültige Vektoren werden weiterverwendet. Geprüft werden begrenzte Kandidatenstapel und Suchlaufzeiten, Freigabe bei knappem Datenträgerspeicher und der Wiederanlauf nach einem Bibliothekswechsel. Wieder erreichbare Verzeichnisse werden anhand fortlaufender Foto-IDs in begrenzten Stapeln an Indexierung und Vorschauerstellung gemeldet.
+## Removable storage and old libraries
+
+Check registered folders outside HTTP requests even when their automatic inventory is off. Group warnings by known mount point, retry on a bounded schedule and support explicit recheck or relink. A path merely existing does not prove a disk has returned: verify its mount and, when folder identity changed, verify original bytes. Treat unmounted sources as temporarily unavailable. Cached previews and accessible secondary copies remain usable. Drop stale results after a library switch.
+
+Backfill missing timestamps, dimensions and fingerprints only from verifiable originals. Keep assignments, albums and existing values. A legacy row without a hash needs verifiable stored file identity; leave conflicting photo IDs for review. Rebuild invalid enabled-index entries, archive corrupt index files separately, respect disabled/paused states and regenerate previews within the cache limit.
+
+<a id="modellverteilung"></a>
+
+## Model distribution
+
+The optional version-pinned SigLIP 2 INT8 ZIP is a separate release asset. Download only on explicit selection; verify the ZIP and its members before publishing it locally. Repair uses the same verified download and must not destroy an intact installation. See [model assets and checksum](../../model-assets/README.md).
+
+<a id="ausbau-und-unabhängige-prüfung"></a>
+
+## Subsequent implementation and verification
+
+The later accelerated scheduler derives **at most twelve** concurrent photo tasks from available memory, CPU affinity and container limits. It still yields to interaction. Bounded scans now process entries past the former 50,000-photo limit without replacing valid vectors. Test search duration, low-disk release, restart after a library switch and large returning folders. Feed returning photos to index and preview workers in bounded, advancing ID batches.

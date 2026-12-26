@@ -59,9 +59,11 @@ fi
 # Legacy model discovery also reads ~/.insightface. A developer pack can switch
 # the comparison space and leave synthetic fixture faces queued indefinitely.
 mkdir -p "$TEST_DATA_DIR/home"
-HOME="$TEST_DATA_DIR/home" XDG_CONFIG_HOME="$TEST_DATA_DIR/home/.config" \
-  FACE_MANAGER_DATA_DIR="${TEST_DATA_DIR}" "${PYTHON}" -m unittest discover "${durations[@]}" \
-  -s "${PROJECT_ROOT}/backend/tests" \
-  -t "${PROJECT_ROOT}"
+export HOME="$TEST_DATA_DIR/home" XDG_CONFIG_HOME="$TEST_DATA_DIR/home/.config" FACE_MANAGER_DATA_DIR="$TEST_DATA_DIR"
+if [[ "${1:-}" == --parallel ]]; then
+  "${PYTHON}" "${SCRIPT_DIR}/run-backend-tests.py" "${durations[@]}"
+else
+  "${PYTHON}" -m unittest discover "${durations[@]}" -s "${PROJECT_ROOT}/backend/tests" -t "${PROJECT_ROOT}"
+fi
 
 printf 'Backend checks passed.\n'

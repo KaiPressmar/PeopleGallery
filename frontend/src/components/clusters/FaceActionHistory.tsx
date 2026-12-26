@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -21,8 +22,6 @@ import { useModalFocus } from "../../hooks/useModalFocus";
 import { subscribeToTopic } from "../../utils/events";
 import { personLabel, usePersonStore } from "../../utils/personNames";
 import "./face-action-history.css";
-
-const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" });
 
 export function describeFaceAction(action: FaceHistoryAction): string {
   return describeFaceHistoryAction(action, personLabel);
@@ -60,7 +59,11 @@ export default function FaceActionHistory({
   onChanged: () => Promise<void>;
 }) {
   usePersonStore(); // re-render with the short names once they are loaded
-  const { t } = useTranslation("review");
+  const { t, i18n } = useTranslation("review");
+  const dateLabel = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const dialog = useRef<HTMLElement>(null);
@@ -105,9 +108,7 @@ export default function FaceActionHistory({
     } catch (error) {
       if (!request.signal.aborted) {
         setHistory(undefined);
-        setLoadError(
-          error instanceof Error ? error.message : "Änderungen konnten nicht geladen werden.",
-        );
+        setLoadError(error instanceof Error ? error.message : t("couldNotLoadChanges"));
       }
     }
   }, []);
@@ -162,7 +163,7 @@ export default function FaceActionHistory({
       if (limitRef.current > HISTORY_PAGE_SIZE) void reload();
       await onChanged();
       setFeedback({
-        message: `${mode === "undo" ? "Rückgängig gemacht" : "Wiederholt"}: ${describeFaceAction(result.action)}.`,
+        message: `${mode === "undo" ? t("undoneLabel") : t("repeated")}: ${describeFaceAction(result.action)}.`,
       });
       if (hadFocus)
         window.requestAnimationFrame(() => {
@@ -178,8 +179,7 @@ export default function FaceActionHistory({
         });
     } catch (error) {
       setFeedback({
-        message:
-          error instanceof Error ? error.message : "Die Änderung konnte nicht übernommen werden.",
+        message: error instanceof Error ? error.message : t("couldNotApplyTheChange"),
         error: true,
       });
       await reload();
@@ -212,7 +212,11 @@ export default function FaceActionHistory({
       disabled={busy || !history?.undo}
       aria-label={t("undo")}
       aria-describedby={described ? recentActionDescription : undefined}
-      title={history?.undo ? `Rückgängig: ${describeFaceAction(history.undo)}` : "Rückgängig"}
+      title={
+        history?.undo
+          ? i18next.t("review:undoChangeNamed", { action: describeFaceAction(history.undo) })
+          : t("undo")
+      }
       onClick={() => void replay("undo")}
     >
       <span aria-hidden="true">↶</span>
@@ -228,7 +232,11 @@ export default function FaceActionHistory({
         data-face-action="redo"
         disabled={busy || !history.redo}
         aria-label={t("redo")}
-        title={history.redo ? `Wiederholen: ${describeFaceAction(history.redo)}` : "Wiederholen"}
+        title={
+          history.redo
+            ? i18next.t("review:redoChangeNamed", { action: describeFaceAction(history.redo) })
+            : t("redo")
+        }
         onClick={() => void replay("redo")}
       >
         <span aria-hidden="true">↷</span>
@@ -274,7 +282,7 @@ export default function FaceActionHistory({
                 onClick={() => setOpen(false)}
                 disabled={busy}
               >
-                Schließen
+                {t("close")}
               </button>
             </header>
             {compact && controls && <div className="face-action-history__tools">{controls}</div>}
@@ -307,7 +315,7 @@ export default function FaceActionHistory({
                         <span className="face-action-history__text">
                           <span>
                             {describeFaceAction(entry)}
-                            {entry.undone ? " · rückgängig gemacht" : ""}
+                            {entry.undone ? t("undone") : ""}
                           </span>
                           {source && (
                             <small className="face-action-history__source">{source}</small>
@@ -324,7 +332,7 @@ export default function FaceActionHistory({
                     className="secondary-button face-action-history__more"
                     onClick={() => setEntryLimit(nextHistoryLimit(entryLimit))}
                   >
-                    Mehr anzeigen
+                    {t("showMore")}
                   </button>
                 )}
               </>

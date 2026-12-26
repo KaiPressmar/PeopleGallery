@@ -13,7 +13,8 @@ from itertools import islice
 from uuid import NAMESPACE_URL, uuid5
 
 from ..db.schema import get_conn
-from .capture_evidence import capture_evidence, distinct_capture_indexes, same_capture
+from . import trip_evidence as evidence_search
+from .capture_evidence import camera_counter, capture_evidence, distinct_capture_indexes, same_capture
 from .catalog_visibility import visible_photo_sql
 from .geo_query import GeoPhotoSelection, photo_selection_sql
 from .journey import (
@@ -24,18 +25,19 @@ from .journey import (
     _infer_stop_membership,
     _read_capture_time,
     build_journey,
+    plausible_leg,
 )
 
 MAX_YEAR = 9998
 MAX_CAPTURE_ROWS = 75_000
 MAX_SUGGESTIONS = 500
 _MAX_UTC_ONLY_GUARDS = 2_000
-_MAX_OPTIONAL = 48
+_MAX_OPTIONAL = evidence_search.MAX_REVIEW
 _CONTEXT = timedelta(days=22)
 _EVENT_GAP = timedelta(minutes=45)
 _EVENT_SPAN = timedelta(hours=5)
 _TRIP_SPAN = timedelta(days=21)
-OptionalSimilarity = Callable[[int, set[int]], set[int]]
+OptionalSimilarity = Callable[[int, set[int] | None], set[int] | dict[int, str] | None]
 
 
 @dataclass(frozen=True)
@@ -136,28 +138,33 @@ def _capture(row) -> Capture | None:
     observed = None
     if latitude is not None and longitude is not None and -90 <= latitude <= 90 and -180 <= longitude <= 180:
         observed = Observation(
-            row["image_id"], latitude, longitude, wall, utc, bool(row["visible"]) and eligible, verified
+            row["image_id"],
+            latitude,
+            longitude,
+            wall,
+            utc,
+            bool(row["visible"]) and eligible,
+            verified,
+            camera_counter(row),
         )
     return Capture(dict(row), wall, utc, observed, bool(row["visible"]), eligible)
 
 
 def _event_candidates(captures: list[Capture]):
     group = []
-    anchor = None
+    anchor = last_utc = None
     for photo in captures:
         if not photo.visible or not photo.eligible:
             # Hidden records can prevent connecting two incompatible places
             # without being disclosed through a suggestion.
             if photo.observed and anchor and _distance_km(anchor, photo.observed) > 5:
                 yield group
-                group, anchor = [], None
+                group, anchor, last_utc = [], None, None
             continue
         if group:
             first, previous = group[0], group[-1]
             incompatible_time = (
-                photo.utc is not None
-                and previous.utc is not None
-                and not timedelta() <= photo.utc - previous.utc <= _EVENT_GAP
+                photo.utc is not None and last_utc is not None and not timedelta() <= photo.utc - last_utc <= _EVENT_GAP
             )
             if (
                 photo.wall - previous.wall > _EVENT_GAP
@@ -166,9 +173,10 @@ def _event_candidates(captures: list[Capture]):
                 or (anchor and photo.observed and _distance_km(anchor, photo.observed) > 5)
             ):
                 yield group
-                group, anchor = [], None
+                group, anchor, last_utc = [], None, None
         group.append(photo)
         anchor = anchor or photo.observed
+        last_utc = photo.utc or last_utc
     yield group
 
 
@@ -181,13 +189,24 @@ def _events(captures: list[Capture]):
             yield Suggestion("event", tuple(group))
 
 
+def _near_endpoint(interruption: Capture, endpoint: Capture) -> bool:
+    return (
+        interruption.row["capture_time_source"] == "local"
+        and abs(interruption.wall - endpoint.wall) <= timedelta(minutes=30)
+        and _distance_km(interruption.observed, endpoint.observed) <= 1
+    )
+
+
 def _observed_trips(stops: list[dict], photos: dict[int, Capture], guards: list[Observation]):
     guard_times = [photo.utc_time for photo in guards]
     run = []
+    interrupted = []
     for stop in stops:
+        if stop.get("isolated"):
+            continue
         if stop["uncertain"] or not photos[int(stop["id"])].utc:
-            yield run
-            run = []
+            if run:
+                interrupted.extend(photos[i] for i in stop["image_ids"])
             continue
         if run:
             previous = run[-1]
@@ -202,16 +221,26 @@ def _observed_trips(stops: list[dict], photos: dict[int, Capture], guards: list[
                 min(_distance_km(before, photo), _distance_km(after, photo)) > 20
                 for photo in guards[bisect_left(guard_times, departure) : bisect_right(guard_times, arrival)]
             )
+            last = next(photos[i] for i in reversed(previous["image_ids"]) if photos[i].observed)
+            first = photos[int(stop["id"])]
             if (
-                gap < timedelta()
+                not plausible_leg(distance, gap)
+                or (
+                    interrupted
+                    and (
+                        previous["section"] != stop["section"]
+                        or gap > timedelta(days=1)
+                        or any(not (_near_endpoint(p, last) or _near_endpoint(p, first)) for p in interrupted)
+                    )
+                )
                 or gap > timedelta(days=2)
                 or detour
                 or (previous["section"] != stop["section"] and distance > 20)
-                or (distance > 200 and distance > 1100 * (gap.total_seconds() / 3600))
                 or span > _TRIP_SPAN
             ):
                 yield run
                 run = []
+        interrupted = []
         run.append(stop)
     yield run
 
@@ -220,9 +249,12 @@ def _day_outing(located: list[Capture]) -> bool:
     """A long leg or a documented return after a sustained stop away from home base."""
     origin = located[0].observed
     distances = [_distance_km(origin, photo.observed) for photo in located]
-    if max(distances) >= 60:
-        return True
     if distances[-1] > 5:
+        return max(distances) >= 60
+    # A single distant fix surrounded by returns is weak, even on a long leg.
+    if sum(km >= 60 for km in distances) >= 2:
+        return True
+    if max(distances) < 15:
         return False
     # Short outings need more evidence than one remote GPS reading.
     away = [photo for photo, km in zip(located, distances) if km >= 15]
@@ -238,6 +270,7 @@ def _trips(captures: list[Capture]):
             photo.wall,
             photo.utc,
             photo.visible and photo.eligible and photo.no_gps and photo.utc is not None,
+            camera_counter(photo.row),
         )
         for photo in captures
         if photo.observed is None
@@ -253,11 +286,25 @@ def _trips(captures: list[Capture]):
             continue
         members = tuple(photos[image_id] for stop in stops for image_id in stop["image_ids"])
         located = [photo for photo in members if photo.observed]
-        days = {photo.wall.date() for photo in located}
-        if len(located) < 2 or (len(days) < 2 and not _day_outing(located)):
+        evidence = [capture_evidence(p.row) for p in located]
+        moments = {}
+        for index in distinct_capture_indexes(evidence):
+            photo = located[index]
+            moments.setdefault(photo.utc, photo)
+        independent = list(moments.values())
+        if len(independent) < 2:
             continue
-        inferred = tuple(image_id for stop in stops for image_id in stop["inferred_image_ids"])
-        yield Suggestion("trip", members, inferred, len(days) >= 2)
+        first, last = independent[0], independent[-1]
+        multi_day = (
+            first.wall.date() != last.wall.date()
+            and last.utc - first.utc >= timedelta(hours=6)
+            and max(_distance_km(first.observed, p.observed) for p in independent) >= 15
+            and (_distance_km(first.observed, last.observed) > 5 or _day_outing(independent))
+        )
+        if not multi_day and not _day_outing(independent):
+            continue
+        inferred = tuple(photo.id for photo in members if not photo.observed)
+        yield Suggestion("trip", tuple(located), inferred, multi_day)
 
 
 def _years(conn) -> list[int]:
@@ -275,7 +322,7 @@ def _captures(conn, year: int) -> tuple[list[Capture], bool]:
     end = date(year + 1, 1, 1) + _CONTEXT
     rows = conn.execute(
         f"""SELECT i.id AS image_id, i.latitude, i.longitude, i.captured_at, i.captured_at_utc,
-                   i.capture_time_source, i.content_hash, i.visual_hash, i.directory,
+                   i.capture_time_source, i.content_hash, i.visual_hash, i.directory, i.filename,
                    {visible_photo_sql("i.id")} AS visible
             FROM image i
             WHERE i.captured_at >= ? AND i.captured_at < ?
@@ -290,7 +337,7 @@ def _captures(conn, year: int) -> tuple[list[Capture], bool]:
     # It can still contradict an apparent gap between two visible anchors.
     guards = conn.execute(
         f"""SELECT i.id AS image_id, i.latitude, i.longitude, i.captured_at, i.captured_at_utc,
-                   i.capture_time_source, i.content_hash, i.visual_hash, i.directory,
+                   i.capture_time_source, i.content_hash, i.visual_hash, i.directory, i.filename,
                    {visible_photo_sql("i.id")} AS visible
             FROM image i
             WHERE i.captured_at IS NULL AND i.captured_at_utc IS NOT NULL
@@ -404,7 +451,9 @@ def _trusted_people(conn, photos: set[int]):
            JOIN face f ON f.image_id = selected.value
            JOIN face_assignment_metadata m ON m.face_id = f.id
            JOIN cluster c ON c.id = f.cluster_id AND c.person_id = m.trusted_person_id
-           WHERE f.review_status = 'active' AND m.provenance IN ('manual', 'accepted')""",
+           WHERE f.review_status = 'active' AND m.provenance IN ('manual', 'accepted')
+               AND NOT EXISTS (SELECT 1 FROM face_person_rejection r
+                   WHERE r.face_id=f.id AND r.person_id=m.trusted_person_id)""",
         (json.dumps(sorted(photos)),),
     ):
         people[row["image_id"]].add(row["trusted_person_id"])
@@ -444,38 +493,175 @@ def _nearby_unlocated(suggestion: Suggestion, captures: list[Capture]):
     return candidates
 
 
-def get_suggestion(year: int, suggestion_id: str, similar: OptionalSimilarity | None = None):
+def _matching_trips(conn, rows, *, current_year=None, current=()):
+    """Look up only years with a measured candidate, one year at a time."""
+    by_year = defaultdict(set)
+    for row in rows.values():
+        if (photo := _capture(row)) and photo.utc and photo.observed and photo.eligible and photo.wall.year <= MAX_YEAR:
+            by_year[photo.wall.year].add(photo.id)
+    seen = set()
+    for year in sorted(by_year, key=lambda y: (-len(by_year[y]), -y))[:3]:
+        trips = current if year == current_year else _trips(_captures(conn, year)[0])
+        for item in trips:
+            if item.kind != "trip":
+                continue
+            hits = by_year[year].intersection(p.id for p in item.members)
+            if hits and item.id not in seen:
+                seen.add(item.id)
+                yield {**item.summary(), "year": year}, {p.id for p in item.members}
+
+
+def find_trips(image_ids: list[int], similar: OptionalSimilarity | None = None):
+    """Reverse lookup for a selection, including photos without any date."""
     with closing(get_conn()) as conn:
         conn.execute("BEGIN")
-        captures, _ = _captures(conn, year)
-        suggestion = next((item for item in _suggestions(captures, year) if item.id == suggestion_id), None)
-        if suggestion is None:
-            return None
-        nearby = _nearby_unlocated(suggestion, captures)
-        reference_ids = {photo.id for pair in nearby.values() for photo in pair}
-        people = _trusted_people(conn, reference_ids | nearby.keys()) if nearby else {}
+        sources = evidence_search.visible_rows(conn, set(image_ids[:_MAX_OPTIONAL]))
+        matching = evidence_search.pixel_matches(conn, list(sources.values()))
+        hits, status = evidence_search.neighbors(list(sources), similar)
+        rows = {**sources, **matching, **evidence_search.visible_rows(conn, hits)}
+        suggestions = [summary for summary, _ in _matching_trips(conn, rows)]
+    return {"suggestions": suggestions[:_MAX_OPTIONAL], "search_status": status}
+
+
+def _alternatives(conn, candidates, year, suggestions, selected, similar):
+    """Check competing measured trips. No suggested photo becomes an anchor."""
+    references = evidence_search.pixel_matches(conn, list(candidates.values()))
+    by_hash = defaultdict(set)
+    for row in (*references.values(), *candidates.values()):
+        if row["visual_hash"]:
+            by_hash[row["visual_hash"]].add(row["image_id"])
+    linked = {i: {i} | by_hash[row["visual_hash"]] for i, row in candidates.items()}
+    if similar:
+        for i in evidence_search.sample(list(candidates), 4):
+            linked[i].update(similar(i, None) or {})
+    relevant = evidence_search.visible_rows(conn, set().union(*linked.values()))
+    result = defaultdict(list)
+    for summary, ids in _matching_trips(conn, relevant, current_year=year, current=suggestions):
+        if summary["id"] == selected.id:
+            continue
+        for i, matches in linked.items():
+            if matches.intersection(ids):
+                result[i].append({key: summary[key] for key in ("id", "year", "from_date", "to_date")})
+    return result
+
+
+def _nearby_signals(conn, nearby, similar):
+    reference_ids = {photo.id for pair in nearby.values() for photo in pair}
+    people = _trusted_people(conn, reference_ids | nearby.keys()) if nearby else {}
     visual_matches = set()
     if similar:
-        # Limit the total comparisons and compare each candidate only to
-        # its own nearby references.
         by_reference = defaultdict(set)
         for photo_id, anchors in nearby.items():
             for anchor in anchors:
                 by_reference[anchor.id].add(photo_id)
         for reference_id, eligible in sorted(by_reference.items(), key=lambda entry: (-len(entry[1]), entry[0]))[:4]:
-            visual_matches.update(similar(reference_id, eligible) & eligible)
-    optional = []
+            visual_matches.update(set(similar(reference_id, eligible) or ()) & eligible)
     for photo_id, (before, after) in nearby.items():
         joint = people.get(photo_id, set()) & people.get(before.id, set()) & people.get(after.id, set())
-        people_match = len(joint) >= 2 and not same_capture(capture_evidence(before.row), capture_evidence(after.row))
-        if people_match or photo_id in visual_matches:
-            signals = ["Ähnliche Aufnahmen"] if photo_id in visual_matches else []
-            if people_match:
-                signals.append("dieselben bestätigten Personen" if signals else "Dieselben bestätigten Personen")
-            optional.append({"id": photo_id, "reason": " und ".join(signals) + " im selben Zeitraum"})
+        if len(joint) >= 2 and not same_capture(capture_evidence(before.row), capture_evidence(after.row)):
+            yield photo_id, "people"
+        if photo_id in visual_matches:
+            yield photo_id, "visual"
+
+
+def _optional_images(conn, suggestion, captures, suggestions, year, similar):
+    anchors = [p for p in suggestion.members if p.utc]
+    members = {p.id for p in suggestion.members}
+    nearby = _nearby_unlocated(suggestion, captures)
+    signals = defaultdict(set)
+    offsets = {}
+    for photo_id in suggestion.inferred_ids:
+        signals[photo_id].add("time")
+    for photo_id, code in _nearby_signals(conn, nearby, similar):
+        signals[photo_id].update(("time", code))
+    status = "unavailable"
+    if suggestion.kind == "trip":
+        for p in captures:
+            if p.id in nearby:
+                before, after = nearby[p.id]
+                if evidence_search.same_sequence(before.row, p.row, after.row):
+                    signals[p.id].update(("time", "sequence"))
+        # Geocoded interruptions can be offered at the endpoint without
+        # converting their wall reading to UTC or extending the route.
+        walls = sorted(anchors, key=lambda p: p.wall)
+        times = [p.wall for p in walls]
+        for p in captures:
+            if p.visible and p.eligible and p.observed and not p.utc:
+                index = bisect_left(times, p.wall)
+                if any(_near_endpoint(p, endpoint) for endpoint in walls[max(0, index - 1) : index + 1]):
+                    signals[p.id].add("time")
+                    if len(signals) >= _MAX_OPTIONAL:
+                        break
+        copies = evidence_search.pixel_matches(conn, [p.row for p in anchors])
+        for i in copies:
+            signals[i].add("copy")
+        for i, offset in evidence_search.clock_candidates(conn, anchors, copies).items():
+            signals[i].update(("clock", "sequence"))
+            offsets[i] = offset
+        hits, status = evidence_search.neighbors([p.id for p in anchors], similar)
+        for row in evidence_search.visible_rows(conn, hits).values():
+            i = row["image_id"]
+            p = _capture(row)
+            # Do not bypass an intervening measured location with a broad
+            # scene match. Stronger pixel correspondences are marked separately.
+            if hits[i] == "visual" and p and p.utc and anchors[0].utc <= p.utc <= anchors[-1].utc and i not in nearby:
+                continue
+            signals[i].add(hits[i])
+    priority = ("copy", "variant", "clock", "people", "sequence", "visual", "time")
+    order = sorted(
+        signals.keys() - members, key=lambda i: (next(n for n, code in enumerate(priority) if code in signals[i]), i)
+    )
+    rows = evidence_search.visible_rows(conn, order[:_MAX_OPTIONAL])
+    alternatives = _alternatives(conn, rows, year, suggestions, suggestion, similar) if rows else {}
+    optional = []
+    for i in order[:_MAX_OPTIONAL]:
+        if i not in rows:
+            continue
+        row = rows[i]
+        p = _capture(row)
+        if not p or not p.utc:
+            signals[i].add("missing_time")
+        if row["latitude"] is None or row["longitude"] is None:
+            signals[i].add("missing_location")
+        if row["capture_time_source"] == "conflict" or (
+            suggestion.kind == "trip"
+            and p
+            and p.utc
+            and (
+                not anchors[0].utc <= p.utc <= anchors[-1].utc
+                or (i in offsets and abs((p.utc.replace(tzinfo=None) - p.wall).total_seconds() - offsets[i]) > 60)
+            )
+        ):
+            signals[i].add("conflict")
+        if alternatives.get(i):
+            signals[i].add("alternative")
+        optional.append(
+            {
+                "id": i,
+                "reason": "Dieselben bestätigten Personen im selben Zeitraum"
+                if "people" in signals[i]
+                else "Mögliche Ergänzung",
+                "evidence": sorted(signals[i]),
+                "alternatives": alternatives.get(i, []),
+                **({"clock_offset_seconds": offsets[i]} if i in offsets else {}),
+            }
+        )
+    return optional, status
+
+
+def get_suggestion(year: int, suggestion_id: str, similar: OptionalSimilarity | None = None):
+    with closing(get_conn()) as conn:
+        conn.execute("BEGIN")
+        captures, _ = _captures(conn, year)
+        suggestions = _suggestions(captures, year)
+        suggestion = next((item for item in suggestions if item.id == suggestion_id), None)
+        if suggestion is None:
+            return None
+        optional, status = _optional_images(conn, suggestion, captures, suggestions, year, similar)
     return {
         **suggestion.summary(),
         "image_ids": [photo.id for photo in suggestion.members],
         "optional_images": optional,
+        "search_status": status,
         "inferred_ids": list(suggestion.inferred_ids),
     }

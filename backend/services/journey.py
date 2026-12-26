@@ -14,6 +14,7 @@ from typing import Literal, TypeVar
 from fastapi import HTTPException
 
 from ..db.schema import get_conn
+from .capture_evidence import camera_counter
 from .geo import geo_backfill
 from .geo_query import GeoBounds, GeoPhotoSelection, photo_selection_sql, validate_photo_selection
 
@@ -23,8 +24,8 @@ _STOP_THRESHOLDS = {
     "city": (0.1, timedelta(minutes=45)),
 }
 JOURNEY_GAP = timedelta(hours=24)
-_LONG_LEG_KM = 200
-_MAX_LONG_LEG_SPEED_KMH = 1100
+_POSITION_TOLERANCE_KM = 1
+_MAX_SPEED_KMH = 1100
 _INFERENCE_WINDOW = timedelta(minutes=15)
 _MAX_INFERRED_RUN = 3
 _INFERENCE_RADIUS_KM = 0.1
@@ -41,6 +42,7 @@ class Observation:
     utc_time: datetime | None
     in_area: bool = True
     verified_time: bool = False
+    counter: tuple[tuple[str, str, int], int] | None = None
 
     @property
     def order_time(self) -> datetime:
@@ -58,6 +60,7 @@ class _UnlocatedCapture:
     wall_time: datetime
     utc_time: datetime | None
     eligible: bool
+    counter: tuple[tuple[str, str, int], int] | None = None
 
 
 _TimedCapture = TypeVar("_TimedCapture", bound=Observation | _UnlocatedCapture)
@@ -69,6 +72,13 @@ def _distance_km(first: Observation, second: Observation) -> float:
     longitude_delta = radians(second.longitude - first.longitude)
     chord = sin(latitude_delta / 2) ** 2 + cos(first_lat) * cos(second_lat) * sin(longitude_delta / 2) ** 2
     return 6371.0088 * 2 * asin(min(1, sqrt(chord)))
+
+
+def plausible_leg(distance: float, elapsed: timedelta) -> bool:
+    """Reject impossible transfers at any scale, allowing for GPS scatter."""
+    return (
+        elapsed > timedelta() and distance <= _POSITION_TOLERANCE_KM + _MAX_SPEED_KMH * elapsed.total_seconds() / 3600
+    )
 
 
 def _ordered_observations(observations: list[_TimedCapture]) -> list[_TimedCapture]:
@@ -90,6 +100,28 @@ def _ambiguous_ties(observations: list[Observation], radius_km: float) -> set[in
             if _distance_km(anchor, photo) > radius_km:
                 ambiguous_times.add(photo.utc_time)
     return {photo.image_id for photo in observations if not photo.utc_time or photo.utc_time in ambiguous_times}
+
+
+def _isolated_jumps(photos: list[Observation], uncertain: set[int]) -> set[int]:
+    """Only isolate a singleton if both legs fail and its neighbors agree."""
+    candidates = set()
+    for i in range(1, len(photos) - 1):
+        a, b, c = photos[i - 1 : i + 2]
+        if any(not p.in_area or p.image_id in uncertain for p in (a, b, c)):
+            continue
+        first = b.utc_time - a.utc_time
+        second = c.utc_time - b.utc_time
+        if not (first > timedelta() and second > timedelta() and first + second <= JOURNEY_GAP):
+            continue
+        if (
+            not plausible_leg(_distance_km(a, b), first)
+            and not plausible_leg(_distance_km(b, c), second)
+            and plausible_leg(_distance_km(a, c), first + second)
+        ):
+            candidates.add(i)
+    # Alternating streams can supply two incompatible explanations. Do
+    # not choose one camera's path just because its frames arrived first.
+    return {photos[i].image_id for i in candidates if i - 1 not in candidates and i + 1 not in candidates}
 
 
 def _group_stops(
@@ -134,6 +166,8 @@ def build_journey(observations: list[Observation], detail: JourneyDetail = "trip
     photos = _ordered_observations(observations)
     radius_km, window = _STOP_THRESHOLDS[detail]
     uncertain = _ambiguous_ties(photos, radius_km)
+    isolated = _isolated_jumps(photos, uncertain)
+    uncertain.update(isolated)
     stops = []
     connections = []
     previous = None
@@ -157,9 +191,7 @@ def build_journey(observations: list[Observation], detail: JourneyDetail = "trip
             and timedelta(0) < duration <= JOURNEY_GAP
         ):
             distance = _distance_km(previous_anchor, first)
-            implausible = distance > _LONG_LEG_KM and distance > _MAX_LONG_LEG_SPEED_KMH * (
-                duration.total_seconds() / 3600
-            )
+            implausible = not plausible_leg(distance, duration)
         if previous and (starts_run or implausible or (duration and duration > JOURNEY_GAP)):
             section += 1
         stops.append(
@@ -175,6 +207,7 @@ def build_journey(observations: list[Observation], detail: JourneyDetail = "trip
                 "image_ids": [photo.image_id for photo in group],
                 "inferred_image_ids": [],
                 "uncertain": stop_uncertain,
+                **({"isolated": True} if first.image_id in isolated else {}),
             }
         )
         if (
@@ -229,6 +262,11 @@ def _infer_stop_membership(
             continue
         run = chronology[start + 1 : end]
         if any(not isinstance(photo, _UnlocatedCapture) or not photo.eligible for photo in run):
+            continue
+        counters = [p.counter for p in (before, *run, after)]
+        if any(counters) and (
+            not all(counters) or any(a[0] != b[0] or not 0 < b[1] - a[1] <= 500 for a, b in pairwise(counters))
+        ):
             continue
         times = [before.utc_time, *(photo.utc_time for photo in run), after.utc_time]
         if any(instant is None or counts[instant] != 1 for instant in times):
@@ -330,7 +368,7 @@ def list_journey(
             [*_INFERENCE_TIME_SOURCES, *parameters],
         ).fetchone()
         rows = connection.execute(
-            f"""SELECT id, latitude, longitude, captured_at, captured_at_utc, capture_time_source,
+            f"""SELECT id, latitude, longitude, captured_at, captured_at_utc, capture_time_source, directory, filename,
                        ({area_filter}) AS in_area
                 FROM image i WHERE {scope_filter} AND {_VALID_LOCATION}
                 AND (captured_at IS NOT NULL OR (? AND captured_at_utc IS NOT NULL))""",
@@ -354,14 +392,15 @@ def list_journey(
                     row["latitude"],
                     row["longitude"],
                     wall.replace(tzinfo=None),
-                    utc,
+                    utc if row["capture_time_source"] not in {"conflict", "missing", "unavailable", "local"} else None,
                     bool(row["in_area"]),
                     verified,
+                    camera_counter(row),
                 )
             )
         if can_infer and len(observations) >= 2:
             rows = connection.execute(
-                f"""SELECT id, latitude, longitude, captured_at, captured_at_utc, capture_time_source
+                f"""SELECT id, latitude, longitude, captured_at, captured_at_utc, capture_time_source, directory, filename
                     FROM image i WHERE {scope_filter} AND COALESCE(({_VALID_LOCATION}), 0) = 0
                     AND (captured_at IS NOT NULL OR captured_at_utc IS NOT NULL)""",
                 parameters,
@@ -372,7 +411,11 @@ def list_journey(
                 display_time = wall or utc
                 if display_time is not None:
                     eligible = wall is not None and verified and row["latitude"] is None and row["longitude"] is None
-                    unlocated.append(_UnlocatedCapture(row["id"], display_time.replace(tzinfo=None), utc, eligible))
+                    unlocated.append(
+                        _UnlocatedCapture(
+                            row["id"], display_time.replace(tzinfo=None), utc, eligible, camera_counter(row)
+                        )
+                    )
 
         def has_hidden_observation(start, end):
             # Album, date and favorite filters can hide a genuine intervening observation.
@@ -396,7 +439,11 @@ def list_journey(
             observations,
             unlocated,
             has_hidden_observation=has_hidden_observation
-            if from_date or to_date or album_id or favorites_only
+            if from_date
+            or to_date
+            or album_id
+            or favorites_only
+            or connection.execute("SELECT 1 FROM catalog_hidden_branch LIMIT 1").fetchone()
             else None,
         )
     return {

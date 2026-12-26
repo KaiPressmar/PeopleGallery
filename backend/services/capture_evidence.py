@@ -1,10 +1,25 @@
 """Identify photo copies and near-bursts without relying on filesystem dates."""
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 
 _BURST_SECONDS = 3
+
+
+# Only conventional camera counters. A shared/chat directory or timestamped
+# download filename is not a device identity. A match is still provisional.
+_COUNTER = re.compile(r"(IMG_|DSC_?|DSCF|P)([0-9]{4,7})\.[a-z0-9]{2,5}", re.I)
+
+
+def camera_counter(row):
+    if "filename" not in row.keys() or "directory" not in row.keys():
+        return None
+    match = _COUNTER.fullmatch(row["filename"])
+    if match and row["directory"]:
+        return (row["directory"], match[1].lower(), len(match[2])), int(match[2])
+    return None
 
 
 @dataclass(frozen=True)

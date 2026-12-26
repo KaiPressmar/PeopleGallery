@@ -190,3 +190,13 @@ class JourneyInferenceTest(unittest.TestCase):
         with closing(schema.get_conn()) as connection, connection:
             connection.execute("DELETE FROM image WHERE id = 4")
         self.assertEqual(list_journey(None, None, album_id=album_id)["inferred_location_count"], 2)
+
+    def test_interleaved_camera_counter_does_not_inherit_the_other_cameras_location(self):
+        self.replace_photos([self.photo(1, 0, 0), self.photo(2, 4, None), self.photo(3, 10, 0)])
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("UPDATE image SET directory = 'camera', filename = printf('DSC_%04d.JPG', id)")
+        self.assertEqual(list_journey(None, None)["inferred_location_count"], 1)
+        for replacement in ("IMG_0002.JPG", "DSC_0004.JPG", "shared.jpg"):
+            with closing(schema.get_conn()) as conn, conn:
+                conn.execute("UPDATE image SET filename=? WHERE id=2", (replacement,))
+            self.assertEqual(list_journey(None, None)["inferred_location_count"], 0)

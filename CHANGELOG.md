@@ -18,7 +18,7 @@ Requests, nicht in diese Versionshinweise.
 
 - Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
-- Die Suche in den Einstellungen zeigt passende Ziele statt einer zweiten Liste. Beim Zurückgehen bleibt deine Suche erhalten.
+- Symbole und Pfeiltasten erleichtern die Navigation. Die Einstellungssuche findet auch Begriffe wie „Dunkler Modus“ und „Sprache ändern“. Beim Zurückgehen bleibt deine Suche erhalten.
 - Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
 - Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
@@ -26,8 +26,10 @@ Requests, nicht in diese Versionshinweise.
 
 ### Behoben
 
-- In schmalen Fenstern bleiben die Werkzeuge erreichbar. Beim Wechsel zur kompakten Bereichsauswahl bleibt der Tastaturfokus erhalten.
-- Fotoaktionen und Personenprüfungen sind für die Sprachsteuerung eindeutiger beschriftet. Meldungen zu Hintergrundaufgaben folgen der gewählten Sprache.
+- Teilen sich mehrere Personen einen Spitznamen, wählst du beim Suchen und Zusammenführen selbst die richtige Person aus.
+- In der kompakten Bildansicht schließt Esc zuerst die Tastenkürzel. Nach dem Zurücksetzen einer erfolglosen Albumsuche kannst du direkt weitertippen.
+- In kleinen Fenstern bleiben die Aktionen für Videobilder, Personennamen und Dateinamen erreichbar. Die Reiseprüfung und die Fotobuchvorschau lassen mehr Platz für Fotos. Beim Wechsel zur kompakten Bereichsauswahl bleibt der Tastaturfokus erhalten.
+- Fotoaktionen und Personenprüfungen sind für die Sprachsteuerung eindeutiger beschriftet. Meldungen zu Hintergrundaufgaben und nicht erreichbaren Fotoordnern folgen der gewählten Sprache.
 - Auf dem Smartphone kommst du von einem Foto wieder zum Personenprofil zurück, aus dem du es geöffnet hast.
 - Vor dem Schließen wirst du auch bei ungespeicherten Änderungen am Detailgrad des Fehlerprotokolls gewarnt. Lässt sich eine Ansicht nicht laden, kannst du die Anwendung neu laden.
 - Du kannst mehrere Personen auf demselben Foto als verlässliche Beispiele bestätigen.

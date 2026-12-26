@@ -76,6 +76,8 @@ Choose **Collapse sidebar**, beside the history arrows, to hide its text labels.
 
 [Navigation menu in a narrow window](docs/screenshots/navigation-compact.webp)
 
+Use the arrow keys to move between destinations in the sidebar. In narrow windows, use Left and Right across the navigation bar and Down to open **More**.
+
 **Alt+K** opens keyboard shortcuts in Help, **Alt+A** toggles Activities, and **Alt+B** toggles the sidebar width. **Ctrl+Shift+F** opens filters in Photos, Map and Filenames. In a search field, **Esc** clears the text first.
 
 **Ctrl+O** opens the importer. **Ctrl+F** focuses the current workspace’s visible search field. In the desktop app you can drag folders from your file manager into the importer. Review the list before starting the import.
@@ -211,7 +213,7 @@ Search for a person and open their profile. **Sort order** offers name or face c
 
 [Sort the people directory](docs/screenshots/people-order.webp)
 
-Use **Manage person** to edit given names (including middle names), surname or nickname, merge duplicate people or remove an entry. Before merging or removing someone, the app shows what will happen to their faces.
+Use **Manage person** to edit given names (including middle names), surname or nickname, merge duplicate people or remove an entry. If a nickname matches several people, select the intended profile from the list with the arrow keys and press Enter. Before merging or removing someone, the app shows what will happen to their faces.
 
 Short names use the nickname or first given name. If that is ambiguous, Face Manager adds enough of the surname to distinguish people, for example “Anna M.” and “Anna S.”. The full name remains in the profile, pickers and tooltip. When older names are first split into given and family names, ambiguous results are flagged for review in the directory. Names you type yourself, such as “Tante Berta”, are not flagged.
 
@@ -385,6 +387,8 @@ Renames from a different library backup list the recorded paths for manual revie
 If the status of interrupted renames cannot be loaded, choose **Reload status**.
 
 ![Preview new filenames before applying them](docs/screenshots/filenames.webp)
+
+[Review filenames in a narrow window](docs/screenshots/filenames-compact.webp)
 
 </details>
 
@@ -590,7 +594,7 @@ If photo preparation stops unexpectedly, the import pauses. Read its notice in *
 <details>
 <summary>Settings and shared folders</summary>
 
-Choose a task on the left or use **Find settings**. Enter opens a single match; in narrow windows, use the magnifier. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics. Advanced options are labeled. In grouping settings, choose how closely faces must match, or use automatic tuning. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library. A direct link opens its settings section.
+Choose a task on the left or use **Find settings**. Try “dark mode” or “change language”. Use the arrow keys to browse results. Enter opens a single match. In narrow windows, use the magnifier. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics. Advanced options are labeled. In grouping settings, choose how closely faces must match, or use automatic tuning. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library. A direct link opens its settings section.
 
 Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. In a narrow window, open **More → App color scheme**. System follows the operating system. **Find settings** remains available when switching sections, including behind the magnifier beside the section picker on narrow screens.
 

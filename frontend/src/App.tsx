@@ -38,6 +38,7 @@ import { hasGeoPhotoSelection, type GeoPhotoSelection } from "./utils/geoPhotoSe
 import { useReviewShortcuts } from "./utils/reviewShortcuts";
 import WhatsNewModal from "./components/shared/WhatsNewModal";
 import UpdateAvailableModal from "./components/shared/UpdateAvailableModal";
+import { AutomaticModelDownloads } from "./components/setup/ModelMigration";
 import InitialModelSetup from "./components/setup/InitialModelSetup";
 import {
   acknowledgeCurrentReleaseNotes,
@@ -240,19 +241,26 @@ const App: React.FC = () => {
   const [availableUpdate, setAvailableUpdate] = useState<AvailableUpdate | null>(null);
   const [showUpdate, setShowUpdate] = useState(false);
   const updateRequest = useRef(0);
+  const [migrationDeferred, setMigrationDeferred] = useState(false);
   const [initialNotesChecked, setInitialNotesChecked] = useState(false);
   const {
     values: {
       help_introduction_seen: introSeen,
       help_introduction_v2: introProgress,
       photo_work_idle_acceleration: idleAcceleration,
-      model_setup_v2_dismissed: modelSetupDismissed,
+      model_setup_v3_dismissed: modelSetupDismissed,
+      automatic_model_downloads: modelDownloads,
     },
     loading: preferencesLoading,
     failure: preferenceFailure,
     setPreference,
     retry: retryPreferences,
   } = useUiPreferences();
+  const [repairModels, setRepairModels] = useState<boolean>();
+  useEffect(() => {
+    if (!preferencesLoading && !preferenceFailure && repairModels === undefined)
+      setRepairModels(modelDownloads !== "off");
+  }, [preferencesLoading, preferenceFailure, repairModels, modelDownloads]);
   usePhotoWorkInteraction(idleAcceleration);
   const libraryNeedsRecovery = preferenceFailure === "library-recovery";
   const [helpView, setHelpView] = useState<"menu" | "introduction" | "shortcuts" | null>(null);
@@ -1089,6 +1097,7 @@ const App: React.FC = () => {
             );
           })}
         </Layout>
+        {repairModels && !preferenceFailure && <AutomaticModelDownloads />}
         {navigation.ready &&
           initialNotesChecked &&
           page === "people" &&
@@ -1096,10 +1105,15 @@ const App: React.FC = () => {
           !preferencesLoading &&
           !preferenceFailure &&
           !modelSetupDismissed &&
+          !migrationDeferred &&
           !queuedDialog &&
           !helpView &&
           !importDialogOpen && (
-            <InitialModelSetup onClose={() => setPreference("model_setup_v2_dismissed", true)} />
+            <InitialModelSetup
+              onDismiss={(defer) =>
+                defer ? setMigrationDeferred(true) : setPreference("model_setup_v3_dismissed", true)
+              }
+            />
           )}
         {helpView && (
           <Suspense fallback={null}>

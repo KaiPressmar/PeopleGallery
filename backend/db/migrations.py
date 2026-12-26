@@ -332,6 +332,54 @@ def _add_album_suggestion_metadata(conn: sqlite3.Connection) -> None:
     )
 
 
+def _prepare_face_upgrade(conn: sqlite3.Connection) -> None:
+    from ..services.face_calibration import initialize_face_calibration
+
+    # Libraries created by this release have no photos yet. Older libraries
+    # retain this marker across restarts and restores, even without local weights.
+    conn.execute("""
+        INSERT OR IGNORE INTO app_settings(key,value)
+        SELECT 'model_upgrade_v14','1' WHERE EXISTS (SELECT 1 FROM image)
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS face_refresh_skip (
+            face_id INTEGER PRIMARY KEY REFERENCES face(id) ON DELETE CASCADE,
+            space TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS face_confirmation_transfer (
+            fingerprint TEXT PRIMARY KEY REFERENCES face_pair_confirmation(fingerprint) ON DELETE CASCADE,
+            crop_identity TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS confirmation_crop ON face_confirmation_transfer(crop_identity)")
+    for table, fields, predicate in (
+        ("face", ("image_id", "bbox_x", "bbox_y", "bbox_w", "bbox_h", "video_time_ms"), "face_id=OLD.id"),
+        (
+            "image",
+            ("content_hash", "exif_orientation", "raw_width", "raw_height"),
+            "face_id IN (SELECT id FROM face WHERE image_id=OLD.id)",
+        ),
+    ):
+        changed = " OR ".join(f"OLD.{field} IS NOT NEW.{field}" for field in fields)
+        conn.execute(f"""
+            CREATE TRIGGER IF NOT EXISTS retry_{table}_after_edit
+            AFTER UPDATE OF {", ".join(fields)} ON {table} WHEN {changed}
+            BEGIN
+                DELETE FROM face_refresh_skip WHERE {predicate};
+            END
+        """)
+    # Replace pre-v14 triggers. An outer UPSERT can override INSERT OR IGNORE.
+    for table, events in (
+        ("face_assignment_metadata", ("insert", "update", "delete")),
+        ("face_person_rejection", ("insert", "delete")),
+    ):
+        for event in events:
+            conn.execute(f"DROP TRIGGER IF EXISTS face_calibration_{table}_{event}")
+    initialize_face_calibration(conn)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -347,6 +395,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(11, "Keep imported photos awaiting face analysis", create_pending_face_analysis_schema),
     Migration(12, "Record video duration and the time of each detected face", _add_motion_media),
     Migration(13, "Keep album categories and suggestion links", _add_album_suggestion_metadata),
+    Migration(14, "Prepare the local face model upgrade", _prepare_face_upgrade),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

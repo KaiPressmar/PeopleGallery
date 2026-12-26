@@ -27,6 +27,7 @@ from ..models.semantic_model import (
     semantic_model_health,
 )
 from ..services.geo_query import GeoPhotoSelection
+from ..services.photo_search_modes import SearchMode
 from ..services.visual_search import RESULT_DEPTH, VisualSearchError, VisualSearchService
 from . import library
 from .visual_search import PhotoPersonName, VisualSearchOptions, _with_photo_names, photo_search_scope
@@ -67,7 +68,7 @@ class SemanticQuery(BaseModel):
     favorites_only: bool = False
 
 
-def create_semantic_search_router(service: VisualSearchService, data_root: Path) -> APIRouter:
+def create_semantic_search_router(service: SearchMode | VisualSearchService, data_root: Path) -> APIRouter:
     router = APIRouter(prefix="/api/semantic-search")
     query_slot = BoundedSemaphore()
     upload_slot = BoundedSemaphore()
@@ -139,6 +140,17 @@ def create_semantic_search_router(service: VisualSearchService, data_root: Path)
         except VisualSearchError as error:
             raise HTTPException(error.status_code, error.detail) from error
 
+    @router.post("/cleanup")
+    def cleanup(request: Request):
+        if request.headers.get("x-model-setup") != "1":
+            raise HTTPException(400, "Bestätige die Bereinigung unter „Modelle und Suche“.")
+        if not isinstance(service, SearchMode):
+            raise HTTPException(409, "Es gibt keine alten Suchdateien zu entfernen.")
+        try:
+            return with_model_status(service.cleanup())
+        except VisualSearchError as error:
+            raise HTTPException(error.status_code, error.detail) from error
+
     @router.post("/query")
     def query(body: SemanticQuery):
         generation = library.get_generation()
@@ -197,7 +209,7 @@ def create_semantic_search_router(service: VisualSearchService, data_root: Path)
                         raise HTTPException(422, "Die ZIP-Datei hat nicht die erwartete Größe.")
                     operation.advance("installing", received)
                     await run_in_threadpool(install_semantic_model, data_root, archive)
-                service.wake()
+                await run_in_threadpool(service.wake)
                 return await run_in_threadpool(status)
         except ClientDisconnect as error:
             raise HTTPException(400, "Die Übertragung des Suchmodells wurde abgebrochen.") from error
@@ -216,7 +228,7 @@ def create_semantic_search_router(service: VisualSearchService, data_root: Path)
         try:
             with model_transfer("download") as operation:
                 await run_in_threadpool(download_semantic_model, data_root, operation.advance)
-                service.wake()
+                await run_in_threadpool(service.wake)
                 return await run_in_threadpool(status)
         except SemanticModelDownloadError as error:
             raise HTTPException(502, str(error)) from error

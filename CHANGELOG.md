@@ -11,9 +11,13 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
-- Unter „Modelle und Suche“ kannst du beide Suchmodelle gemeinsam laden und aktivieren und das Gesichtsmodell importieren. Fehlen Modelle, weist Face Manager auch nach dem Update einmal darauf hin.
+- Mit „Automatisch einrichten“ kannst du die Fotosuche und Gesichtserkennung gemeinsam starten. Fehlende Dateien werden künftig automatisch nachgeladen.
+- Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
+- Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
 
 ### Behoben
+
+- Du kannst mehrere Personen auf demselben Foto als verlässliche Beispiele bestätigen.
 
 ## [0.33.0] - 2026-12-24
 

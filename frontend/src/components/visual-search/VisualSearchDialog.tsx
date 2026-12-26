@@ -23,8 +23,8 @@ import {
 } from "./visualSearchApi";
 import SearchScopeField, { type SearchScopeChoice } from "./SearchScopeField";
 import { useVisualIndexStatus } from "./VisualIndexStatus";
-import { VisualModelSetup } from "../setup/ModelPackageControls";
-import { useModelPackage } from "../setup/useModelPackage";
+import SemanticSearchControls from "./SemanticSearchControls";
+import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
 import { focusRevealedMatch, revealedCountLabel, useRevealedMatches } from "./useRevealedMatches";
 import "./visual-search.css";
 
@@ -84,7 +84,8 @@ export default function VisualSearchDialog({
     change: changeIndex,
     refresh: refreshStatus,
   } = useVisualIndexStatus();
-  const model = useModelPackage("visual");
+  const semantic = useSemanticSearchStatus();
+  const installed = status?.model_installed || semantic.status?.model_installed;
   const [settingsError, setSettingsError] = useState("");
   const [settingsAction, setSettingsAction] = useState<SettingsAction>();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -320,15 +321,10 @@ export default function VisualSearchDialog({
             {settingsError}
           </p>
         )}
-        {status && !model.installed && (
+        {status && !installed && (
           <section className="visual-search-dialog__setup">
-            <h3>Modell für ähnliche Fotos einrichten</h3>
-            <VisualModelSetup
-              model={model}
-              showInstalled={false}
-              onInstalled={refreshStatus}
-              onLeave={onClose}
-            />
+            <h3>Gemeinsames Suchmodell einrichten</h3>
+            <SemanticSearchControls state={semantic} onLeave={onClose} />
           </section>
         )}
         {status && !status.enabled && (
@@ -337,7 +333,7 @@ export default function VisualSearchDialog({
             <button
               type="button"
               className="neon-button"
-              disabled={!model.installed || indexChangePending || Boolean(settingsAction)}
+              disabled={!installed || indexChangePending || Boolean(settingsAction)}
               onClick={() => void changeSettings("enable")}
             >
               {settingsAction === "enable" ? "Wird aktiviert …" : "Visuelle Suche aktivieren"}
@@ -587,6 +583,7 @@ export default function VisualSearchDialog({
 
             <details className="visual-search-dialog__settings">
               <summary>Visuelle Suche verwalten</summary>
+              {status.shared_index && <p>Eine Pause gilt für beide Sucharten.</p>}
               <div className="visual-search-dialog__tools">
                 <button
                   type="button"
@@ -596,15 +593,21 @@ export default function VisualSearchDialog({
                 >
                   Visuelle Suche deaktivieren
                 </button>
-                {!confirmClear && (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={indexChangePending || Boolean(settingsAction) || status.indexed === 0}
-                    onClick={() => setConfirmClear(true)}
-                  >
-                    Suchindex löschen
-                  </button>
+                {status.shared_index && semantic.status?.enabled ? (
+                  <p>Deaktiviere zuerst die Inhaltssuche, um den gemeinsamen Index zu löschen.</p>
+                ) : (
+                  !confirmClear && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={
+                        indexChangePending || Boolean(settingsAction) || status.indexed === 0
+                      }
+                      onClick={() => setConfirmClear(true)}
+                    >
+                      Suchindex löschen
+                    </button>
+                  )
                 )}
               </div>
               {confirmClear && (

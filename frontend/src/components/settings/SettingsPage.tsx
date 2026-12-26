@@ -32,6 +32,7 @@ import AccentSettings from "./AccentSettings";
 import SharedLibrarySettings from "./SharedLibrarySettings";
 import SemanticSearchSettings from "./SemanticSearchSettings";
 import VisualSearchSettings from "./VisualSearchSettings";
+import { ModelDownloadSettings } from "../setup/ModelMigration";
 import ModelSetupAction from "../setup/ModelSetupAction";
 import FaceModelSettings from "./FaceModelSettings";
 import type { SharedLibraryController } from "../../hooks/useSharedLibrary";
@@ -1479,7 +1480,7 @@ const SettingsPage: React.FC<{
               </div>
             </section>
 
-            <section className="settings-group" id="settings-modelle">
+            <section className="settings-group" id="settings-modelle" data-help-anchor="models">
               <header className="settings-group__header">
                 <h2 tabIndex={-1}>Modelle und Suche</h2>
               </header>
@@ -1487,6 +1488,7 @@ const SettingsPage: React.FC<{
                 <div className="settings-group__cards">
                   <ModelSetupAction />
                   <FaceModelSettings />
+                  <ModelDownloadSettings />
                   <VisualSearchSettings key={`${settings?.library_id}-visual`} />
                   <SemanticSearchSettings key={`${settings?.library_id}-semantic`} />
                 </div>

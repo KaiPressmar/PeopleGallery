@@ -143,6 +143,20 @@ class WeakPairReviewTest(unittest.TestCase):
         self.replay(action["id"])
         self.assertEqual(self.state(ids), [original, original])
 
+    def test_transfer_requires_unchanged_crops_after_reembedding(self):
+        _, ids = self.pair(1)
+        [hint] = review.list_weak_pair_review()["items"]
+        review.confirm_weak_pair(hint["id"], ids)
+        review.transfer_pair_confirmations(self.conn)
+        vector = np.zeros(512, dtype=np.float32)
+        vector[:2] = [0.57, np.sqrt(1 - 0.57**2)]
+        self.conn.execute("UPDATE face SET embedding=? WHERE id=?", (vector.tobytes(), ids[1]))
+        self.conn.commit()
+        self.assertEqual(review.list_weak_pair_review()["items"], [])
+        self.conn.execute("UPDATE face SET bbox_x=10 WHERE id=?", (ids[1],))
+        self.conn.commit()
+        self.assertEqual(len(review.list_weak_pair_review()["items"]), 1)
+
     def test_affirming_exact_pair_is_distinct_from_dismissal_and_can_be_replayed(self):
         group, ids = self.pair(1)
         [hint] = review.list_weak_pair_review()["items"]

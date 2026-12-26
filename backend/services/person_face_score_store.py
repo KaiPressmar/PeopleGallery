@@ -54,6 +54,8 @@ def _scoring():
 
 def algorithm_version() -> str:
     """The app version, the scoring parameters and the stored layout; any change recomputes."""
+    from .comparable_embeddings import active_embedding_space
+
     scoring = _scoring()
     parameters = {
         name: getattr(scoring, name)
@@ -88,7 +90,7 @@ def algorithm_version() -> str:
         cls.__name__: [item.name for item in dataclasses.fields(cls)]
         for cls in (scoring._Proposal, scoring._Outlier, scoring._ForeignGroup, scoring._Core)
     }
-    return json.dumps([FORMAT, APP_VERSION, parameters, layout], sort_keys=True)
+    return json.dumps([FORMAT, APP_VERSION, active_embedding_space(), parameters, layout], sort_keys=True)
 
 
 def _database_name() -> str:

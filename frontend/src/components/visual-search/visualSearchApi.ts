@@ -5,6 +5,13 @@ export const MAX_VISUAL_EXAMPLE_BYTES = 16 * 1024 * 1024;
 export const MAX_SEARCH_MATCHES = 200;
 
 export interface VisualSearchStatus {
+  model_kind?: "siglip";
+  migration_required?: boolean;
+  migration_active?: boolean;
+  cleanup_available?: boolean;
+  legacy_bytes?: number;
+  model_installed?: boolean;
+  shared_index?: boolean;
   enabled: boolean;
   paused: boolean;
   state: "disabled" | "pending" | "paused" | "indexing" | "ready" | "partial" | "unavailable";

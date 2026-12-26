@@ -476,12 +476,13 @@ function References({
     >
       <summary>
         <Icon name="people" />
-        {onCorrect ? "Gesichter im Profil" : "Referenzgesichter"}
+        {onCorrect ? "Gesichter im Profil und Referenzen" : "Referenzgesichter auswählen"}
         <Icon name="chevron" size={16} />
       </summary>
       <p className="assignment-review__scope">
-        Bestätigte Referenzgesichter dienen als Vergleich für künftige Prüfungen. Wähle dafür gut
-        erkennbare Gesichter, deren Zuordnung du sicher bestätigen kannst.
+        Wähle gut erkennbare Aufnahmen derselben Person aus verschiedenen Lebensphasen und
+        Blickwinkeln. Mit „Als Referenz bestätigen“ nutzt du sie für künftige Vergleiche. Du kannst
+        die Referenzauswahl jederzeit entfernen. Die Zuordnung bleibt erhalten.
       </p>
       {loading && <p role="status">Referenzgesichter werden geladen …</p>}
       {error && (

@@ -20,6 +20,8 @@ _PREFERENCE_CHOICES = {
     "photo_work_idle_acceleration": (False, True),
     "model_setup_v1_dismissed": (False, True),
     "model_setup_v2_dismissed": (False, True),
+    "automatic_model_downloads": ("off", "search", "face", "all"),
+    "model_setup_v3_dismissed": (False, True),
     "help_introduction_seen": (False, True),
     "help_introduction_v2": (
         "not_started",

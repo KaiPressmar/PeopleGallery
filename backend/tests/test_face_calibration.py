@@ -60,6 +60,18 @@ class FaceCalibrationTest(unittest.TestCase):
     def state(self):
         return tuple(self.conn.execute("SELECT last_evaluated_at, measurement FROM face_calibration_state").fetchone())
 
+    def test_two_confirmations_on_one_capture_are_queued_once(self):
+        image = self.photo("family")
+        for idx in range(2):
+            owner = self.person(f"Person {idx}")
+            face = self.face(owner, image, x=idx * 60, trusted=False)
+            self.conn.execute("INSERT INTO face_assignment_metadata(face_id,provenance) VALUES(?,'manual')", (face,))
+            set_trusted_person(self.conn, [face], owner[0], True)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM face_calibration_pending_capture").fetchone()[0], 1)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(trusted_person_id) FROM face_assignment_metadata").fetchone()[0], 2
+        )
+
     def test_schedule_requires_elapsed_days_and_thirty_independent_changed_captures(self):
         owner = self.person("Person 1")
         for index in range(31):

@@ -84,8 +84,7 @@ from .error_logging import (
 )
 from .models.embedding_space import CANONICAL_EMBEDDING_SPACE
 from .models.face_model import get_active_embedding_space, get_compute_mode, get_runtime_provider_details
-from .models.semantic_model import SEMANTIC_ENCODER_VERSION, load_semantic_encoder
-from .models.visual_model import VISUAL_ENCODER_VERSION, load_visual_encoder
+from .models.semantic_model import SEMANTIC_ENCODER_VERSION, load_semantic_encoder, semantic_model_health
 from .services.archive_repair import (
     apply_archive_repair,
     dismiss_archive_repair,
@@ -101,6 +100,7 @@ from .services.assignment_review import (
 from .services.assignment_review_metadata import dismiss_evidence
 from .services.assignment_review_worker import refresh_assignment_review, reset_assignment_review_cache
 from .services.face_calibration import refresh_face_calibration
+from .services.face_model_profile import activate_face_profile
 from .services.desktop import (
     is_windows_host,
     is_wsl_host,
@@ -222,7 +222,8 @@ from .services.ui_preferences import (
     update_ui_preferences,
     validate_ui_preferences,
 )
-from .services.visual_search import RegisteredPhotoPixels, VisualSearchService
+from .services.photo_search_modes import PHOTO_INDEX_NAME, PhotoSearchModes
+from .services.visual_search import VisualSearchService
 from .services.update_manager import (
     UpdateError,
     parse_semver,
@@ -437,6 +438,7 @@ if not library.recovery_required and _recovered_at_startup is None:
     except LibraryNewerThanAppError as error:
         _refuse_newer_library(error)
 if not library.recovery_required:
+    activate_face_profile()
     _refresh_embedding_space_status()
 
 _import_activity_lock = threading.Lock()
@@ -633,6 +635,8 @@ def notify_clusters_changed(reason: str, *, source: str | None = None) -> None:
     Args:
         reason: Short label describing what triggered the change.
     """
+    if reason in {"manual_face_created", "face_rectangle_changed"}:
+        embedding_refresh.wake()
     if reason != "background_progress":
         _import_progress_review_cache.clear()
         shared_library_preview.library_changed()
@@ -1311,31 +1315,14 @@ def _visual_index_parallelism() -> int:
     return photo_work.parallelism(sharing_import=_index_shares_import())
 
 
-_index_pixels = RegisteredPhotoPixels()
-
-
-visual_search = VisualSearchService(
+_siglip_index = VisualSearchService(
     get_data_root(),
+    index_name=PHOTO_INDEX_NAME,
+    model_ready=lambda: semantic_model_health(get_data_root()) == "ready",
+    fingerprints=True,
+    warm_text_encoder=False,
     is_idle=_visual_analysis_may_run,
     can_scan=_visual_scan_may_run,
-    decoded_pixels=_index_pixels,
-    generation=library.get_generation,
-    model_loader=lambda: load_visual_encoder(get_data_root()),
-    encoder_version=VISUAL_ENCODER_VERSION,
-    vector_dimensions=1280,
-    on_unavailable=lambda path: photo_source_monitor.observe_failure(path),
-    source_available=lambda path: not photo_source_monitor.is_unavailable(path),
-    parallelism=_visual_index_parallelism,
-    work_slot=partial(_visual_index_slot, "similarity-index"),
-    preparation_slot=lambda: photo_work.index_preparation_slot(_visual_scan_may_run, "similarity-index"),
-)
-semantic_search = VisualSearchService(
-    get_data_root(),
-    index_name="semantic-search",
-    fingerprints=False,
-    is_idle=_visual_analysis_may_run,
-    can_scan=_visual_scan_may_run,
-    decoded_pixels=_index_pixels,
     generation=library.get_generation,
     model_loader=lambda: load_semantic_encoder(get_data_root(), reserve_memory=photo_work.reserve_model_memory),
     encoder_version=SEMANTIC_ENCODER_VERSION,
@@ -1348,8 +1335,12 @@ semantic_search = VisualSearchService(
 )
 
 
+_search_modes = PhotoSearchModes(get_data_root(), _siglip_index)
+visual_search, semantic_search = _search_modes.visual, _search_modes.semantic
+
+
 def _photo_indexes():
-    return visual_search, semantic_search
+    return (_siglip_index,)
 
 
 def _wake_photo_indexes() -> None:
@@ -1734,8 +1725,15 @@ configure_cors(app)
 install_media_revision_header(app)
 app.include_router(create_visual_search_router(visual_search))
 app.include_router(create_semantic_search_router(semantic_search, get_data_root()))
-app.include_router(create_face_model_setup_router())
-app.include_router(create_visual_model_setup_router(get_data_root(), visual_search.wake))
+
+
+def _face_model_installed():
+    activate_face_profile()
+    embedding_refresh.wake()
+
+
+app.include_router(create_face_model_setup_router(on_installed=_face_model_installed))
+app.include_router(create_visual_model_setup_router(get_data_root()))
 
 
 def _photo_work_pending() -> bool:
@@ -2756,6 +2754,7 @@ def api_undo_archive_repair(selection: _ArchiveRepairUndo):
 
 def _initialize_restored_library(*, from_backup: bool = True) -> int:
     init_db(recover=False, scan_sources=False)
+    activate_face_profile()
     _refresh_embedding_space_status()
     rename_quarantined_count = 0
     if from_backup:

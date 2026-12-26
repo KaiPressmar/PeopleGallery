@@ -15,7 +15,7 @@ export function semanticModelTask(
     sourceId: "semantic-model",
     kind: "library",
     controlState: running ? "running" : "terminal",
-    title: "Suchmodell für Inhaltssuche",
+    title: "Suchmodell für Bildähnlichkeit und Inhaltssuche",
     status: running ? "In Arbeit" : failed ? "Nicht abgeschlossen" : "Installiert",
     animateUnknownProgress: true,
     summary:
@@ -30,8 +30,8 @@ export function semanticModelTask(
     elapsedSeconds: null,
     finishedAt: null,
     details: {
-      href: navigationHash({ page: "settings", settingsSection: "inhaltssuche" }),
-      label: "Inhaltssuche in den Einstellungen ansehen",
+      href: navigationHash({ page: "settings", settingsSection: "modelle" }),
+      label: "Modelle und Suche öffnen",
     },
   };
 }

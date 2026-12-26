@@ -8,7 +8,7 @@ recorded; migration 2 labelled every such vector, so it stays comparable.
 
 from __future__ import annotations
 
-from ..models.embedding_space import CANONICAL_EMBEDDING_SPACE
+from ..models.embedding_space import CANONICAL_EMBEDDING_SPACE, SFACE_SPACE
 
 
 def active_embedding_space() -> str:
@@ -26,7 +26,10 @@ def _quoted(value: str) -> str:
 def comparable_embedding_condition(alias: str | None = "f", space: str | None = None) -> str:
     """Return an SQL condition that holds for faces whose vector is comparable."""
     column = f"{alias}.embedding_space" if alias else "embedding_space"
-    return f"({column} IS NULL OR {column} = {_quoted(space or active_embedding_space())})"
+    selected = space or active_embedding_space()
+    if selected == SFACE_SPACE:
+        return f"{column} = {_quoted(selected)}"
+    return f"({column} IS NULL OR {column} = {_quoted(selected)})"
 
 
 def comparable_embedding(alias: str | None = "f", space: str | None = None) -> str:

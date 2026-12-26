@@ -40,7 +40,7 @@ const REASONS: Record<string, string> = {
   model_setup_required: "Das Gesichtsmodell fehlt. Öffne Einstellungen → Modelle und Suche.",
   model_weights_invalid:
     "Das Gesichtsmodell ist beschädigt oder verändert. " +
-    "Importiere unter Einstellungen → Modelle und Suche ein gültiges Paket.",
+    "Lade unter Einstellungen → Modelle und Suche ein gültiges Modell oder importiere ein ZIP-Paket.",
   cpu_startup_failed: "Die Modelle konnten auf dem Prozessor nicht gestartet werden.",
   cpu_inference_failed: "Bei der Erkennung auf dem Prozessor ist ein Fehler aufgetreten.",
   diagnostic_busy: "Ein Hardwaretest läuft bereits.",
@@ -257,8 +257,8 @@ export default function RuntimeStatus({
         {!unavailable && (runtime?.embedding_space_mismatch_count ?? 0) > 0 && (
           <p>
             {(runtime?.embedding_space_mismatch_count ?? 0).toLocaleString("de-DE")} gespeicherte
-            Gesichter wurden mit einem anderen Gesichtsmodell erkannt. Vergleiche mit ihnen können
-            ungenauer sein.
+            Gesichter wurden mit einem anderen Gesichtsmodell erkannt. Sie werden erst nach einer
+            erneuten Analyse der Originale für Vergleiche verwendet.
           </p>
         )}
         <Timings details={runtime} />

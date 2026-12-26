@@ -91,3 +91,54 @@
   white-space: normal;
   height: auto;
 }
+
+.model-package-fields,
+.model-package-fields label,
+.model-package-import,
+.search-setup > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.model-setup .settings-actions {
+  flex-wrap: wrap;
+}
+.model-setup .settings-actions span {
+  align-self: center;
+  font-size: var(--font-body);
+  color: var(--text-muted);
+}
+.model-setup__cards button {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+}
+
+.model-upgrade {
+  position: fixed;
+  inset-inline-end: 16px;
+  inset-block-end: 16px;
+  z-index: 60;
+  width: min(390px, calc(100vw - 32px));
+  box-sizing: border-box;
+  background: var(--panel-solid);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 24px rgba(var(--theme-shadow-rgb), var(--theme-shadow-opacity));
+  padding: 16px;
+  max-height: 75dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.model-upgrade p {
+  margin: 6px 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-body);
+  line-height: 1.45;
+}
+.model-upgrade .settings-actions,
+.model-setup .settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

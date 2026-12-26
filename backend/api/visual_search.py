@@ -14,6 +14,7 @@ from starlette.requests import ClientDisconnect
 from ..services.catalog_visibility import visible_photo_sql
 from ..services.geo_query import GeoPhotoSelection, validate_photo_selection
 from ..services.thumbnail_cache_headers import photo_thumbnail_version
+from ..services.photo_search_modes import SearchMode
 from ..services.visual_search import (
     MAX_IMAGE_PIXELS,
     RESULT_DEPTH,
@@ -53,7 +54,7 @@ def photo_search_scope(selection: GeoPhotoSelection, *, person_id=None, person_n
     return PhotoSearchScope(selection, person_id, person_names)
 
 
-def _with_photo_names(service: VisualSearchService, result: dict, generation: int) -> dict:
+def _with_photo_names(service: SearchMode | VisualSearchService, result: dict, generation: int) -> dict:
     items = result["items"]
     if items:
         marks = ",".join("?" for _ in items)
@@ -88,7 +89,7 @@ def _with_photo_names(service: VisualSearchService, result: dict, generation: in
     return result
 
 
-def create_visual_search_router(service: VisualSearchService) -> APIRouter:
+def create_visual_search_router(service: SearchMode | VisualSearchService) -> APIRouter:
     router = APIRouter(prefix="/api/visual-search")
     example_slot = BoundedSemaphore()
 

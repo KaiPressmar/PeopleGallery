@@ -15,7 +15,19 @@ export type ModelOperation = { id: string; request_id?: string; method: "downloa
   | { state: "failed"; finished_at: string; error: string }
 );
 
-type ModelState = { installed: boolean; operation?: ModelOperation };
+type ModelState = {
+  installed: boolean;
+  operation?: ModelOperation;
+  buffalo_installed?: boolean;
+  migration?: {
+    existing?: boolean;
+    required: boolean;
+    pending: number;
+    unavailable: number;
+    complete: boolean;
+  };
+  legacy_cleanup_available?: boolean;
+};
 type ModelSnapshot = Partial<ModelState> & {
   pending: boolean;
   readError: string;
@@ -34,7 +46,7 @@ function confirmedInstallation(result: Partial<ModelState>, requestId?: string):
 
 async function request(
   kind: ModelKind,
-  action: "" | "/download" | "/import",
+  action: "" | "/download" | "/import-opencv" | "/cleanup",
   fallback: string,
   init?: RequestInit,
 ): Promise<ModelState> {
@@ -97,7 +109,7 @@ function createModelStore(kind: ModelKind) {
       );
       if (confirmed) ambiguousRequestId = undefined;
       update({
-        installed: next.installed,
+        ...next,
         operation,
         readError: "",
         actionError: confirmed ? "" : state.actionError,
@@ -117,6 +129,13 @@ function createModelStore(kind: ModelKind) {
       if (reading === requestController) {
         reading = undefined;
         if (tracking()) timer = window.setTimeout(() => void read(), state.readError ? 2500 : 750);
+        else if (
+          observers &&
+          state.installed &&
+          state.migration?.required &&
+          !state.migration.complete
+        )
+          timer = window.setTimeout(() => void read(), 5000);
       }
     }
   };
@@ -141,8 +160,8 @@ function createModelStore(kind: ModelKind) {
     window.addEventListener("online", resumeReading);
   }
 
-  const install = async (file?: File) => {
-    if (tracking() || (kind === "face" && !file)) return false;
+  const install = async (file?: File, cleanup = false) => {
+    if (tracking()) return false;
     stopReading();
     const bytes = globalThis.crypto?.getRandomValues(new Uint8Array(16));
     pendingRequestId =
@@ -153,24 +172,28 @@ function createModelStore(kind: ModelKind) {
       : {};
     update({ pending: true, operation: undefined, readError: "", actionError: "" });
     try {
-      const operation = file
-        ? request(kind, "/import", "Das Paket konnte nicht importiert werden.", {
-            method: "POST",
-            headers: {
-              ...headers,
-              "Content-Type": "application/zip",
-              "X-Face-Model-Authorized": "true",
-            },
-            body: file,
-          })
-        : request(kind, "/download", "Das Modell konnte nicht heruntergeladen werden.", {
-            method: "POST",
-            headers: { ...headers, "X-Model-Setup": "1" },
-          });
+      const operation = request(
+        kind,
+        cleanup ? "/cleanup" : file ? "/import-opencv" : "/download",
+        cleanup
+          ? "Die alten Modelle konnten nicht entfernt werden."
+          : file
+            ? "Das Paket konnte nicht importiert werden."
+            : "Das Modell konnte nicht heruntergeladen werden.",
+        {
+          method: "POST",
+          headers: {
+            ...headers,
+            "X-Model-Setup": "1",
+            ...(file ? { "Content-Type": "application/zip" } : {}),
+          },
+          body: file,
+        },
+      );
       retry();
       const result = await operation;
       stopReading();
-      update({ installed: result.installed });
+      update(result);
       return result.installed;
     } catch (failure) {
       const fallback = "Das Modell konnte nicht eingerichtet werden.";
@@ -203,15 +226,13 @@ export function useModelPackage(kind: ModelKind, active = true) {
   const store = stores[kind];
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   useEffect(() => (active ? store.observe() : undefined), [active, store]);
-  const { pending, installed, operation, readError, actionError } = snapshot;
+  const { pending, operation, readError, actionError } = snapshot;
   return {
-    installed,
-    operation,
-    readError,
-    pending,
+    ...snapshot,
     busy: pending || operation?.state === "running",
     error: readError || actionError || (operation?.state === "failed" ? operation.error : ""),
-    install: store.install,
+    install: (file?: File) => store.install(file),
+    cleanup: () => store.install(undefined, true),
     retry: store.retry,
   };
 }

@@ -1,20 +1,22 @@
 const assert = require("node:assert/strict");
 
 module.exports = async function modelSetupFlow(browser, errors, newPage, webBase) {
-  await upgradeSetup(browser, errors, newPage, webBase);
+  await upgradeSetup(browser, errors, newPage, webBase, false, true);
+  await upgradeSetup(browser, errors, newPage, webBase, false);
+  await upgradeSetup(browser, errors, newPage, webBase, true);
   const page = await newPage(browser, 390, 844, errors, { freshModelSetup: true });
   const actions = [];
   let faceInstalled = false;
-  let visualInstalled = false;
+  let opencvInstalled = false;
   let semanticInstalled = false;
   let faceOperation;
-  let visualOperation;
-  let finishFace, finishVisual;
+  let downloadOperation;
+  let finishFace, finishDownload;
   const faceTransfer = new Promise((resolve) => {
     finishFace = resolve;
   });
-  const visualTransfer = new Promise((resolve) => {
-    finishVisual = resolve;
+  const downloadTransfer = new Promise((resolve) => {
+    finishDownload = resolve;
   });
   const receipt = (operation) => ({
     id: operation.id,
@@ -43,7 +45,7 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
       const fetch = window.fetch.bind(window);
       window.fetch = async (input, init) => {
         const response = await fetch(input, init);
-        if (typeof input === "string" && input.endsWith("/api/setup/face-model/import")) {
+        if (typeof input === "string" && input.endsWith("/api/setup/face-model/import-opencv")) {
           throw new TypeError("Fixture: lost import response");
         }
         return response;
@@ -58,12 +60,18 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
       }),
     );
     await page.route("**/api/setup/face-model", (route) =>
-      route.fulfill({ json: { installed: faceInstalled, operation: faceOperation } }),
+      route.fulfill({
+        json: {
+          installed: faceInstalled || opencvInstalled,
+          opencv_installed: opencvInstalled,
+          operation: faceOperation || downloadOperation,
+        },
+      }),
     );
-    await page.route("**/api/setup/face-model/import", async (route) => {
+    await page.route("**/api/setup/face-model/import-opencv", async (route) => {
       const request = route.request();
       assert.equal(request.method(), "POST");
-      assert.equal(request.headers()["x-face-model-authorized"], "true");
+      assert.equal(request.headers()["x-model-setup"], "1");
       assert.equal(request.headers()["content-type"], "application/zip");
       const requestId = request.headers()["x-model-setup-request-id"];
       assert.match(requestId, /^[0-9a-f]{32}$/);
@@ -80,24 +88,29 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
       await faceTransfer;
       return route.fulfill({ json: { installed: true } });
     });
-    await page.route("**/api/setup/visual-model", (route) =>
-      route.fulfill({ json: { installed: visualInstalled, operation: visualOperation } }),
-    );
-    await page.route("**/api/setup/visual-model/download", async (route) => {
+    await page.route("**/api/setup/face-model/download", async (route) => {
+      assert.equal(route.request().method(), "POST");
       assert.equal(route.request().headers()["x-model-setup"], "1");
-      actions.push("visual");
-      visualOperation = {
-        id: "visual-fixture",
+      actions.push("opencv");
+      downloadOperation = {
+        id: "download-fixture",
         state: "running",
         method: "download",
         phase: "downloading",
         received_bytes: 2_000_000,
         total_bytes: 8_000_000,
       };
-      await visualTransfer;
-      visualInstalled = true;
-      visualOperation = receipt(visualOperation);
-      return route.fulfill({ json: { installed: true } });
+      await downloadTransfer;
+      opencvInstalled = true;
+      downloadOperation = receipt(downloadOperation);
+      return route.fulfill({
+        json: {
+          installed: true,
+          opencv_installed: true,
+          selected_model: "opencv",
+          operation: downloadOperation,
+        },
+      });
     });
     await page.route("**/api/semantic-search/status", (route) =>
       route.fulfill({ json: semanticStatus() }),
@@ -110,27 +123,27 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     });
 
     await page.goto(`${webBase}/#/bilder`);
-    const dialog = page.getByRole("dialog", { name: "Modelle einrichten", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Fotosuche einrichten", exact: true });
     await dialog.waitFor();
     assert.deepEqual(actions, [], "Merely opening the setup must not download or import a model.");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-    await dialog.getByText("Suchmodelle einzeln einrichten").click();
+    await dialog.getByText("Einzeln auswählen oder offline einrichten").click();
     assert.equal(await dialog.getByRole("region").count(), 3);
-    await dialog.getByRole("button", { name: "Modell für ähnliche Fotos herunterladen" }).click();
-    const visual = dialog.getByRole("region", { name: "Ähnliche Fotos", exact: true });
-    const visualProgress = visual.getByRole("progressbar", { name: "Modellübertragung" });
-    await visualProgress.waitFor();
-    assert.equal(await visualProgress.getAttribute("value"), "25");
-    visualOperation = {
-      ...visualOperation,
+    await dialog.getByRole("button", { name: "OpenCV herunterladen" }).click();
+    const faceCard = dialog.getByRole("region", { name: "Gesichtserkennung", exact: true });
+    const faceProgress = faceCard.getByRole("progressbar", { name: "Modellübertragung" });
+    await faceProgress.waitFor();
+    assert.equal(await faceProgress.getAttribute("value"), "25");
+    downloadOperation = {
+      ...downloadOperation,
       phase: "verifying",
       received_bytes: null,
       total_bytes: null,
     };
-    await visual.getByText("Modellpaket wird geprüft …", { exact: true }).waitFor();
-    assert.equal(await visualProgress.count(), 0, "Verification is not a measured transfer");
-    finishVisual();
-    await visual.getByText("Modell installiert.", { exact: true }).waitFor();
+    await faceCard.getByText("Modellpaket wird geprüft …", { exact: true }).waitFor();
+    assert.equal(await faceProgress.count(), 0, "Verification is not a measured transfer");
+    finishDownload();
+    await faceCard.getByText("Modell installiert.", { exact: true }).waitFor();
     await dialog
       .getByRole("button", { name: "Modell herunterladen und installieren", exact: true })
       .click();
@@ -138,7 +151,7 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
       .getByRole("region", { name: "Fotos nach Inhalt suchen" })
       .getByRole("button", { name: "Inhaltssuche aktivieren" })
       .waitFor();
-    assert.deepEqual(actions, ["visual", "semantic"]);
+    assert.deepEqual(actions, ["opencv", "semantic"]);
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/ui-preferences") &&
@@ -155,7 +168,7 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await page.goto(`${webBase}/#/einstellungen/modelle`);
     const face = page.getByRole("region", { name: "Gesichtserkennung", exact: true });
     await face.waitFor();
-    await face.getByLabel("Gesichtsmodell (ZIP)").waitFor({ state: "attached" });
+    await face.getByLabel("OpenCV (ZIP)").waitFor({ state: "attached" });
     // Settings is already observing an idle model when a second client starts work.
     faceOperation = { id: "external-face", state: "running", method: "file", phase: "verifying" };
     await page.getByRole("button", { name: /^Aktivitäten(?:$| \()/ }).click();
@@ -170,16 +183,13 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await external.getByText("Nicht abgeschlossen", { exact: true }).waitFor();
     await panel.getByRole("button", { name: "Aktivitäten schließen" }).click();
 
-    const upload = face.getByRole("button", { name: "Gesichtsmodell importieren" });
-    await face.getByLabel("Gesichtsmodell (ZIP)").setInputFiles({
+    await face.getByText("OpenCV offline installieren", { exact: true }).click();
+    const upload = face.getByRole("button", { name: "OpenCV importieren" });
+    await face.getByLabel("OpenCV (ZIP)").setInputFiles({
       name: "fixture.zip",
       mimeType: "application/zip",
       buffer: Buffer.from("mock archive"),
     });
-    assert.equal(await upload.isDisabled(), true, "An archive alone does not authorize an import.");
-    await face
-      .getByRole("checkbox", { name: "Ich bin zur vorgesehenen Nutzung berechtigt." })
-      .check();
     await upload.click();
     await face.getByRole("progressbar", { name: "Modellübertragung" }).waitFor();
     await face.getByRole("button", { name: "In Aktivitäten ansehen", exact: true }).click();
@@ -216,23 +226,23 @@ module.exports = async function modelSetupFlow(browser, errors, newPage, webBase
     await warning.waitFor({ state: "hidden" });
     await face.getByText("Modell installiert.", { exact: true }).waitFor();
     await activity.getByText("Installiert", { exact: true }).waitFor();
-    await face.getByText("Berechtigtes ZIP-Paket importieren", { exact: true }).waitFor();
-    assert.deepEqual(actions, ["visual", "semantic", "face"]);
+    await face.getByText("OpenCV offline installieren", { exact: true }).waitFor();
+    assert.deepEqual(actions, ["opencv", "semantic", "face"]);
     console.log(
-      "PASS model setup: explicit downloads, skip persists and authorized ZIP import remains in settings",
+      "PASS model setup: explicit downloads, skip persists and offline ZIP import remains in settings",
     );
   } finally {
     finishFace();
-    finishVisual();
+    finishDownload();
     await page.close();
   }
 };
 
 // An existing collection with the previous prompt dismissed still gets one invitation.
-async function upgradeSetup(browser, errors, newPage, webBase) {
+async function upgradeSetup(browser, errors, newPage, webBase, existingSearch, fresh = false) {
   const page = await newPage(browser, 1440, 900, errors);
-  const preferences = { model_setup_v1_dismissed: true };
-  const enabled = new Set();
+  const preferences = { model_setup_v2_dismissed: true };
+  const enabled = new Set(fresh ? [] : existingSearch ? ["semantic"] : ["semantic", "visual"]);
   const downloads = [];
   let finish;
   const transfer = new Promise((resolve) => {
@@ -244,12 +254,57 @@ async function upgradeSetup(browser, errors, newPage, webBase) {
         Object.assign(preferences, route.request().postDataJSON().values);
       return route.fulfill({ json: preferences });
     });
-    await page.route("**/api/setup/face-model", (route) =>
-      route.fulfill({ json: { installed: true } }),
-    );
-    await page.route("**/api/setup/visual-model", (route) =>
-      route.fulfill({ json: { installed: downloads.includes("visual") } }),
-    );
+    if (fresh) {
+      await page.route("**/api/setup/face-model", (route) =>
+        route.fulfill({
+          json: {
+            installed: false,
+            migration: {
+              existing: true,
+              required: true,
+              pending: 0,
+              unavailable: 0,
+              complete: false,
+            },
+          },
+        }),
+      );
+      await page.goto(webBase + "/#/bilder");
+      const offer = page.getByRole("complementary", { name: "Fotosuche entdecken" });
+      await offer.getByRole("button", { name: "Einrichten" }).click();
+      await page.getByRole("dialog", { name: "Fotosuche einrichten" }).waitFor();
+      await page.unroute("**/api/setup/face-model");
+      await page.goto("about:blank");
+    }
+    let migrated = false;
+    let searchReady = existingSearch;
+    let removed = false;
+    const faceState = () => ({
+      installed: migrated,
+      opencv_installed: migrated,
+      legacy_cleanup_available: !removed,
+      migration: {
+        existing: !fresh,
+        required: !fresh && !migrated,
+        complete: migrated,
+        pending: migrated ? 0 : 123,
+        unavailable: 0,
+      },
+    });
+    await page.route("**/api/setup/face-model", (route) => route.fulfill({ json: faceState() }));
+    await page.route("**/api/setup/face-model/download", (route) => {
+      assert.equal(route.request().headers()["x-model-setup"], "1");
+      downloads.push("face");
+      migrated = true;
+      return route.fulfill({ json: faceState() });
+    });
+    await page.route("**/api/setup/face-model/cleanup", (route) => {
+      assert.equal(route.request().headers()["x-model-setup"], "1");
+      assert.equal(migrated, true);
+      removed = true;
+      return route.fulfill({ json: faceState() });
+    });
+    let cleaned = false;
     for (const kind of ["visual", "semantic"]) {
       const status = () => ({
         enabled: enabled.has(kind),
@@ -259,8 +314,13 @@ async function upgradeSetup(browser, errors, newPage, webBase) {
         unavailable: 0,
         limit: 50000,
         state: enabled.has(kind) ? "pending" : "disabled",
-        model_installed: downloads.includes(kind),
-        model_health: downloads.includes(kind) ? "ready" : "missing",
+        shared_index: true,
+        migration_required: !fresh && !migrated,
+        cleanup_available: enabled.size > 0 && !cleaned,
+        legacy_bytes: 14000000,
+        model_kind: "siglip",
+        model_installed: searchReady,
+        model_health: searchReady ? "ready" : "missing",
         model_bytes: 377366538,
         encoder_version: "fixture",
       });
@@ -271,6 +331,12 @@ async function upgradeSetup(browser, errors, newPage, webBase) {
         }
         return route.fulfill({ json: status() });
       });
+      if (kind === "semantic")
+        await page.route("**/api/semantic-search/cleanup", (route) => {
+          assert.equal(route.request().headers()["x-model-setup"], "1");
+          cleaned = true;
+          return route.fulfill({ json: status() });
+        });
       await page.route(
         kind === "visual"
           ? "**/api/setup/visual-model/download"
@@ -278,21 +344,77 @@ async function upgradeSetup(browser, errors, newPage, webBase) {
         async (route) => {
           downloads.push(kind);
           await transfer;
+          searchReady = true;
           return route.fulfill({ json: kind === "visual" ? { installed: true } : status() });
         },
       );
     }
     await page.goto(`${webBase}/#/bilder`);
-    const dialog = page.getByRole("dialog", { name: "Modelle einrichten" });
-    await dialog.getByRole("button", { name: "Suchmodelle laden und aktivieren" }).click();
-    await dialog.getByRole("button", { name: "Im Hintergrund fortfahren" }).click();
+    if (fresh) {
+      const setup = page.getByRole("dialog", { name: "Fotosuche einrichten" });
+      await setup.getByRole("button", { name: "Automatisch einrichten" }).click();
+      finish();
+      await setup.waitFor({ state: "hidden" });
+      assert.deepEqual(downloads.sort(), ["face", "semantic"]);
+      assert.equal(enabled.size, 2);
+      assert.equal(preferences.automatic_model_downloads, "all");
+      migrated = false;
+      const repaired = page.waitForResponse((response) =>
+        response.url().endsWith("/api/setup/face-model/download"),
+      );
+      await page.reload();
+      await repaired;
+      assert.deepEqual(downloads.sort(), ["face", "face", "semantic"]);
+      await page.goto(webBase + "/#/einstellungen/modelle");
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/ui-preferences") && response.request().method() === "PATCH",
+      );
+      await page.getByLabel("Fehlende Modelle beim Start laden").selectOption("off");
+      await saved;
+      assert.equal(preferences.automatic_model_downloads, "off");
+      migrated = false;
+      await page.reload();
+      await page.getByRole("button", { name: "OpenCV herunterladen" }).waitFor();
+      assert.equal(downloads.length, 3);
+      console.log("PASS automatic setup: both modes, missing files only on restart, opt out");
+      return;
+    }
+    const dialog = page.getByRole("complementary", { name: "Modelle aktualisieren" });
+    await dialog.getByText(existingSearch ? /39 MB/ : /416 MB/).waitFor();
+    assert.deepEqual(downloads, []);
+    assert.equal(await dialog.getByText("Alte Gesichtsmodelle entfernen").count(), 0);
+    await dialog.getByRole("button", { name: "Später" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.notEqual(preferences.model_setup_v3_dismissed, true);
+    await page.reload();
+    await dialog.getByRole("button", { name: "Automatisch aktualisieren" }).click();
+    if (existingSearch) {
+      await dialog.waitFor({ state: "hidden" });
+      assert.deepEqual(downloads, ["face"]);
+      assert.equal(enabled.size, 1);
+      console.log("PASS upgrade: verified SigLIP reused for both searches");
+      return;
+    }
+    await dialog.getByRole("button", { name: "Ausblenden" }).click();
     await dialog.waitFor({ state: "hidden" });
     finish();
     await page.goto(`${webBase}/#/einstellungen/modelle`);
     await page.getByText("Beide Suchen sind aktiviert").waitFor();
-    assert.deepEqual(downloads.sort(), ["semantic", "visual"]);
+    assert.deepEqual(downloads.sort(), ["face", "semantic"]);
     assert.equal(enabled.size, 2);
-    assert.equal(preferences.model_setup_v2_dismissed, true);
+    for (const label of ["Alte Gesichtsmodelle entfernen", "Alte Suchdaten entfernen"]) {
+      const button = page.getByRole("button", { name: label });
+      await button.click();
+      await page.getByRole("button", { name: "Jetzt entfernen", exact: true }).click();
+      await button.waitFor({ state: "hidden" });
+    }
+    assert.ok(removed && cleaned);
+    assert.equal(await page.getByRole("button", { name: "Bildindex löschen" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Inhaltsindex löschen" }).count(), 0);
+    console.log(
+      "PASS upgrade: session deferral, explicit combined migration, shared index and confirmed cleanup",
+    );
   } finally {
     finish();
     await page.close();

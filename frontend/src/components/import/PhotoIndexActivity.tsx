@@ -48,7 +48,9 @@ export function usePhotoIndexActivities(open: boolean) {
   const { status: similar, error: similarError } = useVisualIndexStatus(open);
   const { status: semantic, error: semanticError } = useSemanticSearchStatus(open);
   const indexes: PhotoIndexEntry[] = [];
-  if (similar?.enabled)
+  const shared =
+    similar?.enabled && semantic?.enabled && similar.shared_index && semantic.shared_index;
+  if (similar?.enabled && !shared)
     indexes.push({
       label: "Bildähnlichkeit",
       index: similar,
@@ -57,7 +59,7 @@ export function usePhotoIndexActivities(open: boolean) {
     });
   if (semantic?.enabled)
     indexes.push({
-      label: "Inhaltssuche",
+      label: shared ? "Bildähnlichkeit und Inhaltssuche" : "Inhaltssuche",
       index: semantic,
       state: semantic.model_operation ? undefined : indexActivityState(semantic),
       stale: Boolean(semanticError),

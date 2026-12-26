@@ -55,156 +55,174 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
   );
 }
 
-export function FaceModelSetup({
-  model,
-  allowReplacement = false,
-  onLeave,
-}: {
-  model: ModelPackage;
-  allowReplacement?: boolean;
-  onLeave?: () => void;
-}) {
-  const [authorized, setAuthorized] = useState(false);
+function OfflineFacePackage({ model }: { model: ModelPackage }) {
   const [file, setFile] = useState<File>();
   const input = useRef<HTMLInputElement>(null);
-  const canImport = model.installed === false || (model.installed === true && allowReplacement);
-
-  const importFile = async () => {
-    if (!file?.size || !authorized) return;
-    if (await model.install(file)) {
-      if (input.current) input.current.value = "";
-      setFile(undefined);
-      setAuthorized(false);
-    }
-  };
-
-  const fileControls = (
-    <>
+  const base =
+    "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/";
+  return (
+    <details className="model-package-import">
+      <summary>OpenCV offline installieren</summary>
       <p>
-        Wähle dein berechtigt bezogenes ZIP-Paket aus, ohne es zu entpacken.
-        {model.installed &&
-          " Wenn die Gesichtserkennung bereits läuft, starte Face Manager danach neu."}
+        Lade auf einem anderen Gerät{" "}
+        <a
+          href={base + "face_detection_yunet/face_detection_yunet_2026may.onnx"}
+          target="_blank"
+          rel="noreferrer"
+        >
+          YuNet
+        </a>{" "}
+        und{" "}
+        <a
+          href={base + "face_recognition_sface/face_recognition_sface_2021dec.onnx"}
+          target="_blank"
+          rel="noreferrer"
+        >
+          SFace
+        </a>{" "}
+        herunter. Packe beide Dateien mit ihren ursprünglichen Namen direkt in ein ZIP-Archiv.
       </p>
       <div className="model-package-fields">
         <label>
-          Gesichtsmodell (ZIP){" "}
+          OpenCV (ZIP)
           <input
             ref={input}
             type="file"
             accept=".zip,application/zip"
             disabled={model.busy}
-            onChange={(event) => {
-              setFile(event.currentTarget.files?.[0]);
-              setAuthorized(false);
-            }}
+            onChange={(event) => setFile(event.currentTarget.files?.[0])}
           />
-        </label>
-        <label className="model-package-fields__check">
-          <input
-            type="checkbox"
-            checked={authorized}
-            disabled={model.busy}
-            onChange={(event) => setAuthorized(event.currentTarget.checked)}
-          />
-          Ich bin zur vorgesehenen Nutzung berechtigt.
         </label>
         <div>
           <button
             type="button"
             className="secondary-button"
-            disabled={!file?.size || !authorized || model.busy}
-            onClick={() => void importFile()}
+            disabled={!file?.size || model.busy}
+            onClick={async () => {
+              if (file?.size && (await model.install(file))) {
+                if (input.current) input.current.value = "";
+                setFile(undefined);
+              }
+            }}
           >
-            Gesichtsmodell importieren
+            OpenCV importieren
           </button>
         </div>
       </div>
-    </>
-  );
-
-  return (
-    <>
-      <PackageStatus model={model} onLeave={onLeave} />
-      {model.installed === false && (
-        <>
-          <p>
-            Für die Gesichtsanalyse neuer Fotos wird <code>buffalo_l</code> benötigt. Die
-            öffentliche Freigabe von{" "}
-            <a
-              href="https://github.com/deepinsight/insightface#license"
-              target="_blank"
-              rel="noreferrer"
-            >
-              InsightFace
-            </a>{" "}
-            gilt nur für nichtkommerzielle Forschung. Für private Fotoverwaltung brauchst du eine
-            eigene Freigabe.{" "}
-            <a href="mailto:recognition-oss-pack@insightface.ai">
-              Freigabe und Paket bei InsightFace anfragen
-            </a>
-            .
-          </p>
-        </>
-      )}
-      {canImport &&
-        (model.installed ? (
-          <details className="model-package-import">
-            <summary>Berechtigtes ZIP-Paket importieren</summary>
-            {fileControls}
-          </details>
-        ) : (
-          fileControls
-        ))}
-    </>
+    </details>
   );
 }
 
-export function VisualModelSetup({
+export function Cleanup({
+  label,
+  description,
+  busy,
+  remove,
+}: {
+  label: string;
+  description: string;
+  busy: boolean;
+  remove: () => Promise<boolean>;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  return confirm ? (
+    <div>
+      <p>{description}</p>
+      <div className="settings-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy}
+          onClick={async () => {
+            if (await remove()) setConfirm(false);
+          }}
+        >
+          Jetzt entfernen
+        </button>
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy}
+          onClick={() => setConfirm(false)}
+        >
+          Abbrechen
+        </button>
+      </div>
+    </div>
+  ) : (
+    <div>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={busy}
+        onClick={() => setConfirm(true)}
+      >
+        {label}
+      </button>
+    </div>
+  );
+}
+
+export function FaceModelSetup({
   model,
-  showInstalled = true,
-  onInstalled,
+  allowReplacement = false,
+  combined = false,
   onLeave,
 }: {
   model: ModelPackage;
-  showInstalled?: boolean;
-  onInstalled?: () => void;
+  allowReplacement?: boolean;
+  combined?: boolean;
   onLeave?: () => void;
 }) {
-  if (model.installed && showInstalled === false) return null;
+  const migration = model.migration;
   return (
     <>
       <PackageStatus model={model} onLeave={onLeave} />
-      {model.installed === false && (
+      {model.installed !== undefined && (
         <>
           <p>
-            Einmaliger Download: etwa 14 MB. Modell:{" "}
-            <a
-              href="https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.mobilenet_v2.html"
-              target="_blank"
-              rel="noreferrer"
-            >
-              MobileNetV2 von TorchVision
-            </a>
-            .{" "}
-            <a
-              href="https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Hinweise zu den Gewichten
-            </a>
-            .
+            {combined
+              ? "OpenCV · YuNet und SFace"
+              : "OpenCV erkennt Gesichter mit YuNet (MIT) und vergleicht sie mit SFace (Apache 2.0) lokal auf dem Prozessor."}
           </p>
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={model.busy}
-            onClick={async () => {
-              if (await model.install()) onInstalled?.();
-            }}
-          >
-            Modell für ähnliche Fotos herunterladen
-          </button>
+          {!model.installed && !combined && (
+            <div className="settings-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={model.busy}
+                onClick={() => void model.install()}
+              >
+                OpenCV herunterladen
+              </button>
+              <span>ca. 39 MB von GitHub</span>
+            </div>
+          )}
+          {model.installed && migration?.required && !migration.complete && (
+            <p role="status">
+              Noch zu prüfen: {migration.pending.toLocaleString("de-DE")}{" "}
+              {migration.pending === 1 ? "Gesicht" : "Gesichter"}. Verbinde alle Speicherorte mit
+              Originalen.
+            </p>
+          )}
+          {model.installed && migration && migration.unavailable > 0 && (
+            <p role="status">
+              Ohne eindeutigen Vergleich: {migration.unavailable.toLocaleString("de-DE")}. Die
+              Zuordnungen bleiben erhalten.
+            </p>
+          )}
+          {(!model.installed || allowReplacement) && <OfflineFacePackage model={model} />}
+          {model.legacy_cleanup_available &&
+            model.installed &&
+            migration?.complete &&
+            !migration.pending && (
+              <Cleanup
+                label="Alte Gesichtsmodelle entfernen"
+                description="Nur die bisherigen, von Face Manager verwalteten Modelldateien werden gelöscht. Deine Fotos und Zuordnungen bleiben erhalten."
+                busy={model.busy}
+                remove={model.cleanup}
+              />
+            )}
         </>
       )}
     </>

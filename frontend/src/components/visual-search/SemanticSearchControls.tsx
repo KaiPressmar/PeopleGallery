@@ -1,9 +1,12 @@
+import { Cleanup } from "../setup/ModelPackageControls";
+import { useVisualIndexStatus } from "./VisualIndexStatus";
 import LoadingStatus from "../shared/LoadingStatus";
 import { useState } from "react";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
 import { showActivity } from "../import/activityNavigation";
 import SemanticModelActivity from "./SemanticModelActivity";
 import {
+  cleanupSearchModels,
   clearSemanticSearchIndex,
   downloadSemanticSearchModel,
   installSemanticSearchModel,
@@ -18,13 +21,16 @@ const number = new Intl.NumberFormat("de-DE");
 export default function SemanticSearchControls({
   state,
   allowClear = false,
+  combined = false,
   onLeave,
 }: {
   state: ReturnType<typeof useSemanticSearchStatus>;
   allowClear?: boolean;
+  combined?: boolean;
   onLeave?: () => void;
 }) {
   const { status, error, actionError, busy, change, retry, modelActivity } = state;
+  const visual = useVisualIndexStatus(allowClear);
   const [file, setFile] = useState<File>();
   const [confirmClear, setConfirmClear] = useState(false);
   const install = async (method: "download" | "file") => {
@@ -40,31 +46,36 @@ export default function SemanticSearchControls({
   const modelSize = status && number.format(Math.round(status.model_bytes / 1_000_000));
   const modelSetup = status && (
     <div className="visual-search-dialog__setup">
-      <p>
-        Einmaliger Download von GitHub: {modelSize} MB. Die Fotos bleiben auf dem
-        Face-Manager-Rechner.
-      </p>
-      <p>
-        Suchmodell:{" "}
-        <a
-          href="https://huggingface.co/google/siglip2-base-patch16-224"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Google SigLIP 2 (Apache 2.0)
-        </a>
-        .
-      </p>
-      <div className="settings-actions">
-        <button
-          type="button"
-          className="secondary-button"
-          disabled={busy}
-          onClick={() => void install("download")}
-        >
-          Modell herunterladen und installieren
-        </button>
-      </div>
+      {!combined && (
+        <>
+          {" "}
+          <p>
+            Einmalig {modelSize} MB von GitHub für beide Sucharten. Die Fotos bleiben auf dem
+            Face-Manager-Rechner.
+          </p>
+          <p>
+            Suchmodell:{" "}
+            <a
+              href="https://huggingface.co/google/siglip2-base-patch16-224"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Google SigLIP 2 INT8 (Apache 2.0)
+            </a>
+            .
+          </p>
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={busy}
+              onClick={() => void install("download")}
+            >
+              Modell herunterladen und installieren
+            </button>
+          </div>
+        </>
+      )}
       <details>
         <summary>Modellpaket manuell installieren</summary>
         <p>
@@ -127,7 +138,15 @@ export default function SemanticSearchControls({
           {modelSetup}
         </>
       )}
-      {status?.model_installed && (
+      {status?.model_installed && status.cleanup_available && (allowClear || combined) && (
+        <Cleanup
+          label="Alte Suchdaten entfernen"
+          description={`Die alten Suchdateien (${number.format(Math.ceil((status.legacy_bytes ?? 0) / 1e6))} MB) werden gelöscht. Fotos und neuer Index bleiben erhalten.`}
+          busy={busy}
+          remove={() => change(cleanupSearchModels)}
+        />
+      )}
+      {status?.model_installed && !combined && (
         <>
           <p>
             {modelSize} MB Modell ·{" "}
@@ -155,16 +174,20 @@ export default function SemanticSearchControls({
                 {status.paused ? "Inhaltsanalyse fortsetzen" : "Inhaltsanalyse pausieren"}
               </button>
             )}
-            {allowClear && (
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy || status.indexed === 0}
-                onClick={() => setConfirmClear(true)}
-              >
-                Inhaltsindex löschen
-              </button>
-            )}
+            {status.shared_index && <p>Eine Pause gilt für beide Sucharten.</p>}
+            {allowClear &&
+              (status.shared_index && visual.status?.enabled ? (
+                <p>Deaktiviere zuerst die Bildsuche, um den gemeinsamen Index zu löschen.</p>
+              ) : (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={busy || status.indexed === 0}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  Inhaltsindex löschen
+                </button>
+              ))}
           </div>
           <details>
             <summary>Modell reparieren</summary>

@@ -5,12 +5,15 @@ import time
 import unittest
 from contextlib import closing, contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
 
 from backend.db import schema
+from backend.models.embedding_space import SFACE_SPACE
+from backend.services.face_model_profile import activate_face_profile
 from backend.services import assignment_review, embedding_refresh, reclustering, storage
 from backend.services.embedding_refresh import EMBEDDING_REFRESH_ACTIVITY, EmbeddingRefresh, match_faces
 
@@ -188,6 +191,67 @@ class EmbeddingRefreshTest(unittest.TestCase):
                 return True
             time.sleep(0.02)
         return condition()
+
+    def test_manual_sface_recognition_after_edit_and_ambiguous_retry(self):
+        path, digest = self._photo()
+        self._seed(path, digest)
+        before = self._faces()
+        worker = self._worker()
+        self.model.embedding_space = SFACE_SPACE
+        state = SimpleNamespace(model=self.model, space=SFACE_SPACE)
+        worker._refresh_image(state, 1, 1)
+        self.assertEqual(self._faces()[14][:2], (vector(2).tobytes(), SFACE_SPACE))
+        self.assertEqual(self._faces()[13], before[13])
+        with closing(schema.get_conn()) as conn, conn:
+            self.assertEqual(embedding_refresh.count_pending_faces(conn, SFACE_SPACE), 0)
+            conn.execute("UPDATE face SET bbox_x=151,embedding=NULL,embedding_space=NULL WHERE id=14")
+            self.assertEqual(embedding_refresh.count_pending_faces(conn, SFACE_SPACE), 1)
+        with patch.object(
+            self.model, "detect_and_embed", return_value=[{"bbox": (54, 54, 143, 143), "embedding": vector(2)}] * 2
+        ):
+            worker._refresh_image(state, 1, 1)
+        self.assertIsNone(self._faces()[14][0])
+        with closing(schema.get_conn()) as conn, conn:
+            self.assertEqual(embedding_refresh.count_pending_faces(conn, SFACE_SPACE), 0)
+            conn.execute("UPDATE face SET bbox_x=150 WHERE id=14")
+        worker._refresh_image(state, 1, 1)
+        self.assertEqual(self._faces()[14][1], SFACE_SPACE)
+        self.assertEqual(self._faces()[11][1], SFACE_SPACE)
+        report = embedding_refresh.face_migration_status(installed=True, legacy=True)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["unavailable"], 2)  # Two empty rectangles (13 and 15).
+
+    def test_correction_during_extraction_discards_stale_result(self):
+        self._seed(*self._photo())
+        worker = self._worker()
+        self.model.embedding_space = SFACE_SPACE
+        state = SimpleNamespace(model=self.model, space=SFACE_SPACE)
+        image, _, faces = worker._snapshot(1, SFACE_SPACE)
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("UPDATE face SET bbox_x=130 WHERE id=14")
+        changes = [(vector(2).tobytes(), None, True, 14, (150, 150, 60, 60), None)]
+        self.assertEqual(worker._commit(state, 1, image, faces, changes, 1), 0)
+        self.assertIsNone(self._faces()[14][0])
+
+    def test_model_selection_isolates_thresholds_and_unlabelled_vectors(self):
+        self._seed(*self._photo())
+        storage.set_cluster_distance_threshold(0.36)
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("UPDATE face SET embedding_space=NULL WHERE id=11")
+        with patch("backend.models.face_model.get_active_embedding_space", return_value=SFACE_SPACE):
+            activate_face_profile()
+            self.assertAlmostEqual(storage.get_cluster_distance_threshold(), 0.5)
+            storage.set_cluster_distance_threshold(0.42)
+            from backend.services.comparable_embeddings import comparable_embedding
+
+            with closing(schema.get_conn()) as conn:
+                self.assertIsNone(
+                    conn.execute(f"SELECT {comparable_embedding()} FROM face f WHERE id=11").fetchone()[0]
+                )
+        with patch("backend.models.face_model.enable_mandatory_space") as enable:
+            activate_face_profile()
+            enable.assert_called_once_with()
+            self.assertAlmostEqual(storage.get_cluster_distance_threshold(), 0.42)
 
     def test_foreign_vectors_are_replaced_without_touching_decisions(self):
         self._seed(*self._photo())

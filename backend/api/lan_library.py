@@ -91,6 +91,9 @@ def _photos(conn, rows, options: ShareOptions) -> list[dict]:
     for row in rows:
         # Older libraries can contain display names in the other OS's path format.
         filename = row["filename"].replace("\\", "/").rsplit("/", 1)[-1]
+        # Names assigned during export can include people and destinations.
+        if not (options.people and options.locations):
+            filename = f"#{row['id']}"
         result[row["id"]] = {
             "id": row["id"],
             "filename": filename or "Foto",
@@ -205,7 +208,16 @@ def _photo_preview(photo_id: int, size: str, generation: int) -> bytes:
             except OSError:
                 cached = b""
             if 0 < len(cached) <= _JPEG_MAX_BYTES:
-                return cached
+                # Older caches are not a trusted metadata boundary. Emit pixels only.
+                try:
+                    with Image.open(BytesIO(cached)) as pixels, BytesIO() as output:
+                        if pixels.format == "JPEG" and max(pixels.size) <= IMAGE_THUMBNAIL_MAX_SIZE:
+                            clean = pixels.convert("RGB")
+                            clean.info.clear()
+                            clean.save(output, format="JPEG", quality=88)
+                            return output.getvalue()
+                except (OSError, ValueError, Image.DecompressionBombError):
+                    pass
 
     if "media_type" in image.keys() and image["media_type"] == "video":
         try:

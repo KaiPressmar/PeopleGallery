@@ -178,7 +178,9 @@
     "errors": {
       "alreadyActive": "Sharing is already active. Stop it to change what you share.",
       "invalidOptions": "The access options are no longer valid. Close the dialog and choose them again.",
+      "libraryChanged": "The library changed. Close this window and select the photos again.",
       "networkChanged": "The network changed. Check the current network and confirm it before trying again.",
+      "networkPolicy": "Windows blocks incoming connections on this network. Check with your administrator or use a different private network.",
       "setupFailed": "The system did not allow temporary network access. Check its firewall settings or try again without setup.",
       "publicNetwork": "Sharing is unavailable on public networks. Connect to a trusted private network.",
       "networkLocked": "Unlock your computer and start sharing again.",

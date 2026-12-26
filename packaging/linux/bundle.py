@@ -59,10 +59,17 @@ COMMON_DISTRIBUTIONS = {
     "nvidia-curand-cu12": "10.3.10.19",
     "nvidia-cudnn-cu12": "9.21.0.82",
 }
+NETWORK_FILES = {
+    "usr/lib/face-manager/lan-firewall": ("lan_firewall.py", 0o755),
+    "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy": (
+        "io.github.kaipressmar.facemanager.policy",
+        0o644,
+    ),
+    f"{PREFIX}/launch.py": ("launch.py", 0o644),
+    "usr/bin/face-manager": ("face-manager", 0o755),
+}
 REQUIRED_FILES = {
-    "usr/bin/face-manager",
-    "usr/lib/face-manager/lan-firewall",
-    "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy",
+    *NETWORK_FILES,
     DESKTOP_FILE,
     DESKTOP_ICON,
     APPSTREAM_FILE,
@@ -70,7 +77,6 @@ REQUIRED_FILES = {
     f"{PREFIX}/CHANGELOG.md",
     f"{PREFIX}/CHANGELOG.en.md",
     f"{PREFIX}/VERSION",
-    f"{PREFIX}/launch.py",
     f"{PREFIX}/backend/desktop_main.py",
     f"{PREFIX}/frontend/dist/index.html",
     f"{PREFIX}/frontend/dist/LICENSES.txt",
@@ -247,15 +253,18 @@ def check(artifact, version):
                     if not member.isfile() or not 0 < member.size <= 64 * 1024:
                         raise SystemExit(f"Invalid packaged metadata: {name}")
                     values[name] = archive.extractfile(member).read().decode("utf-8").strip()
-                if name in {
-                    "usr/lib/face-manager/lan-firewall",
-                    "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy",
-                }:
-                    expected = 0o755 if name.endswith("lan-firewall") else 0o644
-                    if not member.isfile() or member.uid or member.gid or member.mode != expected:
+                if name in NETWORK_FILES:
+                    filename, expected = NETWORK_FILES[name]
+                    source = (Path(__file__).parent / filename).read_bytes()
+                    if (
+                        not member.isfile()
+                        or member.uid
+                        or member.gid
+                        or member.mode != expected
+                        or member.size != len(source)
+                        or archive.extractfile(member).read() != source
+                    ):
                         raise SystemExit(f"Unsafe packaged network helper: {name}")
-                if name == "usr/bin/face-manager" and not member.mode & 0o111:
-                    raise SystemExit("The desktop launcher is not executable")
                 if name == DESKTOP_ICON:
                     icon = DESKTOP_ICON_SOURCE.read_bytes()
                     if not member.isfile() or member.size != len(icon) or archive.extractfile(member).read() != icon:

@@ -56,6 +56,9 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     });
 
     await page.goto(`${webBase}/#/bilder`);
+    const { library_id: libraryId } = await (
+      await page.request.get(webBase + "/api/library-identity")
+    ).json();
     const toolbar = page.locator(".lan-access-trigger");
     const dialog = page.getByRole("dialog", { name: "Auf anderem Gerät öffnen" });
     const trust = dialog.getByRole("checkbox", { name: "Ich vertraue diesem Netzwerk" });
@@ -68,6 +71,14 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     await page.keyboard.press("Escape");
     await toolbar.and(page.locator(":focus")).waitFor();
 
+    status = { ...network, blocked: true };
+    await toolbar.click();
+    await dialog
+      .getByRole("alert")
+      .filter({ hasText: /Windows blockiert/ })
+      .waitFor();
+    assert.equal(await start.count(), 0);
+    await page.keyboard.press("Escape");
     status = network;
     await toolbar.click();
     await trust.waitFor();
@@ -89,6 +100,7 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     assert.deepEqual(calls.at(-1), {
       command: "start",
       payload: {
+        libraryId,
         target: "#/bilder",
         networkId: "other-network",
         setup: true,
@@ -128,6 +140,7 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     await start.click();
     await link.waitFor();
     assert.deepEqual(calls.at(-1).payload, {
+      libraryId,
       target: `#/bilder/foto/${photoId}`,
       networkId: network.networkId,
       setup: false,
@@ -176,6 +189,28 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     await trust.waitFor();
     await page.keyboard.press("Escape");
     await more.and(page.locator(":focus")).waitFor();
+    await page.goto(webBase + "/?desktopLanguage=en#/weltkarte");
+    await page
+      .getByRole("group", { name: "Map view" })
+      .getByRole("button", { name: "Photos", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Select photos", exact: true }).click();
+    const mapGallery = page.getByRole("dialog", { name: "Photos in the map selection" });
+    const mapShare = mapGallery.getByRole("button", { name: "Open on another device" });
+    assert.equal(await mapShare.isDisabled(), true);
+    const tile = mapGallery.locator(".gps-page__photo-tile").first();
+    await tile.getByRole("checkbox").check();
+    const marked = Number(await tile.getAttribute("data-image-id"));
+    await mapShare.click();
+    const english = page.getByRole("dialog", { name: "Open on another device" });
+    await english.getByRole("checkbox", { name: "I trust this network" }).check();
+    await english.getByRole("button", { name: "Start sharing" }).click();
+    await english.getByRole("button", { name: "Stop sharing" }).waitFor();
+    assert.deepEqual(calls.at(-1).payload.options.photoIds, [marked]);
+    assert.equal(calls.at(-1).payload.target, "#/bilder");
+    await english.getByRole("button", { name: "Stop sharing" }).click();
+    await page.keyboard.press("Escape");
+    await mapShare.and(page.locator(":focus")).waitFor();
     console.log("PASS desktop sharing: trust, read-only defaults, photo and selection scopes");
   } finally {
     await page.close();

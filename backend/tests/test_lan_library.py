@@ -160,6 +160,27 @@ class LanLibraryTests(unittest.TestCase):
         self.assertEqual(self.client.delete(path).status_code, 200)
         self.assertFalse(self.client.get("/api/lan/library/photos/1").json()["is_favorite"])
 
+    def test_private_preview_strips_legacy_cache_metadata_and_export_names(self):
+        self._photo(1, None, content_hash="a" * 64, filename="Anna in Paris.jpg")
+        legacy = self.root / "old.jpg"
+        exif = Image.Exif()
+        exif[270] = "Anna in Paris"
+        Image.new("RGB", (20, 20)).save(legacy, exif=exif, comment=b"Paris")
+        base = "/api/lan/library"
+        for options in [ShareOptions(), ShareOptions(people=True), ShareOptions(locations=True)]:
+            self.options = options
+            self.assertEqual(self.client.get(f"{base}/photos/1").json()["filename"], "#1")
+            self.assertNotIn("Paris", self.client.get(f"{base}/photos").text)
+        with (
+            patch("backend.api.lan_library.get_cached_image_thumbnail", return_value=legacy),
+            patch("backend.api.lan_library.read_preview_bytes", return_value=legacy.read_bytes()),
+        ):
+            response = self.client.get(f"{base}/photos/1/preview")
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(b"Paris", response.content)
+        for path in ("album-suggestions", "albums", "trips"):
+            self.assertEqual(self.client.get(f"{base}/{path}").status_code, 404)
+
     def test_private_defaults_hide_people_and_locations_and_refuse_writes(self):
         self._photo(1, None, 45, 80)
         self._photo(2, None, 46, 81)

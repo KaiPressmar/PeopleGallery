@@ -507,6 +507,7 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool], native_text: Cal
                 arguments.get("options"),
                 arguments.get("networkId"),
                 arguments.get("setup", False),
+                arguments.get("libraryId"),
             )
         if command == "invite":
             return access.invite(target if isinstance(target, str) else None)

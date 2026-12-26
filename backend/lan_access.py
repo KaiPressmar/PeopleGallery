@@ -25,6 +25,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from .api import library
+from .services.library_epoch import get_library_epoch
 from .lan_network import MANAGED_PORT, describe_network, open_network
 from .lan_transport import TransportSession, start_transport
 
@@ -340,14 +341,16 @@ class LanAccess:
             ]
             return result
 
-    def start(self, target: str | None = None, options=None, network_id=None, setup=False) -> dict:
+    def start(self, target: str | None = None, options=None, network_id=None, setup=False, library_id=None) -> dict:
         try:
             settings = ShareOptions.model_validate({} if options is None else options)
         except ValidationError:
             return {**self._status(), "error": "invalidOptions"}
         if type(setup) is not bool:
             return {**self._status(), "error": "invalidOptions"}
-        return self._run_control(self._start, target, settings, network_id, setup, timeout=120 if setup else 12)
+        return self._run_control(
+            self._start, target, settings, network_id, setup, library_id, timeout=120 if setup else 12
+        )
 
     def stop(self) -> dict:
         return self._run_control(self._stop)
@@ -484,7 +487,7 @@ class LanAccess:
             secrets.token_urlsafe(32), target, min(self._expires, time.monotonic() + _INVITE_SECONDS)
         )
 
-    async def _start(self, target: str | None, options: ShareOptions, network_id, setup: bool) -> dict:
+    async def _start(self, target: str | None, options: ShareOptions, network_id, setup: bool, library_id) -> dict:
         async with self._control:
             if self.is_active():
                 return {**self._status(), "error": "alreadyActive"}
@@ -495,12 +498,16 @@ class LanAccess:
                 return {**self._status(), "error": "networkUnavailable"}
             try:
                 generation = library.get_generation()
+                if self._configured is None and library_id != get_library_epoch():
+                    raise ValueError("libraryChanged")
                 self._config = config
                 port = config.port
                 if self._configured is None:
                     network = await asyncio.to_thread(describe_network, config.interface)
                     if not network_id or network_id != network["networkId"]:
                         raise ValueError("networkChanged")
+                    if network.get("blocked"):
+                        raise ValueError("networkPolicy")
                     if network["public"]:
                         raise ValueError("publicNetwork")
                     if setup:
@@ -510,6 +517,8 @@ class LanAccess:
                     self._network_lease = await open_network(config.interface, self._server.port, network_id, setup)
                 with self._lock:
                     library.get_generation(generation)
+                    if self._configured is None and library_id != get_library_epoch():
+                        raise ValueError("libraryChanged")
                     self._generation = generation
                     self._suspend_offset = _suspend_offset()
                     self._expires = time.monotonic() + options.minutes * 60
@@ -523,7 +532,14 @@ class LanAccess:
                 logger.warning("LAN listener could not start (%s)", type(exc).__name__)
                 await self._stop_listener()
                 reason = str(exc)
-                if reason not in {"networkChanged", "setupFailed", "publicNetwork", "networkLocked"}:
+                if reason not in {
+                    "libraryChanged",
+                    "networkPolicy",
+                    "networkChanged",
+                    "setupFailed",
+                    "publicNetwork",
+                    "networkLocked",
+                }:
                     reason = "listenerFailed"
                 return {**self._status(), "error": reason}
             return self._status()

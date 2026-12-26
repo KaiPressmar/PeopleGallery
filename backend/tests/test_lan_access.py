@@ -7,12 +7,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from aioquic.h3.exceptions import H3Error
+from aioquic.quic.exceptions import StreamStateError
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from backend.api import library
+from backend.services.library_epoch import get_library_epoch
 from backend.lan_access import LanAccess, LanConfig, ShareOptions, _suspend_offset
 from backend.lan_transport import TransportSession, _configuration, _LanProtocol
 
@@ -203,11 +205,23 @@ class LanAccessTests(unittest.IsolatedAsyncioTestCase):
             patch("backend.lan_access.open_network", new_callable=AsyncMock, return_value=lease) as open_network,
         ):
             self.assertEqual((await asyncio.to_thread(access.status))["networkId"], "home")
+            epoch = get_library_epoch()
+            self.assertEqual(
+                (await asyncio.to_thread(access.start, None, {"photoIds": [8]}, "home", False, "old"))["error"],
+                "libraryChanged",
+            )
+            network["blocked"] = True
+            self.assertEqual(
+                (await asyncio.to_thread(access.start, None, {}, "home", False, epoch))["error"], "networkPolicy"
+            )
+            network["blocked"] = False
             for identity in [None, "different"]:
-                self.assertEqual((await asyncio.to_thread(access.start, None, {}, identity))["error"], "networkChanged")
+                self.assertEqual(
+                    (await asyncio.to_thread(access.start, None, {}, identity, False, epoch))["error"], "networkChanged"
+                )
             bind.assert_not_awaited()
             options = {"minutes": 15, "photoIds": [8, 8]}
-            result = await asyncio.to_thread(access.start, "#/bilder/foto/3", options, "home", True)
+            result = await asyncio.to_thread(access.start, "#/bilder/foto/3", options, "home", True, epoch)
             self.assertTrue(result["active"], result)
             self.assertLessEqual(access._expires - time.monotonic(), 15 * 60)
             self.assertGreater(access._expires - time.monotonic(), 14 * 60)
@@ -262,6 +276,14 @@ class LanConfigTests(unittest.TestCase):
         self.assertEqual(config.private_key.curve.name, "secp256r1")
         validity = config.certificate.not_valid_after_utc - config.certificate.not_valid_before_utc
         self.assertLess(validity.days, 14)
+
+    def test_cancelled_preview_does_not_transmit_or_end_other_requests(self):
+        protocol = object.__new__(_LanProtocol)
+        protocol._quic = Mock(_streams={})
+        protocol._quic.send_stream_data.side_effect = StreamStateError("reset")
+        protocol.transmit = Mock()
+        protocol._respond(4, 200, "image/jpeg", b"preview")
+        protocol.transmit.assert_not_called()
 
     def test_end_session_closes_when_http_stream_is_already_closing(self):
         protocol = object.__new__(_LanProtocol)

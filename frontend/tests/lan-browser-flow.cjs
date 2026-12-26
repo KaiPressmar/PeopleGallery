@@ -70,6 +70,14 @@ async function main() {
         );
       }
       assert(!page.url().includes("einladung="));
+      assert.equal(
+        await page.evaluate(() =>
+          [localStorage, sessionStorage].some((storage) =>
+            Object.values(storage).some((value) => /einladung=|resumeToken|[\w-]{43}/.test(value)),
+          ),
+        ),
+        false,
+      );
       const pending = await retry(async () => (await control("status", "GET")).pending?.[0]);
       await page.getByLabel(`Vergleichscode ${pending.code}`).waitFor();
       await control(`approve/${pending.id}`);
@@ -209,6 +217,18 @@ async function main() {
     await restrictedHeading.waitFor();
     await control("stop");
     await restricted.getByRole("heading", { name: "WLAN-Zugriff beendet" }).waitFor();
+    // A replacement invitation in the same tab can use a new listener port.
+    const replacement = await control("start");
+    assert(replacement.invitation);
+    await pair(first, replacement.invitation.url);
+    const endpoint = new URL(replacement.invitation.url);
+    const params = new URLSearchParams(endpoint.hash.slice(1));
+    const policies = await first
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.content));
+    assert(policies.includes(`connect-src https://${params.get("host")}:${params.get("port")}`));
+    await control("stop");
+    await accessEnded.waitFor();
     assert.deepEqual(errors, []);
     console.log(
       "PASS WLAN browser: two approvals, profile viewer and direct links, desktop favorite, revoke and stop",

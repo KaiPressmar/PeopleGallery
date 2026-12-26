@@ -1,3 +1,4 @@
+import { getVerifiedWorkspaceLibraryId } from "../../utils/events";
 import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -22,11 +23,13 @@ type SharePermissions = Pick<ShareOptions, "people" | "locations" | "favorites">
   count: number;
 };
 type ShareContext = {
+  libraryId?: string;
   target: string;
   photoIds?: number[];
 };
 type StartedShare = { expiresAt?: string; sourceIds: number[]; restricted: boolean };
 type LanPayload = {
+  libraryId?: string;
   target?: string;
   id?: string;
   name?: string;
@@ -47,6 +50,7 @@ type LanStatus = {
   networkLabel?: string;
   setupAvailable?: boolean;
   public?: boolean;
+  blocked?: boolean;
   expiresAt?: string;
   permissions?: SharePermissions;
   invitation?: LanInvitation | null;
@@ -61,7 +65,9 @@ const openEvent = "face-manager:open-lan-access";
 const errorCodes = [
   "alreadyActive",
   "invalidOptions",
+  "libraryChanged",
   "networkChanged",
+  "networkPolicy",
   "setupFailed",
   "publicNetwork",
   "networkLocked",
@@ -96,7 +102,7 @@ function shareContext(hash: string, selection?: number[]): ShareContext {
     : Number.isSafeInteger(photoId)
       ? [photoId]
       : undefined;
-  return { target, photoIds };
+  return { target, photoIds, libraryId: getVerifiedWorkspaceLibraryId() };
 }
 
 export function openLanAccess(hash: string, selection?: number[]) {
@@ -258,11 +264,16 @@ function ShareSetup({
     favorites: false,
     minutes: 30,
   });
-  const enabled = status.available && status.public === false && Boolean(networkId && networkLabel);
+  const enabled =
+    status.available &&
+    !status.blocked &&
+    status.public === false &&
+    Boolean(networkId && networkLabel);
   const start = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!trusted || !enabled || busy) return;
     void send("start", {
+      libraryId: context.libraryId,
       target: permittedTarget(context.target, options),
       networkId,
       setup: Boolean(setupAvailable && setup),
@@ -273,7 +284,11 @@ function ShareSetup({
     <form className="lan-access__setup" onSubmit={start}>
       <p>{t("devices.description")}</p>
       <p>{t("devices.local")}</p>
-      {status.public ? (
+      {status.blocked ? (
+        <p role="alert" className="lan-access__error">
+          {t("devices.errors.networkPolicy")}
+        </p>
+      ) : status.public ? (
         <>
           {networkLabel && <p>{t("devices.network", { name: networkLabel })}</p>}
           <p className="lan-access__error">{t("devices.errors.publicNetwork")}</p>
@@ -483,7 +498,12 @@ function LanDialog({
           )}
           {status && !status.active && !readError && (
             <ShareSetup
-              key={JSON.stringify([status.networkId, status.networkLabel, status.public])}
+              key={JSON.stringify([
+                status.networkId,
+                status.networkLabel,
+                status.public,
+                status.blocked,
+              ])}
               status={status}
               context={context}
               busy={busy}

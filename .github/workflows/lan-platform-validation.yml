@@ -1,0 +1,41 @@
+name: LAN platform validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    name: Ubuntu ${{ matrix.ubuntu }} xtables
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04", "26.04"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate lease, expiry, deny precedence and cleanup in isolated network namespaces
+        run: |
+          for backend in nft legacy; do
+            sudo unshare --net -- /usr/bin/python3 packaging/linux/test_lan_namespace.py "$backend"
+          done
+
+  windows:
+    name: Windows exclusive UDP listener
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install "psutil>=5.9,<8"
+      - name: Check Winsock interface binding, receive and process termination on loopback
+        run: python -m unittest -v backend.tests.test_lan_network.WindowsListenerTests

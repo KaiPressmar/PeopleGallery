@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -24,7 +25,7 @@ def _output(*args: str) -> str:
             args,
             timeout=4,
             stderr=subprocess.DEVNULL,
-            text=True,
+            encoding="utf-8",
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         ).strip()
     except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
@@ -50,16 +51,64 @@ def _windows_profile(interface):
     address = ipaddress.IPv4Address(interface.ip)
     command = (
         "$ErrorActionPreference='Stop';"
-        f"$i=(Get-NetIPAddress -AddressFamily IPv4 -IPAddress '{address}').InterfaceIndex;"
-        "$a=Get-NetAdapter -Physical | Where-Object { $_.InterfaceIndex -eq $i };"
-        "$p=Get-NetConnectionProfile -InterfaceIndex $a.InterfaceIndex;"
-        "@{id=[string]$a.InterfaceGuid;name=[string]$p.Name;private=([string]$p.NetworkCategory -eq 'Private')}|ConvertTo-Json -Compress"
+        "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);"
+        f"$i=@(Get-NetIPAddress -AddressFamily IPv4 -IPAddress '{address}');"
+        "if ($i.Count -ne 1) {throw 'ambiguous address'};"
+        "$a=@(Get-NetAdapter -Physical | Where-Object { $_.InterfaceIndex -eq $i[0].InterfaceIndex });"
+        "if ($a.Count -ne 1) {throw 'unsupported adapter'};"
+        "$p=@(Get-NetConnectionProfile -InterfaceIndex $a[0].InterfaceIndex);"
+        "if ($p.Count -ne 1) {throw 'ambiguous profile'};"
+        "$f=Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private;"
+        "$blocked=([string]$p[0].NetworkCategory -eq 'Private' -and [string]$f.Enabled -eq 'True' "
+        "-and [string]$f.AllowInboundRules -eq 'False' -and [string]$f.DefaultInboundAction -eq 'Block');"
+        "@{id=[string]$a[0].InterfaceGuid;index=$a[0].InterfaceIndex;name=[string]$p[0].Name;"
+        "private=([string]$p[0].NetworkCategory -eq 'Private');blocked=$blocked}|ConvertTo-Json -Compress"
     )
     path = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     profile = json.loads(_output(str(path), "-NoProfile", "-NonInteractive", "-Command", command))
-    if not isinstance(profile, dict) or not profile.get("id") or not profile.get("name"):
+    if (
+        not isinstance(profile, dict)
+        or not profile.get("id")
+        or not profile.get("name")
+        or type(profile.get("index")) is not int
+        or profile["index"] <= 0
+        or type(profile.get("blocked")) is not bool
+    ):
         raise ValueError("networkChanged")
-    return profile["name"], profile["id"], profile.get("private") is not True
+    return profile
+
+
+def _windows_index(alias):
+    # psutil supplies the friendly alias. Winsock if_nametoindex expects a
+    # different, internal adapter name, so translate through the IP Helper API.
+    api = ctypes.WinDLL("iphlpapi", use_last_error=True)
+    luid = ctypes.c_uint64()
+    index = ctypes.c_uint32()
+    if (
+        api.ConvertInterfaceAliasToLuid(ctypes.c_wchar_p(alias), ctypes.byref(luid))
+        or api.ConvertInterfaceLuidToIndex(ctypes.byref(luid), ctypes.byref(index))
+        or not index.value
+    ):
+        raise ValueError("networkChanged")
+    return index.value
+
+
+def bind_windows_listener(interface, port):
+    """Enforce interface and process ownership even under a broad OS allow rule."""
+    index = _windows_index(_adapter(interface))
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        # Windows SDK ws2ipdef.h. Only IP_UNICAST_IF uses network byte order.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        sock.setsockopt(socket.IPPROTO_IP, 28, 1)  # IP_IFLIST
+        sock.setsockopt(socket.IPPROTO_IP, 29, struct.pack("=I", index))  # IP_ADD_IFLIST
+        sock.setsockopt(socket.IPPROTO_IP, 31, struct.pack("!I", index))  # IP_UNICAST_IF
+        sock.setblocking(False)
+        sock.bind((str(interface.ip), port))
+        return sock
+    except BaseException:
+        sock.close()
+        raise
 
 
 def _linux_setup_available(interface):
@@ -73,8 +122,15 @@ def _linux_setup_available(interface):
 
 def describe_network(interface: ipaddress.IPv4Interface) -> dict:
     name = _adapter(interface)
+    blocked = False
     if os.name == "nt":
-        label, identity, public = _windows_profile(interface)
+        profile = _windows_profile(interface)
+        if profile["index"] != _windows_index(name):
+            raise ValueError("networkChanged")
+        label = profile["name"]
+        identity = (profile["id"], profile["index"])
+        public = profile.get("private") is not True
+        blocked = profile["blocked"]
         setup = False  # Windows owns application consent; never add persistent per-user rules.
     elif sys.platform == "linux":
         if not name.startswith(("en", "eth", "wl")) or not Path("/sys/class/net", name, "device").exists():
@@ -101,6 +157,7 @@ def describe_network(interface: ipaddress.IPv4Interface) -> dict:
         "networkId": hashlib.sha256(key.encode()).hexdigest(),
         "networkLabel": f"{label} · {interface.network}",
         "public": public,
+        "blocked": blocked,
         "setupAvailable": setup,
     }
 
@@ -125,7 +182,14 @@ def _unlocked():
             )
         finally:
             user.CloseDesktop(ctypes.c_void_p(desktop))
-    session = _output("/usr/bin/loginctl", "show-session", "auto", "-p", "LockedHint", "-p", "Active")
+    # Older logind releases cannot resolve "auto" for processes outside
+    # a login scope (for example a GNOME app launched by a user service).
+    session_id = os.environ.get("XDG_SESSION_ID") or _output(
+        "/usr/bin/loginctl", "show-user", str(os.getuid()), "--property=Display", "--value"
+    )
+    if not session_id.isalnum():
+        return False
+    session = _output("/usr/bin/loginctl", "show-session", session_id, "-p", "LockedHint", "-p", "Active")
     return {"Active=yes", "LockedHint=no"} <= set(session.splitlines())
 
 
@@ -133,6 +197,8 @@ def _check(interface, network_id):
     info = describe_network(interface)
     if info["public"]:
         raise ValueError("publicNetwork")
+    if info.get("blocked"):
+        raise ValueError("networkPolicy")
     if not network_id or info["networkId"] != network_id:
         raise ValueError("networkChanged")
     if not _unlocked():
@@ -164,8 +230,9 @@ class NetworkLease:
             raise ValueError("setupFailed")
         await asyncio.to_thread(_check, self.interface, self.network_id)
         self.process.stdin.write(b"Y")
-        if await asyncio.wait_for(self.process.stdout.readline(), 8) != b"ready\n":
+        if await asyncio.wait_for(self.process.stdout.readline(), 12) != b"ready\n":
             raise ValueError("setupFailed")
+        await asyncio.to_thread(_check, self.interface, self.network_id)
 
     async def watch(self):
         while True:

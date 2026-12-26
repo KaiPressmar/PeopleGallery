@@ -24,7 +24,16 @@ export function takeInvitation(): LanInvitation | null {
   const fragment = location.hash;
   if (!fragment || fragment.startsWith("#/")) return null;
   history.replaceState(null, "", location.pathname);
-  return parseInvitation(fragment);
+  if (window.self !== window.top) return null;
+  const invitation = parseInvitation(fragment);
+  if (invitation) {
+    // Narrow the static HTTPS policy before opening any transport.
+    const policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = `connect-src https://${invitation.host}:${invitation.port}`;
+    document.head.append(policy);
+  }
+  return invitation;
 }
 
 type Connection =
@@ -344,11 +353,22 @@ export default function LanApp({ invitation }: { invitation: LanInvitation | nul
   useEffect(() => {
     function openInvitation() {
       if (!location.hash || location.hash.startsWith("#/")) return;
+      // CSP policies on one document can only become more restrictive.
+      // A new desktop session may use a different ephemeral port.
+      const candidate = parseInvitation(location.hash);
+      if (
+        candidate &&
+        launch.invitation &&
+        (candidate.port !== launch.invitation.port || candidate.host !== launch.invitation.host)
+      ) {
+        location.reload();
+        return;
+      }
       const next = takeInvitation();
       setLaunch((previous) => ({ invitation: next, number: previous.number + 1 }));
     }
     window.addEventListener("hashchange", openInvitation);
     return () => window.removeEventListener("hashchange", openInvitation);
-  }, []);
+  }, [launch.invitation]);
   return <LanConnection key={launch.number} invitation={launch.invitation} />;
 }

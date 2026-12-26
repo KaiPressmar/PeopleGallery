@@ -45,40 +45,31 @@ Mental effort spent building understanding. This is *good* cognitive load; it le
 Evaluate the interface against these 8 items:
 
 - [ ] **Single focus**: Can the user complete their primary task without distraction from competing elements?
-- [ ] **Chunking**: Is information presented in digestible groups (≤4 items per group)?
+- [ ] **Chunking**: Is information presented in groups that make sense for this task?
 - [ ] **Grouping**: Are related items visually grouped together (proximity, borders, shared background)?
 - [ ] **Visual hierarchy**: Is it immediately clear what's most important on the screen?
 - [ ] **One thing at a time**: Can the user focus on a single decision before moving to the next?
-- [ ] **Minimal choices**: Are decisions simplified (≤4 visible options at any decision point)?
+- [ ] **Minimal choices**: Can users distinguish frequent actions from occasional ones?
 - [ ] **Working memory**: Does the user need to remember information from a previous screen to act on the current one?
 - [ ] **Progressive disclosure**: Is complexity revealed only when the user needs it?
 
-**Scoring**: Count the failed items. 0–1 failures = low cognitive load (good). 2–3 = moderate (address soon). 4+ = high cognitive load (critical fix needed).
+#### Working memory in a photo workspace
 
----
+Four items can be a prompt to examine grouping, not a limit on visible controls.
+Distinguish information someone must remember from options they can recognize
+side by side. A grid of many faces can make comparison easier; hiding the
+selected person or photo count behind a menu can make a single action harder.
 
-#### The Working Memory Rule
-
-**Humans can hold ≤4 items in working memory at once** (Miller's Law revised by Cowan, 2001).
-
-At any decision point, count the number of distinct options, actions, or pieces of information a user must simultaneously consider:
-- **≤4 items**: Within working memory limits, manageable
-- **5–7 items**: Pushing the boundary; consider grouping or progressive disclosure
-- **8+ items**: Overloaded; users will skip, misclick, or abandon
-
-**Practical applications**:
-- Action buttons: 1 primary, 1–2 secondary, group the rest in a menu
-- Navigation menus: ≤5 top-level items (group the rest under clear categories)
-- Long-form articles: one reading path; gather related links into a single block at the end instead of scattering them mid-flow
-- Documentation sidebars: ≤4 sibling choices visible per level before grouping kicks in
-- Portfolio and gallery indexes: one decision per screen (which piece to open), not filter, sort, and tag controls all at once
+Compare the task before and after grouping. Check whether people can still see
+the target, reach frequent actions and correct a mistake without losing their
+place. Report the observed obstacle and impact, not a failed-item total.
 
 ---
 
 #### Common Cognitive Load Violations
 
 ##### 1. The Wall of Options
-**Problem**: Presenting 10+ choices at once with no hierarchy.
+**Problem**: Presenting competing choices without a clear hierarchy.
 **Fix**: Group into categories, highlight recommended, use progressive disclosure.
 
 ##### 2. The Memory Bridge
@@ -111,7 +102,7 @@ At any decision point, count the number of distinct options, actions, or pieces 
 
 ### Heuristics Scoring Guide
 
-Score each of Nielsen's 10 Usability Heuristics on a 0–4 scale. Be honest: a 4 means genuinely excellent, not "good enough."
+Use the scale below as examples of behavior, not a required scorecard. Report concrete findings for the relevant heuristics.
 
 #### Nielsen's 10 Heuristics
 

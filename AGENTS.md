@@ -156,6 +156,27 @@ The full development, changelog, and release process is documented in
 
 ## Skills
 
+Choose engineering skills by the decision at hand, not by directory. Combine
+them only where the work crosses boundaries. They complement the UI skills
+above and do not add release gates.
+
+- [face-manager-backend-architecture](.agents/skills/face-manager-backend-architecture/SKILL.md)
+  for FastAPI routes, service boundaries and worker lifecycles.
+- [face-manager-database](.agents/skills/face-manager-database/SKILL.md)
+  for SQLite queries, transactions, migrations and restore.
+- [face-manager-backend-review](.agents/skills/face-manager-backend-review/SKILL.md)
+  for read-only review of backend behavior and risks.
+- [face-manager-react-architecture](.agents/skills/face-manager-react-architecture/SKILL.md)
+  for component ownership, navigation and async state.
+- [face-manager-accessibility](.agents/skills/face-manager-accessibility/SKILL.md)
+  for keyboard, focus and assistive technology behavior.
+- [face-manager-frontend-testing](.agents/skills/face-manager-frontend-testing/SKILL.md)
+  for Node and Playwright regression tests, including localization.
+- [face-manager-performance](.agents/skills/face-manager-performance/SKILL.md)
+  for measured latency, memory and throughput comparisons.
+- [face-manager-ai-quality](.agents/skills/face-manager-ai-quality/SKILL.md)
+  for recognition, grouping, search relevance and model compatibility.
+
 Use the repository skills for commits, releases, and validation:
 
 - **release-commit** (`.agents/skills/release-commit/SKILL.md`) — commit and push

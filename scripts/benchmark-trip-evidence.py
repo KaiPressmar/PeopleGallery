@@ -1,13 +1,15 @@
-"""Offline trip evidence experiments. No downloads, library writes or per-photo output."""
+"""Offline trip evidence experiments. No downloads, user-library writes or per-photo output."""
 
 import argparse
 import json
 import runpy
 import sqlite3
 import sys
+import tracemalloc
+from time import perf_counter
 from collections import Counter, defaultdict
 from contextlib import closing
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from itertools import combinations
 from pathlib import Path
@@ -27,7 +29,7 @@ from backend.services.journey import _distance_km
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def holidays():
+def holidays(scale=1):
     """Replay the fixture's itinerary with actual EXIF parsing, without rendering scenery."""
     fixture = runpy.run_path(str(ROOT / "scripts/map-review-fixture.py"))
     captures = []
@@ -52,13 +54,48 @@ def holidays():
     captures.sort(key=lambda p: (p.wall, p.id))
     truth = {day for day, _, _ in fixture["TRIPS"]}
 
+    # Repeat only for load tests. Copies of a fixture add no independent labels.
+    if scale > 1:
+        original = list(captures)
+        original_labels = dict(labels)
+        stride = max(labels) + 1
+        for batch in range(1, scale):
+            delta = timedelta(days=365 * 20 * batch)
+            for i, label in original_labels.items():
+                labels[i + batch * stride] = (batch, label)
+            truth.update((batch, day) for day, _, _ in fixture["TRIPS"])
+            for p in original:
+                row = dict(p.row, image_id=p.id + batch * stride)
+                for key in ("captured_at", "captured_at_utc"):
+                    if row[key]:
+                        row[key] = (datetime.fromisoformat(row[key]) + delta).isoformat()
+                captures.append(_capture(row))
+
     def evaluate(rows):
-        groups = [Counter(labels[p.id] for p in trip.members) for trip in _trips(rows)]
+        tracemalloc.start()
+        started = perf_counter()
+        trips = list(_trips(rows))
+        elapsed = perf_counter() - started
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        groups = [Counter(labels[p.id] for p in trip.members) for trip in trips]
+        # Score a suggestion against its largest true itinerary. Off-trip
+        # weekends and photos borrowed from another itinerary are errors.
+        correct = sum(max((group[t] for t in truth), default=0) for group in groups)
+        proposed = sum(group.total() for group in groups)
+        positives = sum(label in truth for label in labels.values())
         sizes = Counter()
         for group in groups:
             sizes.update(group.keys())
         return dict(
             suggestions=len(groups),
+            precision=correct / proposed if proposed else None,
+            recall=correct / positives,
+            false_members=proposed - correct,
+            missed=positives - correct,
+            coverage=proposed / len(labels),
+            seconds=round(elapsed, 4),
+            peak_python_bytes=peak,
             found=sum(sizes[t] > 0 for t in truth),
             split=sum(sizes[t] > 1 for t in truth),
             mixed=sum(len(g) > 1 for g in groups),
@@ -80,7 +117,9 @@ def holidays():
         ):
             skip.add(b.id)
     return dict(
-        rows=counts,
+        rows_per_fixture=counts,
+        scale=scale,
+        timed_rows=len(captures),
         true_trips=len(truth),
         trip_photos=sum(t in truth for t in labels.values()),
         current=evaluate(captures),
@@ -281,15 +320,113 @@ def clock_trials():
     return result
 
 
+def device_trials():
+    """Disjoint synthetic trips with withheld frames, unrelated senders and stripped copies."""
+    from unittest.mock import patch
+
+    from backend.db import schema
+    from backend.services import album_suggestions as albums
+
+    trials = [(2018, 127), (2020, -330), (2022, 45), (2024, -15)]
+    expected = {}
+    totals = Counter()
+    with TemporaryDirectory() as folder, patch.object(schema, "DB_PATH", str(Path(folder) / "library.sqlite")):
+        schema.init_db(scan_sources=False)
+        with closing(schema.get_conn()) as conn, conn:
+            for year, shift in trials:
+                base = year * 100
+                start = datetime(year, 1, 1, 9)
+                expected[year] = {base + i for i in [10, 11, 12, 13, 14, 15]}
+
+                def insert(i, source, counter, wall=None, pixels=None, lon=None):
+                    filename = f"DSC_{counter:04}.JPG"
+                    directory = f"{year}/{source}"
+                    instant = wall.replace(tzinfo=timezone.utc).isoformat() if lon is not None else None
+                    conn.execute(
+                        """INSERT INTO image(id,path,directory,filename,latitude,longitude,captured_at,
+                         captured_at_utc,capture_time_source,visual_hash) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                        (
+                            base + i,
+                            f"{directory}/{filename}",
+                            directory,
+                            filename,
+                            0 if lon is not None else None,
+                            lon,
+                            wall.isoformat() if wall else None,
+                            instant,
+                            "exif_original_offset" if instant else "local" if wall else "missing",
+                            pixels,
+                        ),
+                    )
+
+                for i, hour in enumerate((0, 3, 7)):
+                    utc = start + timedelta(hours=hour)
+                    key = f"{year}-{i}"
+                    insert(i, "phone", i, utc, key, 0.4 * i)
+                    insert(i + 10, "camera", i * 2, utc + timedelta(minutes=shift), key)
+                insert(13, "camera", 3, start + timedelta(hours=3, minutes=shift + 5))
+                insert(14, "chat", 0, pixels=f"{year}-1")
+                # A true addition with no matching pixels and no time must count as a miss.
+                insert(15, "chat", 1)
+                insert(16, "unrelated", 3, start + timedelta(hours=3, minutes=shift + 5))
+                insert(17, "other", 1)
+        for year, shift in trials:
+            trips = [s for s in albums.list_suggestions(year)["suggestions"] if s["kind"] == "trip"]
+            hits = set()
+            for item in trips:
+                detail = albums.get_suggestion(year, item["id"])
+                for photo in detail["optional_images"]:
+                    hits.add(photo["id"])
+                    if "clock_offset_seconds" in photo:
+                        totals["estimates"] += 1
+                        totals["absolute_error_seconds"] += abs(photo["clock_offset_seconds"] + shift * 60)
+            totals.update(
+                correct=len(hits & expected[year]), false=len(hits - expected[year]), missed=len(expected[year] - hits)
+            )
+            if hasattr(albums, "find_trips"):
+                found = albums.find_trips([year * 100 + 14])["suggestions"]
+                totals["reverse_correct"] += int([item["year"] for item in found] == [year])
+                totals["reverse_unrelated"] += int(bool(albums.find_trips([year * 100 + 17])["suggestions"]))
+    return dict(trips=len(trials), **totals)
+
+
+def checked_clocks():
+    """Each run has its own three sync moments and an independent interior frame."""
+    from backend.services.trip_evidence import checked_offset
+
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    results = {}
+    for case, shifts in {
+        "minutes": [7620] * 4,
+        "half_hour": [-19800] * 4,
+        "clock_change": [3600, 3600, 7200, 7200],
+        "drift": [7620, 7640, 7660, 7680],
+        "unseen_reset": [7620, 7620, 11220, 7620],
+    }.items():
+        pairs = []
+        for i in (0, 1, 3):
+            utc = start + timedelta(hours=i)
+            pairs.append((utc.replace(tzinfo=None) + timedelta(seconds=shifts[i]), utc))
+        shift = checked_offset(pairs)
+        results[case] = None if shift is None else abs(shift + shifts[2])
+    return results
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--scale", type=int, choices=range(1, 27), default=1, help="Repeat separated itinerary blocks for load testing"
+    )
     parser.add_argument("--public-nps", type=Path, help="Directory of public NPS WebPs from the screenshot fixture")
     parser.add_argument("--model-root", type=Path, help="Data root with the installed SigLIP 2 model")
     parser.add_argument("--catalog", type=Path, help="Opt in to aggregate, read-only evaluation of a permitted library")
     args = parser.parse_args()
     if args.public_nps and not args.model_root:
         parser.error("--public-nps requires --model-root")
-    output = {"holidays": holidays(), "clock": clock_trials(), "age_simulated": age_sensitivity()}
+    output = {"holidays": holidays(args.scale), "clock": clock_trials(), "age_simulated": age_sensitivity()}
+    output["devices"] = device_trials()
+    if (ROOT / "backend/services/trip_evidence.py").is_file():
+        output["checked_clock_absolute_error_seconds"] = checked_clocks()
     if args.public_nps or args.catalog:
         output["encoder"] = SEMANTIC_ENCODER_VERSION
     if args.public_nps:

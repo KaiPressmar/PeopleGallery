@@ -1,6 +1,6 @@
 # Finding trips across cameras, phones and shared photos
 
-Review of Face Manager at `3d8de29` · album events, trips, possible vacations, map journeys and visits. This is a review and test catalogue, not shipped behavior. Person and visual suggestions are considered only as evidence for grouping photos.
+Review of Face Manager at `3d8de29` · album events, trips, possible vacations, map journeys and visits. This historical review predates the [implementation results](#integration-results-on-the-combined-branch). Person and visual suggestions are considered only as evidence for grouping photos.
 
 **Recommendation:** separate three questions: “Does this photo belong to the trip?”, “When was it taken?” and “Where was it taken?” A forwarded image can belong in the album without acquiring a timestamp or a map pin. Find the reliable part of a trip first, then offer uncertain additions with reasons. Also allow an unplaced group when there is no reliable route at all.
 
@@ -208,3 +208,36 @@ backend/.venv/bin/python scripts/benchmark-trip-evidence.py
 backend/.venv/bin/python scripts/benchmark-trip-evidence.py --public-nps "$NPS_DIR" --model-root "$MODEL_ROOT"
 OPENBLAS_NUM_THREADS=1 backend/.venv/bin/python scripts/benchmark-trip-evidence.py --catalog "$LIBRARY_ROOT"
 ```
+
+## Integration results on the combined branch
+
+The earlier review remains the baseline. The implementation uses measured location and time for default trip membership. It checks every leg for plausible elapsed time, guards against isolated jumps and permits narrowly supported interruptions. The timeline can show inferred photos separately. Map discovery with an explicit home still supports a sustained stay away. Album discovery requires travel evidence. A midnight boundary alone does not establish a vacation.
+
+[Trip evidence](../../backend/services/trip_evidence.py) combines independently timed positions, exact pixel families, provisional camera counters and the existing local search service. Directory and counter patterns are tentative sessions. They do not establish device ownership. Capture time stays separate from file, import and receipt dates. A repeated scene or confirmed people are insufficient to write any metadata. A shifted camera frame requires a bounded sequence between checked moments. GPS UTC paired with a distinct wall reading or matching pixels can provide clock anchors. Three independent moments must span at least 30 minutes. The final moment checks the fit within 60 seconds. A gap above 12 hours or a clock discontinuity breaks the run. There is no extrapolation.
+
+Reverse lookup accepts 1–48 selected photos, samples up to four visual references at depth 12, checks up to three candidate years and can abstain. Exact lookup samples up to 512 pixel hashes and returns at most 192 matches. Clock lookup checks four sources with at most 2,048 rows each. Review shows up to 48 additions. A disabled index still permits hash matches. Bounded results are incomplete. Search runs on demand in synchronous FastAPI workers. Closing the dialog cancels the client request. Running server queries are bounded but have no dedicated cancellable background job or progress stream.
+
+[Review storage](../../backend/services/trip_reviews.py) uses migration 15 and the desktop album write lock. The library epoch, evidence fingerprint and revision reject stale review submissions. Only explicit choices are recorded. Absent matches retain their choices. Album creation checks visibility and the review revision and reuses an existing linked album. No review operation edits EXIF, map coordinates, names or original files. Review keys still depend on an observed anchor. A changed anchor can produce a new suggestion. Prior decisions stay on the old key and are not transferred automatically. Overlap reconciliation across splits, device identity beyond filename evidence and measured performance on shared network storage remain open.
+
+### Paired replay
+
+The same updated benchmark ran against the backend at `09dd008` and this branch with Python 3.10 on Linux. No training or threshold tuning occurred. The itinerary generator, input ordering and labels were identical. Precision assigns each suggestion to its largest true itinerary. Coverage divides all proposed photos by the full 2,859 records. Timing and Python allocation peaks cover grouping only, with tracing enabled. Each value is one run, not a latency guarantee.
+
+| Default trip membership          |          Earlier |         Combined |
+| -------------------------------- | ---------------: | ---------------: |
+| Trips found                      |            15/15 |            15/15 |
+| Suggestions                      |               72 |               20 |
+| Trips split                      |               15 |                5 |
+| Mixed suggestions / weekend-only |            0 / 0 |            0 / 0 |
+| Correct / false / missed photos  |   2480 / 0 / 160 |   2392 / 0 / 248 |
+| Precision / recall               |    100% / 93.94% |    100% / 90.61% |
+| Coverage                         |           86.74% |           83.67% |
+| Seconds / peak Python bytes      | 0.0572 / 1329289 | 0.1066 / 1331817 |
+
+Fewer splits cost 88 default members. This result is specific to separated itineraries. It cannot certify precision on overlapping real journeys. With `--scale 26`, 73,320 timed rows in repeated separated blocks took 1.72 s and 2.72 s respectively, with about 32.6 MB peak Python allocations each. This load test adds no independent samples and excludes image decoding, SQLite reads, model inference and the rendered UI.
+
+Four separate synthetic years used independent phone and camera directories and kept each copy family within its own itinerary. Each had three paired moments, one withheld camera frame, a stripped copy, a positive without usable evidence and unrelated controls. With no visual model, additional matches rose from 0/24 to 20/24 (83.33% recall, 20/20 precision, baseline precision undefined). Four unsupported positives remained unassigned. Reverse lookup recovered 4/4 trips from stripped copies and no trip for the four unrelated probes. All four stable offsets had zero error on the interior frame. The independent stress cases gave 30 seconds error under drift and **3,600 seconds error** for an unobserved one-frame reset. A detected shift change abstained. Never treat a suggested offset as a verified correction.
+
+The public NPS replay with the pinned SigLIP 2 encoder found the original first in 89/90 edits. Only 26/90 cleared 0.90 (11 resized, 8 cropped, 7 mirrored). The earlier run recorded 25/90. There were zero above-threshold false matches when removing each original. These are 30 correlated families and there are no verified visit labels or withheld GPS ground truth for location error. No private catalogue was used. No new model or automatic acceptance was enabled.
+
+To reproduce the paired run, export `backend`, `VERSION` and `scripts/map-review-fixture.py` from the baseline with `git archive` into an empty directory. Copy this branch's benchmark into its scripts directory. Run both copies with the same project Python and repeat with `--scale 26`. The current benchmark uses a temporary SQLite library for the disjoint device cases.

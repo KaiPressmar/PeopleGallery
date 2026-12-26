@@ -62,7 +62,8 @@ module.exports = async function settingsRestoreFlow(browser, errors, newPage, we
         : route.fulfill({ json: { library_id: verifiedLibraryId } }),
     );
     await page.route("**/api/ui-preferences", (route) =>
-      snapshot === null ? route.fulfill({ status: 503, json: recoveryError }) : route.continue(),
+      // Keep the shared fixture's existing installation preferences during recovery.
+      snapshot === null ? route.fulfill({ status: 503, json: recoveryError }) : route.fallback(),
     );
     await page.route("**/api/settings", async (route) => {
       if (route.request().method() === "GET") {

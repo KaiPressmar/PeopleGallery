@@ -253,10 +253,21 @@
     bottom: 67px;
   }
 
-  /* Key hints stay reachable through the "?" button instead of being dropped. */
+  /* Reserve a header slot beside the face controls. A bottom corner button
+     would intercept frame exports and the scrolling inspector. */
+  .fullscreen-gallery:has(.gallery-hints-toggle) .gallery-header .gallery-title {
+    padding-inline-end: 200px;
+  }
+
+  .fullscreen-gallery .gallery-title > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .fullscreen-gallery .gallery-footer:not(.gallery-footer--source-error) {
     position: absolute;
-    inset: auto 8px 8px auto;
+    grid-area: header;
+    inset: 6px 160px auto auto;
     z-index: 5;
     padding: 0;
     background: none;
@@ -273,9 +284,9 @@
   .fullscreen-gallery .gallery-footer:not(.gallery-footer--source-error) small.gallery-hints--open {
     display: block;
     position: absolute;
-    inset: auto 0 52px auto;
+    inset: 52px -152px auto auto;
     inline-size: max-content;
-    max-inline-size: calc(100vw - 16px);
+    max-inline-size: calc(100vw / var(--app-view-scale, 1) - 16px);
     padding: 8px 12px;
     border: 1px solid var(--wash-5);
     border-radius: var(--radius-sm);

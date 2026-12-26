@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Icon } from "../shared/Icon";
+import { Icon, type IconName } from "../shared/Icon";
 import type { SettingsSection } from "../../utils/navigation";
 
 export const SETTINGS_NAV_ITEMS = [
@@ -16,6 +16,23 @@ export type SettingsTarget =
   | "settings-diagnostics"
   | "model-download-policy"
   | "settings-language";
+export const settingsIcons: Record<SettingsTarget, IconName> = {
+  darstellung: "appearance",
+  modelle: "layers",
+  dateinamen: "rename",
+  erkennung: "people",
+  updates: "refresh",
+  daten: "storage",
+  sicherung: "history",
+  speicherorte: "folder",
+  "shared-library-title": "globe",
+  archivkorrektur: "archive",
+  inhaltssuche: "search",
+  "settings-diagnostics": "activity",
+  "model-download-policy": "download",
+  "settings-language": "globe",
+};
+
 const maintenance = [
   {
     title: "library",
@@ -30,14 +47,14 @@ const searchIndex = [
 ] as const;
 const terms: Record<SettingsTarget, string> = {
   darstellung:
-    "hell dunkel akzent farbe farbschema theme design modus hellmodus dunkelmodus weihnachten weihnachtslook winterdorf schneemann schnee system appearance light dark accent color colour christmas winter snow",
+    "heller dunkler mode akzent farbe farbschema theme design modus hellmodus dunkelmodus weihnachten weihnachtslook winterdorf schneemann schnee system appearance light dark accent color colour christmas winter snow",
   modelle:
-    "opencv yunet sface insightface buffalo_l siglip 2 einrichten herunterladen download installieren importieren paket gesichtserkennung gesichter bildähnlichkeit ähnliche fotos beispielbild bildsuche bildindex suchindex suchindizes bilder worte textsuche models search install import package recognition face visual similarity photos picture words text",
+    "opencv yunet sface insightface buffalo_l siglip 2 einrichten herunterladen download installieren importieren paket gesichtserkennung gesichter bildähnlichkeit ähnliche fotos beispielbild bildsuche bildindex suchindex suchindizes bilder worte textsuche models search install import package recognition face detection visual similarity photos picture words text",
   dateinamen:
     "umbenennen namen personen vorname nachname spitzname format trennzeichen benennungsschema rename name person nickname separator filename",
   erkennung:
     "cluster gesichter neu ordnen genauigkeit schwelle schwellenwert präzision ähnlichkeit recognition grouping precision threshold faces",
-  updates: "version aktualisierung automatisch suchen updates check",
+  updates: "version aktualisierung automatische suchen updates check automatically",
   daten: "bibliotheksstatus library status maintenance",
   sicherung: "backup export wiederherstellen restore sicherung",
   speicherorte:
@@ -51,12 +68,23 @@ const terms: Record<SettingsTarget, string> = {
     "fehlerprotokoll detailgrad logs protokollierung diagnostics logging errors",
   "model-download-policy":
     "fehlende modelle beim start laden automatisch automatische downloads herunterladen nur manuell automatic download missing models startup manual policy",
-  "settings-language": "sprache deutsch englisch language german english system",
+  "settings-language":
+    "sprache ändern wechseln deutsch englisch change switch language german english system",
 };
+
+const searchKey = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss");
 
 export function useSettingsTasks(sharedAvailable: boolean, query?: string) {
   const { t } = useTranslation("settings");
-  const words = query?.trim().toLowerCase().split(/\s+/) ?? [];
+  const words = searchKey(query ?? "")
+    .trim()
+    .split(/\s+/);
   const groups: readonly {
     title: "library" | "diagnosis" | "application" | "models";
     tasks: readonly SettingsTarget[];
@@ -68,7 +96,7 @@ export function useSettingsTasks(sharedAvailable: boolean, query?: string) {
       tasks: tasks.flatMap((section) => {
         const label = t(`section.${section}`);
         if (section === "shared-library-title" && !sharedAvailable) return [];
-        const searchable = `${label.toLowerCase()} ${terms[section]}`;
+        const searchable = searchKey(`${label} ${terms[section]}`);
         return words.every((word) => searchable.includes(word)) ? [{ section, label }] : [];
       }),
     }))
@@ -77,18 +105,20 @@ export function useSettingsTasks(sharedAvailable: boolean, query?: string) {
 
 export function SettingsTasks({
   groups,
+  heading: Heading = "h3",
   onChoose,
   current,
 }: {
   groups: ReturnType<typeof useSettingsTasks>;
   onChoose: (section: SettingsTarget) => void;
+  heading?: "h2" | "h3";
   current?: SettingsTarget;
 }) {
   return (
     <>
       {groups.map(({ id, title, tasks }) => (
         <div className="settings-tasks" key={id}>
-          <h3>{title}</h3>
+          <Heading>{title}</Heading>
           <ul aria-label={title}>
             {tasks.map(({ section, label }) => (
               <li key={section}>
@@ -99,7 +129,8 @@ export function SettingsTasks({
                   aria-current={section === current ? "location" : undefined}
                   onClick={() => onChoose(section)}
                 >
-                  {label}
+                  <Icon name={settingsIcons[section]} size={17} />
+                  <span>{label}</span>
                   <Icon name="forward" size={16} />
                 </button>
               </li>
@@ -112,11 +143,13 @@ export function SettingsTasks({
 }
 
 export function MaintenanceLinks({
+  heading,
   sharedAvailable,
   current,
   onChoose,
 }: {
   sharedAvailable: boolean;
+  heading?: "h2" | "h3";
   current?: SettingsTarget;
   onChoose: (target: SettingsTarget) => void;
 }) {
@@ -124,7 +157,7 @@ export function MaintenanceLinks({
   const groups = useSettingsTasks(sharedAvailable);
   return (
     <nav className="settings-maintenance-nav" aria-label={t("section.daten")}>
-      <SettingsTasks groups={groups} current={current} onChoose={onChoose} />
+      <SettingsTasks heading={heading} groups={groups} current={current} onChoose={onChoose} />
     </nav>
   );
 }

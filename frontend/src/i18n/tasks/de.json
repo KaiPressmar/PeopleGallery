@@ -216,6 +216,7 @@
   "importFrom": "Bilder aus „{{folder}}“ hinzufügen",
   "lastRun": "Letzter Durchlauf · {{result}}",
   "checkLocation": "Speicherort prüfen",
+  "photoFolderUnavailable": "Der Bilderordner ist nicht erreichbar",
   "folderOffline": "Ordner nicht erreichbar",
   "storageOffline": "Speicher nicht erreichbar",
   "ready": "Bereit",

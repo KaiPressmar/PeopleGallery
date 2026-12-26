@@ -40,6 +40,28 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     await finder.getByRole("list", { name: "Suche und Diagnose" }).waitFor();
     await page.keyboard.press("Control+f");
     await taskSearch.and(page.locator(":focus")).waitFor();
+    for (const [query, target] of [
+      ["Dunkler Modus", "darstellung"],
+      ["Sprache ändern", "settings-language"],
+      ["automatic updates", "updates"],
+      ["face detection", "modelle"],
+    ]) {
+      await taskSearch.fill(query);
+      await page.locator(`.settings-index__targets [data-settings-target="${target}"]`).waitFor();
+    }
+    await page.setViewportSize({ width: 390, height: 640 });
+    await findSetting.and(page.locator(":focus")).waitFor();
+    await findSetting.press("Enter");
+    await taskSearch.and(page.locator(":focus")).waitFor();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(".settings-index input").waitFor();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await taskSearch.and(page.locator(":focus")).waitFor();
+    assert.equal(await taskSearch.inputValue(), "");
+    await taskSearch.fill("aehnliche Fotos");
+    await taskSearch.press("ArrowDown");
+    await page.locator('.settings-index [data-settings-target="modelle"]:focus').waitFor();
     await taskSearch.fill("Bildähnlichkeit herunterladen");
     await taskSearch.press("Enter");
     await page.locator("#settings-modelle h2:focus").waitFor();

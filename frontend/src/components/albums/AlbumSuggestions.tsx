@@ -310,7 +310,12 @@ export default function AlbumSuggestions({
           <p>{t("albums.empty")}</p>
           {filters.kind === "recurring" && <p>{t("albums.recurringHint")}</p>}
           {(filters.kind || filters.query || filters.status || filters.year !== undefined) && (
-            <ActionButton onClick={() => onFiltersChange({ kind: "", query: "" })}>
+            <ActionButton
+              onClick={() => {
+                onFiltersChange({ kind: "", query: "" });
+                searchField.current?.focus();
+              }}
+            >
               {t("albums.reset")}
             </ActionButton>
           )}

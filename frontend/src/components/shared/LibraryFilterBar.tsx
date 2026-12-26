@@ -391,6 +391,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       )}
     </div>
   );
+  const sortLabel = localizedSortOptions.find(({ value }) => value === activeSortValue)?.label;
   const sortOptions = (
     <OptionGroup
       label={t("sort")}
@@ -666,8 +667,9 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       ) : (
         <>
           <ActionPopover
-            label={t("sort")}
-            triggerText={localizedSortOptions.find(({ value }) => value === activeSortValue)?.label}
+            label={sortLabel ? `${t("sort")} · ${sortLabel}` : t("sort")}
+            panelLabel={t("sort")}
+            triggerText={sortLabel}
           >
             {sortOptions}
           </ActionPopover>

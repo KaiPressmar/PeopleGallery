@@ -164,6 +164,45 @@ module.exports = async function motionGalleryFlow(browser, errors, newPage, webB
     });
     const overlay = gallery.locator('.gallery-motion [data-face-id="55"] .hologram-box');
     await overlay.waitFor();
+    // The last frame command can land directly under the floating help button
+    // when all actions just fit on one line. Check both sides of the wrap.
+    const shortcuts = gallery.getByRole("button", { name: "Tastenkürzel" });
+    for (const width of [320, 390, 420, 440, 460, 480]) {
+      await page.setViewportSize({ width, height: 750 });
+      const covered = await shortcuts.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const controls = button
+          .closest('[role="dialog"]')
+          .querySelectorAll(
+            ".gallery-motion__controls :is(button, select), .gallery-header button",
+          );
+        return Array.from(controls)
+          .filter((control) => {
+            const rect = control.getBoundingClientRect();
+            return (
+              rect.width > 0 &&
+              rect.left < box.right &&
+              rect.right > box.left &&
+              rect.top < box.bottom &&
+              rect.bottom > box.top
+            );
+          })
+          .map((control) => control.textContent.trim() || control.getAttribute("aria-label"));
+      });
+      assert.deepEqual(covered, [], `Keyboard help overlaps a gallery action at ${width}px`);
+    }
+    await page.setViewportSize({ width: 390, height: 750 });
+    await shortcuts.click();
+    const hints = gallery.locator(".gallery-hints--open");
+    await hints.waitFor();
+    assert.ok(
+      await hints.evaluate((element) => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+      }),
+      "Keyboard help must fit inside the compact gallery",
+    );
+    await page.keyboard.press("Escape");
     await gallery.getByRole("button", { name: "Einzelbild kopieren" }).click();
     await gallery.getByText("Einzelbild kopiert.", { exact: true }).waitFor();
     const copied = await page.evaluate(() => window.copiedMotionFrame);

@@ -491,6 +491,9 @@ function importTask(job: ImportJob, t: TFunction<"tasks">): BackgroundTaskView {
 }
 
 function readableImportError(error: string | null | undefined) {
+  // Older libraries include a localized reason followed by the user's original path.
+  const unavailable = error?.match(/^Der Bilderordner ist nicht erreichbar(\.?|: [\s\S]*)$/);
+  if (unavailable) return i18next.t("tasks:photoFolderUnavailable") + unavailable[1];
   const fileError = error?.match(/(?:^|[\\/])([^\\/:\n]+\.(?:jpe?g|png)):\s*(.*)$/i);
   if (
     fileError &&
@@ -1807,7 +1810,7 @@ const BackgroundTasksStatus: React.FC<{
                       <p>{source.folders[0]}</p>
                     )}
                     {source.reasons?.map((reason) => (
-                      <p key={reason}>{reason}</p>
+                      <p key={reason}>{readableImportError(reason)}</p>
                     ))}
                     {offlineSourceLinks[index] && (
                       <a

@@ -210,3 +210,20 @@
     font-size: 0.8125rem;
   }
 }
+
+/* Wrapped tabs can leave less than a single input visible between the header
+   and actions. In short windows let the entire dialog scroll as one surface. */
+@media (max-height: 480px) {
+  .person-management {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .person-management__form {
+    flex: none;
+  }
+
+  .person-management__body {
+    overflow: visible;
+  }
+}

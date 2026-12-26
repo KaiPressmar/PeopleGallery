@@ -7,9 +7,9 @@ export default function FaceModelSettings() {
   const model = useModelPackage("face");
   return (
     <section className="settings-card" aria-labelledby="settings-face-model">
-      <h4 id="settings-face-model" className="settings-card__title">
+      <h3 id="settings-face-model" className="settings-card__title">
         {t("setup.face")}
-      </h4>
+      </h3>
       <FaceModelSetup model={model} />
     </section>
   );

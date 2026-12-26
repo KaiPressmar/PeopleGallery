@@ -103,3 +103,29 @@ select optgroup {
     }
   }
 }
+
+/* A press should be visible without shifting a toolbar or a floating panel. */
+:where(button, .neon-card, .section-nav a) {
+  user-select: none;
+}
+@media (forced-colors: none) {
+  :is(
+      .primary-button,
+      .secondary-button,
+      .action-button,
+      .settings-nav__link,
+      .section-nav button,
+      .workspace-history button
+    ):enabled:active {
+    filter: brightness(0.9);
+  }
+  :root[data-color-scheme="dark"]
+    :is(
+      .secondary-button,
+      .settings-nav__link,
+      .section-nav button,
+      .workspace-history button
+    ):enabled:active {
+    filter: brightness(1.2);
+  }
+}

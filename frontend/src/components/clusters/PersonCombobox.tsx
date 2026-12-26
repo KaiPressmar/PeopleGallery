@@ -6,6 +6,7 @@ import {
   isExactPersonMatch,
   orderWithRecent,
   personKey,
+  resolveAssignmentTarget,
   searchPersons,
 } from "../../utils/personNameCore";
 import { recentPersonIds } from "../../utils/recentPersons";
@@ -173,8 +174,11 @@ export default function PersonCombobox({
               closeOptions();
               onConfirm();
             } else {
-              const exact = options.find((person) => isExactMatch(person, search));
+              // A shared nickname must not silently choose a profile or merge target.
+              // Resolve against all matches, including those past the display limit.
+              const { exact } = resolveAssignmentTarget(matchingOptions, value);
               if (exact) choosePerson(exact);
+              else if (options.length > 0) setOpen(true);
             }
           }
         }}

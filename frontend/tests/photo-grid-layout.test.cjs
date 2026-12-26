@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
-const { positionPhotos, photosInWindow, GROUP_HEADER_HEIGHT, CARD_GAP } = load(
+const { groupFormats, positionPhotos, photosInWindow, GROUP_HEADER_HEIGHT, CARD_GAP } = load(
   "src/components/people/photoGridLayout.ts",
   (source) =>
     source.replace(
@@ -58,4 +58,17 @@ test("appending a page continues the last group without another heading", () => 
   assert.deepEqual(first.byId.get(0), full.byId.get(0));
   assert.equal(full.byId.get(1).heading, undefined);
   assert.equal(full.byId.get(1).column, 1);
+});
+
+test("English headings preserve the source day at a timezone boundary", () => {
+  const { byId } = positionPhotos(
+    photos,
+    206,
+    2,
+    new Map(),
+    "day",
+    groupFormats("en-US", "No folder", "No date"),
+  );
+  assert.equal(byId.get(0).heading, "March 1, 2025");
+  assert.equal(byId.get(4).heading, "No date");
 });

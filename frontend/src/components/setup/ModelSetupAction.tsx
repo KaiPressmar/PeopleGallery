@@ -1,4 +1,5 @@
-import { semanticModelProgress } from "../visual-search/semanticModelProgress";
+import { useTranslation } from "react-i18next";
+import { showActivity } from "../import/activityNavigation";
 import { useModelSetup } from "./useModelSetup";
 import "./model-setup.css";
 
@@ -8,6 +9,7 @@ export default function ModelSetupAction() {
 }
 
 export function SearchSetupAction({ setup }: { setup: ReturnType<typeof useModelSetup> }) {
+  const { t } = useTranslation("settings");
   const { semantic, index, ready, busy, loading, error, start, retry } = setup;
   const bytes = semantic.status?.model_installed === false ? semantic.status.model_bytes : 0;
   const paused = index.status?.paused || semantic.status?.paused;
@@ -15,19 +17,18 @@ export function SearchSetupAction({ setup }: { setup: ReturnType<typeof useModel
   return (
     <div className="search-setup">
       <div>
-        <strong role="status">
-          {ready ? "Beide Suchen sind aktiviert" : "Bildähnlichkeit und Inhaltssuche"}
-        </strong>
-        <p>
-          Finde ähnliche Fotos mit einem Beispielbild oder suche mit Worten wie „Hund am Strand“.
-        </p>
-        <p>
-          Beide Sucharten nutzen SigLIP 2 und einen gemeinsamen lokalen Index. Den Fortschritt
-          siehst du unter „Aktivitäten → Fotoindizes“.
-        </p>
-        {!ready && paused && <p>Pausierte Analysen werden fortgesetzt.</p>}
+        <strong role="status">{ready ? t("setup.bothOn") : t("setup.bothTitle")}</strong>
+        <p>{t("setup.bothAbout")}</p>
+        <p>{t("setup.bothIndex")}</p>
+        {!ready && paused && <p>{t("setup.resume")}</p>}
         {activity?.state === "running" && (
-          <p>Suchmodell · {semanticModelProgress(activity).text}</p>
+          <button
+            className="settings-text-button"
+            type="button"
+            onClick={() => showActivity("library:semantic-model")}
+          >
+            {t("setup.activity")}
+          </button>
         )}
         {error && <p role="alert">{error}</p>}
       </div>
@@ -35,7 +36,7 @@ export function SearchSetupAction({ setup }: { setup: ReturnType<typeof useModel
         <div>
           {loading && error ? (
             <button type="button" className="secondary-button" onClick={retry}>
-              Status erneut laden
+              {t("setup.retryStatus")}
             </button>
           ) : (
             <button
@@ -45,19 +46,16 @@ export function SearchSetupAction({ setup }: { setup: ReturnType<typeof useModel
               onClick={() => void start()}
             >
               {busy
-                ? "Einrichtung läuft …"
+                ? t("setup.busy")
                 : loading
-                  ? "Status wird geprüft …"
+                  ? t("setup.check")
                   : bytes
-                    ? "Suchmodell laden und aktivieren"
-                    : "Beide Suchen aktivieren"}
+                    ? t("setup.downloadEnable")
+                    : t("setup.enableBoth")}
             </button>
           )}
           {!busy && !loading && bytes > 0 && (
-            <p>
-              ca. {Math.round(bytes / 1_000_000)} MB · GitHub erhält deine IP-Adresse und
-              Abrufdaten.
-            </p>
+            <p>{t("setup.downloadSize", { size: Math.round(bytes / 1e6) })}</p>
           )}
         </div>
       )}

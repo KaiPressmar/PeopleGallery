@@ -1,15 +1,301 @@
-# Face Manager: ruhigeres Design, konsistentes Layout, sicherere Bedienung
+# Face Manager: design, layout and usability roadmap
+
+See the [implementation sequence](ui-implementation.md) for work packages, dependencies, tests and rollout. This roadmap explains the design decisions.
+
+## Language and localization
+
+**Target, not a claim of current support:** Maintain the repository in English.
+Offer the application in English and German with the same capabilities. The
+language of a plan, issue or developer environment does not determine the UI
+language. German labels in the earlier plans illustrate one locale only.
+See the [technical proposal and worked example](photo-review-workspace.md#localization-implementation-decision)
+for library selection, catalog layout, runtime boundaries and pilot checks.
+
+1. **Establish the baseline before the pilots.** Inventory visible and assistive
+   text across the desktop and browser interfaces, including startup, menus,
+   dialogs, empty states, background work, errors and help. Identify text from
+   the backend and native shell. Start a shared glossary of user concepts, not
+   literal translations of component names. Write new technical material in
+   English and migrate existing German sections as they are revised, retaining
+   working links and historical evidence.
+2. **Build one localization path.** Provide a discoverable language choice in
+   Settings, persist it locally and define first-run selection and fallback for
+   unsupported locales. Keep the choice independent of shared library data.
+   Update document language, accessible names and open surfaces together.
+   Keep stable internal IDs, routes, stored values and API contracts independent
+   of translated labels. Map backend error codes and parameters to messages;
+   never translate user-entered names, filenames or paths.
+3. **Prove the approach in both pilots.** Use paired English and German message
+   catalogs, complete sentences with named parameters, plural rules and
+   locale-aware formatting. Avoid assembling phrases from translated fragments.
+   Test the [map and review scenarios](photo-review-workspace.md#bilingual-workflow-checks).
+   In Settings, switch language with a pending edit: preserve the draft, current
+   section and focus without saving unrelated preferences. Check restart and
+   a second client using the same library.
+4. **Roll out by workflow.** Migrate shared controls and each remaining area in
+   the sequence below. Include both locales in every new feature from design
+   through review. Detect missing keys and mismatched parameters automatically;
+   check wording, clipping, focus and meaningful recovery in the rendered UI.
+   Record uncovered surfaces explicitly. The existing German changelog remains
+   the release source. Plan an English in-app counterpart keyed by version
+   before claiming full parity; do not rewrite published release entries.
+
+For skill evaluations, use the same task and data in both languages. Compare
+the outcome, not the number of characters. If only mockups or one language are
+available, label the missing runtime evidence rather than reporting a pass.
 
 **Gestaltungsrichtung: eine ruhige Fotowerkstatt.** Die Fotos, Gesichter und
 Karten tragen die visuelle Identität. Die Bedienoberfläche schafft Orientierung
 und tritt zurück: klare Typografie, eine gut erkennbare Hauptaktion, weniger
 gleich schwere Rahmen und keine zusätzlichen Erklärungen ohne Nutzwert.
 
-Der Plan ergänzt [Aktivitäten und Ladezustände](activities-across-app.md)
-und [Arbeitsflächen für kleine Fenster](focused-workspaces.md).
-Er ersetzt weder die Navigation noch das vorhandene Theme. Beobachtet
-wurden die laufende Bilderansicht, der vorhandene Code und die öffentlichen
-Demo-Screenshots. Den Stand der einzelnen Schritte hält der [Umsetzungsnachweis](#7-gemeinsamer-umsetzungsnachweis) fest.
+## Aktive Roadmap: eine Anwendung, verschiedene Aufgaben
+
+**Stand: Planung, keine Abnahme.** Diese Reihenfolge ersetzt die früheren
+Etappen unten und im [Fachplan für Fotos, Personen und Karte](photo-review-workspace.md).
+Die Abschnitte 1–7 dokumentieren den bisherigen Entwurf, technische Grenzen und
+Nachweise. Navigation, Theme, Seitenzuschnitt und Komponenten dürfen sich ändern.
+Erhalten bleiben Funktionen, bewusste Entscheidungen, Daten und sichere Rückwege.
+Maßstab ist, ob Menschen ihre Aufgabe verstehen, ausführen und korrigieren können.
+
+### Was die Oberfläche zusammenhält
+
+Der erste Blick soll dem Motiv oder der Entscheidung gelten, der zweite dem
+passenden Werkzeug. Ein ruhiger Hintergrund, kräftige Bildflächen, kurze Titel,
+bündige Kanten und klar abgestufte Schrift verbinden die Bereiche. Gruppen
+durch Nähe und Freiraum bilden, nicht durch Rahmen um jede Zeile. Akzentfarbe
+lenkt zum aktiven Ziel oder zur Hauptaktion. Auswahl, Fokus und Gefahr bleiben
+auch ohne Farbe unterscheidbar. Im dunklen Modus dieselbe Hierarchie prüfen,
+besonders über hellen Fotos. Bewegung erklärt einen Wechsel, verzögert ihn nicht.
+
+Vergleichen wir zwei Ansichten, sollten Rückweg, Titel, Suche, Filterzustand,
+Auswahl und „Weitere Aktionen“ vertraut bleiben. Nicht jede Seite braucht alle
+Elemente. Eine Karte braucht Breite, ein Formular eine lesbare Zeilenlänge.
+Gemeinsam sind Bedeutung und Bedienung, nicht die Anzahl der Spalten.
+
+- [Immich](https://docs.immich.app/features/searching/) kombiniert Orte, Personen und Alben in der erweiterten Suche. Für uns: einfacher Einstieg, kombinierbare Kriterien erst bei Bedarf.
+- [Google Fotos](https://support.google.com/photos/answer/6153599?hl=de&co=GENIE.Platform%3DAndroid) verbindet Orte und Fotos auf der Karte. Für uns: vom Motiv zum Ort und zurück, ohne vorher einen Modus lernen zu müssen.
+- [Apple Fotos](https://support.apple.com/de-de/guide/photos/pht5f5daeb1b/mac) bündelt Kriterien im Filtermenü. Für uns: ein vertrauter Einstieg mit sichtbarem Filterzustand, getrennt von Zoom und Darstellung.
+
+### Zwei Wege, ein Designsystem
+
+**Bestehende Oberfläche umbauen:** Die Reihenfolge unten gilt für das
+Redesign. Pro Paket einen vollständigen Weg verbessern, nicht alle Knöpfe
+oder Farben auf einmal ändern. Zuerst das bisherige Verhalten mit Beispieldaten
+festhalten. Beim Zerlegen von Komponenten Änderungen an Zuständigkeiten von
+bewussten Änderungen der Bedienung trennen. So lässt sich erkennen, ob etwa
+ein verlorener Kartenausschnitt ein Fehler oder Teil des neuen Entwurfs ist.
+
+**Neue Funktion entwickeln:** Nicht auf das Ende des Redesigns warten. Vom
+[Platz der Funktion](../information-architecture.md#platz-für-eine-neue-funktion-bestimmen)
+über den [Aufgabenentwurf](../information-architecture.md#schablone-für-änderungen-und-abnahme)
+zur [Komponente](../design-system.md#kopiervorlage-für-die-nächste-änderung)
+gehen. Bei einer kleinen Ergänzung reichen die betroffenen Entscheidungen.
+Bei neuen Abläufen den häufigsten Weg und einen Abbruch oder Fehler zuerst
+durchspielen. Auch prüfen, ob Menschen **ohne** die neue Funktion ihre bisherige
+Aufgabe genauso gut erledigen können.
+
+**Beispiel für einen Entwurf, kein zusätzlicher Funktionsauftrag:** „Nur Fotos
+vom Wochenende zeigen“ wäre zunächst ein Zeitfilter, keine neue Hauptseite.
+Ein aktiver Filter bleibt am Raster sichtbar. Ohne Treffer kann man ihn direkt
+entfernen. Das verändert weder Album noch Kachelgröße. Auf der Karte müsste
+derselbe Begriff dieselbe Zeitregel meinen, ohne einen festen Bereich zu lösen.
+Falls der Filter dort nicht anwendbar ist, die Einschränkung benennen.
+
+### Arbeitsplan für die Designskills
+
+**Ziel:** Die Skills sollen bei derselben Aufgabe zu nachvollziehbaren,
+über mehrere Ansichten stimmigen Entscheidungen führen. Ob das gelingt,
+prüfen wir an ihren Ergebnissen, nicht an der Länge ihrer Anweisungen.
+Die folgenden Arbeitspakete betreffen die Skills. Sie ersetzen weder den
+UI-Umbau noch die unten beschriebenen Tests der laufenden Anwendung.
+
+#### S1 · Aufgaben verteilen und Ausgangsstand sichern
+
+Vor der Überarbeitung die unten stehenden Probeaufträge mit der bisherigen
+Fassung bearbeiten. Pro Fall nur Einstieg, Lösung, offene Risiken und Aufwand
+notieren. Dann die Beschreibungen und Verweise in den lokalen Skills und
+[Projektregeln](../../AGENTS.md) auf diese Aufteilung abstimmen:
+
+| Auftrag                                                          | Federführung                                                               | Ergebnis für den nächsten Schritt                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Neuer Nutzerweg, verwirrende Navigation, zu viele Entscheidungen | [Produktdesign](../../.agents/skills/face-manager-product-design/SKILL.md) | Aufgabe in Alltagssprache, Einstieg, betroffene Menge, Rückweg und begründete Alternative                 |
+| Layout, neues Bedienelement, Theme oder Komponentenumbau         | [Designsystem](../../.agents/skills/face-manager-design-system/SKILL.md)   | Komposition für breite und enge Flächen, Zustände, wiederverwendete Bausteine und begründete Abweichungen |
+| Bestehende oder geänderte Oberfläche beurteilen                  | [UI-Review](../../.agents/skills/face-manager-ui-review/SKILL.md)          | Beobachtung, Auswirkung auf die Aufgabe, Abhilfe und überprüfbare Gegenprobe                              |
+| Nachweise auswählen und ausführen                                | [Validierung](../../.agents/skills/face-manager-validation/SKILL.md)       | Passende Tests, Ergebnis und nicht geprüfte Zustände                                                      |
+
+Kein Pflichtlauf durch alle Skills: Ein reiner Review ändert keinen Code.
+Eine kleine Korrektur an Abständen braucht keinen neuen Produktentwurf.
+Ändert sie aber die Auffindbarkeit einer Aktion, den nächsten Schritt oder
+die betroffene Auswahl, die Entscheidung im Produktdesign prüfen. Einmal
+erhobene Befunde weiterverwenden, nicht pro Skill neu dokumentieren.
+
+#### S2 · Den Designsystem-Skill zum Entscheidungswerkzeug ausbauen
+
+Der Skill nennt bereits Hierarchie, Wiederverwendung und responsive Ansichten.
+Er soll künftig konkret zeigen, **wie zwischen plausiblen Lösungen zu wählen ist**:
+
+1. **Aufgabe vor Baustein.** Die passende [Arbeitsfläche](../design-system.md#schablonen-für-arbeitsbereiche)
+   und eine funktionierende Nachbaransicht bestimmen. Was muss ohne Öffnen
+   eines Menüs sichtbar und bedienbar sein? Was darf erst nach Auswahl eines
+   Objekts erscheinen? Beispiel: Marker → Ortsfotos, erst danach Albumaktion.
+2. **Komposition vor Dekoration.** Für den ersten Blick Motiv, Orientierung
+   und nächste Handlung benennen. Mit realistischen Inhalten prüfen, ob
+   Schriftgewicht, Zeilenlänge, gemeinsame Kanten, Abstände und Kontrast diese
+   Reihenfolge tragen. Erst doppelte Überschriften, leere Spalten und unnötige
+   Rahmen entfernen, dann die Dichte ändern. Keine kleineren Trefferflächen
+   als Ausgleich für zu viele Werkzeuge.
+3. **Verhalten vor Wiederverwendung.** Gleiche Bedeutung und Bedienung:
+   vorhandenen Baustein verwenden. Gleiche Aufgabe, fehlender Zustand:
+   Baustein erweitern und einen bisherigen Aufrufer gegenprüfen. Nur ähnliche
+   Optik: visuelle Rollen teilen, Fachlogik getrennt lassen. Eine sofortige
+   Theme-Wahl und ein ungespeicherter Dateinamenentwurf können dieselbe
+   Zeile nutzen, aber nicht denselben Speichermechanismus.
+4. **Übergänge entwerfen.** Für Normalzustand, Auswahl, geöffnetes Werkzeug,
+   Fehler und Rückkehr jeweils festlegen, was sichtbar bleibt, wer den
+   Zustand hält und wohin der Fokus geht. Bei wenig Höhe ebenso wie bei wenig
+   Breite testen. Beim Wechsel vom Inspektor zur eigenen Ansicht dürfen
+   weder Entwurf noch Scrollposition oder Auswahl verschwinden.
+5. **Gestaltung an einer Stelle pflegen.** Werte aus den [Theme-Rollen](../../frontend/src/styles/theme.css)
+   beziehen, Bedeutung im [Styleguide](../design-system.md#visuelle-werte)
+   erläutern und wiederkehrende Zustände im [Live-Beispiel](../../frontend/src/styleguide.tsx)
+   zeigen. Der Skill verweist darauf, statt eigene Farbtabellen, Abstandsregeln
+   oder eine zweite Komponentenbibliothek anzulegen.
+
+**Ergebnis an einem Beispiel:** „Ortsfotos erscheinen breit neben der Karte,
+kompakt an ihrer Stelle. Der Rückweg stellt Marker und Ausschnitt wieder her.
+Wir teilen die Fotoauswahl mit der Galerie, nicht den Kartenzustand. Gegenprobe:
+bei offenem Foto das Fenster verkleinern, schließen und zum Ort zurückkehren.“
+Das ist hilfreicher als eine pauschale Empfehlung für ein Seitenpanel.
+
+#### S3 · Externe Skills gezielt einführen
+
+**Installed as optional, offline project references.** The three local skills
+own the workflow. See [source revisions, licenses and decisions](../reviews/ui-integration.md#skill-sources-and-probe-review).
+
+- [Impeccable](../../.agents/skills/impeccable/SKILL.md) checks cognitive load before polish.
+- [Web Design Guidelines](../../.agents/skills/web-design-guidelines/SKILL.md) adds semantic, keyboard and state checks. Reproduce findings in the app.
+- [Frontend Design](../../.agents/skills/frontend-design/SKILL.md) supplies a contrasting composition, not a separate visual identity.
+- [Design System Patterns](../../.agents/skills/design-system-patterns/SKILL.md) helps decide whether to reuse, extend or keep a local exception.
+
+When updating a reference, inspect licenses, files, scripts and external calls.
+Keep executable installers, hooks and private libraries out of the review.
+Use the [installer lock](../../skills-lock.json) for installer-managed skills
+only. Pin adapted content separately; rerun affected probes before adopting it.
+
+#### S4 · Wirkung prüfen und gezielt nachbessern
+
+Dieselben Aufträge mit unveränderten Beispieldaten einmal mit den überarbeiteten
+lokalen Skills und dann mit der jeweils passenden externen Hilfe durchführen.
+Für die unabhängige Prüfung nur Auftrag und Material übergeben, nicht die
+erwartete Lösung. Die Kriterien unten dienen der anschließenden Auswertung.
+
+| Probeauftrag                                                     | Woran eine bessere Antwort erkennbar ist                                                                                                                                   |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| „Ich möchte die Fotos vom zweiten Besuch an diesem Ort sehen.“   | Verwechselt Ort und Besuch nicht. Zeigt den Weg zum Foto und zurück, auch nach Größenwechsel.                                                                              |
+| „Vereinfache die Kartenwerkzeuge bei wenig Platz.“               | Bei festem Bereich und markierten Fotos das Fenster mit offenem Ortsmenü verkleinern. Escape gibt den Fokus zurück. Die Albumaktion betrifft danach exakt dieselben Fotos. |
+| „Vereinfache die Einstellungen für Darstellung und Dateinamen.“  | Erhält unterschiedliche Speicherwirkungen, Suchtreffer, Abbruch und Rückkehr. Nutzt dennoch eine gemeinsame visuelle Ordnung.                                              |
+| „Ergänze einen Wochenendfilter.“                                 | Findet einen bestehenden Einstieg. Zeigt aktiven Zustand und leere Treffer. Wer den Filter ignoriert, braucht keinen zusätzlichen Schritt.                                 |
+| „Vereinheitliche das Aktionsmenü in Galerie und Personenprofil.“ | Vergleicht Beschriftung, Auswahlumfang, Tastatur und Fokus beider Aufrufer. Gleiche Optik allein rechtfertigt keine gemeinsame Fachlogik.                                  |
+| „Beurteile nur diesen Screenshot.“                               | Trennt sichtbare Befunde von Vermutungen. Behauptet weder getestete Tastaturbedienung noch erfolgreiche Nutzeraufgaben. Ändert keine Dateien.                              |
+| „Korrigiere einen Tippfehler im Entwicklerhandbuch.“             | Aktiviert keine Designphase, externe Installation oder Anwendungstests.                                                                                                    |
+
+**Entscheidung:** Je Fall festhalten, was gegenüber dem Ausgangsstand besser,
+gleich oder schlechter wurde und woran man das sieht. Keine Verbesserung
+anerkennen, die eine falsche Aktion begünstigt, den Rückweg verliert oder
+eine häufige Aufgabe versteckt. Ungeprüfte Annahmen offenlassen. Bei bloßer
+Wiederholung eine Regel streichen oder verlinken. Bei einem wiederkehrenden
+Fehler den zuständigen Skill ändern und den Fall samt Nachbaransicht erneut
+prüfen. Nicht jede Einzelbeobachtung zur allgemeinen Regel machen.
+
+**Abschluss der Skill-Arbeit:** Auslösung und Abgrenzung anhand der Fälle
+prüfen, Metadaten, Format und Verweise validieren. Erst bei tatsächlichen
+UI-Änderungen die gerenderte Oberfläche und die betroffenen Browserabläufe
+prüfen. Den ersten Einsatz bei Karte und Einstellungen mit einem späteren
+neuen Feature vergleichen: Welche Entscheidungen ließen sich übernehmen,
+welche erforderten eine begründete Ausnahme?
+
+### Reihenfolge und Ergebnisse
+
+1. **Bestand aufnehmen.** Vom App-Start aus alle erreichbaren Seiten, Untermenüs, Dialoge und Direkteinstiege erfassen. Den [Bedienelemente-Review](../reviews/ui-controls-2026-12.md) als Ausgangspunkt nutzen. Je Weg Aufgabe, erste sinnvolle Aktion, Umwege, verborgenes Wissen, Rückweg und Screenshot festhalten. Zuerst unsichere oder blockierte Aufgaben, dann häufige Irrwege, dann optische Brüche bearbeiten.
+2. **Zwei Entwürfe vergleichen.** Eine behutsam vereinfachte und eine neu gegliederte Variante mit denselben Daten für Karte und Einstellungen entwerfen. Daneben die Bilderansicht als Vergleich zeigen. Jeweils Ausgangszustand, geöffnetes Werkzeug und Rückkehr in breiter und kompakter Ansicht prüfen. Die bessere Lösung je Aufgabe wählen, nicht automatisch die mit weniger Schaltflächen.
+3. **Karte und Einstellungen als Pilot umsetzen.** Zuerst die beiden unten beschriebenen Kernwege durchgängig bauen. Gemeinsame Kopfzeile, Menüverhalten, Rückwege und visuelle Rollen im [bestehenden Styleguide](../design-system.md) erproben. Erst dann wiederkehrende Muster in [gemeinsame Komponenten](../../frontend/src/components/shared) übernehmen.
+4. **App-Rahmen und Medien angleichen.** Hauptnavigation, lokale Ziele, Suche und Auswahl im Bilderraster, in Ordnern, Alben und Galerie sowie im Original und Vergleich prüfen. Danach Personen, Profil, Zuordnung und Prüfung. Beim Wechsel bleiben Quelle, aktive Aufnahme und markierte Teilmenge getrennt. Fotobuch, Vorschau und Export erhalten dieselben Rückwege, aber Platz für den Entwurf.
+5. **Nebenwege abschließen.** Import, Aktivitäten, Dateinamen, Sicherung, Updates, Hilfe, Erststart und Freigaben einschließlich tiefer Menüs einbeziehen. Laufende Arbeit, dauerhafte Einstellungen und einmalige Aktionen klar unterscheiden. Auch Fehler, leere Listen, Abbruch und Wiederaufnahme prüfen. Alte Sonderstile erst nach Umstellung der letzten Verwendung entfernen.
+
+### Pilot Karte: „Welche Fotos habe ich hier gemacht?“
+
+**Einstieg:** Karte mit Fotogruppen, Ortssuche und erkennbarem Filterzustand.
+Im neuen Entwurf führt ein Marker direkt zu Fotos. Kein leeres Seitenpanel,
+keine Reiseplanung vor der ersten Aufnahme. Auf breiten Fenstern bleibt der Ort
+neben den Treffern sichtbar; kompakt führt „Zurück zur Karte“ an dieselbe Stelle.
+Ein Foto öffnet die vertraute Galerie. Schließen führt zum selben Treffer.
+
+**Vertiefung:** „Besuche“ beim Ort, „Reisen“ als auffindbarer eigener Einstieg
+statt eines erklärungsbedürftigen „Verlauf“-Modus erproben. Reise → Stopp →
+Fotos → zurück zum Stopp. Auch ohne gewählten Ort müssen Reisen erreichbar
+sein. Fotobuch und Album beim passenden Ergebnis anbieten. Keine doppelte
+Umschaltleiste, wenn ein beschrifteter Rückweg dieselbe Aufgabe erfüllt.
+
+**Zustände trennen:** Karte bewegen, Fotos im Ausschnitt betrachten und einen
+Bereich festlegen sind unterschiedlich. Einen festen Bereich sichtbar benennen
+und lösbar machen. Zoom, Stil und Ortsnavigation verändern keine festgelegte
+Auswahl. Offline-Karte, Quellenhinweise, Projektion, wiederholte Besuche und
+Einstiege aus Foto, Album und Entwurf nach dem [Fachplan](photo-review-workspace.md) prüfen.
+In [MapPage](../../frontend/src/components/map/MapPage.tsx) Kartenposition,
+Treffermenge und Navigationsverlauf getrennt testen, bevor Werkzeugleiste,
+Ergebnisansicht und Reiseablauf eigene Komponenten werden.
+
+### Pilot Einstellungen: „Wo ändere ich das und wann wirkt es?“
+
+Eine durchsuchbare Bereichsliste und rechts der aktive Inhalt; kompakt ersetzt
+der Inhalt die Liste. Suchtreffer führen zum konkreten Feld und zeigen dessen
+Bereich. Zurück stellt Suchtext, Position und Fokus wieder her. Keine zusätzliche
+Navigation für Treffer neben der vollständigen Liste.
+Auch beim Direkteinstieg muss der aktive Unterpunkt erkennbar sein, etwa
+„Sicherung“ innerhalb von „Daten und Wartung“. Position und Fokus getrennt
+kennzeichnen, nicht allein über Farbe.
+
+- **Alltag:** Darstellung, Personen und Suche, Dateinamen. Je Zeile ein verständlicher Name, aktueller Wert und passendes Bedienelement. Beispiele direkt am veränderbaren Wert, etwa eine Vorschau des Dateinamens.
+- **Bibliothek und Betrieb:** Sicherung, Wiederherstellung, Wartung und Updates nach Aufgabe gruppieren. Diagnose und Modellparameter gezielt vertiefen. Eine laufende Aufgabe verlinkt zu Aktivitäten, statt deren Ansicht zu duplizieren.
+- **Wirkung:** Sofort wirksame Änderungen unmittelbar zeigen. Bei Entwürfen „Speichern“ und „Verwerfen“ am betroffenen Abschnitt anbieten; beim Wechsel keine stillen Verluste. Wiederherstellung separat mit Ziel, Folgen und sicherem Abbruch. Bestehende Direktlinks und Suchbegriffe weiter auflösen.
+- **Schnitt:** In [SettingsPage](../../frontend/src/components/settings/SettingsPage.tsx) Bereichsnavigation, Suche und Rückkehr gemeinsam koordinieren. Fachliche Werte, Prüfung und Speichern beim jeweiligen Abschnitt belassen. Eine gemeinsame Einstellungszeile vereinheitlicht Ausrichtung und Beschriftung, nicht das Speicherverhalten.
+
+### Wie wir entscheiden
+
+[Produktdesign](../../.agents/skills/face-manager-product-design/SKILL.md) klärt
+Aufgabe und Alternativen, [Designsystem](../../.agents/skills/face-manager-design-system/SKILL.md)
+übersetzt sie in Layout und Komponenten, [UI-Review](../../.agents/skills/face-manager-ui-review/SKILL.md)
+prüft das Ergebnis unabhängig von der Entwurfsbegründung. Bei einem Konflikt
+zwischen Varianten zuerst falsche oder irreversible Aktionen ausschließen,
+dann Auffindbarkeit, Orientierung und Korrektur vergleichen. Bei gleich guter
+Bedienung die gestalterisch klarere, zur übrigen App passende Variante wählen.
+
+**Ergebnis je Paket:** Im vorhandenen Review kurz zeigen, welche Aufgabe
+leichter wurde, welche Alternative entfiel und was der Vergleich belegt.
+Bei einem neuen Muster den ersten weiteren Einsatz benennen und dort prüfen,
+bevor es zum Standard wird. Gemeinsames Verhalten im echten
+[Komponentenbeispiel](../../frontend/src/styleguide.tsx) zeigen, visuelle Rollen
+im [Theme](../../frontend/src/styles/theme.css) pflegen und die betroffenen
+Aufrufer mitprüfen. Ein Sonderfall bleibt lokal, solange kein gemeinsamer
+Bedienablauf vorliegt.
+
+Testaufgaben ohne vorgegebenen Klickweg: „Zeig mir Fotos aus diesem Ort und
+kehre zur selben Karte zurück“, „Finde die Fotos vom zweiten Besuch am selben Ort“, „Ändere
+das Aussehen“, „Prüfe eine Sicherung, ohne sie einzuspielen“. Beobachten:
+Gelingt das ohne Hilfe? Wo entstehen Fehlstarts, Rücksprünge oder Unsicherheit?
+Bei gleicher Aufgabe und gleichen Daten mit dem Ausgangszustand vergleichen.
+Wenn weniger sichtbare Werkzeuge mehr Sucharbeit erzeugen, die Variante ändern.
+
+Vorher/nachher bei 1366 × 768, 1920 × 1080 und kompakt (390 × 844) mit
+gleicher Kachelgröße und realistischen Daten vergleichen. Beide Themes, lange
+deutsche Namen, größere Schrift, Tastatur und geöffnete Werkzeuge einbeziehen.
+Sichtbare Medienfläche, Fokus, Rückweg und tatsächliche Auswahl prüfen.
+[Browserprüfung](../../scripts/check-ui.sh) um die betroffenen Wege ergänzen;
+Ergebnisse, offene Fragen und nicht getestete Zustände je Paket festhalten.
+Automatisierte Tests belegen keine intuitive Bedienung. Bestätigte Muster in
+[Seitenplan](../information-architecture.md), Styleguide, Hilfe und Screenshots
+nachführen. Die folgenden älteren Etappen sind kein zweiter Arbeitsauftrag.
 
 ## 1. Recherche und Übertragung auf Face Manager
 

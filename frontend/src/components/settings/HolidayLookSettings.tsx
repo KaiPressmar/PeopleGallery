@@ -1,23 +1,22 @@
+import { useTranslation } from "react-i18next";
 import { useTheme } from "../../theme/ThemeContext";
 import { WinterScene } from "../layout/WinterScene";
 import "./holiday-look.css";
 
 export default function HolidayLookSettings() {
+  const { t } = useTranslation("settings");
   const { holidayLook, setHolidayLook, snowPaused, setSnowPaused, snowmanStage } = useTheme();
   return (
     <section className="holiday-settings" aria-labelledby="holiday-look-title">
       <WinterScene />
       <div className="holiday-settings__copy">
-        <h3 id="holiday-look-title">Weihnachtslook</h3>
+        <h3 id="holiday-look-title">{t("holiday.title")}</h3>
         <p aria-live="polite">
           {!holidayLook
-            ? "Lichter in der Kopfleiste und ein verschneites Dorf in der Seitenleiste."
-            : [
-                "Klicke in den Schnee. Vielleicht entsteht mehr als ein Schneeberg …",
-                "Eine Kugel liegt schon. Was kommt obendrauf?",
-                "Noch ein Klick und der Wintergast ist da!",
-                "Frohe Weihnachten! Noch eine Runde?",
-              ][snowmanStage]}
+            ? t("holiday.description")
+            : [t("holiday.stage0"), t("holiday.stage1"), t("holiday.stage2"), t("holiday.stage3")][
+                snowmanStage
+              ]}
         </p>
         <div className="holiday-settings__actions">
           <button
@@ -25,7 +24,7 @@ export default function HolidayLookSettings() {
             className="secondary-button"
             onClick={() => setHolidayLook(!holidayLook)}
           >
-            {holidayLook ? "Weihnachtslook ausschalten" : "Weihnachtslook aktivieren"}
+            {holidayLook ? t("holiday.disable") : t("holiday.enable")}
           </button>
           {holidayLook && (
             <button
@@ -33,7 +32,7 @@ export default function HolidayLookSettings() {
               className="secondary-button"
               onClick={() => setSnowPaused(!snowPaused)}
             >
-              {snowPaused ? "Schnee fortsetzen" : "Schnee pausieren"}
+              {snowPaused ? t("holiday.resume") : t("holiday.pause")}
             </button>
           )}
         </div>

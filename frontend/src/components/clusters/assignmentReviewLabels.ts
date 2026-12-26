@@ -1,73 +1,38 @@
 import type { AssignmentReviewCase } from "../../utils/api";
 
-export const assignmentReviewKinds = {
-  archive: [
-    "Frühere Aussortierung",
-    "Eine Sicherung enthält für denselben Gesichtsausschnitt einen früheren Archivstatus.",
-  ],
-  same_photo: [
-    "Mehrfach auf demselben Foto",
-    "Mehrere Gesichter desselben Fotos sind derselben Person zugeordnet. Prüfe die Ausschnitte im Foto.",
-  ],
-  similar_name: [
-    "Ähnliche Personennamen",
-    "Die Namen ähneln sich und die Vergleichsbilder zeigen Ähnlichkeiten. Prüfe vor Änderungen beide Profile.",
-  ],
-  outlier: [
-    "Ungewöhnliches Gesicht in einer Gruppe",
-    "Das Gesicht weicht von den Vergleichsgesichtern ab. Licht, Perspektive oder Alter können das erklären.",
-  ],
-  recurrence: [
-    "Wiederholte Korrekturen",
-    "Bei ähnlichen Ausschnitten gab es frühere Korrekturen. Prüfe die aktuelle Zuordnung im Foto.",
-  ],
-  weak_pair: [
-    "Zweiergruppe mit wenig Vergleichsmaterial",
-    "Diese Gruppe enthält zwei ähnliche Aufnahmen. Weitere Vergleichsfotos in der Gruppe fehlen.",
-  ],
-  unnamed_copy_conflict: [
-    "Getrennte Gesichter auf demselben Foto",
-    "Die getrennten Ausschnitte liegen in derselben unbenannten Gruppe. Öffne die Originalfotos oder prüfe die Gruppe.",
-  ],
-  profile_comparison: [
-    "Unterschiedliche Aufnahmen im Profil",
-    "Beide Teilgruppen gehören zum selben Profil. Die Aufnahmen können dieselbe Person in unterschiedlichen Jahren oder aus anderen Blickwinkeln zeigen.",
-  ],
-} as const;
-
-export function caseTitle(item: AssignmentReviewCase) {
+export function caseTitleKey(item: AssignmentReviewCase) {
   switch (item.reason_code) {
     case "conflicting_backup_evidence":
-      return "Widersprüchlicher Sicherungshinweis";
+      return "backupConflict";
     case "unusual_cluster":
-      return "Ungewöhnliche Gesichtsgruppe";
+      return "unusualGroup";
     case "mixed_cluster_pair":
-      return "Zwei ungewöhnliche Gesichter in einer Gruppe";
+      return "unusualPair";
     case "distinct_faces_exact_photo_copies":
-      return "Getrennte Gesichter auf Kopien desselben Fotos";
+      return "separateCopies";
     case "distinct_faces_unnamed_exact_copies":
-      return "Getrennte Gesichter auf Kopien desselben Fotos";
+      return "separateCopies";
     case "trusted_profile_conflict":
-      return "Möglicher Widerspruch zu bestätigten Referenzen";
+      return "refConflict";
     default:
-      return assignmentReviewKinds[item.kind][0];
+      return `kind_${item.kind}` as const;
   }
 }
 
-export function caseQuestion(item: AssignmentReviewCase): string {
+export function caseQuestionKey(item: AssignmentReviewCase) {
   switch (item.kind) {
     case "archive":
-      return "Früheren Archivstatus wiederherstellen?";
+      return "restoreArchiveQuestion";
     case "same_photo":
-      return "Zeigen die Ausschnitte dieselbe Person?";
+      return "sameFaceQuestion";
     case "similar_name":
     case "profile_comparison":
-      return "Ist das dieselbe Person?";
+      return "samePersonQuestion";
     case "outlier":
     case "recurrence":
-      return "Passt dieses Gesicht zur Person?";
+      return "matchPersonQuestion";
     case "weak_pair":
     case "unnamed_copy_conflict":
-      return "Gehören diese Gesichter zusammen?";
+      return "belongTogether";
   }
 }

@@ -55,6 +55,9 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       .waitFor();
     assert.match(page.url(), /#\/einstellungen\/sicherung$/);
 
+    assert.equal(await taskSearch.inputValue(), "Backup");
+    await taskSearch.fill("");
+
     // Editing the section in the address bar while on the page scrolls there (it used to be ignored).
     await page.evaluate(() => {
       location.hash = "#/einstellungen/dateinamen";
@@ -153,6 +156,13 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       .getByRole("heading", { name: "Daten sichern und wiederherstellen" })
       .and(page.locator(":focus"))
       .waitFor();
+    await findSetting.press("Enter");
+    await findDialog
+      .getByRole("button", { name: "Sicherung", exact: true })
+      .and(page.locator(":focus"))
+      .waitFor();
+    assert.equal(await taskSearch.inputValue(), "Backup");
+    await page.keyboard.press("Escape");
     await page.goto(`${webBase}/#/einstellungen`);
     await page.reload();
     await page.getByRole("combobox", { name: "Einstellungsbereich" }).waitFor();

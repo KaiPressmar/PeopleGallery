@@ -9,7 +9,13 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Einzelne Bereiche sind noch auf Deutsch.
+
 ### Verbessert
+
+- Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
+- Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
+- Die Suche in den Einstellungen zeigt passende Ziele statt einer zweiten Liste. Beim Zurückgehen bleibt deine Suche erhalten.
 
 - Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
@@ -562,6 +568,7 @@ Requests, nicht in diese Versionshinweise.
 ### Neu
 
 - Unter „Bilder“ und „Karte“ kannst du Fotoalben anlegen, befüllen und als Filter verwenden.
+- Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet eine Offline-Satellitenansicht sowie eine Auswahl aus den Orten deiner Fotos.
 - Reisevorschläge lassen sich nach Tagen und mit oder ohne An- und Rückreise ansehen und als Reisealbum speichern.
 - Unter „Hilfe“ findest du eine kurze Einführung zu Bildern, Personen, Karte, Reisealben, Fotobuch und Aktivitäten.

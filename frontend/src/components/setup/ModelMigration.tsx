@@ -1,3 +1,8 @@
+import ModelNotice from "./ModelNotice";
+import { showActivity } from "../import/activityNavigation";
+import { modelPackageActivityId } from "./modelPackageActivity";
+import { useTranslation } from "react-i18next";
+import DownloadPolicyFeedback from "./DownloadPolicyFeedback";
 import { useEffect, useRef } from "react";
 import { useUiPreferences } from "../../hooks/useUiPreferences";
 import { useModelPackage } from "./useModelPackage";
@@ -27,6 +32,7 @@ export function ModelMigration({
   setup: Setup;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const { index, semantic } = setup;
   const needsFace =
     face.installed === false &&
@@ -34,6 +40,7 @@ export function ModelMigration({
   const needsSearch =
     semantic.status?.model_installed === false &&
     (semantic.status.enabled || index.status?.enabled);
+  const closeButton = useRef<HTMLButtonElement>(null);
   if (!needsFace && !needsSearch) return null;
   const bytes =
     (needsFace ? face.downloadBytes : 0) +
@@ -42,20 +49,17 @@ export function ModelMigration({
   const error = (needsFace && face.error) || (needsSearch && semantic.actionError);
   const feature = needsFace
     ? needsSearch
-      ? "Gesichtserkennung und Fotosuche"
-      : "Gesichtserkennung"
-    : "Fotosuche";
+      ? "setup.upgradeAll"
+      : "setup.upgradeFace"
+    : "setup.upgradeSearch";
   return (
-    <aside className="model-upgrade" aria-label="Modelle aktualisieren">
+    <ModelNotice label={t("setup.upgrade")}>
       <div>
-        <strong>{feature} aktualisieren</strong>
+        <strong>{t(feature)}</strong>
         <p role="status">
-          {busy
-            ? "Download läuft im Hintergrund."
-            : "Einmalig von GitHub laden · ca. " +
-              Math.round(bytes / 1e6) +
-              " MB. GitHub erhält deine IP-Adresse und Abrufdaten. Deine Fotos bleiben auf diesem Gerät."}
+          {busy ? t("setup.running") : t("setup.upgradeSize", { size: Math.round(bytes / 1e6) })}
         </p>
+        {!busy && <p>{t("setup.upgradePolicy")}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="settings-actions">
@@ -64,18 +68,36 @@ export function ModelMigration({
             className="primary-button"
             type="button"
             onClick={() => {
+              closeButton.current?.focus({ preventScroll: true });
               if (needsFace) void face.install();
               if (needsSearch) void semantic.change(downloadSemanticSearchModel, "download");
             }}
           >
-            {error ? "Erneut versuchen" : "Automatisch aktualisieren"}
+            {error ? t("setup.retry") : t("setup.upgradeButton")}
           </button>
         )}
-        <button className="secondary-button" type="button" onClick={onClose}>
-          {busy ? "Ausblenden" : "Später"}
+        {busy &&
+          (face.operation?.state === "running" || semantic.modelActivity?.state === "running") && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                const taskId =
+                  face.operation?.state === "running"
+                    ? modelPackageActivityId(face.operation)
+                    : "library:semantic-model";
+                onClose();
+                showActivity(taskId);
+              }}
+            >
+              {t("setup.activity")}
+            </button>
+          )}
+        <button ref={closeButton} className="secondary-button" type="button" onClick={onClose}>
+          {busy ? t("setup.hide") : t("setup.later")}
         </button>
       </div>
-    </aside>
+    </ModelNotice>
   );
 }
 
@@ -115,13 +137,15 @@ export function AutomaticModelDownloads() {
 }
 
 export function ModelDownloadSettings() {
+  const { t } = useTranslation("settings");
   const { values, setPreference } = useUiPreferences();
   return (
     <section className="settings-card">
       <label className="settings-card__title" htmlFor="model-download-policy">
-        Fehlende Modelle beim Start laden
+        {t("setup.policyTitle")}
       </label>
       <select
+        className="app-select settings-select-input"
         id="model-download-policy"
         value={values.automatic_model_downloads}
         onChange={(event) => {
@@ -130,15 +154,13 @@ export function ModelDownloadSettings() {
             setPreference("automatic_model_downloads", value);
         }}
       >
-        <option value="off">Nur manuell</option>
-        <option value="all">Fotosuche und Gesichtserkennung</option>
-        <option value="search">Nur Fotosuche</option>
-        <option value="face">Nur Gesichtserkennung</option>
+        <option value="off">{t("setup.manualOnly")}</option>
+        <option value="all">{t("setup.all")}</option>
+        <option value="search">{t("setup.searchOnly")}</option>
+        <option value="face">{t("setup.faceOnly")}</option>
       </select>
-      <p className="settings-card__copy">
-        Beim Download erhält GitHub deine IP-Adresse und Abrufdaten. Deine Fotos bleiben auf diesem
-        Gerät. Eine ausgeschaltete Suche bleibt aus.
-      </p>
+      <DownloadPolicyFeedback />
+      <p className="settings-card__copy">{t("setup.policyInfo")}</p>
     </section>
   );
 }

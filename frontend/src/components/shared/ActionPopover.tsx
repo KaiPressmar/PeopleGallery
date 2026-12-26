@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { focusMenuEntry, moveMenuFocus, openWithArrow, type MenuEntry } from "./menuKeyboard";
 import { Icon, type IconName } from "./Icon";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -19,6 +20,7 @@ export default function ActionPopover({
   keepMounted?: boolean;
   closeOnAction?: boolean;
 }) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const id = useId();
   const entry = useRef<MenuEntry>("selected");
@@ -73,7 +75,7 @@ export default function ActionPopover({
         type="button"
         className="secondary-button"
         aria-label={triggerText !== undefined || icon ? label : undefined}
-        title={label + " · ↓ öffnen, Esc schließen"}
+        title={t("popover", { label })}
         aria-keyshortcuts="ArrowDown ArrowUp"
         onKeyDown={(event) =>
           openWithArrow(event, (edge) => {

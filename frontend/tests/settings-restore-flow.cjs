@@ -170,14 +170,12 @@ module.exports = async function settingsRestoreFlow(browser, errors, newPage, we
     await themeWriteStarted;
     await selectTheme("System");
 
-    await page
-      .locator('input[type=file][accept*=".sqlite"]')
-      .first()
-      .setInputFiles({
-        name: "Beispielsicherung.sqlite",
-        mimeType: "application/octet-stream",
-        buffer: Buffer.from("fixture"),
-      });
+    const fixtureBackup = {
+      name: "Beispielsicherung.sqlite",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("fixture"),
+    };
+    await backupInput.setInputFiles(fixtureBackup);
     const confirmation = page.getByRole("dialog", {
       name: "Bibliothek aus Sicherung wiederherstellen?",
     });
@@ -190,6 +188,14 @@ module.exports = async function settingsRestoreFlow(browser, errors, newPage, we
       await confirmation.getByText("in einem Wiederherstellungsordner", { exact: false }).count(),
       0,
     );
+    await confirmation.getByRole("button", { name: "Abbrechen", exact: true }).press("Enter");
+    await confirmation.waitFor({ state: "hidden" });
+    await page
+      .getByRole("button", { name: "Sicherung wiederherstellen", exact: true })
+      .and(page.locator(":focus"))
+      .waitFor();
+    assert.equal(confirmedChecksum, undefined, "Cancelling the preview must not restore a library");
+    await backupInput.setInputFiles(fixtureBackup);
     await confirmation.getByRole("button", { name: "Bibliothek wiederherstellen" }).click();
     await page.getByText("Die Sicherung wurde wiederhergestellt.", { exact: true }).waitFor();
     assert.ok(restoredReads > 0);
@@ -264,7 +270,9 @@ module.exports = async function settingsRestoreFlow(browser, errors, newPage, we
     confirmedChecksum = undefined;
     await page.reload();
     await page.getByRole("button", { name: "Wiederherstellung öffnen" }).click();
-    await page.getByText("Die Bibliothek muss repariert werden.", { exact: true }).waitFor();
+    await page
+      .getByText("Stelle die Bibliothek wieder her, bevor du fortfährst.", { exact: true })
+      .waitFor();
     const chooserPromise = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Sicherung wiederherstellen", exact: true }).click();
     await (

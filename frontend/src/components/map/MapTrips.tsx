@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import SearchField from "../shared/SearchField";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { findNearbyPlace, loadJourneyPlaces, type JourneyPlace } from "./journeyPlaces";
@@ -9,12 +10,9 @@ import {
   type TripSelection,
 } from "./journeyTrips";
 import type { Journey } from "./mapData";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { navigationHash } from "../../utils/navigation";
 
 const TRIP_PAGE_SIZE = 24;
-const dates = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" });
-const labelDay = (value: string) => dates.format(new Date(value));
 const searchKey = (value: string) =>
   value
     .toLocaleLowerCase("de")
@@ -36,7 +34,7 @@ function tripTitle(trip: TripSelection["trip"], places: JourneyPlace[]) {
   const last = trip.core[trip.core.length - 1];
   const start = findNearbyPlace(places, first.latitude, first.longitude)?.name;
   const end = findNearbyPlace(places, last.latitude, last.longitude)?.name;
-  if (!start || !end) return start || end || "Reisevorschlag";
+  if (!start || !end) return start || end;
   if (start !== end) return `${start} – ${end}`;
 
   const destinations = new Map<string, { distance: number; days: Set<string> }>();
@@ -78,6 +76,11 @@ export default function MapTrips({
   helpOpenRequest?: number;
   focusHelpSelection?: boolean;
 }) {
+  const { t, i18n } = useTranslation("map");
+  const labelDay = useMemo(() => {
+    const dates = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
+    return (value: string) => dates.format(new Date(value));
+  }, [i18n.language]);
   const [open, setOpen] = useState(Boolean(selection || initiallyOpen));
   const summary = useRef<HTMLElement>(null);
   const firstSuggestion = useRef<HTMLButtonElement>(null);
@@ -108,7 +111,7 @@ export default function MapTrips({
           search: searchKey([title, ...trip.days, ...trip.days.map(labelDay), ...names].join(" ")),
         };
       }),
-    [candidates, places],
+    [candidates, places, labelDay],
   );
   const availableYears = useMemo(
     () =>
@@ -130,8 +133,8 @@ export default function MapTrips({
   const nextTrip = matching[visibleLimit];
   const suggestionCount =
     matching.length === candidates.length
-      ? countWithLabel(matching.length, "Reisevorschlag", "Reisevorschläge")
-      : `${matching.length} von ${countWithLabel(candidates.length, "Reisevorschlag", "Reisevorschlägen")}`;
+      ? t("tripSuggestionCount", { count: matching.length })
+      : t("matchingTrips", { matches: matching.length, total: candidates.length });
   const days = selection ? selectedTripDays(selection) : [];
   const selectedTripId = selection?.trip.id;
   useLayoutEffect(() => {
@@ -180,30 +183,30 @@ export default function MapTrips({
       }}
     >
       <summary ref={summary} data-help-anchor="map-trips">
-        <strong>{selection ? "Reiseoptionen" : "Reisen entdecken"}</strong>
+        <strong>{selection ? t("tripOptions") : t("discoverTrips")}</strong>
       </summary>
       <div className="gps-map-discovery__content">
         {home ? (
           <div className="gps-map-discovery__actions">
-            <span>Heimatort für diese Sitzung: {home.name}</span>
+            <span>{t("currentHome", { place: home.name })}</span>
             <button type="button" onClick={onClearHome}>
-              Heimatort entfernen
+              {t("clearHome")}
             </button>
           </div>
         ) : (
-          <p>Lege über „Fotoorte suchen“ einen Heimatort für An- und Rückreise fest.</p>
+          <p>{t("homeHint")}</p>
         )}
         {selection ? (
           <>
             <div className="gps-map-discovery__actions">
               <label>
-                Reisetag
+                {t("tripDay")}
                 <select
-                  aria-label="Reisetag"
+                  aria-label={t("tripDay")}
                   value={selection.day}
                   onChange={(event) => onChange({ ...selection, day: event.target.value })}
                 >
-                  <option value="">Alle Reisetage</option>
+                  <option value="">{t("allTripDays")}</option>
                   {days.map((date) => (
                     <option key={date} value={date}>
                       {labelDay(date)}
@@ -220,7 +223,7 @@ export default function MapTrips({
                       onChange({ ...selection, includeArrival: event.target.checked })
                     }
                   />
-                  Anreise einbeziehen
+                  {t("includeArrival")}
                 </label>
               )}
               {selection.trip.departure && (
@@ -232,7 +235,7 @@ export default function MapTrips({
                       onChange({ ...selection, includeDeparture: event.target.checked })
                     }
                   />
-                  Rückreise einbeziehen
+                  {t("includeDeparture")}
                 </label>
               )}
             </div>
@@ -243,7 +246,7 @@ export default function MapTrips({
                 disabled={!canSave}
                 onClick={(event) => onSave(event.currentTarget)}
               >
-                Reisealbum erstellen
+                {t("createTripAlbum")}
               </button>
               <button
                 type="button"
@@ -252,31 +255,29 @@ export default function MapTrips({
                   summary.current?.focus();
                 }}
               >
-                Reiseauswahl aufheben
+                {t("clearTrip")}
               </button>
             </div>
           </>
         ) : (
           <>
             {!journey ? (
-              <p role="status">Reiseverlauf wird geladen …</p>
+              <p role="status">{t("loadingTrip")}</p>
             ) : (
-              candidates.length === 0 && (
-                <p>In der aktuellen Auswahl liegen keine zusammenhängenden Reisetage.</p>
-              )
+              candidates.length === 0 && <p>{t("noTripDays")}</p>
             )}
             {(candidates.length > 1 || search || year || oldestFirst) && (
               <div
                 className="gps-map-discovery__actions"
                 role="group"
-                aria-label="Reisevorschläge eingrenzen und sortieren"
+                aria-label={t("filterTripSuggestions")}
               >
                 {(candidates.length > 1 || search) && (
                   <SearchField
                     className="map-search-field"
-                    label="Reisen suchen"
-                    clearLabel="Reisen suchen – Suche leeren"
-                    placeholder="Ort oder Datum"
+                    label={t("searchTrips")}
+                    clearLabel={t("clearTripSearch")}
+                    placeholder={t("placeOrDate")}
                     value={search}
                     onChange={(value) => {
                       setSearch(value);
@@ -286,16 +287,16 @@ export default function MapTrips({
                 )}
                 {(availableYears.length > 1 || year) && (
                   <label>
-                    Reisejahr
+                    {t("tripYear")}
                     <select
-                      aria-label="Reisejahr"
+                      aria-label={t("tripYear")}
                       value={year}
                       onChange={(event) => {
                         setYear(event.target.value);
                         setVisibleLimit(TRIP_PAGE_SIZE);
                       }}
                     >
-                      <option value="">Alle Jahre</option>
+                      <option value="">{t("allYears")}</option>
                       {availableYears.map((value) => (
                         <option key={value} value={value}>
                           {value}
@@ -306,17 +307,17 @@ export default function MapTrips({
                 )}
                 {(candidates.length > 1 || oldestFirst) && (
                   <label>
-                    Reihenfolge
+                    {t("order")}
                     <select
-                      aria-label="Reihenfolge"
+                      aria-label={t("order")}
                       value={oldestFirst ? "oldest" : "newest"}
                       onChange={(event) => {
                         setOldestFirst(event.target.value === "oldest");
                         setVisibleLimit(TRIP_PAGE_SIZE);
                       }}
                     >
-                      <option value="newest">Neueste zuerst</option>
-                      <option value="oldest">Älteste zuerst</option>
+                      <option value="newest">{t("newestFirst")}</option>
+                      <option value="oldest">{t("oldestFirst")}</option>
                     </select>
                   </label>
                 )}
@@ -325,12 +326,18 @@ export default function MapTrips({
             {candidates.length > 0 && (
               <p role="status">
                 {hasSuggestions
-                  ? `${suggestionCount}${nextTrip ? ` · ${visibleTrips.length} angezeigt` : ""}`
-                  : "Keine Reise passt zu den gewählten Filtern."}
+                  ? nextTrip
+                    ? t("shownTrips", { summary: suggestionCount, shown: visibleTrips.length })
+                    : suggestionCount
+                  : t("noTrips")}
               </p>
             )}
             {hasSuggestions && (
-              <div className="gps-map-discovery__places" role="group" aria-label="Reisevorschläge">
+              <div
+                className="gps-map-discovery__places"
+                role="group"
+                aria-label={t("tripSuggestions")}
+              >
                 {visibleTrips.map(({ trip, title }, index) => {
                   const startDay = trip.days[0];
                   const endDay = trip.days[trip.days.length - 1];
@@ -348,7 +355,7 @@ export default function MapTrips({
                       onClick={() => {
                         onChange({
                           trip,
-                          title: title === "Reisevorschlag" ? undefined : title,
+                          title,
                           includeArrival: false,
                           includeDeparture: false,
                           day: "",
@@ -357,7 +364,7 @@ export default function MapTrips({
                         summary.current?.focus();
                       }}
                     >
-                      {title}{" "}
+                      {title || t("tripSuggestion")}{" "}
                       <small>
                         <time dateTime={startDay}>{labelDay(startDay)}</time>
                         {startDay !== endDay && (
@@ -367,7 +374,7 @@ export default function MapTrips({
                           </>
                         )}
                         {" · "}
-                        {countWithLabel(trip.core.length, "Stopp", "Stopps")}
+                        {t("stopCount", { count: trip.core.length })}
                       </small>
                     </button>
                   );
@@ -383,7 +390,7 @@ export default function MapTrips({
                     setVisibleLimit((current) => current + TRIP_PAGE_SIZE);
                   }}
                 >
-                  Weitere Reisevorschläge anzeigen
+                  {t("moreTrips")}
                 </button>
               </div>
             )}
@@ -391,7 +398,7 @@ export default function MapTrips({
               className="gps-map-trips__albums-link"
               href={navigationHash({ page: "albums", albumSuggestions: true })}
             >
-              Alle Albumvorschläge ansehen
+              {t("allSuggestions")}
             </a>
           </>
         )}

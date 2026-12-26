@@ -516,10 +516,6 @@
 }
 
 @media (max-width: 470px) {
-  .person-directory__link-verb {
-    display: none;
-  }
-
   .person-directory__photo-tools {
     gap: 4px;
   }

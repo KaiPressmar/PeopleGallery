@@ -27,7 +27,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import uvicorn
 import webview
@@ -38,12 +38,15 @@ from backend.config import APP_VERSION, DB_PATH, get_error_log_path
 from backend.error_logging import configure_error_logging, install_global_exception_hooks
 from backend.services.album_export import AlbumPngExport
 from backend.services.desktop import open_path_folder, start_native_folder_picker, stop_native_folder_picker
+from backend.services.desktop_language import NATIVE_TEXT, system_locale
 from backend.services.desktop_preferences import (
     MIN_WINDOW_SIZE,
     WindowPreferences,
     load_desktop_zoom,
+    load_language_preference,
     load_window_preferences,
     save_desktop_zoom,
+    save_language_preference,
     save_window_preferences,
 )
 from backend.services.export_file import destination_identity, write_export_file
@@ -133,26 +136,27 @@ def _start_server(host: str) -> tuple[uvicorn.Server, threading.Thread, int]:
     return server, server_thread, port
 
 
-def _build_error_page(message: str) -> str:
+def _build_error_page(message: str, language: str) -> str:
     """Render a small fallback HTML page with the log file location."""
+    copy = NATIVE_TEXT[language]
     escaped_message = html.escape(message)
     escaped_log_path = html.escape(str(get_error_log_path()))
     return f"""
     <!doctype html>
-    <html lang="de">
+    <html lang="{language}">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Face Manager konnte nicht starten</title>
+        <title>{copy["startup_title"]}</title>
       </head>
       <body style="font: 1rem/1.5 system-ui, sans-serif; background: #111827; color: #f3f4f6; padding: clamp(12px, 4vw, 32px);">
         <main>
-          <h1 style="margin-top: 0; font-size: 1.5rem;">Face Manager konnte nicht starten</h1>
-          <p>Schließe dieses Fenster und öffne Face Manager erneut. Falls der Fehler wieder auftritt, findest du die Ursache im Fehlerprotokoll.</p>
-          <p><strong>Fehlerprotokoll</strong></p>
+          <h1 style="margin-top: 0; font-size: 1.5rem;">{copy["startup_title"]}</h1>
+          <p>{copy["startup_help"]}</p>
+          <p><strong>{copy["error_log"]}</strong></p>
           <pre style="padding: 12px; background: #1f2937; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere;">{escaped_log_path}</pre>
           <details>
-            <summary>Technische Meldung anzeigen</summary>
+            <summary>{copy["show_details"]}</summary>
             <p style="white-space: pre-wrap; overflow-wrap: anywhere;">{escaped_message}</p>
           </details>
         </main>
@@ -434,7 +438,9 @@ def _dropped_folders(event: dict) -> dict | None:
     return {"paths": paths, "ignored": ignored}
 
 
-def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str) -> list[Menu]:
+def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str, language: str) -> list[Menu]:
+    copy = NATIVE_TEXT[language]
+
     def dispatch(event: str, detail: object) -> None:
         if not is_app_page():
             return
@@ -472,13 +478,13 @@ def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str) -> li
 
         window.events.before_show += install_history_buttons
     return [
-        Menu("Datei", [MenuAction("Bilder hinzufügen … (Strg+O)", command("import"))]),
-        Menu("Bearbeiten", [MenuAction("Suchen (Strg+F)", command("search"))]),
+        Menu(copy["file"], [MenuAction(copy["import"], command("import"))]),
+        Menu(copy["edit"], [MenuAction(copy["search"], command("search"))]),
         Menu(
-            "Ansicht",
+            copy["view"],
             [
-                MenuAction("Zurück (Alt+Links)", command("back")),
-                MenuAction("Vorwärts (Alt+Rechts)", command("forward")),
+                MenuAction(copy["back"], command("back")),
+                MenuAction(copy["forward"], command("forward")),
             ],
         ),
     ]
@@ -516,6 +522,9 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
 
 def main() -> None:
     """Launch the packaged desktop application."""
+    preference = load_language_preference()
+    os_locale = system_locale()
+    language = os_locale.split("-")[0].lower() if preference == "system" else preference
     logger.info("Launching Face Manager desktop %s", APP_VERSION)
     start_native_folder_picker()
     host = "127.0.0.1"
@@ -549,7 +558,7 @@ def main() -> None:
         try:
             error_window = webview.create_window(
                 title=f"Face Manager {APP_VERSION}",
-                html=_build_error_page(message),
+                html=_build_error_page(message, language),
                 width=720,
                 height=480,
                 min_size=(320, 400),
@@ -569,7 +578,7 @@ def main() -> None:
         _fit_native_screen(state)
         window = webview.create_window(
             title=f"Face Manager {APP_VERSION}",
-            url=origin,
+            url=f"{origin}/?{urlencode({'desktopLanguage': preference, 'desktopLocale': os_locale})}",
             width=state.width,
             height=state.height,
             min_size=MIN_WINDOW_SIZE,
@@ -607,6 +616,12 @@ def main() -> None:
         def set_workspace_zoom(zoom: object) -> bool:
             return is_app_page() and save_desktop_zoom(zoom)
 
+        def get_language_preference() -> str | None:
+            return load_language_preference() if is_app_page() else None
+
+        def set_language_preference(value: object) -> bool:
+            return is_app_page() and save_language_preference(value)
+
         window.expose(
             album_export.save_album_png,
             album_export.save_album_zip,
@@ -614,11 +629,13 @@ def main() -> None:
             _folder_bridge(is_app_page),
             _lan_access_bridge(lan, is_app_page),
             create_motion_export(choose_destination, confirm_overwrite),
+            get_language_preference,
+            set_language_preference,
             get_workspace_zoom,
             set_workspace_zoom,
         )
         register_shutdown_callback(window.destroy)
-        _start_desktop_window(window, _desktop_actions(window, is_app_page, origin))
+        _start_desktop_window(window, _desktop_actions(window, is_app_page, origin, language))
     except Exception:
         logger.exception("Desktop webview failed during startup or runtime")
         raise

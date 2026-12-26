@@ -1,3 +1,5 @@
+import { mapMessage } from "./mapMessages";
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import {
@@ -7,7 +9,6 @@ import {
   type MapImageCursor,
 } from "../../utils/api";
 import type { GeoPhotoSelection } from "../../utils/geoPhotoSelection";
-import { countWithLabel } from "../../utils/germanFormatting";
 import FullscreenImageGallery from "../people/FullscreenImageGallery";
 import { fetchMapSelection, MAP_PHOTO_PAGE_SIZE } from "./mapData";
 import { useAutoLoadMore } from "./useAutoLoadMore";
@@ -39,6 +40,7 @@ export default function MapGallery({
   onAddToAlbum,
   onNavigateToCluster,
 }: Props) {
+  const { t } = useTranslation("map");
   const [page, setPage] = useState(opening);
   const [index, setIndex] = useState(opening.index);
   const [pending, setPending] = useState(false);
@@ -213,38 +215,34 @@ export default function MapGallery({
           className="gps-selection-gallery"
           role="dialog"
           aria-modal="true"
-          aria-label="Fotos der Kartenauswahl"
+          aria-label={t("selectionGallery")}
         >
           <header className="gps-selection-gallery__header">
             <button
               type="button"
               className="secondary-button gps-selection-gallery__back"
-              aria-label="Zurück zur Karte"
+              aria-label={t("backToMap")}
               data-initial-focus
               onClick={onClose}
             >
               <span aria-hidden="true">←</span>
               <span aria-hidden="true" className="gps-selection-gallery__back-label">
-                Zurück zur Karte
+                {t("backToMap")}
               </span>
             </button>
             <div>
               <h2>{opening.label}</h2>
               <p id={scopeId} role="status">
                 {selecting
-                  ? `${countWithLabel(marked.size, "Foto", "Fotos")} ausgewählt`
-                  : countWithLabel(total, "Foto", "Fotos")}
+                  ? t("selectedCount", { count: marked.size })
+                  : t("photoCount", { count: total })}
               </p>
-              {!!opening.inferredImageIds?.length && (
-                <p>Fotos ohne gespeicherten Standort sind nach Aufnahmezeit zugeordnet.</p>
-              )}
+              {!!opening.inferredImageIds?.length && <p>{t("inferredGallery")}</p>}
             </div>
             <div
               className="gps-selection-gallery__actions"
               role="group"
-              aria-label={
-                selecting ? "Aktionen für ausgewählte Fotos" : "Aktionen für alle Kartentreffer"
-              }
+              aria-label={selecting ? t("selectedActions") : t("allPhotoActions")}
             >
               {(onOpenImages || onAddToAlbum) && total > 0 && (
                 <button
@@ -252,37 +250,37 @@ export default function MapGallery({
                   className="gps-selection-gallery__select"
                   ref={selectionModeButton}
                   aria-pressed={selecting}
-                  aria-label={selecting ? "Auswahl beenden" : "Fotos auswählen"}
+                  aria-label={selecting ? t("finishSelection") : t("selectPhotos")}
                   onClick={() => (selecting ? closeGrid() : setSelecting(true))}
                 >
                   <span className="gps-selection-gallery__select-full" aria-hidden="true">
-                    {selecting ? "Auswahl beenden" : "Fotos auswählen"}
+                    {selecting ? t("finishSelection") : t("selectPhotos")}
                   </span>
                   <span className="gps-selection-gallery__select-short" aria-hidden="true">
-                    {selecting ? "Abbrechen" : "Auswählen"}
+                    {selecting ? t("cancel") : t("select")}
                   </span>
                 </button>
               )}
               {onOpenImages && (
                 <button
                   type="button"
-                  aria-label="In Bilder öffnen"
+                  aria-label={t("openPhotos")}
                   aria-describedby={scopeId}
                   disabled={!actionable}
                   onClick={() => onOpenImages(actionableSelection)}
                 >
-                  In Bilder
+                  {t("toPhotos")}
                 </button>
               )}
               {onAddToAlbum && total > 0 && (
                 <button
                   type="button"
-                  aria-label="Zum Album hinzufügen"
+                  aria-label={t("addToAlbum")}
                   aria-describedby={scopeId}
                   disabled={!actionable}
                   onClick={(event) => onAddToAlbum(event.currentTarget, actionableSelection)}
                 >
-                  Ins Album
+                  {t("toAlbum")}
                 </button>
               )}
             </div>
@@ -310,13 +308,12 @@ export default function MapGallery({
             </div>
             {page.cursor && (
               <p className="gps-page__loaded-count" role="status">
-                {page.items.length.toLocaleString("de-DE")} von {total.toLocaleString("de-DE")}{" "}
-                Fotos geladen
+                {t("loadedProgress", { loaded: page.items.length, total })}
               </p>
             )}
             {pageError && (
               <p className="gps-page__error" role="alert">
-                {pageError}
+                {mapMessage(pageError, t)}
               </p>
             )}
             {page.cursor && (
@@ -333,11 +330,7 @@ export default function MapGallery({
                 disabled={pending}
                 onClick={() => void loadMore()}
               >
-                {pending
-                  ? "Weitere Fotos werden geladen …"
-                  : pageError
-                    ? "Weitere Fotos erneut laden"
-                    : "Weitere Fotos laden"}
+                {pending ? t("loadingMore") : pageError ? t("retryMore") : t("loadMore")}
               </button>
             )}
           </div>
@@ -350,15 +343,15 @@ export default function MapGallery({
           onNavigateToCluster={onNavigateToCluster}
           onChange={() => {}}
           onClose={closePhoto}
-          closeLabel={openGrid ? "Zurück zur Fotoübersicht" : undefined}
+          closeLabel={openGrid ? t("backToPhotoGrid") : undefined}
           sequence={{
             activeIndex: detail.index,
             length: total,
             wrap: false,
-            itemLabel: "Foto",
+            itemKind: "photo",
             onChange: openPhoto,
             loading: detail.index !== index && !error,
-            error,
+            error: mapMessage(error, t),
             onRetry: () => openPhoto(index),
           }}
         />
@@ -368,17 +361,19 @@ export default function MapGallery({
           ref={statusRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Foto öffnen"
+          aria-label={t("openPhoto")}
           className="gps-page__gallery-wait"
         >
-          <p role={error ? "alert" : "status"}>{error || "Foto wird geöffnet …"}</p>
+          <p role={error ? "alert" : "status"}>
+            {error ? mapMessage(error, t) : t("openingPhoto")}
+          </p>
           {error && (
             <button type="button" onClick={() => openPhoto(index)}>
-              Erneut versuchen
+              {t("retry")}
             </button>
           )}
           <button type="button" onClick={closePhoto}>
-            {error ? "Schließen" : "Abbrechen"}
+            {error ? t("close") : t("cancel")}
           </button>
         </div>
       )}

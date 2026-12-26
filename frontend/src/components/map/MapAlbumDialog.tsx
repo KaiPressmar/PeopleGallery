@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { downloadFile, pngBase64, type NativeSaveResult } from "../../utils/fileExport";
 import { Icon } from "../shared/Icon";
 import SearchField from "../shared/SearchField";
@@ -19,7 +20,6 @@ import { useModalFocus } from "../../hooks/useModalFocus";
 import { beginOperationActivity } from "../import/operationActivity";
 import { mapViewportWidth, subscribeToMapViewport } from "./mapViewport";
 import { API_BASE, fetchMapPoints, fetchSelectedMapPoints, type MapPoint } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import type { Journey, JourneyDetail } from "./mapData";
 import {
   describeJourneyPlaces,
@@ -146,17 +146,16 @@ const nominalPrintSizes: Record<string, readonly [number, number]> = {
   "square-210": [210, 210],
   "square-300": [300, 300],
 };
-const millimeters = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 const MM_PER_INCH = 25.4;
 const formatOptions = [
-  ["book-landscape", "Fotobuch quer (28 × 21 cm)"],
-  ["book-portrait", "Fotobuch hoch (21 × 28 cm)"],
-  ["book-spread", "Doppelseite (56 × 21 cm)"],
-  ["a4", "A4 quer (29,7 × 21 cm)"],
-  ["portrait", "A4 hoch (21 × 29,7 cm)"],
-  ["square-210", "Quadratisch (21 × 21 cm)"],
-  ["square-300", "Quadratisch (30 × 30 cm)"],
-  ["custom", "Eigene Größe"],
+  ["book-landscape", "book.formatLandscape"],
+  ["book-portrait", "book.formatPortrait"],
+  ["book-spread", "book.spread"],
+  ["a4", "book.a4"],
+  ["portrait", "book.a4Portrait"],
+  ["square-210", "book.square210"],
+  ["square-300", "book.square300"],
+  ["custom", "book.customSize"],
 ] as const;
 const searchKey = (value: string) =>
   value
@@ -164,10 +163,10 @@ const searchKey = (value: string) =>
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "");
 const colorFields = [
-  ["paper", "Papierfarbe"],
-  ["accent", "Akzentfarbe"],
-  ["land", "Landfarbe"],
-  ["water", "Wasserfarbe"],
+  ["paper", "book.paperColor"],
+  ["accent", "book.accentColor"],
+  ["land", "book.landColor"],
+  ["water", "book.waterColor"],
 ] as const;
 const recommendedDesign = {
   format: "book-landscape",
@@ -310,6 +309,11 @@ export default function MapAlbumDialog({
   onClose: () => void;
   onSaveDraft?: (draft: AlbumDraft) => Promise<void>;
 }) {
+  const { t, i18n } = useTranslation("map");
+  const millimeters = useMemo(
+    () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }),
+    [i18n.language],
+  );
   const dialog = useRef<HTMLElement>(null);
   const previewArea = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -535,10 +539,10 @@ export default function MapAlbumDialog({
     savedDesign.current = { design: currentDesign, key: designKey };
   };
   const draftStatus = dirty
-    ? "Änderungen am Entwurf sind noch nicht gespeichert."
+    ? t("book.dirty")
     : draftPersisted
-      ? "Entwurf im Album gespeichert."
-      : "Für dieses Album ist noch kein Entwurf gespeichert.";
+      ? t("book.saved")
+      : t("book.noDraft");
   const defaultColors = albumPaletteColors(palette, accent, Boolean(opening.journey), style);
   const stops = useMemo(() => {
     if (!opening.journey) return undefined;
@@ -947,17 +951,17 @@ export default function MapAlbumDialog({
   const beginExport = (format: "PNG" | "ZIP") => {
     const savedDraft = Boolean(opening.albumId && draftPersisted && !dirty);
     return beginOperationActivity({
-      title: `Fotobuch als ${format} exportieren`,
+      title: t("book.exportActivity", { format }),
       target: {
         page: "map",
         mapAlbumId: opening.albumId,
         mapAlbumDraft: savedDraft ? true : undefined,
       },
       linkLabel: savedDraft
-        ? "Gespeicherten Entwurf öffnen"
+        ? t("book.draftLink")
         : opening.albumId
-          ? "Karte zum Album öffnen"
-          : "Karte öffnen",
+          ? t("book.albumMapLink")
+          : t("book.mapLink"),
     });
   };
 
@@ -982,20 +986,18 @@ export default function MapAlbumDialog({
         downloadFile(png, filename);
       }
       if (result?.status === "cancelled") return;
-      if (result?.status === "error")
-        throw new Error(result.message || "Das PNG konnte nicht gespeichert werden.");
-      const text = result ? "PNG gespeichert." : "PNG-Download wurde gestartet.";
+      if (result?.status === "error") throw new Error(result.message || t("book.pngFailed"));
+      const text = result ? t("book.pngSaved") : t("book.pngStarted");
       activity.complete(text);
       if (!active.current) return;
       if (!onSaveDraft && pages.length === 1) markDesignSaved();
       setLastExport({ key: designKey, text });
     } catch (failure) {
-      if (active.current) activity.fail("Der PNG-Export konnte nicht abgeschlossen werden.");
+      if (active.current) activity.fail(t("book.failedPngActivity"));
       if (active.current)
         setExportError({
           key: designKey,
-          text:
-            failure instanceof Error ? failure.message : "Das PNG konnte nicht gespeichert werden.",
+          text: failure instanceof Error ? failure.message : t("book.pngFailed"),
         });
     } finally {
       exportInFlight.current = false;
@@ -1027,7 +1029,7 @@ export default function MapAlbumDialog({
         if (!active.current) return;
         bytes += png.size;
         if (png.size > MAX_ALBUM_PAGE_BYTES || bytes > MAX_ALBUM_ARCHIVE_BYTES) {
-          throw new Error("Das ZIP ist zu groß. Speichere die Seiten einzeln.");
+          throw new Error(t("book.archiveTooLarge"));
         }
         if (desktop?.save_album_zip) nativePages.push(await pngBase64(png));
         else pngFiles.push(png);
@@ -1045,20 +1047,18 @@ export default function MapAlbumDialog({
         downloadFile(archive, filename);
       }
       if (result?.status === "cancelled") return;
-      if (result?.status === "error")
-        throw new Error(result.message || "Das ZIP konnte nicht gespeichert werden.");
-      const text = result ? "ZIP gespeichert." : "ZIP-Download wurde gestartet.";
+      if (result?.status === "error") throw new Error(result.message || t("book.zipFailed"));
+      const text = result ? t("book.zipSaved") : t("book.zipStarted");
       activity.complete(text);
       if (!active.current) return;
       if (!onSaveDraft) markDesignSaved();
       setLastExport({ key: designKey, text });
     } catch (failure) {
-      if (active.current) activity.fail("Der ZIP-Export konnte nicht abgeschlossen werden.");
+      if (active.current) activity.fail(t("book.failedZipActivity"));
       if (active.current)
         setExportError({
           key: designKey,
-          text:
-            failure instanceof Error ? failure.message : "Das ZIP konnte nicht gespeichert werden.",
+          text: failure instanceof Error ? failure.message : t("book.zipFailed"),
         });
     } finally {
       exportInFlight.current = false;
@@ -1117,10 +1117,7 @@ export default function MapAlbumDialog({
       if (active.current)
         setDraftError({
           key: designKey,
-          text:
-            failure instanceof Error
-              ? failure.message
-              : "Der Entwurf konnte nicht gespeichert werden.",
+          text: failure instanceof Error ? failure.message : t("book.draftFailed"),
         });
     } finally {
       if (active.current) setSavingDraft(false);
@@ -1280,15 +1277,15 @@ export default function MapAlbumDialog({
       >
         <header className="gps-album-dialog__header">
           <div className="gps-album-dialog__heading">
-            <h2 id="gps-album-title">Fotobuchbild erstellen</h2>
+            <h2 id="gps-album-title">{t("book.title")}</h2>
             {opening.scopeTitle && <p className="gps-album-dialog__scope">{opening.scopeTitle}</p>}
           </div>
-          <ActionPopover label="Zum Gestaltungsabschnitt springen" triggerText="Abschnitte">
+          <ActionPopover label={t("book.jumpSection")} triggerText={t("book.sections")}>
             {[
-              ["gps-album-page-group", "Seite und Druckformat"],
-              ["gps-album-area-group", "Ausschnitt"],
-              ["gps-album-output-group", "Gestaltung"],
-              ...(stopToName ? [["gps-album-route-group", "Route und Stopps"]] : []),
+              ["gps-album-page-group", t("book.pageFormat")],
+              ["gps-album-area-group", t("book.crop")],
+              ["gps-album-output-group", t("book.design")],
+              ...(stopToName ? [["gps-album-route-group", t("book.routeStops")]] : []),
             ].map(([id, title]) => (
               <button
                 type="button"
@@ -1301,17 +1298,17 @@ export default function MapAlbumDialog({
             ))}
           </ActionPopover>
           <button type="button" data-initial-focus onClick={requestClose} disabled={busy}>
-            Schließen
+            {t("close")}
           </button>
         </header>
         <ModeSwitch
-          label="Fotobuchansicht"
+          label={t("book.views")}
           className="gps-album-dialog__pane-switch"
           value={pane}
           onChange={switchPane}
           options={[
-            { value: "preview", label: "Vorschau", controls: `${paneId}-preview` },
-            { value: "design", label: "Gestaltung", controls: `${paneId}-design` },
+            { value: "preview", label: t("book.preview"), controls: `${paneId}-preview` },
+            { value: "design", label: t("book.design"), controls: `${paneId}-design` },
           ]}
         />
         <div className="gps-album-dialog__body" ref={body}>
@@ -1319,24 +1316,24 @@ export default function MapAlbumDialog({
             ref={previewArea}
             className="gps-album-dialog__preview-area"
             id={`${paneId}-preview`}
-            aria-label="Druckvorschau"
+            aria-label={t("book.printPreview")}
             tabIndex={-1}
           >
             <div className="gps-album-dialog__proof-tools">
-              <h3>Druckvorschau</h3>
+              <h3>{t("book.printPreview")}</h3>
               <button
                 type="button"
                 ref={proofToggle}
-                aria-label="Vorschau in Originalgröße"
+                aria-label={t("book.actualSize")}
                 aria-pressed={originalSize}
-                title={originalSize ? "Ganze Seite anzeigen" : "Details in Originalgröße prüfen"}
+                title={originalSize ? t("book.showPage") : t("book.inspectDetails")}
                 disabled={!previewPage || allStopsHidden}
                 onClick={() => {
                   setOriginalSize(!originalSize);
                   if (!originalSize) requestAnimationFrame(() => proof.current?.focus());
                 }}
               >
-                <Icon name="search" size={16} /> {originalSize ? "Einpassen" : "100 %"}
+                <Icon name="search" size={16} /> {originalSize ? t("book.fit") : "100 %"}
               </button>
             </div>
             <div
@@ -1344,7 +1341,7 @@ export default function MapAlbumDialog({
               data-original-size={originalSize || undefined}
               tabIndex={originalSize ? 0 : undefined}
               role={originalSize ? "region" : undefined}
-              aria-label={originalSize ? "Vergrößerte Vorschau" : undefined}
+              aria-label={originalSize ? t("book.zoomedPreview") : undefined}
               className="gps-album-dialog__preview"
               data-print-online-detail={page?.onlineDetail}
               data-print-online-satellite={page?.onlineSatellite}
@@ -1360,7 +1357,7 @@ export default function MapAlbumDialog({
                       src={preview.url}
                       width={preview.page.width}
                       height={preview.page.height}
-                      alt="Vorschau des Fotobuchbildes"
+                      alt={t("book.alt")}
                     />
                     {format === "book-spread" && foldGuide && previewIndex === 0 && (
                       <span
@@ -1372,26 +1369,20 @@ export default function MapAlbumDialog({
                   </div>
                 )}
               {allStopsHidden ? (
-                <p role="alert">
-                  Blende mindestens einen Stopp ein, um eine Reisekarte zu exportieren.
-                </p>
+                <p role="alert">{t("book.needVisibleStop")}</p>
               ) : unresolvedHiddenStop ? (
-                <p>Ordne zuerst die ausgeblendeten Stopps zu.</p>
+                <p>{t("book.resolveStops")}</p>
               ) : (
-                !preview && !updatingPreview && <p>Die Druckvorschau erscheint hier.</p>
+                !preview && !updatingPreview && <p>{t("book.emptyPreview")}</p>
               )}
             </div>
-            {originalSize && (
-              <p className="gps-album-dialog__usage">
-                Scrolle, um Details zu prüfen. Der Export enthält die ganze Seite.
-              </p>
-            )}
+            {originalSize && <p className="gps-album-dialog__usage">{t("book.scrollPreview")}</p>}
             <div className="gps-album-dialog__preview-context">
               {previewCount > 1 && (
-                <div role="group" aria-label="Fotobuchseiten" className="gps-album-dialog__pages">
+                <div role="group" aria-label={t("book.pages")} className="gps-album-dialog__pages">
                   <button
                     type="button"
-                    aria-label="Vorherige Seite"
+                    aria-label={t("book.previousPage")}
                     disabled={busy || previewIndex === 0}
                     onClick={() => {
                       setPageIndex(previewIndex - 1);
@@ -1400,11 +1391,11 @@ export default function MapAlbumDialog({
                     ‹
                   </button>
                   <span>
-                    Seite {previewIndex + 1} von {previewCount}
+                    {t("book.pageNumber", { page: previewIndex + 1, total: previewCount })}
                   </span>
                   <button
                     type="button"
-                    aria-label="Nächste Seite"
+                    aria-label={t("book.nextPage")}
                     disabled={busy || previewIndex >= previewCount - 1}
                     onClick={() => {
                       setPageIndex(previewIndex + 1);
@@ -1424,22 +1415,20 @@ export default function MapAlbumDialog({
             {updatingPreview && !allStopsHidden && (
               <p className="gps-album-dialog__feedback" role="status">
                 {sourceResult?.indexing
-                  ? "Aufnahmeorte und -zeiten werden geprüft. Die Vorschau erscheint danach."
+                  ? t("book.checkingLocations")
                   : preview
-                    ? "Vorschau wird aktualisiert …"
-                    : "Vorschau wird erstellt …"}
+                    ? t("book.updatingPreview")
+                    : t("book.creatingPreview")}
               </p>
             )}
             {foldCollisions > 0 && (
               <p className="gps-album-dialog__feedback" role="status">
-                {countWithLabel(foldCollisions, "Kartenmarkierung", "Kartenmarkierungen")} in der
-                Falzzone. Bei Bedarf kannst du den Kartenausschnitt verschieben.
+                {t("book.foldMarkers", { count: foldCollisions })}
               </p>
             )}
             {unresolvedHiddenStop && (
               <p className="gps-album-dialog__feedback" role="alert">
-                Ordne den ausgeblendeten Stopp neu zu oder entferne die Korrektur. Erst dann ist der
-                Export möglich.{" "}
+                {t("book.resolveHiddenStop")}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -1452,20 +1441,20 @@ export default function MapAlbumDialog({
                     )?.focus();
                   }}
                 >
-                  Zu den Stoppkorrekturen
+                  {t("book.goToCorrections")}
                 </button>
               </p>
             )}
             {page?.onlineDetail === "wide" && (
               <p role="status" className="gps-album-dialog__feedback">
-                Wähle einen kleineren Kartenausschnitt, um Straßen und Gebäude einzubetten.
+                {t("book.streetAreaTooLarge")}
               </p>
             )}
             {(page?.onlineDetail === "partial" || page?.onlineDetail === "unavailable") && (
               <p role="status" className="gps-album-dialog__feedback">
                 {page.onlineDetail === "partial"
-                  ? "Einige Online-Kartendetails fehlen. Lücken zeigt die Offline-Karte."
-                  : "Online-Kartendetails sind gerade nicht verfügbar. Die Vorschau zeigt die Offline-Karte."}{" "}
+                  ? t("book.partialStreets")
+                  : t("book.missingStreets")}{" "}
                 <button
                   type="button"
                   disabled={busy}
@@ -1474,28 +1463,31 @@ export default function MapAlbumDialog({
                     setDetailRetry((value) => value + 1);
                   }}
                 >
-                  Online-Kartendetails erneut laden
+                  {t("book.retryStreetDetails")}
                 </button>
               </p>
             )}
             {!size && (
               <p className="gps-album-dialog__feedback">
                 {format === "custom"
-                  ? "Prüfe die Bildgröße. Jede Kante braucht 1200 bis 4800 Pixel, das Bild höchstens 16 Millionen Pixel."
-                  : `Bei ${dpi} dpi wäre das Bild zu groß. Es darf höchstens ${format === "book-spread" ? "18" : "16"} Millionen Pixel haben. Wähle eine niedrigere Auflösung, zum Beispiel 300 dpi.`}
+                  ? t("book.invalidSize")
+                  : t("book.sizeLimit", { dpi, max: format === "book-spread" ? 18 : 16 })}
               </p>
             )}
             {invalidColor && (
-              <p className="gps-album-dialog__feedback">
-                Prüfe die Hexcodes unter „Eigene Farben“.
-              </p>
+              <p className="gps-album-dialog__feedback">{t("book.invalidColors")}</p>
             )}
             {page && (
               <div className="gps-album-dialog__coverage">
                 <p className="gps-album-dialog__feedback" role="status">
                   {page.visibleStopCount !== undefined && stops
-                    ? `${page.visibleStopCount} von ${visibleStopCount} ${visibleStopCount === 1 ? "Stopp" : "Stopps"} im Kartenausschnitt`
-                    : `${countWithLabel(page.visiblePhotoCount ?? 0, "Foto", "Fotos")} im Kartenausschnitt`}
+                    ? t("book.visibleStops", {
+                        shown: page.visibleStopCount,
+                        stops: t("stopCount", { count: visibleStopCount }),
+                      })
+                    : t("book.visiblePhotos", {
+                        photos: t("photoCount", { count: page.visiblePhotoCount ?? 0 }),
+                      })}
                 </p>
                 {page.number === 1 && (
                   <button
@@ -1503,14 +1495,14 @@ export default function MapAlbumDialog({
                     className="gps-album-dialog__frame-link"
                     onClick={() => jumpToSection("gps-album-area-group", true)}
                   >
-                    Zum Ausschnitt <Icon name="forward" size={16} />
+                    {t("book.goToCrop")} <Icon name="forward" size={16} />
                   </button>
                 )}
                 {stops &&
                   page.visibleStopCount !== undefined &&
                   page.visibleStopCount < visibleStopCount && (
                     <button type="button" disabled={busy} onClick={fitAllStops}>
-                      Ganze Auswahl einrahmen
+                      {t("book.fitSelection")}
                     </button>
                   )}
               </div>
@@ -1527,26 +1519,25 @@ export default function MapAlbumDialog({
                     setRetry((value) => value + 1);
                   }}
                 >
-                  Erneut versuchen
+                  {t("retry")}
                 </button>
               </p>
             )}
             {page?.landscapeFallback && page.printRelief !== "partial" && (
               <p className="gps-album-dialog__feedback" role="status">
-                Das Relief konnte nicht geladen werden. Die Vorschau zeigt die Standardkarte.
+                {t("book.reliefFallback")}
               </p>
             )}
             {page?.satelliteFallback && (
               <p className="gps-album-dialog__feedback" role="status">
-                Die Satellitenübersicht konnte nicht geladen werden. Die Standardkarte füllt die
-                fehlenden Bereiche.
+                {t("book.satelliteFallback")}
               </p>
             )}
             {(page?.onlineSatellite === "partial" || page?.onlineSatellite === "unavailable") && (
               <p role="status" className="gps-album-dialog__feedback">
                 {page.onlineSatellite === "partial"
-                  ? "Einige Satellitenkacheln fehlen. Die darunterliegende Karte füllt die Lücken."
-                  : "Online-Satellitendetails sind gerade nicht verfügbar."}{" "}
+                  ? t("book.partialSatellite")
+                  : t("book.missingSatellite")}{" "}
                 <button
                   type="button"
                   disabled={busy}
@@ -1555,7 +1546,7 @@ export default function MapAlbumDialog({
                     setDetailRetry((value) => value + 1);
                   }}
                 >
-                  Satellitendetails erneut laden
+                  {t("book.retrySatellite")}
                 </button>
               </p>
             )}
@@ -1564,27 +1555,24 @@ export default function MapAlbumDialog({
               <p className="gps-album-dialog__feedback" role="status">
                 {page.printRelief === "partial"
                   ? page.landscapeFallback
-                    ? "Einige Reliefkacheln fehlen. Die Standardkarte füllt die Lücken."
-                    : "Einige Reliefkacheln fehlen. Die Reliefübersicht füllt die Lücken."
-                  : "Die feineren Reliefdaten sind nicht verfügbar. Die Vorschau zeigt die Reliefübersicht."}
+                    ? t("book.partialRelief")
+                    : t("book.partialReliefOverview")
+                  : t("book.missingRelief")}
               </p>
             )}
             {page?.printReliefLimited && (
               <p className="gps-album-dialog__feedback" role="status">
-                Die verfügbaren Reliefdaten liefern für diesen Ausschnitt weniger Details als die
-                gewählte Druckauflösung.
+                {t("book.limitedRelief")}
               </p>
             )}
             {page?.satelliteResolutionLimited && (
               <p className="gps-album-dialog__feedback" role="status">
-                Die Druckdatei behält ihre Pixelmaße. Die verfügbaren Satellitenkacheln liefern für
-                diesen Ausschnitt weniger Bilddetails als die gewählte Druckauflösung.
+                {t("book.limitedSatellite")}
               </p>
             )}
             {page?.satelliteSoftAtPrintScale && !onlineSatelliteDetails && (
               <p className="gps-album-dialog__feedback" role="status">
-                Die Offline-Satellitenübersicht wirkt bei dieser Vergrößerung weich. Feine
-                Satellitendetails kannst du unter „Darstellung“ einbetten.
+                {t("book.softSatellite")}
               </p>
             )}
             {style === "satellite" && page?.number === 1 && !page.satelliteFallback && (
@@ -1599,37 +1587,36 @@ export default function MapAlbumDialog({
             )}
             <p className="gps-album-dialog__usage gps-album-dialog__print-tip">
               {format === "book-spread"
-                ? "Füge das PNG über beide Seiten ein. Prüfe Falz und Beschnitt im Fotobuchprogramm."
+                ? t("book.spreadTip")
                 : fullBleed
-                  ? "Ziehe das PNG im Fotobuch bis zum Beschnittrand. Prüfe, ob alle Markierungen sichtbar bleiben."
-                  : "Füge das PNG als Foto ein. Prüfe Größe und Beschnitt im Fotobuchprogramm."}
+                  ? t("book.bleedTip")
+                  : t("book.pageTip")}
             </p>
             {previewCount > MAX_ALBUM_ARCHIVE_PAGES && (
               <p className="gps-album-dialog__feedback">
-                Das ZIP-Archiv umfasst bis zu {MAX_ALBUM_ARCHIVE_PAGES} Seiten. Hier kannst du jede
-                Seite einzeln als PNG speichern.
+                {t("book.maxPages", { max: MAX_ALBUM_ARCHIVE_PAGES })}
               </p>
             )}
           </section>
           <section
             className="gps-album-dialog__editor"
             id={`${paneId}-design`}
-            aria-label="Fotobuchgestaltung"
+            aria-label={t("book.designRegion")}
           >
             <section
               className="gps-album-dialog__option-group"
               aria-labelledby="gps-album-page-group"
             >
               <h3 id="gps-album-page-group" tabIndex={-1}>
-                Seite und Druckformat
+                {t("book.pageFormat")}
               </h3>
               <fieldset className="gps-album-dialog__options" disabled={busy}>
                 {!fullBleed && (
                   <label className="gps-album-dialog__title-field">
-                    Titel
+                    {t("book.imageTitle")}
                     <input
                       value={title}
-                      placeholder="Ohne Titel"
+                      placeholder={t("book.untitled")}
                       maxLength={72}
                       onChange={(event) => {
                         setTitle(event.target.value);
@@ -1638,7 +1625,7 @@ export default function MapAlbumDialog({
                   </label>
                 )}
                 <label className="gps-album-dialog__format-field">
-                  <span id="gps-album-layout">Layout</span>
+                  <span id="gps-album-layout">{t("book.layout")}</span>
                   <select
                     aria-labelledby="gps-album-layout"
                     value={layout}
@@ -1647,13 +1634,13 @@ export default function MapAlbumDialog({
                       setPageIndex(0);
                     }}
                   >
-                    <option value="map">Karte auf einer Seite</option>
-                    <option value="bleed">Randlose Karte</option>
-                    {opening.journey && <option value="list">Karte mit Stoppliste</option>}
+                    <option value="map">{t("book.singlePage")}</option>
+                    <option value="bleed">{t("book.bleed")}</option>
+                    {opening.journey && <option value="list">{t("book.withStops")}</option>}
                   </select>
                 </label>
                 <label className="gps-album-dialog__format-field">
-                  <span id="gps-album-format">Format</span>
+                  <span id="gps-album-format">{t("book.format")}</span>
                   <select
                     aria-labelledby="gps-album-format"
                     value={format}
@@ -1663,13 +1650,13 @@ export default function MapAlbumDialog({
                       if (next !== "custom" && !albumOutputSize(next, dpi)) setDpi(300);
                     }}
                   >
-                    {formatOptions.map(([value, label]) => (
+                    {formatOptions.map(([value, labelKey]) => (
                       <option key={value} value={value}>
-                        {label}
+                        {t(labelKey)}
                       </option>
                     ))}
                     {draft?.format === "square" && (
-                      <option value="square">Quadratisch (25,4 × 25,4 cm)</option>
+                      <option value="square">{t("book.squareLegacy")}</option>
                     )}
                   </select>
                 </label>
@@ -1681,11 +1668,11 @@ export default function MapAlbumDialog({
                         checked={foldGuide}
                         onChange={(event) => setFoldGuide(event.target.checked)}
                       />{" "}
-                      Falzzone anzeigen
+                      {t("book.showFold")}
                     </label>
                     {foldGuide && (
                       <label className="gps-album-dialog__fold-width">
-                        <span>Breite der Falzzone (mm)</span>
+                        <span>{t("book.foldWidth")}</span>
                         <input
                           type="range"
                           min={foldWidthSettings.min}
@@ -1698,28 +1685,25 @@ export default function MapAlbumDialog({
                         <output aria-hidden="true">{foldWidth} mm</output>
                       </label>
                     )}
-                    <p className="gps-album-dialog__feedback">
-                      Die Falzzone dient als Vorschauhilfe. Prüfe Falz und Beschnitt im
-                      Fotobuchprogramm.
-                    </p>
+                    <p className="gps-album-dialog__feedback">{t("book.foldHelp")}</p>
                   </div>
                 )}
                 {format === "custom" && (
                   <>
                     <label>
-                      Einheit der Bildgröße
+                      {t("book.sizeUnit")}
                       <select
                         value={sizeUnit}
                         onChange={(event) =>
                           changeSizeUnit(event.target.value === "mm" ? "mm" : "px")
                         }
                       >
-                        <option value="px">Pixel (px)</option>
-                        <option value="mm">Millimeter (mm)</option>
+                        <option value="px">{t("book.pixels")}</option>
+                        <option value="mm">{t("book.millimeters")}</option>
                       </select>
                     </label>
                     <label>
-                      Breite ({sizeUnit})
+                      {t("book.width", { unit: sizeUnit })}
                       <input
                         type="number"
                         inputMode={sizeUnit === "mm" ? "decimal" : "numeric"}
@@ -1735,7 +1719,7 @@ export default function MapAlbumDialog({
                       />
                     </label>
                     <label>
-                      Höhe ({sizeUnit})
+                      {t("book.height", { unit: sizeUnit })}
                       <input
                         type="number"
                         inputMode={sizeUnit === "mm" ? "decimal" : "numeric"}
@@ -1757,20 +1741,23 @@ export default function MapAlbumDialog({
                         className="gps-album-dialog__field-error"
                       >
                         {sizeUnit === "mm"
-                          ? `Wähle je Kante ${millimeters.format((1200 * MM_PER_INCH) / dpi)} bis ${millimeters.format((4800 * MM_PER_INCH) / dpi)} mm bei ${dpi} dpi.`
-                          : "Wähle je Kante 1200 bis 4800 px."}{" "}
-                        Verwende höchstens 16 Megapixel und ein Seitenverhältnis zwischen 1 zu 2 und
-                        2 zu 1.
+                          ? t("book.edgeLimitsMm", {
+                              min: millimeters.format((1200 * MM_PER_INCH) / dpi),
+                              max: millimeters.format((4800 * MM_PER_INCH) / dpi),
+                              dpi,
+                            })
+                          : t("book.edgeLimits")}{" "}
+                        {t("book.aspectLimits")}
                       </p>
                     )}
                   </>
                 )}
               </fieldset>
               <details className="gps-album-dialog__details">
-                <summary>Bildgröße und Auflösung</summary>
+                <summary>{t("book.sizeAndResolution")}</summary>
                 <fieldset disabled={busy}>
                   <label>
-                    <span id="gps-album-dpi">Druckauflösung</span>
+                    <span id="gps-album-dpi">{t("book.resolution")}</span>
                     <select
                       aria-labelledby="gps-album-dpi"
                       value={dpi}
@@ -1791,13 +1778,11 @@ export default function MapAlbumDialog({
                   </label>
                   <p className="gps-album-dialog__feedback">
                     {format === "custom" && sizeUnit === "px"
-                      ? "Die Pixelzahl bleibt gleich. Je höher die Auflösung, desto kleiner ist das gedruckte Bild."
+                      ? t("book.resolutionHelp")
                       : "300 dpi eignen sich für Fotobücher. Eine höhere Auflösung vergrößert die Datei, kann aber fehlende Kartendetails nicht ergänzen."}
                   </p>
                   {format === "square-300" && (
-                    <p className="gps-album-dialog__feedback">
-                      Für 30 × 30 cm stehen bis zu 300 dpi zur Wahl.
-                    </p>
+                    <p className="gps-album-dialog__feedback">{t("book.squareDpi")}</p>
                   )}
                 </fieldset>
               </details>
@@ -1807,7 +1792,7 @@ export default function MapAlbumDialog({
                 className="gps-album-dialog__option-group"
                 aria-labelledby="gps-album-draft-group"
               >
-                <h3 id="gps-album-draft-group">Entwurf im Album</h3>
+                <h3 id="gps-album-draft-group">{t("book.albumDraft")}</h3>
                 <p className="gps-album-dialog__feedback" role="status">
                   {draftStatus}
                 </p>
@@ -1816,7 +1801,7 @@ export default function MapAlbumDialog({
                   disabled={!canRender || busy || (!dirty && draftPersisted)}
                   onClick={() => void saveDraft()}
                 >
-                  {savingDraft ? "Entwurf wird gespeichert …" : "Entwurf im Album speichern"}
+                  {savingDraft ? t("book.savingDraft") : t("book.saveDraft")}
                 </button>
                 {draftError?.key === designKey && (
                   <p className="gps-album-dialog__feedback" role="alert">
@@ -1830,7 +1815,7 @@ export default function MapAlbumDialog({
               aria-labelledby="gps-album-area-group"
             >
               <h3 id="gps-album-area-group" tabIndex={-1}>
-                Ausschnitt
+                {t("book.crop")}
               </h3>
               {canChangeArea && (
                 <fieldset
@@ -1838,7 +1823,7 @@ export default function MapAlbumDialog({
                   disabled={busy}
                 >
                   <label>
-                    <span id="gps-album-area">Kartenbereich</span>
+                    <span id="gps-album-area">{t("book.mapArea")}</span>
                     <select
                       aria-labelledby="gps-album-area"
                       value={useViewport ? "viewport" : "selection"}
@@ -1850,18 +1835,18 @@ export default function MapAlbumDialog({
                       }}
                     >
                       <option value="selection">
-                        {opening.journey ? "Ganze Auswahl einrahmen" : "Gewählter Bereich"}
+                        {opening.journey ? t("book.fitSelection") : t("selectedArea")}
                       </option>
-                      <option value="viewport">Sichtbarer Kartenausschnitt</option>
+                      <option value="viewport">{t("visibleArea")}</option>
                     </select>
                   </label>
                 </fieldset>
               )}
               <details className="gps-album-dialog__details">
-                <summary>Ausschnitt anpassen</summary>
+                <summary>{t("book.adjustCrop")}</summary>
                 <fieldset disabled={busy} className="gps-album-dialog__framing">
                   <label>
-                    <span id="gps-album-frame">Bildausschnitt</span>
+                    <span id="gps-album-frame">{t("book.frame")}</span>
                     <select
                       aria-labelledby="gps-album-frame"
                       value={
@@ -1877,13 +1862,13 @@ export default function MapAlbumDialog({
                         );
                       }}
                     >
-                      <option value="close">Eng einrahmen</option>
-                      <option value="wide">Mehr Umgebung</option>
-                      <option value="custom">Individuell</option>
+                      <option value="close">{t("book.closeFrame")}</option>
+                      <option value="wide">{t("book.wideFrame")}</option>
+                      <option value="custom">{t("book.custom")}</option>
                     </select>
                   </label>
                   <label className="gps-album-dialog__slider">
-                    <span>Umgebung</span>
+                    <span>{t("book.surroundings")}</span>
                     <input
                       type="range"
                       min={0}
@@ -1892,25 +1877,26 @@ export default function MapAlbumDialog({
                       onChange={(event) => {
                         setContextPercent(Number(event.target.value));
                       }}
-                      aria-label="Umgebung"
-                      aria-valuetext={`${contextPercent} Prozent`}
+                      aria-label={t("book.surroundings")}
+                      aria-valuetext={t("book.percent", { value: contextPercent })}
                     />
                     <span aria-hidden="true">{contextPercent} %</span>
                   </label>
                   <p className="gps-album-dialog__feedback">
-                    Zoom und Pfeile ändern, welche {opening.journey ? "Stopps" : "Fotos"} im Bild
-                    sind.
+                    {t("book.cropHint", {
+                      items: opening.journey ? t("stopsLabel") : t("photosLabel"),
+                    })}
                   </p>
                   <label className="gps-album-dialog__slider">
-                    <span>Zoom</span>
+                    <span>{t("book.zoom")}</span>
                     <input
                       type="range"
                       min={50}
                       max={400}
                       step={5}
                       value={framing.zoom}
-                      aria-label="Zoom"
-                      aria-valuetext={`${framing.zoom} Prozent`}
+                      aria-label={t("book.zoom")}
+                      aria-valuetext={t("book.percent", { value: framing.zoom })}
                       onChange={(event) =>
                         updateFraming({ ...framing, zoom: Number(event.target.value) })
                       }
@@ -1920,36 +1906,36 @@ export default function MapAlbumDialog({
                   <div
                     className="gps-album-dialog__pan"
                     role="group"
-                    aria-label="Ausschnitt verschieben"
+                    aria-label={t("book.panFrame")}
                   >
                     <button
                       type="button"
-                      title="Nach links"
-                      aria-label="Ausschnitt nach links"
+                      title={t("book.left")}
+                      aria-label={t("book.moveLeft")}
                       onClick={() => panFraming("horizontal", -1)}
                     >
                       ←
                     </button>
                     <button
                       type="button"
-                      title="Nach rechts"
-                      aria-label="Ausschnitt nach rechts"
+                      title={t("book.right")}
+                      aria-label={t("book.moveRight")}
                       onClick={() => panFraming("horizontal", 1)}
                     >
                       →
                     </button>
                     <button
                       type="button"
-                      title="Nach oben"
-                      aria-label="Ausschnitt nach oben"
+                      title={t("book.up")}
+                      aria-label={t("book.moveUp")}
                       onClick={() => panFraming("vertical", 1)}
                     >
                       ↑
                     </button>
                     <button
                       type="button"
-                      title="Nach unten"
-                      aria-label="Ausschnitt nach unten"
+                      title={t("book.down")}
+                      aria-label={t("book.moveDown")}
                       onClick={() => panFraming("vertical", -1)}
                     >
                       ↓
@@ -1960,7 +1946,7 @@ export default function MapAlbumDialog({
                     disabled={!framingChanged}
                     onClick={() => updateFraming(defaultAlbumFraming)}
                   >
-                    Ausschnitt zurücksetzen
+                    {t("book.resetFrame")}
                   </button>
                 </fieldset>
               </details>
@@ -1970,14 +1956,14 @@ export default function MapAlbumDialog({
               aria-labelledby="gps-album-output-group"
             >
               <h3 id="gps-album-output-group" tabIndex={-1}>
-                Gestaltung
+                {t("book.design")}
               </h3>
               <fieldset
                 className="gps-album-dialog__options gps-album-dialog__options--context"
                 disabled={busy}
               >
                 <label>
-                  <span id="gps-album-palette">Farbwelt</span>
+                  <span id="gps-album-palette">{t("book.palette")}</span>
                   <select
                     aria-labelledby="gps-album-palette"
                     value={palette}
@@ -1989,17 +1975,17 @@ export default function MapAlbumDialog({
                       );
                     }}
                   >
-                    <option value="sand">Sand &amp; Salbei</option>
-                    <option value="coast">Küste &amp; Schiefer</option>
-                    <option value="ink">Tinte &amp; Papier</option>
+                    <option value="sand">{t("book.sand")}</option>
+                    <option value="coast">{t("book.coast")}</option>
+                    <option value="ink">{t("book.ink")}</option>
                   </select>
                 </label>
               </fieldset>
               <details className="gps-album-dialog__details">
-                <summary tabIndex={0}>Darstellung</summary>
+                <summary tabIndex={0}>{t("book.appearance")}</summary>
                 <fieldset disabled={busy}>
                   <label>
-                    <span id="gps-album-style">Kartenstil</span>
+                    <span id="gps-album-style">{t("mapStyle")}</span>
                     <select
                       aria-labelledby="gps-album-style"
                       value={style}
@@ -2007,9 +1993,9 @@ export default function MapAlbumDialog({
                         setStyle(event.target.value as MapStyle);
                       }}
                     >
-                      <option value="standard">Standard</option>
-                      <option value="landscape">Landschaft</option>
-                      <option value="satellite">Satellit</option>
+                      <option value="standard">{t("standard")}</option>
+                      <option value="landscape">{t("landscape")}</option>
+                      <option value="satellite">{t("satellite")}</option>
                     </select>
                   </label>
                   {style === "landscape" && (
@@ -2019,7 +2005,7 @@ export default function MapAlbumDialog({
                         checked={localPrintRelief}
                         onChange={(event) => setLocalPrintRelief(event.target.checked)}
                       />{" "}
-                      Feinere Reliefdetails verwenden
+                      {t("book.fineTerrain")}
                     </label>
                   )}
                   {style === "satellite" && (
@@ -2032,12 +2018,9 @@ export default function MapAlbumDialog({
                           aria-describedby="gps-album-satellite-note"
                           onChange={(event) => setOnlineSatelliteDetails(event.target.checked)}
                         />
-                        Hochauflösende Satellitendetails einbetten
+                        {t("book.fineSatellite")}
                       </label>
-                      <p id="gps-album-satellite-note">
-                        Lädt bei EOX Satellitenkacheln für den Druckausschnitt. Die Auswahl gilt für
-                        dieses geöffnete Fotobuch.
-                      </p>
+                      <p id="gps-album-satellite-note">{t("book.satellitePrivacy")}</p>
                     </>
                   )}
                   <label>
@@ -2048,15 +2031,12 @@ export default function MapAlbumDialog({
                       aria-describedby="gps-album-online-note"
                       onChange={(event) => setOnlineExportDetails(event.target.checked)}
                     />{" "}
-                    Straßen und Gebäude einbetten
+                    {t("book.streetDetails")}
                   </label>
-                  <p id="gps-album-online-note">
-                    Ruft bei kleinen Ausschnitten die sichtbaren Kartenkacheln bei OpenFreeMap ab.
-                    Die Auswahl gilt für dieses geöffnete Fotobuch.
-                  </p>
+                  <p id="gps-album-online-note">{t("book.streetsPrivacy")}</p>
                   {!showStopsList && (
                     <label>
-                      Markierungen
+                      {t("book.markers")}
                       <select
                         value={markerStyle}
                         onChange={(event) => {
@@ -2064,15 +2044,15 @@ export default function MapAlbumDialog({
                         }}
                       >
                         <option value="standard">
-                          {opening.journey ? "Stopps und Anzahl bei Wiederbesuchen" : "Fotoanzahl"}
+                          {opening.journey ? t("book.stopsAndCounts") : t("book.photoCount")}
                         </option>
-                        <option value="dots">Punkte</option>
-                        <option value="none">Ausblenden</option>
+                        <option value="dots">{t("book.dots")}</option>
+                        <option value="none">{t("book.hide")}</option>
                       </select>
                     </label>
                   )}
                   <label className="gps-album-dialog__slider">
-                    <span>Markergröße</span>
+                    <span>{t("book.markerSize")}</span>
                     <input
                       type="range"
                       min={70}
@@ -2082,14 +2062,14 @@ export default function MapAlbumDialog({
                         setMarkerScale(Number(event.target.value));
                       }}
                       disabled={!showStopsList && markerStyle === "none"}
-                      aria-label="Markergröße"
-                      aria-valuetext={`${markerScale} Prozent`}
+                      aria-label={t("book.markerSize")}
+                      aria-valuetext={t("book.percent", { value: markerScale })}
                     />
                     <span aria-hidden="true">{markerScale} %</span>
                   </label>
                   <label>
                     <span id="gps-album-accent">
-                      {opening.journey ? "Routenfarbe" : "Markerfarbe"}
+                      {opening.journey ? t("book.routeColor") : t("book.markerColor")}
                     </span>
                     <span
                       className="gps-album-dialog__swatch"
@@ -2106,9 +2086,9 @@ export default function MapAlbumDialog({
                         changeColor("accent", "");
                       }}
                     >
-                      {Object.entries(albumAccents).map(([value, { name }]) => (
+                      {(Object.keys(albumAccents) as AlbumAccent[]).map((value) => (
                         <option key={value} value={value}>
-                          {name}
+                          {t(`book.accent_${value}`)}
                         </option>
                       ))}
                     </select>
@@ -2121,7 +2101,7 @@ export default function MapAlbumDialog({
                         setShowNames(event.target.checked);
                       }}
                     />{" "}
-                    Ländernamen
+                    {t("book.countryNames")}
                   </label>
                   {!showStopsList && (
                     <label>
@@ -2133,7 +2113,7 @@ export default function MapAlbumDialog({
                           setShowPlaceNames(event.target.checked);
                         }}
                       />{" "}
-                      Ortsnamen an Markierungen
+                      {t("book.placeNames")}
                     </label>
                   )}
                   {opening.journey && (
@@ -2145,7 +2125,7 @@ export default function MapAlbumDialog({
                           setShowRoute(event.target.checked);
                         }}
                       />{" "}
-                      Verbindungslinien
+                      {t("book.connections")}
                     </label>
                   )}
                   {!fullBleed && (
@@ -2157,15 +2137,16 @@ export default function MapAlbumDialog({
                           setShowPeriod(event.target.checked);
                         }}
                       />{" "}
-                      Zeitraum im Bild
+                      {t("book.printPeriod")}
                     </label>
                   )}
                 </fieldset>
               </details>
               <details className="gps-album-dialog__details gps-album-dialog__colors">
-                <summary tabIndex={0}>Eigene Farben</summary>
+                <summary tabIndex={0}>{t("book.customColors")}</summary>
                 <fieldset disabled={busy}>
-                  {availableColorFields.map(([field, label]) => {
+                  {availableColorFields.map(([field, labelKey]) => {
+                    const label = t(labelKey);
                     const draft = colors[field] ?? "";
                     const selected = normalizeAlbumColor(draft);
                     return (
@@ -2173,13 +2154,13 @@ export default function MapAlbumDialog({
                         <span>{label}</span>
                         <input
                           type="color"
-                          aria-label={`${label} auswählen`}
+                          aria-label={t("book.selectColor", { label })}
                           value={selected ?? defaultColors[field]}
                           onChange={(event) => changeColor(field, event.target.value)}
                         />
                         <input
                           type="text"
-                          aria-label={`${label} als Hexcode`}
+                          aria-label={t("book.hexColor", { label })}
                           value={draft}
                           maxLength={7}
                           placeholder={defaultColors[field]}
@@ -2198,7 +2179,7 @@ export default function MapAlbumDialog({
                       id="gps-album-colors-error"
                       className="gps-album-dialog__field-error"
                     >
-                      Gib einen Hexcode mit drei oder sechs Stellen ein, etwa #3B91A8.
+                      {t("book.hexHelp")}
                     </p>
                   )}
                   <button
@@ -2208,16 +2189,16 @@ export default function MapAlbumDialog({
                       setColors({});
                     }}
                   >
-                    Eigene Farben zurücksetzen
+                    {t("book.resetColors")}
                   </button>
                 </fieldset>
               </details>
               {!fullBleed && (
                 <details className="gps-album-dialog__details">
-                  <summary tabIndex={0}>Schrift und Layout</summary>
+                  <summary tabIndex={0}>{t("book.typography")}</summary>
                   <fieldset disabled={busy}>
                     <label>
-                      Unterzeile (optional)
+                      {t("book.subtitle")}
                       <input
                         value={subtitle}
                         maxLength={100}
@@ -2227,9 +2208,9 @@ export default function MapAlbumDialog({
                       />
                     </label>
                     <label>
-                      Schrift
+                      {t("book.font")}
                       <select
-                        aria-label="Schrift"
+                        aria-label={t("book.font")}
                         value={formatting.typeface ?? "sans"}
                         onChange={(event) => {
                           changeFormatting(
@@ -2238,14 +2219,14 @@ export default function MapAlbumDialog({
                           );
                         }}
                       >
-                        <option value="serif">Klassisch (Serifen)</option>
-                        <option value="sans">Modern (serifenlos)</option>
+                        <option value="serif">{t("book.serif")}</option>
+                        <option value="sans">{t("book.sans")}</option>
                       </select>
                     </label>
                     <label>
-                      Titelausrichtung
+                      {t("book.alignTitle")}
                       <select
-                        aria-label="Titelausrichtung"
+                        aria-label={t("book.alignTitle")}
                         value={formatting.alignment ?? "left"}
                         onChange={(event) => {
                           changeFormatting(
@@ -2254,19 +2235,19 @@ export default function MapAlbumDialog({
                           );
                         }}
                       >
-                        <option value="left">Links</option>
-                        <option value="center">Zentriert</option>
+                        <option value="left">{t("book.alignLeft")}</option>
+                        <option value="center">{t("book.center")}</option>
                       </select>
                     </label>
                     <label className="gps-album-dialog__slider">
-                      <span>Titelgröße</span>
+                      <span>{t("book.titleSize")}</span>
                       <input
                         type="range"
                         min={75}
                         max={130}
                         value={formatting.titleScale ?? 100}
-                        aria-label="Titelgröße"
-                        aria-valuetext={`${formatting.titleScale ?? 100} Prozent`}
+                        aria-label={t("book.titleSize")}
+                        aria-valuetext={t("book.percent", { value: formatting.titleScale ?? 100 })}
                         onChange={(event) =>
                           changeFormatting("titleScale", Number(event.target.value))
                         }
@@ -2274,9 +2255,9 @@ export default function MapAlbumDialog({
                       <span aria-hidden="true">{formatting.titleScale ?? 100} %</span>
                     </label>
                     <label>
-                      Seitenränder
+                      {t("book.margins")}
                       <select
-                        aria-label="Seitenränder"
+                        aria-label={t("book.margins")}
                         value={formatting.margins ?? "normal"}
                         onChange={(event) => {
                           changeFormatting(
@@ -2285,23 +2266,23 @@ export default function MapAlbumDialog({
                           );
                         }}
                       >
-                        <option value="narrow">Schmal</option>
-                        <option value="normal">Normal</option>
-                        <option value="wide">Breit</option>
+                        <option value="narrow">{t("book.narrow")}</option>
+                        <option value="normal">{t("book.normal")}</option>
+                        <option value="wide">{t("book.wide")}</option>
                       </select>
                     </label>
                     {opening.journey && showStopsList && (
                       <label>
-                        Spalten der Stoppliste
+                        {t("book.stopColumns")}
                         <select
-                          aria-label="Spalten der Stoppliste"
+                          aria-label={t("book.stopColumns")}
                           value={formatting.listColumns ?? 2}
                           onChange={(event) => {
                             changeFormatting("listColumns", event.target.value === "1" ? 1 : 2);
                           }}
                         >
-                          <option value="1">Eine Spalte</option>
-                          <option value="2">Zwei Spalten</option>
+                          <option value="1">{t("book.oneColumn")}</option>
+                          <option value="2">{t("book.twoColumns")}</option>
                         </select>
                       </label>
                     )}
@@ -2315,7 +2296,7 @@ export default function MapAlbumDialog({
                 aria-labelledby="gps-album-route-group"
               >
                 <h3 id="gps-album-route-group" ref={routeHeading} tabIndex={-1}>
-                  Route und Stopps
+                  {t("book.routeStops")}
                 </h3>
                 {!!(
                   annotations.places.unresolved.length ||
@@ -2325,18 +2306,15 @@ export default function MapAlbumDialog({
                   <details className="gps-album-dialog__details">
                     <summary ref={recoverySummary}>
                       {annotations.overrides.unresolved.length
-                        ? "Nicht zugeordnete Angaben und Stoppkorrekturen"
-                        : "Nicht zugeordnete Beschriftungen und Verkehrsmittel"}
+                        ? t("book.unmatchedStops")
+                        : t("book.unmatchedLabels")}
                     </summary>
-                    <p>
-                      Die Stopps oder Etappen haben sich geändert. Die Angaben bleiben im Entwurf
-                      gespeichert. Wähle ein neues Ziel oder entferne die Angabe.
-                    </p>
+                    <p>{t("book.unmatchedHelp")}</p>
                     <fieldset disabled={busy} className="gps-album-dialog__stop-names">
                       {annotations.places.unresolved.map((id) => (
                         <div key={id}>
                           <label>
-                            Ortsname „{placeNames[id]}“ zuordnen
+                            {t("book.assignName", { name: placeNames[id] })}
                             <select
                               value=""
                               onChange={(event) => {
@@ -2348,7 +2326,7 @@ export default function MapAlbumDialog({
                                 }
                               }}
                             >
-                              <option value="">Stopp auswählen</option>
+                              <option value="">{t("book.selectStop")}</option>
                               {stops
                                 ?.filter(
                                   ({ id: target }) =>
@@ -2369,9 +2347,9 @@ export default function MapAlbumDialog({
                               updatePlaceName(id, "");
                               focusAnnotationRecovery();
                             }}
-                            aria-label={`Ortsname „${placeNames[id]}“ entfernen`}
+                            aria-label={t("book.removePlace", { name: placeNames[id] })}
                           >
-                            Entfernen
+                            {t("book.remove")}
                           </button>
                         </div>
                       ))}
@@ -2381,7 +2359,7 @@ export default function MapAlbumDialog({
                           data-hidden-stop-recovery={stopOverrides[id].hidden || undefined}
                         >
                           <label>
-                            Stoppkorrektur zuordnen
+                            {t("book.assignCorrection")}
                             <select
                               value=""
                               onChange={(event) => {
@@ -2392,7 +2370,7 @@ export default function MapAlbumDialog({
                                 focusAnnotationRecovery();
                               }}
                             >
-                              <option value="">Stopp auswählen</option>
+                              <option value="">{t("book.selectStop")}</option>
                               {stops
                                 ?.filter(
                                   ({ id: target }) =>
@@ -2409,7 +2387,7 @@ export default function MapAlbumDialog({
                             </select>
                           </label>
                           <p>
-                            {stopOverrides[id].hidden ? "Ausgeblendet" : "Verschobene Position"}
+                            {stopOverrides[id].hidden ? t("book.hidden") : t("book.moved")}
                             {stopOverrides[id].latitude !== undefined &&
                               ` · ${stopOverrides[id].latitude}, ${stopOverrides[id].longitude}`}
                           </p>
@@ -2420,7 +2398,7 @@ export default function MapAlbumDialog({
                               focusAnnotationRecovery();
                             }}
                           >
-                            Stoppkorrektur entfernen
+                            {t("book.removeCorrection")}
                           </button>
                         </div>
                       ))}
@@ -2430,7 +2408,7 @@ export default function MapAlbumDialog({
                         return (
                           <div key={id}>
                             <label>
-                              Verkehrsmittel „{albumTransports[mode].label}“ zuordnen
+                              {t("book.assignTransport", { mode: t(`book.transport_${mode}`) })}
                               <select
                                 value=""
                                 onChange={(event) => {
@@ -2442,7 +2420,7 @@ export default function MapAlbumDialog({
                                   }
                                 }}
                               >
-                                <option value="">Etappe auswählen</option>
+                                <option value="">{t("book.selectLeg")}</option>
                                 {legs
                                   ?.filter(
                                     ({ key, start, end }) =>
@@ -2468,9 +2446,11 @@ export default function MapAlbumDialog({
                                 updateTransport(id);
                                 focusAnnotationRecovery();
                               }}
-                              aria-label={`Verkehrsmittel „${albumTransports[mode].label}“ entfernen`}
+                              aria-label={t("book.removeMode", {
+                                mode: t(`book.transport_${mode}`),
+                              })}
                             >
-                              Entfernen
+                              {t("book.remove")}
                             </button>
                           </div>
                         );
@@ -2479,34 +2459,27 @@ export default function MapAlbumDialog({
                   </details>
                 )}
                 <details className="gps-album-dialog__details">
-                  <summary>Stopps beschriften</summary>
+                  <summary>{t("book.stopLabels")}</summary>
                   <fieldset disabled={busy} className="gps-album-dialog__stop-names">
-                    <p>
-                      Änderungen gelten für diese Fotobuchkarte. Die Nummern entsprechen dem
-                      Reiseverlauf.
-                    </p>
+                    <p>{t("book.stopLabelsHelp")}</p>
                     <div className="gps-album-dialog__search">
-                      <span>Stopps suchen</span>
+                      <span>{t("book.searchStops")}</span>
                       <SearchField
-                        label="Stopps suchen"
-                        placeholder="Ort, Datum oder Nummer"
+                        label={t("book.searchStops")}
+                        placeholder={t("book.stopSearchHint")}
                         value={stopSearch}
                         onChange={setStopSearch}
                       />
                     </div>
                     {stopQuery && (
                       <p role="status">
-                        {countWithLabel(
-                          matchingStops?.length ?? 0,
-                          "passender Stopp",
-                          "passende Stopps",
-                        )}
+                        {t("book.matchingStops", { count: matchingStops?.length ?? 0 })}
                       </p>
                     )}
                     <label>
-                      Stopp
+                      {t("stopLabel")}
                       <select
-                        aria-label="Stopp"
+                        aria-label={t("stopLabel")}
                         value={stopToName.id}
                         onChange={(event) => setNameStopId(event.target.value)}
                       >
@@ -2524,7 +2497,7 @@ export default function MapAlbumDialog({
                       </select>
                     </label>
                     <label>
-                      Eigener Ortsname
+                      {t("book.customName")}
                       <input
                         value={placeNames[annotationStopNames[stopToName.id]] ?? ""}
                         maxLength={60}
@@ -2542,7 +2515,7 @@ export default function MapAlbumDialog({
                       />
                     </label>
                     <p>
-                      Ermittelte Position: {stopToName.latitude.toFixed(5)},{" "}
+                      {t("book.detectedPosition")} {stopToName.latitude.toFixed(5)},{" "}
                       {stopToName.longitude.toFixed(5)}
                     </p>
                     <fieldset
@@ -2565,7 +2538,7 @@ export default function MapAlbumDialog({
                             })
                           }
                         />
-                        Stopp im Fotobuch ausblenden
+                        {t("book.hideStop")}
                       </label>
                       <PrintStopPosition
                         key={stopToName.id}
@@ -2583,12 +2556,9 @@ export default function MapAlbumDialog({
                 </details>
                 {Boolean(legs?.length) && (
                   <details className="gps-album-dialog__details gps-album-dialog__route">
-                    <summary tabIndex={0}>Route gestalten</summary>
-                    <p>
-                      Die Vorschläge beruhen auf Luftlinie und Aufnahmezeiten. Erst deine Auswahl
-                      erscheint im Fotobuch.
-                    </p>
-                    <fieldset disabled={busy} aria-label="Verkehrsmittel pro Etappe">
+                    <summary tabIndex={0}>{t("book.routeDesign")}</summary>
+                    <p>{t("book.transportHelp")}</p>
+                    <fieldset disabled={busy} aria-label={t("book.transportForLeg")}>
                       {legs?.map((leg) => {
                         const { key } = leg;
                         const visibleStart = printRoute.byId.get(leg.start.id);
@@ -2638,12 +2608,14 @@ export default function MapAlbumDialog({
                                     );
                                   }}
                                 >
-                                  <option value="">Nicht angegeben</option>
-                                  {Object.entries(albumTransports).map(([value, { label }]) => (
-                                    <option key={value} value={value}>
-                                      {label}
-                                    </option>
-                                  ))}
+                                  <option value="">{t("book.notSpecified")}</option>
+                                  {(Object.keys(albumTransports) as AlbumTransport[]).map(
+                                    (value) => (
+                                      <option key={value} value={value}>
+                                        {t(`book.transport_${value}`)}
+                                      </option>
+                                    ),
+                                  )}
                                 </select>
                               </span>
                             </label>
@@ -2658,10 +2630,14 @@ export default function MapAlbumDialog({
                                       changeTransport(mode);
                                       document.getElementById(controlId)?.focus();
                                     }}
-                                    aria-label={`${albumTransports[mode].label} für Etappe ${start.number} bis ${end.number} übernehmen`}
+                                    aria-label={t("book.applyMode", {
+                                      mode: t(`book.transport_${mode}`),
+                                      start: start.number,
+                                      end: end.number,
+                                    })}
                                   >
                                     <JourneyTransportIcon mode={mode} />
-                                    {albumTransports[mode].label}
+                                    {t(`book.transport_${mode}`)}
                                   </button>
                                 ))}
                               </div>
@@ -2680,11 +2656,11 @@ export default function MapAlbumDialog({
                 disabled={!dirty || busy}
                 onClick={() => setLeaveDesign("reset")}
               >
-                Gestaltung zurücksetzen
+                {t("book.resetDesign")}
               </button>
               {resetKey === designKey && (
                 <p className="gps-album-dialog__feedback" role="status">
-                  Gestaltung zurückgesetzt.
+                  {t("book.designReset")}
                 </p>
               )}
             </div>
@@ -2696,7 +2672,7 @@ export default function MapAlbumDialog({
               {canExportArchive ? `${page.total} Seiten · ein PNG pro Seite im ZIP` : pageFilename}
             </p>
           )}
-          <div className="gps-album-dialog__exports" role="group" aria-label="Datei exportieren">
+          <div className="gps-album-dialog__exports" role="group" aria-label={t("book.exportFile")}>
             <button
               type="button"
               className={canExportArchive ? undefined : "gps-album-dialog__export-primary"}
@@ -2704,10 +2680,10 @@ export default function MapAlbumDialog({
               onClick={() => void save()}
             >
               {saving === "page"
-                ? "PNG wird erstellt …"
+                ? t("book.creatingPng")
                 : previewCount > 1
-                  ? "Diese Seite als PNG speichern"
-                  : "PNG speichern"}
+                  ? t("book.savePagePng")
+                  : t("book.savePng")}
             </button>
             {canExportArchive && (
               <button
@@ -2716,7 +2692,7 @@ export default function MapAlbumDialog({
                 disabled={!canExport || busy}
                 onClick={() => void saveArchive()}
               >
-                {saving === "archive" ? "ZIP wird erstellt …" : "Alle Seiten als ZIP speichern"}
+                {saving === "archive" ? t("book.creatingZip") : t("book.saveZip")}
               </button>
             )}
           </div>
@@ -2733,12 +2709,12 @@ export default function MapAlbumDialog({
           {saving && (
             <p className="gps-album-dialog__feedback" role="status">
               {exportStage === "native"
-                ? "Im Desktopdialog einen Speicherort wählen und die Datei speichern."
+                ? t("book.nativeSaveHelp")
                 : exportStage === "packing"
-                  ? "Die gerenderten Seiten werden als ZIP gepackt …"
+                  ? t("book.packing")
                   : saving === "archive"
                     ? `Seite ${archivePage} von ${pages.length} wird für das ZIP vorbereitet.`
-                    : "Die Druckseite wird als PNG gerendert …"}
+                    : t("book.rendering")}
             </p>
           )}
         </footer>
@@ -2753,18 +2729,16 @@ export default function MapAlbumDialog({
             aria-labelledby="gps-album-confirm-title"
           >
             <h2 id="gps-album-confirm-title">
-              {leaveDesign === "close" && onSaveDraft
-                ? "Ungespeicherte Änderungen am Fotobuch"
-                : "Änderungen am Fotobuch verwerfen?"}
+              {leaveDesign === "close" && onSaveDraft ? t("book.unsaved") : t("book.discardDesign")}
             </h2>
             <p>
               {leaveDesign === "close"
                 ? onSaveDraft && canRender
-                  ? "Speichere die Änderungen im Album oder verwirf sie."
-                  : "Beim Verwerfen gehen deine Änderungen an der Gestaltung verloren."
-                : "Die Gestaltung kehrt zum vorherigen Stand zurück."}
+                  ? t("book.saveOrDiscard")
+                  : t("book.discardWarning")
+                : t("book.restoreDesign")}
             </p>
-            {lastExport && <p>Bereits exportierte Dateien bleiben erhalten.</p>}
+            {lastExport && <p>{t("book.keepExports")}</p>}
             {draftError?.key === designKey && (
               <p className="gps-album-dialog__feedback" role="alert">
                 {draftError.text}
@@ -2778,7 +2752,7 @@ export default function MapAlbumDialog({
                 disabled={busy}
                 onClick={() => setLeaveDesign(undefined)}
               >
-                Weiter bearbeiten
+                {t("book.keepEditing")}
               </button>
               <button
                 type="button"
@@ -2786,7 +2760,7 @@ export default function MapAlbumDialog({
                 disabled={busy}
                 onClick={discardChanges}
               >
-                Entwurf verwerfen
+                {t("discardDraft")}
               </button>
               {leaveDesign === "close" && onSaveDraft && canRender && (
                 <button
@@ -2795,7 +2769,7 @@ export default function MapAlbumDialog({
                   disabled={busy}
                   onClick={() => void saveDraft(true)}
                 >
-                  {savingDraft ? "Entwurf wird gespeichert …" : "Entwurf speichern und schließen"}
+                  {savingDraft ? t("book.savingDraft") : t("book.saveAndClose")}
                 </button>
               )}
             </div>
@@ -2822,6 +2796,7 @@ function PrintStopPosition({
   onApply: (latitude: number, longitude: number) => void;
   onReset: () => void;
 }) {
+  const { t } = useTranslation("map");
   const errorId = useId();
   const applyButton = useRef<HTMLButtonElement>(null);
   const [north, setNorth] = useState(String(latitude));
@@ -2847,17 +2822,17 @@ function PrintStopPosition({
       {!!places?.length && (
         <div>
           <div className="gps-album-dialog__search">
-            <span>Ort als Position suchen</span>
+            <span>{t("book.findPosition")}</span>
             <SearchField
-              label="Ort als Position suchen"
-              placeholder="Ortsname"
+              label={t("book.findPosition")}
+              placeholder={t("book.placeName")}
               value={placeSearch}
               onChange={setPlaceSearch}
             />
           </div>
           {suggestions?.length ? (
             <label>
-              Ortsvorschlag
+              {t("book.placeSuggestion")}
               <select
                 value=""
                 onChange={(event) => {
@@ -2868,7 +2843,7 @@ function PrintStopPosition({
                   setInvalid(false);
                 }}
               >
-                <option value="">Position in die Felder übernehmen</option>
+                <option value="">{t("book.useSuggested")}</option>
                 {suggestions.map(([lat, lon, name], index) => (
                   <option key={index} value={index}>
                     {name} · {lat.toFixed(2)}, {lon.toFixed(2)}
@@ -2877,12 +2852,12 @@ function PrintStopPosition({
               </select>
             </label>
           ) : (
-            suggestions && <p role="status">Kein Ortsvorschlag gefunden.</p>
+            suggestions && <p role="status">{t("book.noSuggestion")}</p>
           )}
         </div>
       )}
       <label>
-        Breitengrad
+        {t("book.latitude")}
         <input
           type="text"
           inputMode="decimal"
@@ -2896,7 +2871,7 @@ function PrintStopPosition({
         />
       </label>
       <label>
-        Längengrad
+        {t("book.longitude")}
         <input
           type="text"
           inputMode="decimal"
@@ -2911,7 +2886,7 @@ function PrintStopPosition({
       </label>
       {invalid && (
         <p role="alert" id={errorId}>
-          Gib einen Breitengrad von −90 bis 90 und einen Längengrad von −180 bis 180 ein.
+          {t("book.invalidCoordinates")}
         </p>
       )}
       <div className="gps-map-discovery__actions">
@@ -2935,7 +2910,7 @@ function PrintStopPosition({
             onApply(nextLatitude, nextLongitude);
           }}
         >
-          Position übernehmen
+          {t("book.applyPosition")}
         </button>
         {corrected && (
           <button
@@ -2945,7 +2920,7 @@ function PrintStopPosition({
               onReset();
             }}
           >
-            Ermittelte Position verwenden
+            {t("book.useDetected")}
           </button>
         )}
       </div>

@@ -105,14 +105,14 @@ Run the complete local check before pushing:
 ./scripts/check-all.sh
 ```
 
-That command runs, in order:
+The command reports elapsed time per stage. After the first four stages, the backend (with a disposable home and library) and frontend checks run concurrently on systems with `setsid`. Use `CHECK_SERIAL=1` on constrained machines or `CHECK_DURATIONS=1` for the ten slowest backend tests (Python 3.12+). No test result is cached.
 
 1. Semantic-version consistency checks.
 2. Changelog format checks.
 3. Packaging metadata and dependency-inventory checks.
 4. Formatting and lint checks.
 5. Python dependency validation, compilation, and the backend unit tests.
-6. Frontend behavior tests, TypeScript checking, and a production Vite build.
+6. Frontend behavior tests, TypeScript checking, and production builds for desktop and LAN.
 
 Run `./scripts/check-code-quality.sh` (or **Check: Formatting and lint** in VS
 Code) for a faster, read-only check. Ruff formats and lints Python; Prettier
@@ -231,7 +231,8 @@ changelog against the base branch.
 
 Review the README, screenshots, and related in-app help whenever a user-facing
 workflow or label changes. Update the affected material in the same pull request.
-Use the labels people see in the app and short German instructions. Replace
+Write repository documentation in English. Use the actual UI labels for each
+locale and keep in-app help concise in both English and German. Replace
 screenshots when the controls or steps they illustrate change. Mention in the
 pull request what you checked and which material you updated.
 

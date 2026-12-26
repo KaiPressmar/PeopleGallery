@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import SearchField from "./SearchField";
 import { useBoundedPanel } from "../layout/useBoundedPanel";
 import { OptionGroup } from "./OptionGroup";
@@ -25,7 +26,6 @@ export type LibrarySortDirection = "desc" | "asc";
  * review status, so it gets its own pinned chip and a clearer label.
  */
 const UNASSIGNED_FILTER_VALUE = "Unbekannt";
-const UNASSIGNED_FILTER_LABEL = "Nicht zugewiesen";
 
 /** Archived review statuses, offered as their own pinned filters. */
 const STATUS_FILTERS: { value: string; label: string; hint: string }[] = [
@@ -51,14 +51,14 @@ const PERSON_BATCH = 48;
  */
 const SORT_OPTIONS: {
   value: string;
-  label: string;
+  label: "newest" | "oldest" | "folderAsc" | "folderDesc";
   sortBy: LibrarySortBy;
   direction: LibrarySortDirection;
 }[] = [
-  { value: "date:desc", label: "Neueste zuerst", sortBy: "date", direction: "desc" },
-  { value: "date:asc", label: "Älteste zuerst", sortBy: "date", direction: "asc" },
-  { value: "folder:asc", label: "Ordner A–Z", sortBy: "folder", direction: "asc" },
-  { value: "folder:desc", label: "Ordner Z–A", sortBy: "folder", direction: "desc" },
+  { value: "date:desc", label: "newest", sortBy: "date", direction: "desc" },
+  { value: "date:asc", label: "oldest", sortBy: "date", direction: "asc" },
+  { value: "folder:asc", label: "folderAsc", sortBy: "folder", direction: "asc" },
+  { value: "folder:desc", label: "folderDesc", sortBy: "folder", direction: "desc" },
 ];
 
 interface LibraryFilterBarProps {
@@ -131,6 +131,12 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   panelContext,
   children,
 }) => {
+  const { t, i18n } = useTranslation("media");
+  const localizedSortOptions = SORT_OPTIONS.map((option) => ({
+    ...option,
+    label: t(option.label),
+  }));
+
   const [search, setSearch] = useState("");
   const [personLimit, setPersonLimit] = useState(PERSON_BATCH);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -274,23 +280,27 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   const result = (
     <div className="filter-bar__result" aria-live="polite">
       {resultsUnavailable ? (
-        <span>Treffer nicht geladen</span>
+        <span>{t("resultsFailed")}</span>
       ) : photoPanel && resultCount === null ? (
         <span>
-          <span aria-hidden="true">Lädt …</span>
+          <span aria-hidden="true">{t("loading")}</span>
           <span className="filter-bar__loading-description">
-            {updatingPhotos ? "Bilder werden aktualisiert …" : "Treffer werden ermittelt …"}
+            {updatingPhotos ? t("updating") : t("searching")}
           </span>
         </span>
       ) : resultCount === null ? (
-        <span>Treffer werden ermittelt …</span>
+        <span>{t("searching")}</span>
       ) : totalCount !== null && totalCount !== resultCount ? (
         <>
-          <strong>{resultCount.toLocaleString("de-DE")}</strong>
-          <span>von {countWithLabel(totalCount, resultSingular, resultNoun)}</span>
+          <strong>{resultCount.toLocaleString(i18n.language)}</strong>
+          <span>
+            {t("of", {
+              total: countWithLabel(totalCount, resultSingular, resultNoun, i18n.language),
+            })}
+          </span>
         </>
       ) : (
-        <strong>{countWithLabel(resultCount, resultSingular, resultNoun)}</strong>
+        <strong>{countWithLabel(resultCount, resultSingular, resultNoun, i18n.language)}</strong>
       )}
     </div>
   );
@@ -298,7 +308,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
     <div
       className="library-active-filters"
       role="group"
-      aria-label="Aktive Filter"
+      aria-label={t("activeFilters")}
       onClick={(event) => {
         const trigger = (event.target as Element).closest<HTMLButtonElement>(
           "button[data-remove-filter]",
@@ -330,7 +340,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       ))}
       {selectedPersons.map((person) => {
         const names = chipNames(person);
-        const label = person === UNASSIGNED_FILTER_VALUE ? UNASSIGNED_FILTER_LABEL : names.label;
+        const label = person === UNASSIGNED_FILTER_VALUE ? t("unassigned") : names.label;
         const spoken = person === UNASSIGNED_FILTER_VALUE ? label : names.accessible;
         return (
           <button
@@ -365,15 +375,15 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
           className="library-active-filters__action"
           onClick={onResetFilters}
         >
-          Filter zurücksetzen
+          {t("reset")}
         </button>
       )}
     </div>
   );
   const sortOptions = (
     <OptionGroup
-      label="Sortierung"
-      options={SORT_OPTIONS}
+      label={t("sort")}
+      options={localizedSortOptions}
       value={activeSortValue}
       onChange={(value) => {
         const option = SORT_OPTIONS.find((entry) => entry.value === value);
@@ -386,10 +396,10 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       ref={filtersToggle}
       type="button"
       className="filter-bar__control filter-bar__toggle"
-      title="Filter (Strg+Umschalt+F)"
+      title={t("filterShortcut")}
       aria-keyshortcuts="Control+Shift+F"
       data-help-anchor={photoPanel ? "photo-filters" : undefined}
-      aria-label="Filter"
+      aria-label={t("filter")}
       aria-expanded={filtersOpen}
       aria-controls={filtersId}
       aria-description={
@@ -400,8 +410,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       onClick={() => setFiltersOpen((open) => !open)}
     >
       <Icon name="filter" />
-      <span className="filter-bar__toggle-label">Filter</span>
-      <span className="filter-bar__toggle-label--compact">Filter</span>
+      <span className="filter-bar__toggle-label">{t("filter")}</span>
+      <span className="filter-bar__toggle-label--compact">{t("filter")}</span>
       {activeFilterCount > 0 && <b aria-hidden="true">{activeFilterCount}</b>}
     </button>
   );
@@ -409,7 +419,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   return (
     <section
       className={photoPanel ? "filter-bar filter-bar--photos" : "filter-bar filter-bar--files"}
-      aria-label="Suche und Filter"
+      aria-label={t("searchFilters")}
       hidden={photoPanel && photoSelectionActive}
       onKeyDown={
         filtersOpen
@@ -449,15 +459,16 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
         className="filter-bar__panel"
         data-open={filtersOpen}
         role="group"
-        aria-label="Filteroptionen"
+        aria-label={t("filterOptions")}
         hidden={!filtersOpen}
       >
         <div className="filter-bar__panel-header">
           <strong>
-            Filter{activeFilterCount > 0 && <span> · {activeFilterCount} aktiv</span>}
+            {t("filter")}
+            {activeFilterCount > 0 && <span> · {activeFilterCount} aktiv</span>}
           </strong>
           <button type="button" className="filter-bar__control" onClick={dismissFilters}>
-            Schließen
+            {t("close")}
           </button>
         </div>
         {dateFilter}
@@ -467,10 +478,10 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             className={`filter-bar__control${selectedFolderCount ? " filter-bar__control--active" : ""}`}
             onClick={onOpenFolderFilter}
             aria-haspopup="dialog"
-            title="Nach Speicherort filtern"
+            title={t("filterLocation")}
           >
             <Icon name="folder" />
-            Ordner
+            {t("folder")}
             {selectedFolderCount > 0 && <b>{selectedFolderCount}</b>}
           </button>
           {photoTools}
@@ -479,7 +490,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
           <div
             className="filter-bar__chips"
             role="group"
-            aria-label="Nach Personen filtern"
+            aria-label={t("filterPeople")}
             onKeyDown={moveChipFocus}
             onFocus={(event) => {
               const name = chipOrder.find(
@@ -489,7 +500,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             }}
           >
             <div className="filter-person-heading">
-              <span className="filter-bar__row-label">Personen</span>
+              <span className="filter-bar__row-label">{t("people")}</span>
               {selectedPersons.length > 0 && (
                 <span>
                   {selectedPersons.length === 1
@@ -501,8 +512,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             {orderedPersons.length > 4 && (
               <SearchField
                 className="filter-bar__person-search"
-                label="Person suchen"
-                clearLabel="Personensuche leeren"
+                label={t("searchPeople")}
+                clearLabel={t("clearPeople")}
                 onChange={(value) => {
                   setPersonLimit(PERSON_BATCH);
                   setSearch(value);
@@ -521,10 +532,10 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                 }
                 onClick={() => onPersonsChange([])}
                 aria-pressed={selectedPersons.length === 0}
-                aria-label="Alle Personen"
+                aria-label={t("allPeople")}
                 type="button"
               >
-                Alle
+                {t("all")}
               </button>
 
               {showUnassignedChip && (
@@ -536,10 +547,10 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
                   }`}
                   onClick={() => togglePerson(UNASSIGNED_FILTER_VALUE)}
                   aria-pressed={selectedSet.has(UNASSIGNED_FILTER_VALUE)}
-                  title="Gesichter, die noch keiner Person zugeordnet sind"
+                  title={t("unassignedFaces")}
                   type="button"
                 >
-                  {UNASSIGNED_FILTER_LABEL}
+                  {t("unassigned")}
                 </button>
               )}
               {visiblePersons.map((person) => {
@@ -620,13 +631,9 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       </div>
       {photoPanel ? (
         <>
-          <div
-            className="filter-bar__browse-actions"
-            role="group"
-            aria-label="Gesichtsmarkierungen, Albumfilter, Favoriten, Ansicht und Auswahl"
-          >
+          <div className="filter-bar__browse-actions" role="group" aria-label={t("photoTools")}>
             {quickFilters}
-            <ActionPopover label="Ansicht" icon="grid" closeOnAction={false}>
+            <ActionPopover label={t("view")} icon="grid" closeOnAction={false}>
               {sortOptions}
               {children}
             </ActionPopover>
@@ -640,8 +647,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       ) : (
         <>
           <ActionPopover
-            label="Sortierung"
-            triggerText={SORT_OPTIONS.find(({ value }) => value === activeSortValue)?.label}
+            label={t("sort")}
+            triggerText={localizedSortOptions.find(({ value }) => value === activeSortValue)?.label}
           >
             {sortOptions}
           </ActionPopover>

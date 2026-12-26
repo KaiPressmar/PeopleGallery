@@ -78,7 +78,7 @@ const percentile = (values, q) => {
 
 async function runViewport(browser, width, height) {
   const tag = `${width}`;
-  const context = await browser.newContext({ viewport: { width, height } });
+  const context = await browser.newContext({ locale: "de-DE", viewport: { width, height } });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   page.on("pageerror", (error) =>
@@ -743,7 +743,10 @@ async function productionReads(browser) {
       if (attempt > 100) throw new Error("vite preview did not start");
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    const context = await browser.newContext({
+      locale: "de-DE",
+      viewport: { width: 1440, height: 960 },
+    });
     try {
       for (const [view, hash, apiPath, ready] of [
         [

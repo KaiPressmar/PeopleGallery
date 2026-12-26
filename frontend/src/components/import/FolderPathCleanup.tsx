@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import {
   fetchImagePathCleanup,
@@ -31,6 +32,7 @@ export default function FolderPathCleanup({
   disabled?: boolean;
   followLatest?: boolean;
 }) {
+  const { t } = useTranslation("tasks");
   const [snapshot, setSnapshot] = useState<ReviewedImagePathCleanupStatus>();
   const [submitting, setSubmitting] = useState<"preparing" | "applying">();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -130,17 +132,17 @@ export default function FolderPathCleanup({
             "Fotos",
           )} aus der Bibliothek entfernt.`
         : review?.paths
-          ? "Die Vorschau zur Bereinigung ist bereit."
-          : "Keine sicher entfernbaren Einträge gefunden."
+          ? t("cleanupReady")
+          : t("noneRemovable")
       : "";
   const progress =
     submitting === "applying"
-      ? "Die Bereinigung wird eingereiht …"
+      ? t("queuingCleanup")
       : snapshot?.status === "queued"
-        ? "Die Prüfung wartet auf andere Hintergrundaufgaben."
+        ? t("cleanupWaiting")
         : running && snapshot.scanned_paths > 0
           ? `${countWithLabel(snapshot.scanned_paths, "Speicherort", "Speicherorte")} geprüft…`
-          : "Die Auswirkungen werden geprüft …";
+          : t("impactLoading");
   const unavailable = disabled || Boolean(submitting) || running;
 
   const openActivities = () => {
@@ -159,13 +161,11 @@ export default function FolderPathCleanup({
             void start({ source_id: sourceId, library_id: libraryId, relative_path: relativePath });
         }}
       >
-        {relativePath
-          ? "Speicherorte im Unterordner prüfen …"
-          : "Speicherorte in diesem Ordner prüfen …"}
+        {relativePath ? t("reviewSubfolderPaths") : t("reviewFolderPaths")}
       </button>
       {!previewOpen && review?.paths > 0 && !detail && (
         <button type="button" className="secondary-button" onClick={() => setPreviewOpen(true)}>
-          Vorschau ansehen
+          {t("showPreview")}
         </button>
       )}
       {!previewOpen && detail && <p role="alert">{detail}</p>}

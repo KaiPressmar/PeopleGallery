@@ -1,3 +1,5 @@
+import { initializeLanguage } from "./i18n/init";
+import { resources } from "./i18n/resources";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
@@ -21,6 +23,7 @@ import "./styles/workspace-theme.css";
 
 // Apply any explicitly pinned theme before the first paint so a Light/Dark
 // choice never flashes the wrong theme.
+initializeLanguage("app", resources);
 applyTheme(readCachedTheme());
 watchSystemTheme();
 installWorkspaceZoom();

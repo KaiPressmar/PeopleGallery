@@ -31,10 +31,11 @@ Das Architektur-Review hat den Ist-Stand mit einer unabhängigen Neuplanung verg
 | „Ein `.deb` mit eingebettetem Python“                      | Die drei Pakete gibt es nicht nur wegen der Python-ABI. pywebview mit GTK braucht PyGObject gegen die GTK- und WebKit-Bibliotheken des Systems (`launch.py`, `bundle.py:76-125`).                                                                                                              | **Gestrichen.**                                                                                                                                                                     |
 | „Must-Link und Cannot-Link als Entscheidungen modellieren“ | Bereits vorhanden (siehe oben).                                                                                                                                                                                                                                                                | **Gestrichen.**                                                                                                                                                                     |
 
+English and German UI support is now part of the [localization roadmap](app-design-and-layout.md#language-and-localization).
+
 ### Unverändert offen, nicht im Plan
 
 - **Rust, Electron, MapLibre:** Es gibt keinen gemessenen Bedarf. Ein MapLibre-Spike bleibt optional.
-- **i18n:** Eine zweite Sprache ist nicht geplant.
 - **WebP und Pack-Dateien für Vorschauen:** erst nach einer Messung unter Windows.
 
 ---
@@ -205,4 +206,4 @@ A1 kommt zuerst, weil A2 und B2 Migrationen brauchen. A3, B1, B3 und B5 hängen 
 - **Neuschreiben oder Technologiewechsel:** Rust, Electron, ein einziges `.deb`.
 - **Gemeinsames Ereignislog statt der beiden Undo-Mechanismen.**
 - **Wechsel des Clustering-Verfahrens ohne Qualitäts-Gate.**
-- **i18n und generierter API-Client für alle Routen auf einmal.**
+- **Generating an API client for all routes at once.**

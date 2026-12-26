@@ -1,3 +1,5 @@
+import { type TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { ActionButton } from "../shared/ActionButton";
 import React, {
   Fragment,
@@ -32,15 +34,9 @@ import FolderFilterModal from "../shared/FolderFilterModal";
 import { subscribeToTopic } from "../../utils/events";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
-import { countWithLabel } from "../../utils/germanFormatting";
 import ActionPopover from "../shared/ActionPopover";
 import "./ImageRenamePage.css";
 
-const NAME_FORM_LABELS: Record<FilenamePersonNameForm, string> = {
-  full: "Vollständiger Name",
-  first: "Vorname",
-  nickname: "Spitzname, sonst Vorname",
-};
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 const SKELETON_ROW_COUNT = 6;
@@ -48,7 +44,6 @@ const LIVE_REFRESH_BATCH_MS = 2500;
 const FINAL_REFRESH_DELAY_MS = 120;
 const USER_IDLE_DELAY_MS = 900;
 const REVIEW_PAGE_SIZE = 20;
-const number = new Intl.NumberFormat("de-DE");
 type ImageGroupingMode = "date" | "folder";
 type SortDirection = "desc" | "asc";
 
@@ -97,38 +92,38 @@ interface RenameWorkspace {
   scrollTop: number;
 }
 
-function skipLabel(reason: string) {
+function skipReasonKey(reason: string) {
   switch (reason) {
     case "already_matches":
-      return "Bereits passend benannt";
+      return "skip_already_matches";
     case "target_exists":
-      return "Zielname bereits belegt";
+      return "skip_target_exists";
     case "batch_target_conflict":
-      return "Mehrere ausgewählte Dateien haben denselben Zielnamen";
+      return "skip_batch_target_conflict";
     case "source_alias":
-      return "Datei ist über eine Verknüpfung oder mehrere Pfade ausgewählt";
+      return "skip_source_alias";
     case "source_changed":
-      return "Datei wurde geändert oder ersetzt";
+      return "skip_source_changed";
     case "exclusive_rename_unavailable":
-      return "Sicheres Umbenennen ist an diesem Speicherort nicht verfügbar";
+      return "skip_exclusive_rename_unavailable";
     case "preview_changed":
-      return "Vorschlag hat sich seit der Auswahl geändert";
+      return "skip_preview_changed";
     case "missing_source":
-      return "Datei nicht erreichbar";
+      return "skip_missing_source";
     case "invalid_filename":
-      return "Vorgeschlagener Name nicht zulässig";
+      return "skip_invalid_filename";
     case "filename_too_long":
-      return "Vorgeschlagener Dateiname zu lang";
+      return "skip_filename_too_long";
     default:
-      return "Übersprungen";
+      return "skipped";
   }
 }
 
 function skippedReasonCounts(items: ReadonlyArray<{ reason: string | null }>) {
-  const counts = new Map<string, number>();
+  const counts = new Map<ReturnType<typeof skipReasonKey>, number>();
   for (const item of items) {
     if (item.reason) {
-      const label = skipLabel(item.reason);
+      const label = skipReasonKey(item.reason);
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
   }
@@ -149,19 +144,16 @@ function isSelectable(item: ImageRenameCandidate) {
   );
 }
 
-function filenameWarning(item: ImageRenameCandidate) {
+function filenameWarning(item: ImageRenameCandidate, t: TFunction<"tasks">) {
   if (item.validation_error === "filename_too_long") {
-    return "Der Dateiname ist zu lang. Kürze den bestehenden Namen, damit die Personennamen ergänzt werden können.";
+    return t("filenameTooLong");
   }
   if (!isSelectable(item)) {
     return item.current_filename === item.proposed_filename
-      ? "Bereits passend benannt"
-      : "Der vorgeschlagene Name enthält ein unzulässiges Zeichen.";
+      ? t("skip_already_matches")
+      : t("invalidChar");
   }
-  if (item.omitted_person_count === 1)
-    return "Der Dateiname hätte sonst nicht gepasst. Ein Personenname entfällt.";
-  if (item.omitted_person_count)
-    return `Der Dateiname hätte sonst nicht gepasst. ${item.omitted_person_count} Personennamen entfallen.`;
+  if (item.omitted_person_count) return t("omitted", { count: item.omitted_person_count });
   return null;
 }
 
@@ -169,6 +161,8 @@ const ImageRenamePage: React.FC<{
   active: boolean;
   onOpenFilenameSettings: () => void;
 }> = ({ active, onOpenFilenameSettings }) => {
+  const { t, i18n } = useTranslation("tasks");
+  const number = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language]);
   const [items, setItems] = useState<ImageRenameCandidate[]>([]);
   const [availablePersons, setAvailablePersons] = useState<string[]>([]);
   const [nameForm, setNameForm] = useState<FilenamePersonNameForm>("full");
@@ -201,7 +195,10 @@ const ImageRenamePage: React.FC<{
   const [isReadingRecovery, setIsReadingRecovery] = useState(false);
   const [isCheckingRecovery, setIsCheckingRecovery] = useState(false);
   const [recoveryRevision, setRecoveryRevision] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{
+    key: "restored" | "manualReview" | "pathCopied" | "pathOpened";
+    count?: number;
+  } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [renameActivityId, setRenameActivityId] = useState<string>();
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -492,11 +489,11 @@ const ImageRenamePage: React.FC<{
   const selectionLabel =
     selectionMode === "all" && total !== null
       ? selectedCount === total
-        ? `Alle ${countWithLabel(total, "Filtertreffer", "Filtertreffer")} ausgewählt`
-        : `${number.format(selectedCount)} von ${countWithLabel(total, "Filtertreffer", "Filtertreffern")} ausgewählt`
+        ? t("allMatches", { count: total })
+        : t("someSelected", { count: total, selected: selectedCount })
       : selectedCount
-        ? `${countWithLabel(selectedCount, "Datei", "Dateien")} ausgewählt`
-        : "Keine Dateien ausgewählt";
+        ? t("selectedFiles", { count: selectedCount })
+        : t("noSelection");
   const unchangedFiles =
     reviewPreview?.items.filter(({ reason }) => reason === "already_matches").length ?? 0;
   const blockedFiles = Math.max(0, (reviewPreview?.skipped_count ?? 0) - unchangedFiles);
@@ -698,14 +695,10 @@ const ImageRenamePage: React.FC<{
     const activity =
       requestedCount > 1
         ? beginOperationActivity({
-            title: "Dateien umbenennen",
-            summary: countWithLabel(
-              requestedCount,
-              "Datei wird umbenannt",
-              "Dateien werden umbenannt",
-            ),
+            title: t("renameFiles"),
+            summary: t("renamingCount", { count: requestedCount }),
             target: { page: "renaming" },
-            linkLabel: "Dateinamen öffnen",
+            linkLabel: t("openFilenames"),
           })
         : undefined;
     setRenameActivityId(activity?.id);
@@ -736,28 +729,22 @@ const ImageRenamePage: React.FC<{
         unreported,
       });
       const counts = [
-        number.format(result.renamed_count) + " umbenannt",
+        t("didRename", { count: result.renamed_count }),
         result.skipped_count + alreadySkipped.length
-          ? number.format(result.skipped_count + alreadySkipped.length) + " übersprungen"
+          ? t("didSkip", { count: result.skipped_count + alreadySkipped.length })
           : "",
-        result.error_count ? number.format(result.error_count) + " mit Fehlern" : "",
-        unreported ? number.format(unreported) + " ohne Rückmeldung" : "",
+        result.error_count ? t("hasErrors", { count: result.error_count }) : "",
+        unreported ? t("unreported", { count: unreported }) : "",
       ]
         .filter(Boolean)
         .join(" · ");
-      if (result.error_count || unreported)
-        activity?.attention(counts + ". Prüfe den aktuellen Stand unter Dateinamen.");
+      if (result.error_count || unreported) activity?.attention(t("inspectFilenames", { counts }));
       else activity?.complete(counts);
       handleClearSelection();
     } catch (submitError) {
-      const detail =
-        submitError instanceof Error
-          ? submitError.message
-          : "Die Rückmeldung zum Umbenennen fehlt.";
-      setActionError(`${detail} Prüfe die aktualisierte Vorschau vor einem erneuten Versuch.`);
-      activity?.attention(
-        "Das Ergebnis ist nicht bestätigt. Prüfe die Dateinamen vor einem erneuten Versuch.",
-      );
+      const detail = submitError instanceof Error ? submitError.message : t("noResponse");
+      setActionError(t("retryPreview", { detail }));
+      activity?.attention(t("unconfirmed"));
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -779,17 +766,13 @@ const ImageRenamePage: React.FC<{
       setRenameRecovery(report);
       setRecoveryReadError(null);
       if (report.resolved_count) {
-        setMessage(
-          `${countWithLabel(report.resolved_count, "Umbenennung", "Umbenennungen")} wiederhergestellt.`,
-        );
+        setMessage({ key: "restored", count: report.resolved_count });
         setMutationRefresh((value) => value + 1);
       } else {
-        setMessage("Die gezeigten Dateien benötigen weiterhin eine manuelle Prüfung.");
+        setMessage({ key: "manualReview" });
       }
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "Die Prüfung konnte nicht abgeschlossen werden.",
-      );
+      setActionError(error instanceof Error ? error.message : t("checkFailed"));
     } finally {
       checkingRecoveryRef.current = false;
       setIsCheckingRecovery(false);
@@ -800,37 +783,31 @@ const ImageRenamePage: React.FC<{
     setActionError(null);
     try {
       await copyTextToClipboard(path);
-      setMessage("Dateipfad kopiert.");
+      setMessage({ key: "pathCopied" });
     } catch (copyError) {
-      setActionError(
-        copyError instanceof Error
-          ? copyError.message
-          : "Der Dateipfad konnte nicht kopiert werden.",
-      );
+      setActionError(copyError instanceof Error ? copyError.message : t("copyFailed"));
     }
   };
 
   const showRecoveryPaths = (paths: RenameRecoveryPaths[], total: number) => (
     <details className="rename-outcome__details">
-      <summary>Betroffene Dateipfade anzeigen</summary>
-      {total > paths.length && (
-        <p>Die Liste zeigt die ersten {number.format(paths.length)} betroffenen Dateien.</p>
-      )}
+      <summary>{t("affectedPaths")}</summary>
+      {total > paths.length && <p>{t("firstPaths", { count: paths.length })}</p>}
       <ul>
         {paths.map((item) => (
           <li key={`${item.source_path}\0${item.target_path}\0${item.staging_path}`}>
-            <span>Ursprünglicher Pfad</span>
+            <span>{t("sourcePath")}</span>
             <code>{item.source_path}</code>
-            <span>Zielpfad</span>
+            <span>{t("targetPath")}</span>
             <code>{item.target_path}</code>
-            <span>Möglicher Pfad im Zwischenordner</span>
+            <span>{t("stagingPath")}</span>
             <code>{item.staging_path}</code>
             <button
               type="button"
               className="secondary-button"
               onClick={() => void copyCandidatePath(item.staging_path)}
             >
-              Pfad im Zwischenordner kopieren
+              {t("copyStaging")}
             </button>
           </li>
         ))}
@@ -842,13 +819,9 @@ const ImageRenamePage: React.FC<{
     setActionError(null);
     try {
       await openImageLocation(item.image_id, item.path);
-      setMessage("Dateispeicherort geöffnet.");
+      setMessage({ key: "pathOpened" });
     } catch (openError) {
-      setActionError(
-        openError instanceof Error
-          ? openError.message
-          : "Der Dateispeicherort konnte nicht geöffnet werden.",
-      );
+      setActionError(openError instanceof Error ? openError.message : t("openFailed"));
     }
   };
 
@@ -883,22 +856,26 @@ const ImageRenamePage: React.FC<{
   const renderPaginationControls = (position: "top" | "bottom") => (
     <nav
       className={`rename-pagination rename-pagination--${position}${pageCount === 1 ? " rename-pagination--single" : ""}`}
-      aria-label={position === "top" ? "Seitennavigation oben" : "Seitennavigation unten"}
+      aria-label={position === "top" ? t("topPages") : t("bottomPages")}
     >
       <div className="rename-pagination__summary">
         <span className="rename-pagination__range">
-          {number.format(pageStart)}–{number.format(pageEnd)}
-          {total === null ? " von …" : ` von ${number.format(total)}`}
+          {t("pageRange", {
+            start: pageStart,
+            end: pageEnd,
+            total: total === null ? "…" : number.format(total),
+          })}
         </span>
         <span>
-          Seite {number.format(currentPage)}
-          {pageCount === null ? "" : ` von ${number.format(pageCount)}`}
+          {pageCount === null
+            ? t("page", { page: currentPage })
+            : t("pageOf", { page: currentPage, total: pageCount })}
         </span>
       </div>
 
       <div className="rename-pagination__controls">
         <label className="rename-pagination__field">
-          <span>Pro Seite</span>
+          <span>{t("perPage")}</span>
           <select
             value={pageSize}
             onChange={(event) => setPageSize(Number(event.target.value))}
@@ -918,33 +895,33 @@ const ImageRenamePage: React.FC<{
             onClick={() => handlePageChange(0)}
             disabled={isLoading || currentPage <= 1}
           >
-            Erste
+            {t("first")}
           </button>
           <button
             className="neon-card"
             onClick={() => handlePageChange(Math.max(offset - pageSize, 0))}
             disabled={isLoading || currentPage <= 1}
           >
-            Zurück
+            {t("back")}
           </button>
           <button
             className="neon-card"
             onClick={() => handlePageChange(offset + pageSize)}
             disabled={isLoading || (pageCount === null ? !hasMore : currentPage >= pageCount)}
           >
-            Weiter
+            {t("next")}
           </button>
           <button
             className="neon-card"
             onClick={() => handlePageChange(((pageCount || 1) - 1) * pageSize)}
             disabled={isLoading || pageCount === null || currentPage >= pageCount}
           >
-            Letzte
+            {t("last")}
           </button>
         </div>
 
         <div className="rename-pagination__field rename-pagination__field--jump">
-          <label htmlFor={`rename-page-${position}`}>Gehe zu Seite</label>
+          <label htmlFor={`rename-page-${position}`}>{t("goPage")}</label>
           <div className="rename-pagination__jump">
             <input
               type="number"
@@ -968,7 +945,7 @@ const ImageRenamePage: React.FC<{
               onClick={handleJumpToPage}
               disabled={isLoading || pageCount === null}
             >
-              Springen
+              {t("jump")}
             </button>
           </div>
         </div>
@@ -1002,7 +979,7 @@ const ImageRenamePage: React.FC<{
     const renamed = result.renamed ?? [];
     const skippedByReason = skippedReasonCounts(skipped);
     if (result.skipped_count > skipped.length) {
-      const label = "Übersprungen";
+      const label = "skipped";
       skippedByReason.set(
         label,
         (skippedByReason.get(label) ?? 0) + result.skipped_count - skipped.length,
@@ -1015,13 +992,15 @@ const ImageRenamePage: React.FC<{
     const details: { path: string; label: string; description?: string; destination?: string }[] = [
       ...[...recoveryErrors, ...ordinaryErrors].map((item) => ({
         path: item.path,
-        label: "Fehler",
+        label: t("fileError"),
         description: item.reason,
       })),
-      ...skipped.slice(0, 12).map((item) => ({ path: item.path, label: skipLabel(item.reason) })),
+      ...skipped
+        .slice(0, 12)
+        .map((item) => ({ path: item.path, label: t(skipReasonKey(item.reason)) })),
       ...renamed
         .slice(0, 12)
-        .map((item) => ({ path: item.from_path, label: "Umbenannt", destination: item.to_path })),
+        .map((item) => ({ path: item.from_path, label: t("renamed"), destination: item.to_path })),
     ];
     const entryCount = errors.length + skipped.length + renamed.length;
 
@@ -1033,52 +1012,40 @@ const ImageRenamePage: React.FC<{
         aria-labelledby="rename-outcome-title"
       >
         <div className="rename-outcome__header">
-          <h2 id="rename-outcome-title">Ergebnis der Umbenennung</h2>
+          <h2 id="rename-outcome-title">{t("outcome")}</h2>
           <OperationActivityLink activityId={renameActivityId} />
           <button className="neon-card" type="button" onClick={() => setRenameReport(null)}>
-            Schließen
+            {t("close")}
           </button>
         </div>
         <ul className="rename-outcome__counts" role="status">
-          <li>
-            <strong>{result.renamed_count}</strong> umbenannt
-          </li>
+          <li>{t("didRename", { count: result.renamed_count })}</li>
           {Array.from(skippedByReason, ([label, count]) => (
             <li key={label}>
-              <strong>{count}</strong> {label}
+              <strong>{count}</strong> {t(label)}
             </li>
           ))}
-          {result.error_count > 0 && (
-            <li>
-              <strong>{result.error_count}</strong> mit Fehlern
-            </li>
-          )}
-          {unreported > 0 && (
-            <li>
-              <strong>{unreported}</strong> ohne Rückmeldung
-            </li>
-          )}
+          {result.error_count > 0 && <li>{t("hasErrors", { count: result.error_count })}</li>}
+          {unreported > 0 && <li>{t("unreported", { count: unreported })}</li>}
         </ul>
         {recoveryErrors.map((item) => (
           <div className="rename-outcome__recovery" key={item.path}>
-            <strong>Pfad zur Wiederherstellung</strong>
+            <strong>{t("recoveryPath")}</strong>
             <code>{item.recovery_path}</code>
             <button
               type="button"
               className="secondary-button"
               onClick={() => void copyCandidatePath(item.recovery_path!)}
             >
-              Pfad kopieren
+              {t("copyPath")}
             </button>
           </div>
         ))}
         {details.length > 0 && (
           <details className="rename-outcome__details">
-            <summary>Meldungen zu den Dateien</summary>
+            <summary>{t("fileMessages")}</summary>
             {details.length < entryCount && (
-              <p>
-                Die Liste zeigt {details.length} von {entryCount} Meldungen.
-              </p>
+              <p>{t("shownMessages", { shown: details.length, total: entryCount })}</p>
             )}
             <ul>
               {details.map((item, index) => (
@@ -1086,7 +1053,9 @@ const ImageRenamePage: React.FC<{
                   <strong>{item.label}</strong>
                   <code>{item.path}</code>
                   {item.destination && (
-                    <code aria-label={`Neuer Pfad ${item.destination}`}>→ {item.destination}</code>
+                    <code aria-label={t("newPath", { path: item.destination })}>
+                      → {item.destination}
+                    </code>
                   )}
                   {item.description && <span>{item.description}</span>}
                 </li>
@@ -1102,9 +1071,9 @@ const ImageRenamePage: React.FC<{
     <div className="settings-page rename-page" ref={pageRef}>
       <div className="settings-page__header rename-page-header">
         <div>
-          <h1 className="settings-page__title">Dateinamen</h1>
+          <h1 className="settings-page__title">{t("filenames")}</h1>
           <p className="settings-page__copy rename-name-form">
-            Namensform: <strong>{NAME_FORM_LABELS[nameForm]}</strong>
+            {t("nameFormat")} <strong>{t(`nameForm_${nameForm}`)}</strong>
           </p>
         </div>
         <ActionButton
@@ -1115,7 +1084,7 @@ const ImageRenamePage: React.FC<{
           type="button"
           onClick={onOpenFilenameSettings}
         >
-          Benennungsschema ändern
+          {t("changeSchema")}
         </ActionButton>
       </div>
 
@@ -1127,7 +1096,7 @@ const ImageRenamePage: React.FC<{
           document.getElementById("rename-file-list")?.focus();
         }}
       >
-        Zur Dateiliste
+        {t("toList")}
       </a>
 
       <LibraryFilterBar
@@ -1151,8 +1120,8 @@ const ImageRenamePage: React.FC<{
         onOpenFolderFilter={() => setShowFolderFilter(true)}
         resultCount={total}
         totalCount={libraryTotal}
-        resultNoun="Dateien"
-        resultSingular="Datei"
+        resultNoun={t("files")}
+        resultSingular={t("file")}
         resultsUnavailable={Boolean(loadError)}
         onResetFilters={hasFilters ? () => changeFilters([], []) : undefined}
       />
@@ -1161,7 +1130,7 @@ const ImageRenamePage: React.FC<{
         <div className="rename-empty-state" role="alert">
           {loadError}{" "}
           <button type="button" onClick={() => void loadData(pendingOffsetRef.current)}>
-            Erneut versuchen
+            {t("tryAgain")}
           </button>
         </div>
       )}
@@ -1174,25 +1143,22 @@ const ImageRenamePage: React.FC<{
             disabled={isReadingRecovery || isCheckingRecovery}
             onClick={() => setRecoveryRevision((value) => value + 1)}
           >
-            Status erneut laden
+            {t("refreshStatus")}
           </button>
         </div>
       )}
 
       {Boolean(renameRecovery?.pending_count) && renameRecovery && (
         <section className="settings-card rename-recovery" aria-labelledby="rename-recovery-title">
-          <h2 id="rename-recovery-title">Unterbrochene Umbenennungen</h2>
-          <p>
-            {countWithLabel(renameRecovery.pending_count, "Datei", "Dateien")} zur Prüfung. Verbinde
-            bei Bedarf den Speicherort erneut.
-          </p>
+          <h2 id="rename-recovery-title">{t("interrupted")}</h2>
+          <p>{t("checkRecovery", { count: renameRecovery.pending_count })}</p>
           <button
             type="button"
             className="secondary-button"
             disabled={isCheckingRecovery}
             onClick={() => void checkRenameRecovery()}
           >
-            {isCheckingRecovery ? "Speicherorte werden geprüft …" : "Speicherorte erneut prüfen"}
+            {isCheckingRecovery ? t("checkingPaths") : t("checkPaths")}
           </button>
           {showRecoveryPaths(renameRecovery.pending, renameRecovery.pending_count)}
         </section>
@@ -1200,28 +1166,25 @@ const ImageRenamePage: React.FC<{
 
       {!!renameRecovery?.quarantined_count && (
         <section className="settings-card rename-recovery" aria-labelledby="rename-restored-title">
-          <h2 id="rename-restored-title">Umbenennungen aus einer Sicherung</h2>
-          <p>
-            {countWithLabel(renameRecovery.quarantined_count, "Datei", "Dateien")} zur manuellen
-            Prüfung. Vergleiche den ursprünglichen und den geplanten Speicherort.
-          </p>
+          <h2 id="rename-restored-title">{t("fromBackup")}</h2>
+          <p>{t("checkBackup", { count: renameRecovery.quarantined_count })}</p>
           {showRecoveryPaths(renameRecovery.quarantined ?? [], renameRecovery.quarantined_count)}
         </section>
       )}
 
-      <section className="settings-card rename-toolbar" aria-label="Dateiauswahl">
+      <section className="settings-card rename-toolbar" aria-label={t("fileSelection")}>
         <span className="rename-toolbar__heading" role="status">
           {selectionLabel}
         </span>
         <div className="rename-toolbar__controls">
-          <ActionPopover label="Auswahl">
+          <ActionPopover label={t("selection")}>
             <button
               type="button"
               className="secondary-button"
               onClick={handleSelectPage}
               disabled={selectableItems.length === 0 || isLoading || isSubmitting}
             >
-              Diese Seite auswählen ({number.format(selectableItems.length)})
+              {t("selectPage", { count: selectableItems.length })}
             </button>
             <button
               type="button"
@@ -1231,7 +1194,7 @@ const ImageRenamePage: React.FC<{
                 total === null || total === 0 || isTotalLoading || isLoading || isSubmitting
               }
             >
-              Alle Filtertreffer auswählen ({total === null ? "…" : number.format(total)})
+              {t("selectAll", { total: total === null ? "…" : number.format(total) })}
             </button>
             {selectedCount > 0 && (
               <button
@@ -1240,7 +1203,7 @@ const ImageRenamePage: React.FC<{
                 onClick={handleClearSelection}
                 disabled={isSubmitting}
               >
-                Auswahl aufheben
+                {t("clearSelection")}
               </button>
             )}
           </ActionPopover>
@@ -1251,13 +1214,13 @@ const ImageRenamePage: React.FC<{
             onClick={openRenameReview}
             disabled={!canReview}
           >
-            {isSubmitting ? "Dateien werden umbenannt …" : "Umbenennung prüfen"}
+            {isSubmitting ? t("renaming") : t("reviewRename")}
           </button>
         </div>
       </section>
       {selectionReset && (
         <p className="rename-selection-notice" role="status">
-          Die Dateiauswahl wurde durch den Filterwechsel aufgehoben.
+          {t("resetNotice")}
         </p>
       )}
 
@@ -1269,26 +1232,26 @@ const ImageRenamePage: React.FC<{
             actionError ? "settings-feedback settings-feedback--error" : "settings-feedback"
           }
         >
-          {actionError || message}
+          {actionError || (message && t(message.key, { count: message.count }))}
         </div>
       )}
 
       <section
         id="rename-file-list"
         tabIndex={-1}
-        aria-label="Dateiliste"
+        aria-label={t("fileList")}
         className={`settings-card rename-list-card${!isLoading && items.length === 0 ? " rename-list-card--empty" : ""}`}
       >
         {showSkeletonRows && !loadError && (
           <div className="rename-list-status__loading" role="status">
             <span className="rename-spinner" aria-hidden="true" />
-            Dateien werden geladen …
+            {t("loadingFiles")}
           </div>
         )}
         {showLoadingOverlay && (
           <div className="rename-list-status__loading" role="status">
             <span className="rename-spinner" aria-hidden="true" />
-            Liste wird aktualisiert…
+            {t("listRefresh")}
           </div>
         )}
 
@@ -1300,9 +1263,20 @@ const ImageRenamePage: React.FC<{
           !loadError &&
           !pageOutOfRange && (
             <div className="rename-empty-state">
-              {selectedFolders.length > 0 || selectedPersons.length > 0
-                ? "Für diese Auswahl gibt es keine Vorschläge. Passe den Filter an, um weitere Fotos zu sehen."
-                : "Es gibt gerade keine Vorschläge. Face Manager schlägt Änderungen für Fotos mit zugeordneten Personen vor."}
+              {hasFilters ? (
+                <>
+                  <p>{t("filteredEmpty")}</p>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => changeFilters([], [])}
+                  >
+                    {t("showAllFiles")}
+                  </button>
+                </>
+              ) : (
+                t("renameEmpty")
+              )}
             </div>
           )
         ) : (
@@ -1311,14 +1285,14 @@ const ImageRenamePage: React.FC<{
             <div className="rename-list">
               <div className="rename-list__head" aria-hidden="true">
                 <div className="rename-list__columns rename-file-names">
-                  <span>Aktueller Name</span>
-                  <span>Vorgeschlagener Name</span>
+                  <span>{t("currentName")}</span>
+                  <span>{t("proposedName")}</span>
                 </div>
-                <span>Dateiaktionen</span>
+                <span>{t("fileActions")}</span>
               </div>
               {items.map((item) => {
                 const selectable = isSelectable(item);
-                const warning = filenameWarning(item);
+                const warning = filenameWarning(item, t);
                 const unchanged = item.current_filename === item.proposed_filename;
                 return (
                   <div
@@ -1332,7 +1306,7 @@ const ImageRenamePage: React.FC<{
                         checked={selectable && isSelected(item.path)}
                         onChange={() => toggleItem(item.path)}
                         disabled={!selectable || isLoading || isSubmitting}
-                        aria-label={`${item.current_filename} auswählen`}
+                        aria-label={t("selectFile", { name: item.current_filename })}
                       />
                       <span className="rename-row__content">
                         <span
@@ -1340,7 +1314,7 @@ const ImageRenamePage: React.FC<{
                           data-unchanged={unchanged || undefined}
                         >
                           <span>
-                            <small>Aktueller Name</small>
+                            <small>{t("currentName")}</small>
                             <code>{item.current_filename}</code>
                           </span>
                           {!unchanged && (
@@ -1349,7 +1323,7 @@ const ImageRenamePage: React.FC<{
                                 →
                               </span>
                               <span>
-                                <small>Vorgeschlagener Name</small>
+                                <small>{t("proposedName")}</small>
                                 <strong>{item.proposed_filename}</strong>
                               </span>
                             </>
@@ -1378,7 +1352,7 @@ const ImageRenamePage: React.FC<{
                     </label>
                     <div className="rename-row__file-actions">
                       <ActionPopover
-                        label={`Dateiaktionen für ${item.current_filename}`}
+                        label={t("fileActionsFor", { name: item.current_filename })}
                         triggerText="…"
                       >
                         <button
@@ -1386,14 +1360,14 @@ const ImageRenamePage: React.FC<{
                           className="secondary-button"
                           onClick={() => void copyCandidatePath(item.path)}
                         >
-                          Pfad kopieren
+                          {t("copyPath")}
                         </button>
                         <button
                           type="button"
                           className="secondary-button"
                           onClick={() => void revealCandidate(item)}
                         >
-                          Speicherort öffnen
+                          {t("openLocation")}
                         </button>
                       </ActionPopover>
                     </div>
@@ -1419,15 +1393,14 @@ const ImageRenamePage: React.FC<{
             aria-busy={isSubmitting || (!reviewPreview && !reviewError)}
           >
             <header className="cluster-action-modal__header">
-              <h2 id="rename-review-title">Dateinamen prüfen</h2>
+              <h2 id="rename-review-title">{t("reviewNames")}</h2>
             </header>
             <div className="cluster-action-modal__confirmation">
               <p id="rename-review-scope">
-                {countWithLabel(renameReview.count, "Datei", "Dateien")} ausgewählt
-                {renameReview.payload.rename_all && " · auch auf anderen Seiten"}. Die Dateien
-                bleiben am Speicherort.
+                {t("selectedFiles", { count: renameReview.count })}
+                {renameReview.payload.rename_all && ` · ${t("otherPages")}`}. {t("notMoved")}
               </p>
-              {!reviewPreview && !reviewError && <p role="status">Dateinamen werden geprüft…</p>}
+              {!reviewPreview && !reviewError && <p role="status">{t("checkingNames")}</p>}
               {reviewError && (
                 <div className="rename-review__error">
                   <p role="alert">{reviewError}</p>
@@ -1442,22 +1415,21 @@ const ImageRenamePage: React.FC<{
                       setReviewAttempt((attempt) => attempt + 1);
                     }}
                   >
-                    Prüfung wiederholen
+                    {t("retryCheck")}
                   </button>
                 </div>
               )}
               {reviewPreview && (
                 <>
                   <p role="status">
-                    {number.format(reviewPreview.ready_count)} bereit zum Umbenennen
-                    {blockedFiles > 0 &&
-                      ` · ${countWithLabel(blockedFiles, "Hindernis", "Hindernisse")}`}
-                    {unchangedFiles > 0 && ` · ${number.format(unchangedFiles)} bereits passend`}
+                    {t("readyCount", { count: reviewPreview.ready_count })}
+                    {blockedFiles > 0 && ` · ${t("blockers", { count: blockedFiles })}`}
+                    {unchangedFiles > 0 && ` · ${t("alreadyCount", { count: unchangedFiles })}`}
                   </p>
                   <ul
                     key={reviewPage}
                     className="rename-review__targets"
-                    aria-label="Geprüfte Dateinamen"
+                    aria-label={t("reviewedNames")}
                     tabIndex={0}
                   >
                     {reviewPreview.items
@@ -1472,7 +1444,7 @@ const ImageRenamePage: React.FC<{
                                 className="rename-review__reason"
                                 data-blocked={item.reason !== "already_matches" || undefined}
                               >
-                                {skipLabel(item.reason)}
+                                {t(skipReasonKey(item.reason))}
                               </p>
                             )}
                             <div
@@ -1480,7 +1452,7 @@ const ImageRenamePage: React.FC<{
                               data-unchanged={item.reason === "already_matches" || undefined}
                             >
                               <div>
-                                <small>Aktueller Name</small>
+                                <small>{t("currentName")}</small>
                                 <strong>{filename}</strong>
                               </div>
                               {item.reason !== "already_matches" && (
@@ -1489,13 +1461,11 @@ const ImageRenamePage: React.FC<{
                                     →
                                   </span>
                                   <div>
-                                    <small>
-                                      {item.reason ? "Vorgeschlagener Name" : "Neuer Name"}
-                                    </small>
+                                    <small>{item.reason ? t("proposedName") : t("newName")}</small>
                                     <strong>
                                       {item.target_path
                                         ? pathBasename(item.target_path)
-                                        : "Kein Vorschlag"}
+                                        : t("noSuggestion")}
                                     </strong>
                                   </div>
                                 </>
@@ -1511,18 +1481,20 @@ const ImageRenamePage: React.FC<{
                       })}
                   </ul>
                   {reviewPreview.items.length > REVIEW_PAGE_SIZE && (
-                    <nav className="rename-review__pages" aria-label="Vorschauseiten">
+                    <nav className="rename-review__pages" aria-label={t("previewPages")}>
                       <button
                         className="neon-card"
                         type="button"
                         onClick={() => setReviewPage(reviewPage - 1)}
                         disabled={isSubmitting || reviewPage === 0}
                       >
-                        Zurück
+                        {t("back")}
                       </button>
                       <span aria-live="polite">
-                        Seite {reviewPage + 1} von{" "}
-                        {Math.ceil(reviewPreview.items.length / REVIEW_PAGE_SIZE)}
+                        {t("pageOf", {
+                          page: reviewPage + 1,
+                          total: Math.ceil(reviewPreview.items.length / REVIEW_PAGE_SIZE),
+                        })}
                       </span>
                       <button
                         className="neon-card"
@@ -1533,7 +1505,7 @@ const ImageRenamePage: React.FC<{
                           (reviewPage + 1) * REVIEW_PAGE_SIZE >= reviewPreview.items.length
                         }
                       >
-                        Weiter
+                        {t("next")}
                       </button>
                     </nav>
                   )}
@@ -1548,7 +1520,7 @@ const ImageRenamePage: React.FC<{
                 onClick={() => setRenameReview(null)}
                 disabled={isSubmitting}
               >
-                {reviewPreview?.ready_count === 0 ? "Schließen" : "Abbrechen"}
+                {reviewPreview?.ready_count === 0 ? t("close") : t("cancel")}
               </button>
               {Boolean(reviewPreview?.ready_count) && reviewPreview && (
                 <button
@@ -1558,8 +1530,8 @@ const ImageRenamePage: React.FC<{
                   disabled={isSubmitting}
                 >
                   {isSubmitting
-                    ? "Dateien werden umbenannt…"
-                    : `${countWithLabel(reviewPreview.ready_count, "Datei", "Dateien")} umbenennen`}
+                    ? t("renamingShort")
+                    : t("apply", { count: reviewPreview.ready_count })}
                 </button>
               )}
             </footer>

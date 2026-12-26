@@ -52,7 +52,15 @@ fi
 # library for validation, including when a development server is running.
 TEST_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/face-manager-tests.XXXXXXXX")"
 trap 'rm -rf -- "${TEST_DATA_DIR}"' EXIT
-FACE_MANAGER_DATA_DIR="${TEST_DATA_DIR}" "${PYTHON}" -m unittest discover \
+durations=()
+if [[ "${CHECK_DURATIONS:-0}" == 1 ]] && "${PYTHON}" -c "import sys; sys.exit(sys.version_info < (3, 12))"; then
+  durations=(--durations 10)
+fi
+# Legacy model discovery also reads ~/.insightface. A developer pack can switch
+# the comparison space and leave synthetic fixture faces queued indefinitely.
+mkdir -p "$TEST_DATA_DIR/home"
+HOME="$TEST_DATA_DIR/home" XDG_CONFIG_HOME="$TEST_DATA_DIR/home/.config" \
+  FACE_MANAGER_DATA_DIR="${TEST_DATA_DIR}" "${PYTHON}" -m unittest discover "${durations[@]}" \
   -s "${PROJECT_ROOT}/backend/tests" \
   -t "${PROJECT_ROOT}"
 

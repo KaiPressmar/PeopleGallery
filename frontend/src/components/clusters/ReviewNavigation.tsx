@@ -1,20 +1,11 @@
+import { useTranslation } from "react-i18next";
 import { preloadWorkspace } from "../layout/workspaceModules";
 import { useReviewTotals, type ReviewCount, type ReviewTotals } from "./useReviewTotals";
 import { navigationHash } from "../../utils/navigation";
-import { REVIEW_TERMS } from "../shared/reviewTerms";
 import { SectionNavigation } from "../shared/SectionNavigation";
 import ReviewPlaceholder from "./ReviewPlaceholder";
 import "./review-navigation.css";
 
-const destinations = {
-  directory: "Alle Personen",
-  suggestions: REVIEW_TERMS.suggestions.label,
-  open: "Ohne Namen",
-  assignments: REVIEW_TERMS.possibleErrors.label,
-  archive: REVIEW_TERMS.archive.label,
-  shared: "Abgleich prüfen",
-  people: "Alle Zuordnungen",
-};
 const sectionIcons = {
   directory: "people",
   suggestions: "suggestion",
@@ -24,7 +15,7 @@ const sectionIcons = {
   shared: "check",
   people: "user",
 } as const;
-type Destination = keyof typeof destinations;
+type Destination = keyof typeof sectionIcons;
 export type ReviewNavigationTarget = Exclude<Destination, "shared">;
 
 interface Props {
@@ -39,26 +30,29 @@ interface Props {
 const helpAnchor = (target: Destination) =>
   target === "suggestions" ? "suggestions" : target === "open" ? "unnamed" : undefined;
 
-const countLabels: Partial<Record<Destination, string>> = {
-  suggestions: "Gruppen mit Namensvorschlag",
-  open: "Offene Gesichtsgruppen",
-  directory: "Benannte Personen",
-  assignments: "Offene Hinweise der abgeschlossenen Prüfung",
-  archive: "Aussortierte Gesichter",
-};
+const countLabels = {
+  suggestions: "total_suggestions",
+  open: "total_open",
+  directory: "total_directory",
+  assignments: "total_assignments",
+  archive: "total_archive",
+  shared: undefined,
+  people: undefined,
+} as const;
 
 /** Keep the same heading and usable section links while a lazy workspace loads. */
 export function ReviewLoading(props: Props) {
+  const { t } = useTranslation("review");
   return (
     <section className="review-loading">
       <header>
         <h1 tabIndex={-1} data-workspace-entry-heading>
-          Personen
+          {t("people")}
         </h1>
       </header>
       <ReviewNavigation {...props} loading />
       <ReviewPlaceholder portraits={props.current === "directory"} toolbar>
-        Bereich wird geladen …
+        {t("loadingSection")}
       </ReviewPlaceholder>
     </section>
   );
@@ -72,12 +66,13 @@ export default function ReviewNavigation({
   sharedLibraryConfigured,
   onSelect,
 }: Props) {
+  const { t } = useTranslation("review");
   const totals: Partial<Record<Destination, ReviewCount>> = useReviewTotals(
     current,
     counts,
     loading,
   );
-  const targets = (Object.keys(destinations) as Destination[]).filter((target) => {
+  const targets = (Object.keys(sectionIcons) as Destination[]).filter((target) => {
     if (target === "shared") return sharedLibraryConfigured || current === target;
     // Old bookmarks can still open the legacy cross-person editor.
     return target !== "people" || current === target;
@@ -85,24 +80,24 @@ export default function ReviewNavigation({
 
   return (
     <SectionNavigation
-      label="Prüfbereiche"
-      switchLabel="Prüfbereich wechseln"
+      label={t("reviewAreas")}
+      switchLabel={t("switchArea")}
       className="person-review-navigation"
       current={current}
       threshold={874 + (targets.length - 5) * 145}
       options={targets.map((target) => ({
         value: target,
         onIntent: () => preloadWorkspace("review", target),
-        label: destinations[target],
+        label: t(`section_${target}`),
         icon: sectionIcons[target],
         anchor: helpAnchor(target),
         count: totals[target],
         countLabel:
           totals[target] === "–"
             ? target === "assignments"
-              ? "Noch kein vollständiges Prüfergebnis verfügbar"
-              : "Anzahl nicht verfügbar"
-            : countLabels[target],
+              ? t("incomplete")
+              : t("noCount")
+            : countLabels[target] && t(countLabels[target]!),
         href:
           target === "shared"
             ? navigationHash({ page: "review", reviewView: "shared" })

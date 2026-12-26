@@ -1,3 +1,12 @@
+import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "./i18n/LanguagePicker";
+import { initializeLanguage } from "./i18n/init";
+import enGuide from "./i18n/guide/en.json";
+import deGuide from "./i18n/guide/de.json";
+import enMedia from "./i18n/media/en.json";
+import deMedia from "./i18n/media/de.json";
+import enTasks from "./i18n/tasks/en.json";
+import deTasks from "./i18n/tasks/de.json";
 import { FaceVisibilityControl } from "./components/people/FaceVisibilityControl";
 import type { FaceOverlayMode } from "./components/people/ImageGrid";
 import { ActivityDisclosure } from "./components/import/ActivityDisclosure";
@@ -6,7 +15,7 @@ import "./components/import/activities.css";
 import { SettingsLoading } from "./components/shared/WorkspaceLoading";
 // Vite development entry only. Deliberately independent of the library, storage and app router.
 import { createRoot } from "react-dom/client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionButton } from "./components/shared/ActionButton";
 import ActionPopover from "./components/shared/ActionPopover";
 import ConfirmActionDialog from "./components/shared/ConfirmActionDialog";
@@ -23,24 +32,93 @@ import "./components/layout/workspace-history.css";
 import "./styles/styleguide.css";
 
 const roles = [
-  ["canvas", "Arbeitsfläche"],
-  ["sidebar", "Navigation"],
-  ["panel", "Bereich"],
-  ["group", "Gruppe"],
-  ["action", "Aktion"],
-  ["selected", "Auswahl"],
-  ["focus", "Fokus"],
-  ["danger", "Gefahr"],
+  "canvas",
+  "sidebar",
+  "panel",
+  "group",
+  "action",
+  "selected",
+  "focus",
+  "danger",
+] as const;
+const stops = [
+  ["Lazise", 9, 20],
+  ["Bardolino", 11, 35],
+  ["Garda", 15, 0],
+] as const;
+const albumPhotos = [
+  { id: 1, year: "2025" },
+  { id: 2, year: "2026" },
+  { id: 3, year: "2026" },
 ];
 const people = ["Ada", "Ellen", "Emil", "Grace"];
+function FilenameSetting() {
+  const { t } = useTranslation("guide");
+  const [saved, setSaved] = useState<"full" | "first">("full");
+  const [draft, setDraft] = useState(saved);
+  const [status, setStatus] = useState<"idle" | "error" | "saved">("idle");
+  const triedSave = useRef(false);
+  return (
+    <section>
+      <h2>{t("settingTitle")}</h2>
+      <p>{t("settingHelp")}</p>
+      <form
+        className="specimen-setting"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft === saved) return;
+          if (!triedSave.current) {
+            triedSave.current = true;
+            setStatus("error");
+            return;
+          }
+          setSaved(draft);
+          setStatus("saved");
+        }}
+      >
+        <label htmlFor="example-name-format">{t("settingName")}</label>
+        <div className="specimen-row">
+          <select
+            id="example-name-format"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.currentTarget.value === "first" ? "first" : "full");
+              setStatus("idle");
+            }}
+          >
+            <option value="full">{t("fullName")}</option>
+            <option value="first">{t("firstName")}</option>
+          </select>
+          <ActionButton type="submit" variant="primary" disabled={draft === saved}>
+            {t(status === "error" ? "retry" : "save")}
+          </ActionButton>
+        </div>
+        <div>
+          {t("savedExample")}{" "}
+          <code>{saved === "full" ? "2026-05-12_Ada-Lovelace.jpg" : "2026-05-12_Ada.jpg"}</code>
+        </div>
+        {status === "error" && <p role="alert">{t("saveProblem")}</p>}
+        {status === "saved" && <p role="status">{t("saved")}</p>}
+      </form>
+    </section>
+  );
+}
+
 function Styleguide() {
+  const { t, i18n } = useTranslation("guide");
+  useEffect(() => {
+    document.title = t("documentTitle");
+  }, [t]);
   const [scheme, setScheme] = useState<"light" | "dark">("light");
   const [markers, setMarkers] = useState<FaceOverlayMode>("all");
   const [lastMarkers, setLastMarkers] = useState<"all" | "assigned">("all");
   const [query, setQuery] = useState("");
   const [reverse, setReverse] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [removed, setRemoved] = useState(false);
+  const [year, setYear] = useState("all");
+  const [photos, setPhotos] = useState(albumPhotos);
+  const [previousPhotos, setPreviousPhotos] = useState<typeof albumPhotos>();
+  const selectedPhotos = photos.filter((photo) => year === "all" || photo.year === year);
   const [confirm, setConfirm] = useState(false);
   const [mapView, setMapView] = useState<"places" | "journey">("places");
   const [expanded, setExpanded] = useState(false);
@@ -53,15 +131,16 @@ function Styleguide() {
   return (
     <main className="specimen">
       <header>
+        <LanguagePicker />
         <div>
           <img src="/favicon.svg" alt="" width="36" height="36" /> Face Manager
         </div>
         <ModeSwitch
-          label="Farbschema"
+          label={t("colorScheme")}
           value={scheme}
           options={[
-            { value: "light", label: "Hell" },
-            { value: "dark", label: "Dunkel" },
+            { value: "light", label: t("light") },
+            { value: "dark", label: t("dark") },
           ]}
           onChange={(value) => {
             document.documentElement.dataset.colorScheme = value;
@@ -69,68 +148,59 @@ function Styleguide() {
           }}
         />
       </header>
-      <h1>Komponenten ausprobieren</h1>
-      <p>Alle Beispiele laufen lokal mit Beispieldaten. Die Bibliothek bleibt unverändert.</p>
+      <h1>{t("title")}</h1>
+      <p>{t("intro")}</p>
       <section>
-        <h2>Farbrollen</h2>
+        <h2>{t("colors")}</h2>
         <ul className="specimen-colors">
-          {roles.map(([role, name]) => (
+          {roles.map((role) => (
             <li key={role}>
               <span style={{ background: `var(--theme-${role})` }} />
-              {name}
+              {t(`role_${role}`)}
               <code>--theme-{role}</code>
             </li>
           ))}
         </ul>
       </section>
       <section>
-        <h2>Bereich, Suche und Sortierung</h2>
-        <p>
-          Unterseiten haben eigene Ziele. Die Akzentfläche markiert das aktuelle Ziel, die Zahl
-          daneben den Umfang. Im schmalen Fenster öffnet der Titel das Menü.
-        </p>
+        <h2>{t("browse")}</h2>
+        <p>{t("scopeHint")}</p>
         <SectionNavigation<"all" | "recent">
-          label="Personen"
-          switchLabel="Bereich wechseln"
+          label={t("people")}
+          switchLabel={t("switchSection")}
           threshold={390}
           current={scope}
           onChange={setScope}
           options={[
-            { value: "all", icon: "people", label: "Alle Personen", count: people.length },
-            { value: "recent", icon: "history", label: "Zuletzt geöffnet", count: 2 },
+            { value: "all", icon: "people", label: t("allPeople"), count: people.length },
+            { value: "recent", icon: "history", label: t("recent"), count: 2 },
           ]}
         />
         <div className="specimen-row">
           <SearchField
-            label="Person suchen"
+            label={t("find")}
+            clearLabel={t("clearSearch")}
             className="specimen-search"
             value={query}
             onChange={setQuery}
           />
-          <ActionPopover label={reverse ? "Name Z–A" : "Name A–Z"}>
+          <ActionPopover label={reverse ? t("descending") : t("ascending")}>
             <OptionGroup
-              label="Sortieren nach"
+              label={t("sort")}
               value={reverse ? "desc" : "asc"}
               options={[
-                { value: "asc", label: "Name A–Z" },
-                { value: "desc", label: "Name Z–A" },
+                { value: "asc", label: t("ascending") },
+                { value: "desc", label: t("descending") },
               ]}
               onChange={(order) => setReverse(order === "desc")}
             />
           </ActionPopover>
         </div>
-        <p role="status">
-          {names.length
-            ? names.join(" · ")
-            : "Keine Person gefunden. Versuche einen kürzeren Namen."}
-        </p>
+        <p role="status">{names.length ? names.join(" · ") : t("noResults")}</p>
       </section>
       <section>
-        <h2>Gesichter im Foto</h2>
-        <p>
-          Das Gesichtssymbol blendet die Rahmen aus und stellt die letzte Auswahl wieder her. Der
-          Pfeil öffnet alle drei Anzeigeoptionen.
-        </p>
+        <h2>{t("faces")}</h2>
+        <p>{t("faceHint")}</p>
         <FaceVisibilityControl
           mode={markers}
           scope={lastMarkers}
@@ -141,84 +211,94 @@ function Styleguide() {
         />
       </section>
       <section>
-        <h2>Ansicht wechseln</h2>
-        <p>
-          Die Auswahl bleibt beim Wechsel erhalten. Neben den Treffern ist kein zweiter Schalter
-          nötig.
-        </p>
+        <h2>{t("views")}</h2>
+        <p>{t("viewHint")}</p>
         <div className="specimen-row">
-          <strong>Fotokarte</strong>
+          <strong>{t("map")}</strong>
           <ModeSwitch<"places" | "journey">
-            label="Kartenansicht"
+            label={t("mapView")}
             value={mapView}
             options={[
-              { value: "places", label: "Standorte" },
+              { value: "places", label: t("places") },
               {
                 value: "journey",
-                label: "Verlauf",
-                description: "Aufnahmeorte in zeitlicher Reihenfolge",
+                label: t("journey"),
+                description: t("chronology"),
               },
             ]}
             onChange={setMapView}
           />
         </div>
-        <p role="status">Gardasee · 12. Mai · 18 Fotos</p>
+        <p role="status">
+          {t("mapSummary", {
+            date: new Intl.DateTimeFormat(i18n.language, {
+              month: "long",
+              day: "numeric",
+              timeZone: "UTC",
+            }).format(Date.UTC(2026, 4, 12)),
+            count: 18,
+          })}
+        </p>
         {mapView === "places" ? (
           <p>Bardolino (7) · Garda (8) · Lazise (3)</p>
         ) : (
           <ol>
-            <li>09:20 Uhr · Lazise</li>
-            <li>11:35 Uhr · Bardolino</li>
-            <li>15:00 Uhr · Garda</li>
+            {stops.map(([place, hour, minute]) => (
+              <li key={place}>
+                {new Intl.DateTimeFormat(i18n.language, {
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZone: "UTC",
+                }).format(Date.UTC(2026, 4, 12, hour, minute))}{" "}
+                · {place}
+              </li>
+            ))}
           </ol>
         )}
       </section>
       <section>
-        <h2>Aktivitäten</h2>
-        <p>
-          Beispiel mit festem Fortschritt. Die Warteschlange bleibt der laufenden Aufgabe
-          nachgeordnet.
-        </p>
+        <h2>{t("activities")}</h2>
+        <p>{t("activityHint")}</p>
         <div className="specimen-activity">
           <div className="specimen-row">
             <Icon name="activity" />
-            <strong>Bilder aus „Urlaub“ hinzufügen</strong>
+            <strong>{t("import")}</strong>
           </div>
-          <div role="status">{paused ? "Pausiert" : "In Arbeit"} · 32 von 80 Bildern geprüft</div>
-          <ActivityProgress value={40} label="Urlaubsbilder" />
+          <div role="status">
+            {paused ? t("paused") : t("running")} · {t("checked", { done: 32, total: 80 })}
+          </div>
+          <ActivityProgress value={40} label={t("vacation")} />
           <ActionButton onClick={() => setPaused(!paused)}>
-            {paused ? "Fortsetzen" : "Pausieren"}
+            {paused ? t("resume") : t("pause")}
           </ActionButton>
           <ActivityDisclosure
-            label="Warteschlange"
+            label={t("queue")}
             expanded={expanded}
             controls="example-queue"
             onToggle={() => setExpanded(!expanded)}
             count={2}
           />
           <ul id="example-queue" hidden={!expanded}>
-            <li>Vorschauen vorbereiten</li>
-            <li>Gesichtsvorschläge</li>
+            <li>{t("prepare")}</li>
+            <li>{t("suggestions")}</li>
           </ul>
         </div>
       </section>
       <section>
-        <h2>Während des Ladens</h2>
-        <p>
-          Der Aufbau bleibt sichtbar. Bei längeren Wartezeiten pulsiert die Vorschau kurz, sofern
-          Bewegung erlaubt ist.
-        </p>
+        <h2>{t("loading")}</h2>
+        <p>{t("loadingHint")}</p>
         <ActionButton aria-expanded={loading} onClick={() => setLoading(!loading)}>
-          {loading ? "Vorschau ausblenden" : "Ladezustand ansehen"}
+          {loading ? t("hidePreview") : t("showLoading")}
         </ActionButton>
         {loading && <SettingsLoading />}
       </section>
+      <FilenameSetting />
       <section>
-        <h2>Auswahl und Bestätigung</h2>
+        <h2>{t("selectConfirm")}</h2>
         <label>
-          Reisezeitraum{" "}
-          <select defaultValue="all">
-            <option value="all">Alle Jahre</option>
+          {t("travelDates")}{" "}
+          <select value={year} onChange={(event) => setYear(event.currentTarget.value)}>
+            <option value="all">{t("allYears")}</option>
             <option>2026</option>
             <option>2025</option>
           </select>
@@ -226,27 +306,48 @@ function Styleguide() {
         <div className="specimen-row">
           <span role="status">
             <Icon name="album" />{" "}
-            {removed ? "Album „Herbst“ ist leer." : "3 Fotos im Album „Herbst“ ausgewählt"}
+            {photos.length === 0
+              ? t("albumEmpty")
+              : selectedPhotos.length === 0
+                ? t("emptyYear")
+                : t("albumSelection", { count: selectedPhotos.length })}
           </span>
-          <ActionButton variant="primary" disabled={removed} onClick={() => setConfirm(true)}>
-            Aus Album entfernen …
+          <ActionButton
+            variant="primary"
+            disabled={!selectedPhotos.length}
+            onClick={() => setConfirm(true)}
+          >
+            {t("remove")}
           </ActionButton>
-          <ActionButton disabled={!removed} onClick={() => setRemoved(false)}>
-            Rückgängig
+          <ActionButton
+            disabled={!previousPhotos}
+            onClick={() => {
+              if (previousPhotos) setPhotos(previousPhotos);
+              setPreviousPhotos(undefined);
+            }}
+          >
+            {t("undo")}
           </ActionButton>
         </div>
         {confirm && (
           <ConfirmActionDialog
-            title="3 Fotos aus „Herbst“ entfernen?"
-            confirmLabel="Aus Album entfernen"
-            onConfirm={() => setRemoved(true)}
+            title={t("removeQuestion", { count: selectedPhotos.length })}
+            confirmLabel={t("removeConfirm")}
+            onConfirm={() => {
+              setPreviousPhotos(photos);
+              setPhotos(photos.filter((photo) => !selectedPhotos.includes(photo)));
+            }}
             onClose={() => setConfirm(false)}
           >
-            <p>Die Fotos bleiben in der Bibliothek und in allen anderen Alben erhalten.</p>
+            <p>{t("kept")}</p>
           </ConfirmActionDialog>
         )}
       </section>
     </main>
   );
 }
+initializeLanguage("preview", {
+  en: { guide: enGuide, media: enMedia, tasks: enTasks },
+  de: { guide: deGuide, media: deMedia, tasks: deTasks },
+});
 createRoot(document.getElementById("root")!).render(<Styleguide />);

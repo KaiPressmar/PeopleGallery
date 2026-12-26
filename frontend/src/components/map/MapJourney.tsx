@@ -1,35 +1,29 @@
+import { useTranslation } from "react-i18next";
 import SearchField from "../shared/SearchField";
 import { useEffect, useMemo, useState } from "react";
 import type { Journey, JourneyStop } from "./mapData";
 import { describeJourneyPlaces, loadJourneyPlaces, type JourneyPlace } from "./journeyPlaces";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { kilometers } from "./journeyTrips";
-import { albumTransports, suggestJourneyTransport } from "./journeyTransport";
+import { suggestJourneyTransport } from "./journeyTransport";
 import { JourneyTransportIcon } from "./JourneyTransportIcon";
 
-const numbers = new Intl.NumberFormat("de-DE");
-const dates = new Intl.DateTimeFormat("de-DE", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-const fullDate = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" });
-
-export function journeyTime(value: string) {
+export function journeyTime(value: string, locale = "de-DE") {
   const date = new Date(value.slice(0, 19) + "Z");
-  return Number.isFinite(date.getTime()) ? dates.format(date) : value;
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+    : value;
 }
 
-export function journeyStopLabel(stop: JourneyStop) {
+export function journeyStopLabel(stop: JourneyStop, locale = "de-DE") {
   if (stop.start_utc && stop.end_utc) {
     const startOffset = Date.parse(stop.start + "Z") - Date.parse(stop.start_utc);
     const endOffset = Date.parse(stop.end + "Z") - Date.parse(stop.end_utc);
     if (stop.end < stop.start || Math.abs(startOffset - endOffset) >= 60000) {
-      return `${journeyTime(stop.start_utc)} – ${journeyTime(stop.end_utc)} (UTC)`;
+      return `${journeyTime(stop.start_utc, locale)} – ${journeyTime(stop.end_utc, locale)} (UTC)`;
     }
   }
-  const start = journeyTime(stop.start);
-  return stop.start === stop.end ? start : `${start} – ${journeyTime(stop.end)}`;
+  const start = journeyTime(stop.start, locale);
+  return stop.start === stop.end ? start : `${start} – ${journeyTime(stop.end, locale)}`;
 }
 
 interface Props {
@@ -59,6 +53,12 @@ export default function MapJourney({
   onClearDates,
   showLegDistances,
 }: Props) {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language;
+  const fullDate = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }),
+    [locale],
+  );
   const [places, setPlaces] = useState<readonly JourneyPlace[] | null>(null);
   const [search, setSearch] = useState("");
   const hasStops = journey.stops.length > 0;
@@ -103,10 +103,10 @@ export default function MapJourney({
           .map((day) => fullDate.format(day));
         const text = searchable(
           [
-            `Stopp ${stop.number}`,
+            t("stopNumber", { number: stop.number }),
             location?.nearby?.name,
             location?.coordinates,
-            journeyStopLabel(stop),
+            journeyStopLabel(stop, locale),
             ...days,
             ...writtenDays,
           ]
@@ -122,25 +122,21 @@ export default function MapJourney({
     <div className="gps-journey">
       {journey.indexing && (
         <p className="gps-page__results-hint" role="status">
-          Aufnahmezeiten werden im Hintergrund geprüft.
+          {t("checkingTimes")}
         </p>
       )}
       {!hasStops && (
         <div className="gps-page__empty">
-          <strong>
-            {areaFiltered
-              ? "Keine Stopps in diesem Bereich und Zeitraum."
-              : "In diesem Zeitraum gibt es keine Fotos mit Standort und Aufnahmezeit."}
-          </strong>
+          <strong>{areaFiltered ? t("noStopsHere") : t("noTimedLocations")}</strong>
           <div className="gps-results-actions">
             {areaFiltered && (
               <button type="button" onClick={onClearArea}>
-                Bereich entfernen
+                {t("clearArea")}
               </button>
             )}
             {onClearDates && (
               <button type="button" onClick={onClearDates}>
-                Alle Zeiten zeigen
+                {t("showAllDates")}
               </button>
             )}
           </div>
@@ -148,9 +144,7 @@ export default function MapJourney({
       )}
       {inGroup && (
         <div className="gps-journey__group">
-          <p role="status">
-            {countWithLabel(stopList.length, "Stopp", "Stopps")} an dieser Stelle auf der Karte
-          </p>
+          <p role="status">{t("atStops", { stops: t("stopCount", { count: stopList.length }) })}</p>
           <button
             type="button"
             onClick={() => {
@@ -158,27 +152,26 @@ export default function MapJourney({
               onClearGroup();
             }}
           >
-            Alle Stopps zeigen
+            {t("allStops")}
           </button>
         </div>
       )}
       {(stopList.length >= 8 || Boolean(search)) && (
         <SearchField
           className="map-search-field"
-          label="Stoppliste durchsuchen"
-          clearLabel="Stoppliste durchsuchen – Suche leeren"
-          placeholder="Ort, Datum oder Nr."
+          label={t("searchStops")}
+          clearLabel={t("clearStopSearch")}
+          placeholder={t("stopPlaceholder")}
           value={search}
           onChange={setSearch}
         />
       )}
       {words.length > 0 && (
         <p role="status" className="gps-page__results-hint">
-          {numbers.format(visibleStops.length)} von {numbers.format(stopList.length)} Stopps in der
-          Liste
+          {t("matchingStops", { visible: visibleStops.length, total: stopList.length })}
         </p>
       )}
-      <ol aria-label="Chronologische Stopps" className="gps-journey__stops">
+      <ol aria-label={t("chronologicalStops")} className="gps-journey__stops">
         {visibleStops.map((stop, index) => {
           const location = locations.get(stop.id);
           const match = location?.nearby;
@@ -193,51 +186,47 @@ export default function MapJourney({
             <li key={stop.id}>
               {index > 0 && stop.section !== visibleStops[index - 1].section && (
                 <p className="gps-journey__gap">
-                  {areaFiltered
-                    ? "Neuer Abschnitt im gewählten Bereich"
-                    : "Neuer Abschnitt im Reiseverlauf"}
+                  {areaFiltered ? t("nextSectionArea") : t("nextSectionTrip")}
                 </p>
               )}
               {leg && leg.fromId === visibleStops[index - 1]?.id && (
                 <p className="gps-journey__gap gps-journey__leg">
                   {hint && hint !== "road-or-rail" ? (
-                    <span title="Geschätzt aus Aufnahmezeiten und Luftlinie">
-                      <JourneyTransportIcon mode={hint} /> {albumTransports[hint].label} möglich
+                    <span title={t("transportEstimate")}>
+                      <JourneyTransportIcon mode={hint} /> {t("estimatedTravel", { mode: t(hint) })}{" "}
                       ·{" "}
                     </span>
                   ) : (
                     <span aria-hidden="true">↓ </span>
                   )}
-                  {leg.km < 1
-                    ? "Unter 1 km Luftlinie"
-                    : `${numbers.format(Math.round(leg.km))} km Luftlinie`}
+                  {leg.km < 1 ? t("underKm") : t("directKm", { km: Math.round(leg.km) })}
                 </p>
               )}
               <button type="button" onClick={(event) => onSelect(stop.id, event.currentTarget)}>
                 <span className="gps-journey__stop-number">
-                  <span className="gps-journey__number-label">Stopp </span>
+                  <span className="gps-journey__number-label">{t("stopLabel")} </span>
                   {stop.number}
                 </span>
                 <span>
-                  {match && <strong>Bei {match.name}</strong>}
+                  {match && <strong>{t("nearPlace", { place: match.name })}</strong>}
                   {match ? (
-                    <small>{journeyStopLabel(stop)}</small>
+                    <small>{journeyStopLabel(stop, locale)}</small>
                   ) : (
-                    <strong>{journeyStopLabel(stop)}</strong>
+                    <strong>{journeyStopLabel(stop, locale)}</strong>
                   )}
                   <small>
                     {match
                       ? match.distanceKm < 1
-                        ? "Unter 1 km Entfernung"
-                        : `Ca. ${numbers.format(Math.round(match.distanceKm))} km Entfernung`
+                        ? t("nearby")
+                        : t("distanceKm", { km: Math.round(match.distanceKm) })
                       : location?.coordinates}
                     {location?.sharedName && ` · ${location.coordinates}`}
                     {" · "}
-                    {countWithLabel(stop.image_ids.length, "Foto", "Fotos")}
+                    {t("photoCount", { count: stop.image_ids.length })}
                   </small>
-                  {stop.uncertain && <small>Reihenfolge unsicher</small>}
+                  {stop.uncertain && <small>{t("uncertainOrder")}</small>}
                   {inferredCount > 0 && (
-                    <small>{numbers.format(inferredCount)} nach Aufnahmezeit zugeordnet</small>
+                    <small>{t("inferredCount", { count: inferredCount })}</small>
                   )}
                 </span>
               </button>
@@ -249,20 +238,21 @@ export default function MapJourney({
         <ul className="gps-journey__notes">
           {showLocationNote && (
             <li>
-              {countWithLabel(journey.missing_location_count, "Foto", "Fotos")} im Zeitraum ohne
-              Standort
+              {t("inPeriodUnlocated", {
+                photos: t("photoCount", { count: journey.missing_location_count }),
+              })}
             </li>
           )}
           {journey.missing_time_count > 0 && (
             <li>
-              {countWithLabel(journey.missing_time_count, "Foto", "Fotos")} mit Standort ohne
-              zuordenbare Aufnahmezeit {areaFiltered ? "im Bereich" : "in der Bibliothek"}
+              {t(areaFiltered ? "untimedArea" : "untimedLibrary", {
+                photos: t("photoCount", { count: journey.missing_time_count }),
+              })}
             </li>
           )}
           {journey.uncertain_count > 0 && (
             <li>
-              {countWithLabel(journey.uncertain_count, "Foto", "Fotos")} mit unsicherer zeitlicher
-              Einordnung
+              {t("uncertainTime", { photos: t("photoCount", { count: journey.uncertain_count }) })}
             </li>
           )}
         </ul>

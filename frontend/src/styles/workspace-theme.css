@@ -741,3 +741,7 @@
   color: var(--theme-text);
   transform: none;
 }
+
+#model-upgrade-slot:empty {
+  display: none;
+}

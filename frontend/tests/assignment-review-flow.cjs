@@ -1124,6 +1124,20 @@ module.exports = async function assignmentReviewFlow(
     await page.getByRole("button", { name: "Aktivitäten", exact: false }).first().click();
     await activities.waitFor();
     await reviewTask.waitFor({ state: "hidden" });
+    const writesBeforeOpening = faceWrites.length + resolutionWrites.length + archiveWrites.length;
+    await page.evaluate(() => localStorage.setItem("face-manager.language", "en"));
+    await page.goto(`${webBase}/${scopedCase}`);
+    await page.reload();
+    await detail.getByRole("heading", { name: /^Is this the same person/ }).waitFor();
+    const englishProfile = page.getByRole("navigation", { name: "Profile sections" });
+    assert.equal(
+      await englishProfile.getByRole("link", { name: "Photos" }).getAttribute("href"),
+      profile,
+    );
+    assert.equal(
+      faceWrites.length + resolutionWrites.length + archiveWrites.length,
+      writesBeforeOpening,
+    );
     console.log(
       "PASS assignment review: profile links and direct case, archive, partial scan, weak pair, neutral comparison and exact copy warnings",
     );

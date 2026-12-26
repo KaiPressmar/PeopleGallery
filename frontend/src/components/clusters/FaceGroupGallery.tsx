@@ -125,7 +125,7 @@ const FaceGroupGallery: React.FC<FaceGroupGalleryProps> = ({
           length: faces.length,
           onChange: (index) => void changeFace(index),
           highlightedFaceId: activeFace.id,
-          itemLabel: "Gesicht",
+          itemKind: "face",
           contextLabel,
           groupLabel,
           loading: isLoading,

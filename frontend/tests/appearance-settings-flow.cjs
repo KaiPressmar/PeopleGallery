@@ -47,6 +47,23 @@ module.exports = async function appearanceSettingsFlow(browser, errors, newPage,
       null,
       "Draft changed the application palette",
     );
+    const language = appearance.getByRole("combobox", { name: /Sprache|Language/ });
+    await language.selectOption("en");
+    assert.equal(await accent.count(), 0);
+    const englishAccent = appearance.getByRole("group", { name: "Accent color" });
+    assert.equal(
+      await englishAccent.getByRole("textbox", { name: "Hex value" }).inputValue(),
+      "#9c741d",
+    );
+    assert.equal(requests.length, 0, "Switching language must not save the color draft");
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    const help = page.getByRole("dialog", { name: "Help", exact: true });
+    await help.getByLabel("Help topic").selectOption("settings");
+    await help.getByRole("button", { name: "Show tips" }).click();
+    const topic = page.getByRole("dialog", { name: "Back up assignments and settings" });
+    await topic.getByRole("heading", { name: "Open data and maintenance" }).waitFor();
+    await topic.getByRole("button", { name: "Close" }).press("Enter");
+    await language.selectOption("de");
     await useColor.click();
     await beganWriting;
     await design.getByRole("radio", { name: "Hell", exact: true }).click();

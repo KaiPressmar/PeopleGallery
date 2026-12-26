@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
   clearVisualSearchIndex,
@@ -10,9 +11,9 @@ import { useVisualIndexStatus } from "../visual-search/VisualIndexStatus";
 import LoadingStatus from "../shared/LoadingStatus";
 import { useSemanticSearchStatus } from "../visual-search/useSemanticSearchStatus";
 
-const number = new Intl.NumberFormat("de-DE");
-
 export default function VisualSearchSettings() {
+  const { t, i18n } = useTranslation("settings");
+  const number = new Intl.NumberFormat(i18n.language);
   const { status, error, busy, change, refresh } = useVisualIndexStatus();
   const semantic = useSemanticSearchStatus();
   const [actionError, setActionError] = useState("");
@@ -23,31 +24,31 @@ export default function VisualSearchSettings() {
     try {
       if (await change(action)) setConfirmClear(false);
     } catch (failure) {
-      setActionError(
-        failure instanceof Error
-          ? failure.message
-          : "Die Änderung konnte nicht gespeichert werden.",
-      );
+      setActionError(failure instanceof Error ? failure.message : t("search.saveError"));
     }
   };
 
   return (
     <section className="settings-card" aria-labelledby="settings-visual-search">
       <h4 id="settings-visual-search" tabIndex={-1} className="settings-card__title">
-        Bildähnlichkeit
+        {t("search.title")}
       </h4>
-      <p className="settings-card__copy">
-        Suche mit einem Beispielbild. Die Bildsuche nutzt dasselbe Modell wie die Inhaltssuche.
-      </p>
-      {status?.shared_index && <p>Eine Pause gilt für beide Sucharten.</p>}
+      <p className="settings-card__copy">{t("search.description")}</p>
+      {status?.shared_index && <p>{t("search.sharedPause")}</p>}
       {status ? (
         <>
           <p className="settings-card__copy">
             {visualSearchStatusLabel(status)}
             {status.enabled &&
               status.total > 0 &&
-              ` · ${number.format(status.indexed)} von ${number.format(status.total)} Fotos erfasst`}
+              t("search.visualIndexed", {
+                indexed: number.format(status.indexed),
+                total: number.format(status.total),
+              })}
           </p>
+          {status.enabled && status.unavailable > 0 && (
+            <p>{t("search.unavailable", { count: status.unavailable })}</p>
+          )}
           <div className="settings-actions">
             <button
               type="button"
@@ -60,7 +61,7 @@ export default function VisualSearchSettings() {
                 void save(() => updateVisualSearchSettings({ enabled: !status.enabled }))
               }
             >
-              {status.enabled ? "Bildsuche deaktivieren" : "Bildsuche aktivieren"}
+              {status.enabled ? t("search.disable") : t("search.enable")}
             </button>
             {status.enabled && (
               <button
@@ -71,11 +72,11 @@ export default function VisualSearchSettings() {
                   void save(() => updateVisualSearchSettings({ paused: !status.paused }))
                 }
               >
-                {status.paused ? "Analyse fortsetzen" : "Analyse pausieren"}
+                {status.paused ? t("search.resume") : t("search.pause")}
               </button>
             )}
             {status.shared_index && semantic.status?.enabled ? (
-              <p>Deaktiviere zuerst die Inhaltssuche, um den gemeinsamen Index zu löschen.</p>
+              <p>{t("search.disableFirst")}</p>
             ) : (
               !confirmClear && (
                 <button
@@ -84,17 +85,14 @@ export default function VisualSearchSettings() {
                   disabled={busy}
                   onClick={() => setConfirmClear(true)}
                 >
-                  Bildindex löschen
+                  {t("search.clear")}
                 </button>
               )
             )}
           </div>
           {confirmClear && (
             <>
-              <p className="settings-card__copy">
-                Die gespeicherten Bildmerkmale werden gelöscht. Du kannst die Analyse später neu
-                starten.
-              </p>
+              <p className="settings-card__copy">{t("search.clearEffect")}</p>
               <div className="settings-actions">
                 <button
                   type="button"
@@ -102,7 +100,7 @@ export default function VisualSearchSettings() {
                   disabled={busy}
                   onClick={() => void save(() => clearVisualSearchIndex())}
                 >
-                  Jetzt löschen
+                  {t("search.clearConfirm")}
                 </button>
                 <button
                   type="button"
@@ -110,14 +108,14 @@ export default function VisualSearchSettings() {
                   disabled={busy}
                   onClick={() => setConfirmClear(false)}
                 >
-                  Abbrechen
+                  {t("restore.cancel")}
                 </button>
               </div>
             </>
           )}
         </>
       ) : (
-        !error && <LoadingStatus>Bildähnlichkeit wird geladen …</LoadingStatus>
+        !error && <LoadingStatus>{t("search.loading")}</LoadingStatus>
       )}
       {actionError && (
         <p className="settings-feedback settings-feedback--error" role="alert">
@@ -129,7 +127,7 @@ export default function VisualSearchSettings() {
           {error}{" "}
           {!status && (
             <button type="button" className="secondary-button" onClick={refresh}>
-              Erneut versuchen
+              {t("setup.retry")}
             </button>
           )}
         </p>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import {
   API_BASE,
@@ -46,6 +47,7 @@ function ImportedFaceOption({
   onChecked: (checked: boolean) => void;
   onView: (trigger: HTMLButtonElement) => void;
 }) {
+  const { t } = useTranslation("review");
   const [preview, setPreview] = useState<"loading" | "loaded" | "failed">("loading");
   const [retry, setRetry] = useState(0);
   return (
@@ -55,7 +57,7 @@ function ImportedFaceOption({
         className="partial-import-review__original"
         disabled={preview !== "loaded"}
         onClick={(event) => onView(event.currentTarget)}
-        aria-label={`Original zu Gesicht ${index + 1} ansehen`}
+        aria-label={t("originalNth", { n: index + 1 })}
       >
         {preview !== "failed" && (
           <img
@@ -75,7 +77,7 @@ function ImportedFaceOption({
         <label className="partial-import-review__selection">
           <input
             type="checkbox"
-            aria-label={`Gesicht ${index + 1}`}
+            aria-label={t("faceN", { n: index + 1 })}
             disabled={preview !== "loaded"}
             checked={checked}
             onChange={(event) => onChecked(event.currentTarget.checked)}
@@ -91,7 +93,7 @@ function ImportedFaceOption({
             setRetry((previous) => previous + 1);
           }}
         >
-          Vorschau erneut laden
+          {t("reloadPreview")}
         </button>
       )}
     </div>
@@ -116,6 +118,7 @@ export default function PartialImportReview({
   const [page, setPage] = useState<ImportedPage>();
   const [request, setRequest] = useState<{ after?: string; previous?: ImportedPage }>({});
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const { t } = useTranslation("review");
   const [assigning, setAssigning] = useState<"selection" | ImportedFace>();
   const [original, setOriginal] = useState<ImportedFace>();
   const [photo, setPhoto] = useState<FaceImage>();
@@ -299,13 +302,13 @@ export default function PartialImportReview({
       ref={region}
       tabIndex={-1}
       className="partial-import-review"
-      aria-label="Verarbeitete Gesichter prüfen"
+      aria-label={t("reviewProcessed")}
     >
       <header className="partial-import-review__tools">
         <span className="partial-import-review__scope" role="status">
           {importLabel && <strong>{importLabel} · </strong>}
           {selected.size
-            ? `${selected.size.toLocaleString("de-DE")} ausgewählt`
+            ? t("selected", { count: selected.size })
             : `${complete || page?.review_ready ? "Import abgeschlossen" : running ? "Import läuft" : "Import angehalten"}${page?.items.length ? ` · ${countWithLabel(page.items.length, "Gesicht", "Gesichter")} zur Prüfung` : ""}`}
         </span>
         {selected.size > 0 && !stale ? (
@@ -319,16 +322,16 @@ export default function PartialImportReview({
                 setAssigning("selection");
               }}
             >
-              Person zuweisen
+              {t("assign")}
             </button>
-            <ActionPopover label="Aussortieren…">
+            <ActionPopover label={t("discard")}>
               <button
                 type="button"
                 className="secondary-button"
                 disabled={saving || loading}
                 onClick={() => void save("mark_unknown_person")}
               >
-                Als unbekannte Person aussortieren
+                {t("archiveUnknown")}
               </button>
               <button
                 type="button"
@@ -336,7 +339,7 @@ export default function PartialImportReview({
                 disabled={saving || loading}
                 onClick={() => void save("mark_not_face")}
               >
-                Als Fehlerkennung aussortieren
+                {t("archiveNotFace")}
               </button>
             </ActionPopover>
             <button
@@ -345,7 +348,7 @@ export default function PartialImportReview({
               disabled={saving || loading}
               onClick={() => setSelected(new Set())}
             >
-              Auswahl aufheben
+              {t("clearSelection")}
             </button>
           </>
         ) : null}
@@ -355,23 +358,21 @@ export default function PartialImportReview({
           disabled={saving || loading}
           onClick={() => load()}
         >
-          {stale ? "Geänderte Gesichter neu laden" : "Liste aktualisieren"}
+          {stale ? t("reloadChanged") : t("refreshList")}
         </button>
         {complete && selected.size === 0 && (
           <button type="button" className="secondary-button" disabled={saving} onClick={onComplete}>
-            Gruppenprüfung öffnen
+            {t("groupReview")}
           </button>
         )}
       </header>
       {error && !assigning && <p role="alert">{error}</p>}
-      {loading && !page && <p role="status">Gesichter werden geladen …</p>}
-      {!loading && !error && !page?.items.length && (
-        <p role="status">In diesem Ausschnitt sind keine offenen Gesichter.</p>
-      )}
+      {loading && !page && <p role="status">{t("loadingFaces")}</p>}
+      {!loading && !error && !page?.items.length && <p role="status">{t("noOpenFaces")}</p>}
       {Boolean(page?.items.length) && (
         <fieldset
           className="partial-import-review__faces"
-          aria-label="Gesichter zur Prüfung auswählen"
+          aria-label={t("selectToReview")}
           disabled={saving || stale}
         >
           {page?.items.map((face, index) => (
@@ -394,7 +395,7 @@ export default function PartialImportReview({
         </fieldset>
       )}
       {originalError && !photo && <p role="alert">{originalError}</p>}
-      {original && !photo && !originalError && <p role="status">Original wird geladen …</p>}
+      {original && !photo && !originalError && <p role="status">{t("loadOriginal")}</p>}
       {notice && <p role="status">{notice}</p>}
       {assigning && (
         <PersonAssignmentDialog
@@ -403,9 +404,10 @@ export default function PartialImportReview({
           peopleStatus={peopleReady ? "ready" : "loading"}
           busy={saving}
           faceCount={stale ? 0 : assigning === "selection" ? selected.size : 1}
+          previewFaceIds={assigning === "selection" ? [...selected] : [assigning.id]}
           wholeGroup={false}
           explicitScope
-          scopeLabel={assigning !== "selection" ? "Markiertes Gesicht im Original" : undefined}
+          scopeLabel={assigning !== "selection" ? t("originalMarked") : undefined}
           error={error}
           onClose={() => setAssigning(undefined)}
           onRetry={() => void refreshPersons().catch(() => undefined)}
@@ -468,7 +470,7 @@ export default function PartialImportReview({
           disabled={loading || saving || selected.size > 0}
           onClick={() => load(page.next_after ?? undefined)}
         >
-          Nächste Gesichter
+          {t("nextFaces")}
         </button>
       )}
     </section>

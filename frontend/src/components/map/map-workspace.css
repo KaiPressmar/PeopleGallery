@@ -1528,14 +1528,14 @@
 }
 
 :where(.gps-page[data-narrow]) .gps-page__header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  gap: 6px 4px;
-  margin-bottom: 10px;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 :where(.gps-page[data-narrow]) .gps-page__header h1 {
   font-size: clamp(1.25rem, calc(6.25vw / var(--app-view-scale, 1)), var(--font-title));
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  margin-inline-end: auto;
 }
 :where(.gps-page[data-narrow]) .gps-page__header .gps-map-options__modes button {
   min-width: 0;
@@ -1796,4 +1796,42 @@
 .gps-page__results .gps-page__photo-actions[data-visits] > .action-button {
   padding-inline: 4px;
   min-width: 0;
+}
+
+/* Browse geography first. A place or filter brings its photos alongside the map.
+   Without a fixed scope the photo collection follows below, not in an inspector. */
+.gps-page__layout[data-overview] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gps-page__layout[data-overview] .gps-page__results {
+  height: auto;
+  min-height: 0;
+  max-height: 50vh;
+  border-inline-start: 0;
+  border-block-start: 1px solid var(--theme-border);
+}
+.gps-page__layout[data-overview] .gps-page__results .gps-page__photo-actions {
+  display: flex;
+  position: static;
+}
+.gps-page__layout[data-overview] .gps-page__grid {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+.gps-page__results > .gps-page__photobook {
+  margin-block: 4px 8px;
+}
+.gps-page__header .gps-page__trips-link {
+  min-height: var(--map-control-height);
+  padding-inline: 8px;
+}
+.gps-page__inspect-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--map-control-height);
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  color: var(--theme-selected-text);
+  background: var(--theme-selected);
+  font-weight: var(--control-weight);
 }

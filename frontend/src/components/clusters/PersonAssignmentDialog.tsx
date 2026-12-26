@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import type { ComponentProps } from "react";
 import DialogFrame from "../shared/DialogFrame";
@@ -16,6 +17,7 @@ export default function PersonAssignmentDialog({
   overGallery,
   ...assignment
 }: Props) {
+  const { t } = useTranslation("review");
   return createPortal(
     <div
       className={overGallery ? "modal-backdrop gallery-face-assignment-backdrop" : "modal-backdrop"}
@@ -24,7 +26,7 @@ export default function PersonAssignmentDialog({
       }}
     >
       <DialogFrame
-        title="Person zuweisen"
+        title={t("assign")}
         className="review-person-picker"
         busy={assignment.busy}
         onClose={onClose}

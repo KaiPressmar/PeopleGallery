@@ -34,7 +34,7 @@ Mit **Fehlende Dateien künftig automatisch laden** erlaubst du auch das später
 
 ### Nach einem Update
 
-1. Die Gesichtserkennung verwendet jetzt OpenCV. Beide Sucharten verwenden SigLIP 2. Die alten Modelle sind ab dieser Version nicht mehr nutzbar. Fehlen Dateien für bisher verwendete Funktionen, erscheint ein kurzer Hinweis. **Automatisch aktualisieren** lädt die fehlenden Dateien einmalig und lässt deine Einstellung für spätere Downloads unverändert. Mit **Später** kannst du deine Fotos sofort weiter ansehen.
+1. Die Gesichtserkennung verwendet jetzt OpenCV. Beide Sucharten verwenden SigLIP 2. Die alten Modelle sind ab dieser Version nicht mehr nutzbar. Fehlen Dateien für bisher verwendete Funktionen, öffne in der Kopfleiste **Modelle aktualisieren**. **Automatisch aktualisieren** lädt die fehlenden Dateien einmalig und lässt deine Einstellung für spätere Downloads unverändert. Mit **Später** kannst du deine Fotos sofort weiter ansehen.
 2. Deine Suchdaten werden im Hintergrund zusammengeführt. Passende SigLIP-Merkmale und Bildfingerabdrücke bleiben erhalten. Nur fehlende oder unbrauchbare Suchdaten und die Gesichtsmerkmale müssen neu berechnet werden. Verbinde dazu die Laufwerke mit den Originalfotos. Namen, Zuordnungen und Korrekturen bleiben erhalten. Unter **Aktivitäten** siehst du den Fortschritt.
 3. Unter **Einstellungen → Modelle und Suche** kannst du nach dem Abgleich die bisherigen, von der App verwalteten Pakete und alten Suchindizes entfernen. Bestätige das Löschen separat. Selbst abgelegte Dateien und Sicherungen bleiben erhalten.
 
@@ -63,6 +63,8 @@ Beim manuellen Update unter Windows wähle **Keep current data and update the ap
 3. In **Bilder** findest du Fotos über das Suchfeld **Fotos suchen**. Die Suche aktualisiert sich beim Tippen. Mit der Lupe oder Enter kannst du sie sofort anwenden. Kombiniere die Suche mit Personen, Ordnern, Alben oder deinen **Favoriten**. Unter **Karte** findest du Fotos mit gespeicherten Aufnahmeorten.
 
 Unter **Hilfe → Rundtour starten** zeigt dir Face Manager die wichtigsten Bereiche in sieben Schritten und markiert die passenden Schaltflächen. Face Manager merkt sich, wo du warst. Eine unterbrochene Tour setzt du mit **Einführung fortsetzen** fort. Über **Tipps anzeigen** bekommst du Hinweise zur aktuellen Ansicht oder zu einem Thema deiner Wahl.
+
+Unter **Einstellungen → Darstellung → Sprache** wählst du **System**, **Deutsch** oder **English**. Deine Auswahl gilt für dieses Gerät, nicht für die gemeinsame Bibliothek. Einzelne Ansichten und ältere Versionshinweise sind noch auf Deutsch. Im Browser wählst du die Sprache unabhängig von der Desktop-App.
 
 Mit **Seitenleiste verkleinern** links neben den Pfeilen blendest du die Beschriftungen aus. **Seitenleiste erweitern** zeigt sie wieder an. Die Hauptnavigation öffnet die Standardansicht des gewählten Bereichs. Wähle den aktuellen Bereich erneut, um Details und Filter der Ansicht zurückzusetzen. Die Pfeile **Zurück** und **Vorwärts** in der Kopfleiste führen zu früheren Ansichten mit ihren jeweiligen Filtern und Auswahlen. In schmalen Fenstern findest du **Alben**, **Dateinamen** und **Einstellungen** unter **Mehr**.
 
@@ -382,6 +384,10 @@ Falls Face Manager den Status unterbrochener Umbenennungen nicht laden kann, ver
 Öffne ein Foto mit Aufnahmeort und wähle **Auf Karte zeigen**. Wechsle neben dem Titel zu **Verlauf**. **Reisen um den Aufnahmetag** sucht im passenden Zeitraum auch außerhalb des Aufnahmeorts. **Zurück zum Foto** bringt dich zur ursprünglichen Galerieansicht. Kommst du aus einem Album in „Bilder“, führt der Pfeil am Albumnamen zur ursprünglichen Auswahl zurück. Das × daneben entfernt lediglich den Albumfilter. In kleinen Fenstern steht der Rückweg beim Titel. Bei einem Einstieg aus der Albenübersicht führt „Zurück zu Alben“ dorthin zurück.
 
 ![Vom Foto geöffnete Karte mit Aufnahmeort, Datum und den Aktionen für Verlauf, Reisen und Rückkehr zum Foto](docs/screenshots/photo-map-from-gallery.webp)
+
+Die Karte startet ohne leere Fotoleiste. Wähle einen Fotoort, um seine Bilder zu sehen. **Reisen** öffnet die Reisesuche auch ohne Ortsauswahl.
+
+![Übersicht mit Fotoorten und direktem Zugang zu Reisen](docs/screenshots/photo-map-overview.webp)
 
 Öffne **Karte → Standorte** und gib unter **Ort, Tag oder Reise** einen Aufnahmeort oder ein Datum ein. Du kannst Ort und Jahr direkt kombinieren, etwa „Moab 2025“. Im schmalen Fenster öffnet die Lupe das Feld. Unter **Tag** findest du den Kalender. Wähle **Reise**, gib etwa „Paris 2025“ ein und bestätige mit **Enter** oder **Reisen suchen**. Unter **Ort** wechselst du mit den Pfeiltasten zwischen Treffern und Jahren. Wähle ein Jahr beim gewünschten Ort, um Ort und Aufnahmejahr gemeinsam zu filtern. Unter **Zeitraum** kannst du auch alle Fotos eines Aufnahmejahrs anzeigen oder eigene Daten eingeben.
 

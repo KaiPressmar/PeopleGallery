@@ -1,14 +1,12 @@
-# Face Manager – Gestaltung und Aufbau
+# Face Manager – design and composition
 
-Die Bibliothek gehört den Menschen, die ihre Fotos ordnen. In der Übersicht möchten sie Bilder wiedererkennen, beim Prüfen Unterschiede sehen und vor einer Änderung deren Folgen verstehen. Daraus ergeben sich drei Prioritäten in dieser Reihenfolge.
+1. **Keep the subject in view.** Give photos, faces, maps and print previews the largest continuous area.
+2. **Make context legible.** Show the workspace, source and selection once each. Keep an unfiltered map free of an empty inspector. A scoped album can open with results immediately.
+3. **Make consequences clear.** A proposal is not an assignment. A search result navigates to a setting; it does not change it. Separate immediate preferences from drafts with explicit Save and Cancel.
 
-1. **Das Motiv bleibt sichtbar.** Fotos, Gesichter, Karte oder Druckvorschau bekommen die größte zusammenhängende Fläche.
-2. **Der Kontext bleibt lesbar.** Bereich, Quelle und Auswahl beantworten verschiedene Fragen. Jede Angabe hat genau einen Ort.
-3. **Eine Entscheidung ist nachvollziehbar.** Ein Vorschlag bleibt erkennbar, bis jemand ihn bestätigt. Ein Filter, ein geöffneter Dialog oder ein Seitenwechsel darf keine Zuordnung erzeugen.
+See the [reference analysis](design-research.md), [task architecture](information-architecture.md), [UI review rules](ui-guidelines.md) and [integration evidence](reviews/ui-integration.md).
 
-Die [Referenzanalyse](design-research.md) begründet die Entscheidungen. Der [Seitenplan mit Such- und Menüregeln](information-architecture.md) ordnet bestehende und neue Aufgaben ein. Die [Kurzprüfung](ui-guidelines.md) gehört zum Review. Dieser Leitfaden beschreibt das Ziel für neue und überarbeitete Ansichten. Die verlinkten Bausteine sind ausführbar. Ältere Spezialansichten können noch abweichende Bedienelemente enthalten.
-
-**Komponenten ausprobieren.** Im Projekt `npm --prefix frontend run dev` starten und [den lokalen Styleguide](http://127.0.0.1:5173/styleguide.html) öffnen. Er zeigt die echten Komponenten für Hell und Dunkel, Sortierung, Suche, leere Treffer, Bestätigung und Rücknahme mit Beispieldaten. Kein Backend nötig. Die [Vorlage](../frontend/src/styleguide.tsx) ist ein eigener Einstieg für die Entwicklung und erscheint nicht in der App.
+**Try the components.** Run `npm --prefix frontend run dev` and open the [local style guide](http://127.0.0.1:5173/styleguide.html). The [development entry](../frontend/src/styleguide.tsx) uses local example data, not a library. Compare English and German, both themes, narrow menus, empty search, loading, saving, confirmation and undo. Reuse shared interactions without coupling unrelated feature state.
 
 ## Markenbild
 
@@ -16,7 +14,7 @@ Das [App-Zeichen](../frontend/public/favicon.svg) verbindet zwei versetzte Fotoa
 
 Petrol verbindet Navigation und primäre Handlungen. Koralle bleibt im Zeichen. Das Herz hat eine eigene Farbe, Gefahren ebenfalls. Verbindungen zwischen Personen und Markierungen auf Karten erhalten ihre unterscheidbaren Farben auch bei eigener Akzentwahl. Dunkle Flächen bleiben gedämpft, helle wirken wie neutrales Papier. Keine Farbverläufe auf Textflächen, keine farbigen Schatten an Kacheln. Bei der Beurteilung einer Aufnahme gehören Helligkeit und Farbe dem Bild.
 
-**Sprache.** Direktes „du“ verwenden. Ziele heißen „Bilder“, „Personen“, „Karte“ und „Alben“. Handlungen beginnen mit dem Objekt oder dem Verb, etwa „Name speichern“, „3 Fotos auswählen“ oder „Zur Fotoliste springen“. „Gruppe“ bezeichnet gemeinsam gezeigte Gesichter. „Person“ bezeichnet die benannte Identität. „Aus Album entfernen“ und „Datei löschen“ sind verschiedene Vorgänge. Bei einem Fehler zuerst den betroffenen Gegenstand nennen, dann einen möglichen nächsten Schritt. Beispiel „Der Ordner ist nicht erreichbar. Verbinde das Laufwerk und prüfe den Ordner erneut.“
+**Language.** Use concise, direct language in both locales. Address users as “du” in German. Keep navigation consistent: “Photos / Bilder”, “People / Personen”, “Map / Karte”, “Albums / Alben”. Use concrete actions such as “Save name / Name speichern”. A group contains faces; a person is the named identity. Distinguish “Remove from album / Aus Album entfernen” from “Delete file / Datei löschen”. Name the affected item before suggesting recovery: “Folder unavailable. Reconnect the drive and check the folder again.” / „Der Ordner ist nicht erreichbar. Verbinde das Laufwerk und prüfe den Ordner erneut.“
 
 ## Aufbau nach Geltungsbereich
 
@@ -184,6 +182,12 @@ Beim Wechsel bleiben Titel, Unterseitenleiste und Werkzeuge an denselben Positio
 | [WLAN](screenshots/wlan-mobile.webp)                                                            | Verbindungsstatus und Trennen im Kopf. Darunter drei Bibliotheksziele. Gemeinsame Symbole, Farben, Gesichter und Fotofugen.                                                                                                                                                    | Keine Desktop-Verwaltung einblenden. Bei Verbindungsverlust den Zustand explizit zeigen.                                            |
 
 ## Kopiervorlage für die nächste Änderung
+
+Vor der Wahl eines Bedienelements den [Aufgabenentwurf](information-architecture.md#schablone-für-änderungen-und-abnahme)
+nutzen: Wo erwartet man die Funktion, was ist betroffen, wie gelangt man zurück?
+Erst prüfen, ob eine vorhandene Aktion oder Ansicht genügt. Die folgende
+Kombination ist ein Beispiel für zwei Ansichten derselben Treffer, keine
+Standardleiste für jede neue Funktion.
 
 ```tsx
 // In der Ansicht bleiben Quelle, Auswahl und der auszuführende Befehl.

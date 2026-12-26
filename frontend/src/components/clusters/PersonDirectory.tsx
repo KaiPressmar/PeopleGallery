@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ReviewPlaceholder from "./ReviewPlaceholder";
 import ReviewNavigation from "./ReviewNavigation";
 import FaceActionHistory from "./FaceActionHistory";
@@ -16,7 +17,6 @@ import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { faceCropUrl, imageThumbnailUrl, type FaceImage } from "../../utils/api";
 import { subscribeToTopic } from "../../utils/events";
 import { useFavoritesRefresh } from "../../utils/favorites";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { navigationHash, type ReviewView } from "../../utils/navigation";
 import { pathBasename } from "../../utils/pathDisplay";
 import { undoRecordedPersonChange } from "../../utils/personChangeUndo";
@@ -36,7 +36,6 @@ import FullscreenImageGallery from "../people/FullscreenImageGallery";
 import { formatMediaTime } from "../people/GalleryMotion";
 import { Icon } from "../shared/Icon";
 import FavoriteToggle, { FavoriteHeartIcon } from "../shared/FavoriteToggle";
-import { REVIEW_TERMS } from "../shared/reviewTerms";
 import {
   DIRECTORY_SORTS,
   type DirectorySort,
@@ -276,6 +275,7 @@ export default function PersonDirectory({
   onManualFaceSaved,
   revision = 0,
 }: PersonDirectoryProps) {
+  const { t } = useTranslation("review");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
@@ -547,11 +547,11 @@ export default function PersonDirectory({
           className="secondary-button"
           onClick={() => void undoChange(notice.actionId!)}
         >
-          Rückgängig
+          {t("undo")}
         </button>
       )}
       <button type="button" className="secondary-button" onClick={() => setNotice(undefined)}>
-        Schließen
+        {t("close")}
       </button>
     </div>
   );
@@ -592,7 +592,7 @@ export default function PersonDirectory({
         <div className="person-directory__layout">
           <header className="person-directory__heading" data-help-anchor="review-entry">
             <h1 ref={heading} tabIndex={-1} data-workspace-entry-heading>
-              Personen
+              {t("people")}
             </h1>
             <FaceActionHistory
               active={active}
@@ -621,18 +621,14 @@ export default function PersonDirectory({
           <div className="person-directory__toolbar">
             <PersonListTools
               sort={sort}
-              options={DIRECTORY_SORTS}
+              options={DIRECTORY_SORTS.map(({ value }) => ({ value, label: t(`sort_${value}`) }))}
               onSort={changeSort}
-              size={{ label: "Porträtgröße", value: portraitSize, onChange: setPortraitSize }}
+              size={{ label: t("portraitSize"), value: portraitSize, onChange: setPortraitSize }}
             >
-              <div
-                className="person-directory__search"
-                role="search"
-                aria-label="Personenverzeichnis"
-              >
+              <div className="person-directory__search" role="search" aria-label={t("directory")}>
                 <SearchField
                   pageSearch
-                  label="Person suchen"
+                  label={t("findPerson")}
                   className="person-directory__search-field"
                   inputRef={searchField}
                   value={search}
@@ -648,7 +644,7 @@ export default function PersonDirectory({
                 aria-pressed={needsReviewOnly}
                 onClick={() => setNeedsReviewOnly((value) => !value)}
               >
-                {REVIEW_TERMS.nameParts.label} · {reviewNameCount.toLocaleString("de-DE")}
+                {t("nameParts", { count: reviewNameCount })}
                 {needsReviewOnly && <span aria-hidden="true"> ×</span>}
               </button>
             )}
@@ -664,7 +660,7 @@ export default function PersonDirectory({
               query === search.trim() &&
               people.page.total > 0 && (
                 <p className="person-directory__hits">
-                  {countWithLabel(people.page.total, "Treffer", "Treffer")}
+                  {t("results", { count: people.page.total })}
                 </p>
               )}
             {people.page?.items.length ? (
@@ -685,7 +681,7 @@ export default function PersonDirectory({
                           ? entry.name
                           : (entry.label ?? entry.name)}
                       </strong>
-                      <span>{countWithLabel(entry.photo_count, "Foto", "Fotos")}</span>
+                      <span>{t("photoCount", { count: entry.photo_count })}</span>
                     </button>
                   </li>
                 ))}
@@ -693,11 +689,7 @@ export default function PersonDirectory({
             ) : people.page && query === search.trim() && !people.loading ? (
               query || needsReviewOnly ? (
                 <div className="person-directory__empty">
-                  <p>
-                    {query
-                      ? `Keine Personen für „${query}“ gefunden.`
-                      : "Keine Namen mehr zu prüfen."}
-                  </p>
+                  <p>{query ? t("emptyQuery", { query }) : t("noNames")}</p>
                   <button
                     type="button"
                     className="secondary-button"
@@ -706,21 +698,25 @@ export default function PersonDirectory({
                       setNeedsReviewOnly(false);
                     }}
                   >
-                    Alle Personen zeigen
+                    {t("showAll")}
                   </button>
                 </div>
               ) : (
                 <div className="person-directory__empty">
-                  <p>
-                    Es sind noch keine Personen benannt. Öffne „Ohne Namen“ und gib einer
-                    Gesichtsgruppe einen Namen.
-                  </p>
+                  <p>{t("nameFirstPerson")}</p>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => onOpenReviewArea("open")}
+                  >
+                    {t("nameGroup")}
+                  </button>
                 </div>
               )
             ) : null}
             {people.loading && !people.page ? (
               <ReviewPlaceholder portraits size={portraitSize}>
-                Personen werden geladen …
+                {t("loadingPeople")}
               </ReviewPlaceholder>
             ) : (
               <PageControls
@@ -728,7 +724,7 @@ export default function PersonDirectory({
                 error={people.error}
                 hasMore={people.page?.has_more}
                 loadMore={people.loadMore}
-                itemLabel="Personen"
+                itemLabel="people"
               />
             )}
           </div>
@@ -740,14 +736,14 @@ export default function PersonDirectory({
             {person && <Portrait person={person} eager />}
             <div className="person-directory__identity">
               <h1 ref={heading} tabIndex={-1} data-workspace-entry-heading>
-                {person ? (person.label ?? person.name) : "Person"}
+                {person ? (person.label ?? person.name) : t("person")}
               </h1>
               {person && ((person.label ?? person.name) !== person.name || person.nickname) && (
                 <p className="person-directory__full-name">
                   {[
                     (person.label ?? person.name) !== person.name ? person.name : "",
                     person.nickname && person.nickname !== (person.label ?? person.name)
-                      ? `Spitzname ${person.nickname}`
+                      ? t("nickname", { name: person.nickname })
                       : "",
                   ]
                     .filter(Boolean)
@@ -759,9 +755,9 @@ export default function PersonDirectory({
                   <p>
                     {favoritesOnly
                       ? photos.page
-                        ? countWithLabel(photos.page.total, "Favorit", "Favoriten")
-                        : "Favoriten werden geladen …"
-                      : countWithLabel(photos.page?.total ?? person.photo_count, "Foto", "Fotos")}
+                        ? t("favoriteCount", { count: photos.page.total })
+                        : t("loadingFavorites")
+                      : t("photoCount", { count: photos.page?.total ?? person.photo_count })}
                   </p>
                 </div>
               )}
@@ -770,10 +766,10 @@ export default function PersonDirectory({
               <button
                 type="button"
                 className="person-directory__manage"
-                aria-label="Person verwalten"
+                aria-label={t("managePerson")}
                 onClick={() => setManaging(true)}
               >
-                Verwalten
+                {t("manage")}
               </button>
             )}
           </header>
@@ -789,51 +785,49 @@ export default function PersonDirectory({
                   setProfileRetry((value) => value + 1);
                 }}
               >
-                Erneut versuchen
+                {t("tryAgain")}
               </button>
             </div>
           ) : activeProfile?.value === null ? (
-            <p>Diese Person ist in der Bibliothek nicht mehr vorhanden.</p>
+            <p>{t("removed")}</p>
           ) : !person ? (
-            <LoadingStatus>Personenprofil wird geladen …</LoadingStatus>
+            <LoadingStatus>{t("loadingProfile")}</LoadingStatus>
           ) : (
             <>
               <section
                 className="person-directory__photos"
-                aria-label="Fotos"
+                aria-label={t("photos")}
                 aria-busy={photos.loading}
               >
                 <div
                   className="person-directory__photo-tools"
                   role="group"
-                  aria-label="Fotoansicht"
+                  aria-label={t("photoView")}
                 >
                   <button
                     type="button"
                     className={`secondary-button person-directory__favorites${favoritesOnly ? " person-directory__favorites--active" : ""}`}
                     aria-pressed={favoritesOnly}
-                    title={
-                      favoritesOnly ? "Nur Favoriten werden angezeigt" : "Nur Favoriten anzeigen"
-                    }
+                    title={favoritesOnly ? t("showingFavorites") : t("onlyFavorites")}
                     onClick={() => {
                       checkpoint();
                       setFavoriteFilter({ personId: person.id, value: !favoritesOnly });
                     }}
                   >
                     <FavoriteHeartIcon filled={favoritesOnly} />
-                    Favoriten
+                    {t("favorites")}
                   </button>
                   <PersonGridAppearance
-                    label="Fotogröße"
+                    label={t("photoSize")}
                     value={photoSize}
                     onChange={setPhotoSize}
                   />
                   <a
                     className="person-directory__manage person-directory__show-photos"
-                    aria-label="In Bilder anzeigen"
+                    aria-label={t("inPhotos")}
                     href={navigationHash({ page: "people", personName: person.name })}
                   >
-                    In Bilder<span className="person-directory__link-verb"> anzeigen</span>
+                    {t("inPhotos")}
                   </a>
                 </div>
                 {listedPhotos.length > 0 && (
@@ -846,13 +840,12 @@ export default function PersonDirectory({
                         <button
                           type="button"
                           className="person-directory__tile"
-                          aria-label={`${photo.media_type === "video" ? "Video öffnen" : "Foto öffnen"}: ${photo.filename || pathBasename(photo.image_path) || "Bild"}`}
+                          aria-label={t(photo.media_type === "video" ? "videoOpen" : "photoOpen", {
+                            name: photo.filename || pathBasename(photo.image_path) || t("image"),
+                          })}
                           onClick={() => openPhoto(photo.id)}
                         >
-                          <Preview
-                            src={imageThumbnailUrl(photo)}
-                            fallback="Vorschau nicht verfügbar"
-                          />
+                          <Preview src={imageThumbnailUrl(photo)} fallback={t("noPreview")} />
                           {photo.media_type === "video" && (
                             <span className="person-directory__video-duration" aria-hidden="true">
                               <Icon name="play" size={14} />
@@ -864,7 +857,7 @@ export default function PersonDirectory({
                           imageId={photo.id}
                           loaded={photo.is_favorite}
                           variant="overlay"
-                          filename={photo.filename || pathBasename(photo.image_path) || "Foto"}
+                          filename={photo.filename || pathBasename(photo.image_path) || t("photo")}
                           className="person-directory__favorite"
                         />
                       </li>
@@ -874,17 +867,13 @@ export default function PersonDirectory({
                 {photos.page &&
                   listedPhotos.length === 0 &&
                   !photos.loading &&
-                  (favoritesOnly ? (
-                    <p>Noch keine Favoriten unter den Fotos dieser Person.</p>
-                  ) : (
-                    <p>Für diese Person sind keine Fotos vorhanden.</p>
-                  ))}
+                  (favoritesOnly ? <p>{t("noFavorites")}</p> : <p>{t("noPhotos")}</p>)}
                 <PageControls
                   loading={photos.loading}
                   error={photos.error}
                   hasMore={photos.page?.has_more}
                   loadMore={photos.loadMore}
-                  itemLabel="Fotos"
+                  itemLabel="photos"
                 />
               </section>
               {active && managing && (
@@ -911,9 +900,12 @@ export default function PersonDirectory({
                       ? {
                           personId: person.id,
                           favoritesOnly: true,
-                          label: `Person „${person.label ?? person.name}“, nur Favoriten`,
+                          label: t("scopeFavorites", { name: person.label ?? person.name }),
                         }
-                      : { personId: person.id, label: `Person „${person.label ?? person.name}“` }
+                      : {
+                          personId: person.id,
+                          label: t("scopePerson", { name: person.label ?? person.name }),
+                        }
                   }
                   onNavigateToCluster={(...target) => {
                     setGallery(undefined);
@@ -932,7 +924,7 @@ export default function PersonDirectory({
                       ? photos.page.total + (retained ? 1 : 0)
                       : photoItems.length,
                     onChange: navigatePhoto,
-                    itemLabel: "Foto",
+                    itemKind: "photo",
                     wrap: false,
                     loading: pendingIndex !== undefined && photos.loading,
                     error: pendingIndex !== undefined ? photos.error : undefined,
@@ -959,15 +951,20 @@ function PageControls({
   error?: string;
   hasMore?: boolean;
   loadMore: () => void;
-  itemLabel: string;
+  itemLabel: "people" | "photos";
 }) {
+  const { t } = useTranslation("review");
   return (
     <div className="person-directory__paging">
-      {loading && <LoadingStatus>{itemLabel} werden geladen …</LoadingStatus>}
+      {loading && (
+        <LoadingStatus>
+          {t(itemLabel === "people" ? "loadingPeople" : "loadingPhotos")}
+        </LoadingStatus>
+      )}
       {!loading && error && <p role="alert">{error}</p>}
       {(error || hasMore) && (
         <button type="button" className="secondary-button" disabled={loading} onClick={loadMore}>
-          {error ? "Erneut versuchen" : `Weitere ${itemLabel} laden`}
+          {t(error ? "tryAgain" : itemLabel === "people" ? "morePeople" : "morePhotos")}
         </button>
       )}
     </div>

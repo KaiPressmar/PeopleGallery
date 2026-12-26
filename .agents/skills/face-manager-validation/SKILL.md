@@ -8,8 +8,10 @@ description: >
 
 Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) for setup and project policy.
 Inspect the full diff and identify affected user entry points and platforms.
-Run focused checks during development and `./scripts/check-all.sh` before
-handing off completed implementation.
+Use focused checks during development. For planning, documentation or skill
+text alone, verify affected links, formatting and skill metadata. Use the full
+`./scripts/check-all.sh` gate for completed implementation and before push;
+reuse passing results for the same tree and environment.
 
 | Changed behavior | Additional validation |
 | --- | --- |
@@ -22,7 +24,8 @@ handing off completed implementation.
 
 For user-facing changes, compare the affected README instructions, screenshots,
 and in-app help against the running app with public example data. Check
-desktop and compact views where relevant and follow the
+English and German desktop and compact views where relevant. Report any
+locale not yet implemented or tested. Follow the
 [screenshot maintenance guide](../../../docs/screenshots/maintenance.md).
 
 Report the commands and outcomes. State which target-platform checks could

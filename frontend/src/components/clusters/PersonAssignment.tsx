@@ -1,6 +1,7 @@
+import { useTranslation } from "react-i18next";
 import { useId, useState } from "react";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { resolveAssignmentTarget } from "../../utils/personNameCore";
+import { faceCropUrl } from "../../utils/api";
 import PersonCombobox, { personKey, type PersonOption } from "./PersonCombobox";
 import "./PersonAssignment.css";
 
@@ -11,6 +12,8 @@ interface Props {
   peopleStatus: "idle" | "loading" | "ready" | "error";
   busy: boolean;
   faceCount: number;
+  /** The current targets only; previews never determine which IDs are submitted. */
+  previewFaceIds?: readonly number[];
   wholeGroup: boolean;
   currentPersonName?: string;
   explicitScope?: boolean;
@@ -34,16 +37,18 @@ export default function PersonAssignment({
   peopleStatus,
   busy,
   faceCount,
+  previewFaceIds,
   wholeGroup,
   currentPersonName,
   explicitScope,
   scopeLabel,
-  inputLabel = "Person suchen oder neuen Namen eingeben",
+  inputLabel,
   suggestion,
   onRetry,
   onCancel,
   onAssign,
 }: Props) {
+  const { t } = useTranslation("review");
   const scopeId = useId();
   const [query, setQuery] = useState("");
   const name = query.trim();
@@ -64,11 +69,11 @@ export default function PersonAssignment({
       : exact
         ? exact.name === name
           ? undefined
-          : `Vorhandenes Profil: „${exact.name}“.`
+          : t("existingProfile", { name: exact.name })
         : candidates.length === 1
-          ? "1 passende Person – Enter übernimmt sie."
+          ? t("singleMatch")
           : ambiguous
-            ? `${countWithLabel(candidates.length, "passende Person", "passende Personen")} – bitte auswählen.`
+            ? t("chooseMatch", { count: candidates.length })
             : undefined;
 
   const submit = () => {
@@ -87,22 +92,33 @@ export default function PersonAssignment({
       ? () => setQuery(onlyCandidate.name)
       : acceptSuggestion;
 
-  const count = countWithLabel(faceCount, "Gesicht", "Gesichter");
-  const actionLabel =
-    ready && !exact && !ambiguous ? "Neue Person anlegen und zuweisen" : "Person zuweisen";
+  const count = t("faces", { count: faceCount });
+  const actionLabel = ready && !exact && !ambiguous ? t("createAndAssign") : t("assign");
 
   return (
     <div className="cluster-assignment-workflow">
       <p id={scopeId} className="cluster-assignment-workflow__scope">
+        {faceCount > 0 &&
+          previewFaceIds?.slice(0, 3).map((id) => (
+            <img
+              key={id}
+              className="cluster-assignment-workflow__preview"
+              src={faceCropUrl(id)}
+              alt=""
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
+            />
+          ))}
         {explicitScope && faceCount === 0
-          ? "Keine Gesichter ausgewählt"
-          : `${scopeLabel ?? (wholeGroup ? "Ganze Gruppe" : "Auswahl")} · ${count}`}
+          ? t("noneSelected")
+          : `${scopeLabel ?? (wholeGroup ? t("wholeGroup") : t("selection"))} · ${count}`}
       </p>
       <div className="cluster-assign-bar">
         <PersonCombobox
           people={people}
-          label={inputLabel}
-          placeholder="Person suchen oder neu anlegen…"
+          label={inputLabel ?? t("searchOrCreate")}
+          placeholder={t("nameHint")}
           initialFocus
           closeOnBlur={onCancel === undefined}
           describedBy={targetDescription ? `${scopeId} ${scopeId}-target` : scopeId}
@@ -119,7 +135,7 @@ export default function PersonAssignment({
             disabled={busy}
             onClick={onCancel}
           >
-            Abbrechen
+            {t("cancel")}
           </button>
         )}
         <button
@@ -136,7 +152,7 @@ export default function PersonAssignment({
             type="button"
             onClick={() => onAssign(name, null)}
           >
-            Trotzdem neue Person anlegen
+            {t("createAnyway")}
           </button>
         )}
       </div>
@@ -148,12 +164,12 @@ export default function PersonAssignment({
             disabled={!acceptSuggestion}
             onClick={acceptSuggestion}
             aria-describedby={scopeId}
-            title="Übernimmt den Vorschlag. Enter im leeren Namensfeld tut dasselbe."
+            title={t("acceptTip")}
           >
-            Das ist {suggestion.personName}
+            {t("thisIs", { name: suggestion.personName })}
           </button>
           <span className="cluster-assignment-workflow__hint" aria-hidden="true">
-            Enter übernimmt
+            {t("enterAccept")}
           </span>
         </p>
       )}
@@ -164,19 +180,19 @@ export default function PersonAssignment({
       )}
       {alreadyAssigned && (
         <p className="cluster-assignment-workflow__scope" role="status">
-          Die Gesichter sind dieser Person bereits zugeordnet.
+          {t("alreadyAssigned")}
         </p>
       )}
       {peopleStatus === "loading" && (
         <p className="cluster-assignment-workflow__scope" role="status">
-          Personen werden geladen …
+          {t("loadingPeople")}
         </p>
       )}
       {peopleStatus === "error" && (
         <div className="review-workflow-feedback" role="alert">
-          <span>Die Personenliste konnte nicht geladen werden.</span>
+          <span>{t("peopleError")}</span>
           <button type="button" className="secondary-button" disabled={busy} onClick={onRetry}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}

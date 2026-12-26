@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { countWithLabel } from "../../utils/germanFormatting";
 import {
@@ -139,6 +140,7 @@ export default function SourceFolderExclusions({
   save: (relativePath: string, excluded: boolean) => void;
   onCatalogChanged: (source: ImportSource) => void;
 }) {
+  const { t } = useTranslation("tasks");
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
   const inputId = useId();
@@ -213,7 +215,7 @@ export default function SourceFolderExclusions({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
-        Unterordner und Ausnahmen
+        {t("subfoldersAndRules")}
         {excluded.size + hidden.size > 0 && ` (${excluded.size + hidden.size})`}
       </summary>
       {open && (
@@ -228,7 +230,7 @@ export default function SourceFolderExclusions({
               disabled={editing}
             />
           ) : (
-            <p>Noch keine Unterordner bekannt. Du kannst einen Pfad eingeben.</p>
+            <p>{t("noSubfolders")}</p>
           )}
           <form
             className="source-folders__form"
@@ -237,13 +239,13 @@ export default function SourceFolderExclusions({
               if (!cannotSubmit) save(target, !explicitlyExcluded);
             }}
           >
-            <label htmlFor={inputId}>Pfad relativ zu diesem Bilderordner</label>
+            <label htmlFor={inputId}>{t("relativePath")}</label>
             <input
               ref={inputRef}
               id={inputId}
               type="text"
               value={path}
-              placeholder="zum Beispiel: Reisen/2024"
+              placeholder={t("subfolderExample")}
               onChange={(event) => {
                 setPath(event.target.value);
                 setCatalogFeedback(undefined);
@@ -265,9 +267,7 @@ export default function SourceFolderExclusions({
                   ? "Auch Regeln anderer Quellen können diesen Zweig weiterhin ausschließen."
                   : "Der Ordner muss nicht erreichbar sein. Der Ausschluss gilt auch für seine Unterordner; bereits importierte Fotos bleiben erhalten."}
             </p>
-            {blocked && (
-              <p>Schließe zuerst die laufende Prüfung oder die Änderung des Speicherorts ab.</p>
-            )}
+            {blocked && <p>{t("finishCheck")}</p>}
             {feedback && (
               <p
                 className={
@@ -282,15 +282,15 @@ export default function SourceFolderExclusions({
             )}
             <div className="managed-sources__actions">
               <button type="submit" className="secondary-button" aria-disabled={cannotSubmit}>
-                {explicitlyExcluded ? "Wieder einbeziehen" : "Unterordner ausschließen"}
+                {explicitlyExcluded ? t("include") : t("excludeFolder")}
               </button>
             </div>
             <p>
               {hiddenAncestor && !explicitlyHidden
                 ? `Dieser Zweig ist bereits über „${hiddenAncestor}“ ausgeblendet.`
-                : "Ausblenden ändert nur die Bibliotheksansichten, nicht den Import. Dateien und Zuordnungen bleiben erhalten."}
+                : t("hiddenMeaning")}
             </p>
-            {previewLoading && <p role="status">Auswirkungen werden geprüft …</p>}
+            {previewLoading && <p role="status">{t("checkingEffects")}</p>}
             {catalogFeedback && (
               <p
                 className={
@@ -310,7 +310,7 @@ export default function SourceFolderExclusions({
               aria-disabled={cannotPreview}
               onClick={() => void checkCatalogVisibility()}
             >
-              {explicitlyHidden ? "In Bibliothek einblenden …" : "Aus Bibliothek ausblenden …"}
+              {explicitlyHidden ? t("showInLibrary") : t("hideInLibrary")}
             </button>
           </form>
           {target.trim() && (
@@ -363,7 +363,7 @@ export default function SourceFolderExclusions({
               über andere Speicherorte sichtbar.
             </p>
           )}
-          <p>Dateien und Zuordnungen bleiben erhalten. Importregeln werden nicht geändert.</p>
+          <p>{t("preserveAssignments")}</p>
           <p>
             {preview.hidden
               ? "Die Regel gilt auch für noch nicht neu verknüpfte Speicherorte dieses Bilderordners. Du kannst sie hier wieder entfernen."

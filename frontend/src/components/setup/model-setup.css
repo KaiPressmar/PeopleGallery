@@ -101,22 +101,45 @@
   max-width: 100%;
 }
 
-.model-upgrade {
+.model-notice .review-action-popover__panel {
   position: fixed;
-  inset-inline-end: 16px;
-  inset-block-end: 16px;
-  z-index: 60;
-  width: min(390px, calc(100vw - 32px));
-  box-sizing: border-box;
-  background: var(--panel-solid);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 6px 24px rgba(var(--theme-shadow-rgb), var(--theme-shadow-opacity));
-  padding: 16px;
-  max-height: 75dvh;
+  inset: auto;
+  left: var(--floating-left);
+  top: var(--floating-edge);
+  width: min(25rem, calc(100vw / var(--app-view-scale, 1) - 16px));
+  min-width: 0;
+  max-height: var(--floating-limit, 75dvh);
   overflow: auto;
+  box-sizing: border-box;
+  z-index: 60;
+}
+
+.model-notice .review-action-popover__panel[data-floating-placement="above"] {
+  top: auto;
+  bottom: var(--floating-edge);
+}
+
+.model-upgrade {
+  padding: 10px;
+  color: var(--theme-text);
   overflow-wrap: anywhere;
+}
+
+.model-upgrade .settings-actions > button {
+  width: auto;
+}
+
+@media (max-width: 900px) {
+  .model-notice .review-action-popover > button {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .model-notice .review-action-popover > button > span {
+    display: none;
+  }
 }
 .model-upgrade p {
   margin: 6px 0 12px;

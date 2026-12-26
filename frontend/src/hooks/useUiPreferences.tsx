@@ -98,6 +98,8 @@ interface UiPreferencesContextValue {
   previousFaceScope: Exclude<FaceOverlayMode, "none">;
   loading: boolean;
   failure: PreferenceFailure | null;
+  pendingKeys: readonly (keyof UiPreferences)[];
+  failedKeys: readonly (keyof UiPreferences)[];
   setPreference: <Key extends keyof UiPreferences>(key: Key, value: UiPreferences[Key]) => void;
   retry: () => void;
 }
@@ -111,7 +113,8 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
     useState<Exclude<FaceOverlayMode, "none">>("all");
   const [loading, setLoading] = useState(true);
   const [loadFailure, setLoadFailure] = useState<PreferenceFailure | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [pendingKeys, setPendingKeys] = useState<(keyof UiPreferences)[]>([]);
+  const [failedKeys, setFailedKeys] = useState<(keyof UiPreferences)[]>([]);
   const started = useRef(false);
   const needsLoad = useRef(true);
   const busy = useRef(false);
@@ -162,14 +165,16 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
       while (Object.keys(pending.current).length) {
         const sending = pending.current;
         pending.current = {};
-        setSaveFailed(false);
+
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), PREFERENCE_TIMEOUT_MS);
         try {
           applyStored(await requestPreferences({ values: sending, signal: controller.signal }));
+          setPendingKeys(Object.keys(pending.current) as (keyof UiPreferences)[]);
+          setFailedKeys((previous) => previous.filter((key) => !(key in sending)));
         } catch {
           pending.current = { ...sending, ...pending.current };
-          setSaveFailed(true);
+          setFailedKeys(Object.keys(pending.current) as (keyof UiPreferences)[]);
           break;
         } finally {
           window.clearTimeout(timeout);
@@ -195,6 +200,7 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
       setPreviousFaceScope(values.photo_face_overlay_mode);
     }
     pending.current[key] = value;
+    setPendingKeys((previous) => (previous.includes(key) ? previous : [...previous, key]));
     setValues((current) => ({ ...current, [key]: value }));
     // The startup effect handles any edits made before it runs.
     if (started.current) void synchronize(false);
@@ -210,8 +216,14 @@ export function UiPreferencesProvider({ children }: { children: React.ReactNode 
         values,
         previousFaceScope,
         loading,
+        failedKeys,
+        pendingKeys,
         failure:
-          loadFailure === "library-recovery" ? loadFailure : saveFailed ? "save" : loadFailure,
+          loadFailure === "library-recovery"
+            ? loadFailure
+            : failedKeys.length
+              ? "save"
+              : loadFailure,
         setPreference,
         retry,
       }}

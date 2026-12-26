@@ -37,6 +37,15 @@
   margin: 0;
 }
 
+.cluster-assignment-workflow__preview {
+  width: 2rem;
+  height: 2rem;
+  margin-inline-end: 0.3rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  vertical-align: middle;
+}
+
 .cluster-person-combobox__option[aria-selected="true"] {
   color: var(--text-strong);
   background: var(--accent-soft);

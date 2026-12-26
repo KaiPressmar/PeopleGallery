@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import type { ThemeMode } from "./theme";
 import type { GeoPhotoSelection } from "./geoPhotoSelection";
 import type { ApiPerson } from "./personNameCore";
@@ -133,10 +134,7 @@ export async function apiFetch(input: string, init: RequestInit = {}) {
       payload.detail !== null &&
       "conflict" in payload.detail;
     if (payload?.code !== PERSON_SUGGESTION_PHOTO_CONFLICT && !nameConflict) {
-      const detail =
-        typeof payload?.detail === "string"
-          ? payload.detail
-          : "Diese Aktion ist während der laufenden Hintergrundarbeit vorübergehend gesperrt.";
+      const detail = typeof payload?.detail === "string" ? payload.detail : i18n.t("blocked");
       window.dispatchEvent(new CustomEvent(OPERATION_BLOCKED_EVENT, { detail }));
     }
   }
@@ -146,6 +144,9 @@ export async function apiFetch(input: string, init: RequestInit = {}) {
 export async function readApiError(res: Response, fallback: string) {
   try {
     const payload = await res.json();
+    if (payload?.code === "library_recovery_required" && i18n.isInitialized) {
+      return i18n.t(payload.reason === "library_newer_than_app" ? "newerLibrary" : "recovery");
+    }
     if (
       payload &&
       typeof payload === "object" &&

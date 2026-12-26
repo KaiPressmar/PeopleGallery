@@ -455,7 +455,9 @@ Open **Albums** in the sidebar or under **More** in a narrow window. Search by p
 
 ![Albums in a narrow window](docs/screenshots/albums-compact.webp)
 
-In **Albums → Suggestions**, filter events, trips and possible vacations by type and year. Open a suggestion, review its preselected photos and add other matches if appropriate. A short sequence without GPS can belong to a trip if the surrounding geotagged photos fit. Known visual similarity and confirmed people can suggest further photos. Choose a title and category; check the photo count before saving.
+In **Albums → Suggestions**, filter events and trips by type and year. Open a trip to review its photos. Extra matches start unchecked. **Why this photo?** explains missing information, possible clock differences and other matching trips. Choose **Save choices** to keep your edits for later or **Undo** to take back a decision. A rejected trip can be restored. Choose an album name and category before creating it. Saving a trip never changes capture times, coordinates or face assignments.
+
+To start with photos that have no date, select up to 48 in **Photos** and choose **Add to album → Find matching trips**. Search can find copies across years. Visual search can help when its local index is available. You can also add photos to an album yourself if no trip fits.
 
 ![Suggested albums based on places and dates](docs/screenshots/album-suggestions.webp)
 
@@ -637,9 +639,9 @@ On Ubuntu, if one terminal cannot be started for an update, Face Manager tries t
 <details>
 <summary>Open Face Manager on another device</summary>
 
-Choose **Open on another device** in the desktop toolbar, in a photo’s details or for selected photos. A photo or selection starts with just those photos, not your whole library. Review the scope, duration and home network. Photos are read-only by default. Allow people’s names, map locations or changes to favorites separately. These choices apply to every device in this session. To change them, stop sharing and start again.
+Choose **Open on another device** in the desktop toolbar, in a photo’s details or for selected photos. A photo or selection starts with just those photos, not your whole library. Review the scope, duration and home network. Photos are read-only by default. Allow people’s names, map locations or changes to favorites separately. Filenames can contain names or places, so they appear as photo numbers unless both permissions are enabled. These choices apply to every device in this session. To change them, stop sharing and start again.
 
-Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow Face Manager on private networks only if Windows asks. No router port forwarding is required.
+Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow Face Manager on private networks only if Windows asks. Windows may retain this decision after sharing stops. A managed computer can block incoming connections. No router port forwarding is required.
 
 Start sharing, scan the QR code within five minutes and grant local-network access in the browser if asked. Compare the codes on both devices before choosing **Allow** on the computer. Keep the computer awake, unlocked and on the same network. **Connected devices** lets you disconnect one browser; **Stop sharing** ends access for all. Revoking access cannot erase pictures already seen or saved by someone else.
 

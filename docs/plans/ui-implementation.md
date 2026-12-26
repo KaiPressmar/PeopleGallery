@@ -333,3 +333,7 @@ empty/error behavior and both languages. Test the new path and the old path
 for someone ignoring the feature. Promote repeated, verified patterns into
 the style guide. Review the [release templates](../../.agents/skills/release-cut/assets)
 for consistency during release preparation, not as a second feature gate.
+
+### Combined branch follow-up
+
+U2 and U3 now include [trip review and compact sharing](../reviews/ui-redesign-2026-12.md#integrated-review). Keep the existing map and settings entry points. The next acceptance work is native assistive technology and the [installed network matrix](../reviews/lan-platform-validation.md#validation-and-release-checks).

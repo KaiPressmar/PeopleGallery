@@ -9,6 +9,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Prüfe, welche Fotos noch zu einer Reise passen, auch wenn ein Datum fehlt. Du kannst deine Auswahl merken oder rückgängig machen. Die Originale bleiben unverändert.
 - Auf dem Handy kannst du ein Foto, eine Auswahl oder die ganze Bibliothek ansehen. Du bestimmst die Dauer und ob du Namen, Orte oder Änderungen an Favoriten freigibst.
 - Unter Ubuntu kannst du bei aktiver Firewall beim Start der Freigabe vorübergehend Zugriff aus deinem Heimnetz erlauben.
 - Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Auch frühere Versionshinweise kannst du in beiden Sprachen lesen.

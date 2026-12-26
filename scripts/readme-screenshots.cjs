@@ -753,6 +753,7 @@ const scenes = {
     const compact = await newPage(browser, COMPACT);
     await open(compact, "#/alben/vorschlaege");
     await compact.getByRole("combobox", { name: "Aufnahmejahr" }).selectOption("2025");
+    await compact.getByRole("combobox", { name: "Vorschlagstyp" }).selectOption("trip");
     await compact
       .getByRole("button", { name: /^Vorschlag .+ prüfen$/ })
       .first()

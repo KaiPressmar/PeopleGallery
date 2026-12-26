@@ -242,3 +242,9 @@ also covered both directions of the album breakpoint, mixed filename results,
 failed settings saves, a failed module import and switching languages after
 activity completion. These are DOM and keyboard checks, not a screen-reader
 or installed desktop certification. The broader design pilots remain proposed.
+
+## Integrated review
+
+Keep the existing map and settings navigation. Map results already open on demand and a second permanent inspector would consume the photo area. The settings search and separate draft actions passed navigation and failed-save recovery. Retain the compact selector and test actual completion time before adding another navigation level. A trip opens in the existing review dialog. Reasons expand beside individual candidates. Save choices appears after an edit, with Undo beside it. The English 390 × 844 public example shows two complete photo rows and a reachable album action.
+
+Chromium checks covered responsive pages at 320 and 390 CSS pixels, gallery focus return, keyboard navigation, both themes, German and English rename outcomes, language changes during activity announcements, and map-to-album transfer with a separately inferred photo. Album checks exercised 320 px evidence, undo and a simulated incomplete reverse result. The public English captures use the production build. Physical screen readers, native desktop shells and the full theme, language and viewport matrix remain unverified.

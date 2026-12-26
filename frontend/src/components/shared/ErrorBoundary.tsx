@@ -1,5 +1,6 @@
 import locale from "i18next";
 import React from "react";
+import { WorkspaceLoadError } from "../layout/workspaceModules";
 
 interface Props {
   children: React.ReactNode;
@@ -28,13 +29,24 @@ class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.error) {
+      const reloadApp = this.state.error instanceof WorkspaceLoadError;
       return (
         <section className="page-error" role="alert">
           <span aria-hidden="true">!</span>
           <h2>{this.props.title ?? locale.t("workspace:couldntDisplayThisView")}</h2>
-          <p>{locale.t("workspace:reloadThisViewIfTheProblemPersists")}</p>
-          <button className="neon-button" onClick={this.retry} type="button">
-            {locale.t("workspace:reloadView")}
+          <p>
+            {locale.t(
+              reloadApp
+                ? "workspace:reloadApplicationHint"
+                : "workspace:reloadThisViewIfTheProblemPersists",
+            )}
+          </p>
+          <button
+            className="neon-button"
+            onClick={reloadApp ? () => window.location.reload() : this.retry}
+            type="button"
+          >
+            {locale.t(reloadApp ? "workspace:reloadApplication" : "workspace:reloadView")}
           </button>
           <details>
             <summary>{locale.t("workspace:technicalDetails")}</summary>

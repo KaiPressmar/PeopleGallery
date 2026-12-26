@@ -2702,6 +2702,7 @@ async function settingsFlow(browser, errors) {
     await themeChoice("Dunkel").press("Escape");
     await themeMenu.and(page.locator(":focus")).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".workflow-sidebar__more").click();
     await themeMenu.click();
     const themeBounds = await page
       .getByRole("menu", { name: "Farbschema der Anwendung" })
@@ -4172,6 +4173,10 @@ async function suggestionRefreshFlow(browser, errors) {
                 webBase,
                 apiBase,
               ),
+            desktopLanFlow: (browser, errors) =>
+              require("./desktop-lan-flow.cjs")(browser, errors, newPage, webBase),
+            workspaceLoad: (browser, errors) =>
+              require("./workspace-load-flow.cjs")(browser, errors, newPage, webBase),
             workspaceNavigation: (browser, errors) =>
               workspaceNavigationFlow(browser, errors, newPage, webBase, true),
             durablePreferencesFlow,
@@ -4214,6 +4219,8 @@ async function suggestionRefreshFlow(browser, errors) {
             clusterSafety: (browser, errors) =>
               clusterSafetyFlow(browser, errors, newPage, webBase),
             existingFlow,
+            renameOutcome: (browser, errors) =>
+              require("./rename-outcome-flow.cjs")(browser, errors, newPage, webBase),
             settingsFlow,
             settingsOrder: (browser, errors) =>
               settingsOrderFlow(browser, errors, newPage, webBase),

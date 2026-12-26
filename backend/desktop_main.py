@@ -502,7 +502,12 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool], native_text: Cal
         if command == "stop":
             return access.stop()
         if command == "start":
-            return access.start(target if isinstance(target, str) else None)
+            return access.start(
+                target if isinstance(target, str) else None,
+                arguments.get("options"),
+                arguments.get("networkId"),
+                arguments.get("setup", False),
+            )
         if command == "invite":
             return access.invite(target if isinstance(target, str) else None)
         if isinstance(device_id, str):

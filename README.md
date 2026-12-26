@@ -377,6 +377,8 @@ Under **Settings → Filenames**, choose full name, first name, or nickname with
 [Filename settings in a narrow window](docs/screenshots/settings-filenames-compact.webp)
 
 In **Filenames**, select files by checkbox or filename. Select the current page to add its rows to the selection. **Review renaming** compares current and proposed names and separates blocked files from those already correct. The final button counts only files that will change. Sorting and changing page size retain the selection; if changing filters resets it, the app tells you.
+After renaming, open **File details** and use **File status** to find errors, skipped files or renamed files. Recovery paths appear first. Browse the remaining pages without repeating the rename.
+
 After an interruption, Face Manager checks pending renames. Under **Interrupted renames**, copy affected paths or retry the check.
 Renames from a different library backup list the recorded paths for manual review. You can continue using the current library while you check them.
 
@@ -588,11 +590,11 @@ If photo preparation stops unexpectedly, the import pauses. Read its notice in *
 
 Choose a task on the left or use **Find settings**. Enter opens a single match; in narrow windows, use the magnifier. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics. Advanced options are labeled. In grouping settings, choose how closely faces must match, or use automatic tuning. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library. A direct link opens its settings section.
 
-Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. System follows the operating system. **Find settings** remains available when switching sections, including behind the magnifier beside the section picker on narrow screens.
+Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. In a narrow window, open **More → App color scheme**. System follows the operating system. **Find settings** remains available when switching sections, including behind the magnifier beside the section picker on narrow screens.
 
 The optional holiday theme adds a string of lights and an interactive winter village. Snow collects on the ground, and browsing may reveal a shooting star, dancing hat or sleigh. Move the pointer across the village to blow the snow. Click three times or press Space three times on the village to build a snowman. On small screens, use the village in the preview.
 
-**Pause snow** stops animations and stays paused after a restart. Reduced-motion mode keeps the landscape still automatically. Turn the holiday theme off from the top-right color scheme menu or Appearance settings; your existing colors are preserved.
+**Pause snow** stops animations and stays paused after a restart. Reduced-motion mode keeps the landscape still automatically. Turn the holiday theme off from the color scheme menu or Appearance settings; your existing colors are preserved.
 
 ![Holiday theme with a snowy village](docs/screenshots/winter-village.webp)
 
@@ -635,9 +637,11 @@ On Ubuntu, if one terminal cannot be started for an update, Face Manager tries t
 <details>
 <summary>Open Face Manager on another device</summary>
 
-Choose **Open on another device** in the desktop top bar or in a photo’s details. Start sharing, then scan the QR code or copy the link. Compare the code on the second device with the one on the computer before selecting **Allow**. Keep Face Manager open and both devices on the same home network. Grant local-network access if the browser asks.
+Choose **Open on another device** in the desktop toolbar, in a photo’s details or for selected photos. A photo or selection starts with just those photos, not your whole library. Review the scope, duration and home network. Photos are read-only by default. Allow people’s names, map locations or changes to favorites separately. These choices apply to every device in this session. To change them, stop sharing and start again.
 
-On the paired device you can browse photos, people and the map, and change favorites. Even a link that opens one specific photo grants access to the active library. **Connected devices** lists paired browsers and their activity. Disconnect a single browser there, or choose **Stop sharing** to sign all devices out.
+Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow Face Manager on private networks only if Windows asks. No router port forwarding is required.
+
+Start sharing, scan the QR code within five minutes and grant local-network access in the browser if asked. Compare the codes on both devices before choosing **Allow** on the computer. Keep the computer awake, unlocked and on the same network. **Connected devices** lets you disconnect one browser; **Stop sharing** ends access for all. Revoking access cannot erase pictures already seen or saved by someone else.
 
 ![Invite another device and manage connected browsers](docs/screenshots/wlan-access.webp)
 

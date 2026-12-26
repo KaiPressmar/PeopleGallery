@@ -5,16 +5,20 @@ import LoadingStatus from "../shared/LoadingStatus";
 import LanLibrary from "./LanLibrary";
 import {
   LanClient,
+  LEGACY_LAN_PERMISSIONS,
   parseInvitation,
   sessionEnded,
   type LanInvitation,
   type LanPairing,
+  type LanPermissions,
   type LanSession,
 } from "./lanApi";
 import "./lan.css";
 
 const SESSION_INTERVAL = 15_000;
 const RETRY_INTERVAL = 2_500;
+const MAX_CONNECTION_FAILURES = 3;
+const PAIRING_TIMEOUT = 5 * 60_000;
 
 export function takeInvitation(): LanInvitation | null {
   const fragment = location.hash;
@@ -24,9 +28,9 @@ export function takeInvitation(): LanInvitation | null {
 }
 
 type Connection =
-  | { state: "loading" | "ended" | "offline" | "unsupported" }
+  | { state: "loading" | "ended" | "offline" | "retry" | "unsupported" }
   | { state: "waiting"; code: string }
-  | { state: "live"; client: LanClient };
+  | { state: "live"; client: LanClient; permissions: LanPermissions; visible: boolean };
 
 function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
   const { t } = useTranslation("lan");
@@ -41,6 +45,7 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
   const stopped = useRef(false);
   const disconnecting = useRef(false);
   const retry = useRef<() => void>();
+  const privateView = useRef<HTMLDivElement>(null);
 
   const closePeer = useCallback(() => {
     const client = peer.current;
@@ -66,16 +71,21 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
     let active = true;
     let stage: "invite" | "pair" | "live" = "invite";
     let resumeToken: string | undefined;
-    let expiresAt = 0;
+    let expiresAt = Date.now() + PAIRING_TIMEOUT;
+    let permissions = LEGACY_LAN_PERMISSIONS;
+    let failures = 0;
+    let visibilityVersion = 0;
     let timer: ReturnType<typeof setTimeout>;
     let request: AbortController | undefined;
 
     function schedule(delay: number) {
       clearTimeout(timer);
-      if (active && !stopped.current) timer = setTimeout(tick, delay);
+      if (active && !stopped.current && failures < MAX_CONNECTION_FAILURES) {
+        timer = setTimeout(tick, Math.min(delay, Math.max(0, expiresAt - Date.now())));
+      }
     }
 
-    function rememberSession(response: LanSession, client: LanClient) {
+    function rememberSession(response: LanSession, client: LanClient, visible: boolean) {
       const expiry = Date.parse(response.expiresAt);
       if (!Number.isFinite(expiry) || expiry <= Date.now()) {
         lock();
@@ -88,19 +98,21 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       }
       stage = "live";
       expiresAt = expiry;
-      setConnection((current) =>
-        current.state === "live" && current.client === client ? current : { state: "live", client },
-      );
+      if (response.permissions) permissions = response.permissions;
+      setConnection({ state: "live", client, permissions, visible });
+      if (privateView.current) privateView.current.hidden = !visible;
     }
 
     async function check() {
       if (!active || stopped.current || request || disconnecting.current) return;
-      if (expiresAt && Date.now() >= expiresAt) {
+      if (Date.now() >= expiresAt) {
         lock();
         return;
       }
+      if (failures >= MAX_CONNECTION_FAILURES) return;
       request = new AbortController();
       const { signal } = request;
+      const version = visibilityVersion;
       let delay = RETRY_INTERVAL;
       try {
         let client = peer.current;
@@ -145,22 +157,29 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
           response = await client.request<LanSession>("session", { signal });
         }
         if (!active || stopped.current) return;
+        if (!client.open) throw new Error("LAN transport closed");
+        failures = 0;
         if (response.state === "pending") {
           setConnection({ state: "waiting", code: response.code });
         } else {
-          rememberSession(response, client);
+          rememberSession(
+            response,
+            client,
+            version === visibilityVersion && document.visibilityState === "visible",
+          );
           delay = Math.min(SESSION_INTERVAL, Math.max(0, expiresAt - Date.now()));
         }
       } catch (error) {
-        if (!active || stopped.current) return;
+        if (!active || stopped.current || signal.aborted) return;
         if (sessionEnded(error)) lock();
         else {
           if (stage !== "pair") closePeer();
-          setConnection({ state: "offline" });
+          failures += 1;
+          setConnection({ state: failures >= MAX_CONNECTION_FAILURES ? "retry" : "offline" });
         }
       } finally {
         request = undefined;
-        schedule(delay);
+        schedule(version === visibilityVersion ? delay : 0);
       }
     }
 
@@ -177,10 +196,27 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       if (event.persisted) recheck();
     }
 
-    retry.current = recheck;
+    function conceal() {
+      visibilityVersion += 1;
+      if (privateView.current) privateView.current.hidden = true;
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") recheck();
+      else conceal();
+    }
+
+    retry.current = () => {
+      if (failures >= MAX_CONNECTION_FAILURES) {
+        failures = 0;
+        setConnection({ state: "offline" });
+      }
+      recheck();
+    };
     void check();
-    document.addEventListener("visibilitychange", recheck);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", recheck);
+    window.addEventListener("pagehide", conceal);
     window.addEventListener("pageshow", onPageShow);
     return () => {
       active = false;
@@ -188,8 +224,9 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       request?.abort();
       closePeer();
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", recheck);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", recheck);
+      window.removeEventListener("pagehide", conceal);
       window.removeEventListener("pageshow", onPageShow);
     };
   }, [invitation, supported, lock, closePeer]);
@@ -233,7 +270,7 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
         )}
       </header>
       {connection.state === "live" ? (
-        <>
+        <div ref={privateView} hidden={!connection.visible}>
           {(ending || endError) && (
             <div className="lan-feedback">
               {ending ? (
@@ -245,8 +282,12 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
               )}
             </div>
           )}
-          <LanLibrary client={connection.client} onSessionEnded={onLibrarySessionEnded} />
-        </>
+          <LanLibrary
+            client={connection.client}
+            permissions={connection.permissions}
+            onSessionEnded={onLibrarySessionEnded}
+          />
+        </div>
       ) : (
         <main className="lan-status" aria-live="polite">
           {connection.state === "loading" && (
@@ -270,14 +311,20 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
               </p>
             </>
           )}
-          {connection.state === "offline" && (
+          {(connection.state === "offline" || connection.state === "retry") && (
             <>
-              <h1>{t("connecting")}</h1>
+              <h1>{t(connection.state === "retry" ? "connectionFailed" : "connecting")}</h1>
               <p>{t("network")}</p>
               <p>{t("firewall")}</p>
-              <button type="button" className="secondary-button" onClick={() => retry.current?.()}>
-                {t("retry")}
-              </button>
+              {connection.state === "retry" && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => retry.current?.()}
+                >
+                  {t("retry")}
+                </button>
+              )}
             </>
           )}
           {connection.state === "ended" && (

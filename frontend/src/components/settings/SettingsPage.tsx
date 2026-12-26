@@ -411,6 +411,7 @@ const SettingsPage: React.FC<{
     null,
   );
   const restoreOpener = useRef<HTMLButtonElement>(null);
+  const logLevelField = useRef<HTMLSelectElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const focusSection = useRef<SettingsSection>();
   const strictnessSaveTimerRef = useRef<number | null>(null);
@@ -433,7 +434,8 @@ const SettingsPage: React.FC<{
     (filenameBlockSeparatorInput !== settings.filename_person_block_separator ||
       personJoinerInput !== settings.filename_person_joiner ||
       nameFormInput !== (settings.filename_person_name_form ?? "full"));
-  useUnsavedSettings(filenameFormatChanged);
+  const logLevelChanged = settings !== null && fileLogLevelInput !== settings.file_log_level;
+  useUnsavedSettings(filenameFormatChanged || logLevelChanged);
   const canSaveFilenameFormat =
     filenameFormatChanged && !invalidBlockSeparator && !invalidPersonJoiner && !isSaving;
   const [settingsLoadError, setSettingsLoadError] = useState<{
@@ -451,7 +453,6 @@ const SettingsPage: React.FC<{
   const sharedMaintenanceAvailable =
     sharedLibrary.resource?.available !== false &&
     Boolean(sharedLibrary.resource || sharedLibrary.readError);
-  const logLevelChanged = settings !== null && fileLogLevelInput !== settings.file_log_level;
 
   const applyLoadedSettings = useCallback(
     (data: AppSettings) => {
@@ -1903,6 +1904,7 @@ const SettingsPage: React.FC<{
                   <label className="settings-field">
                     <span>{t("logs.level")}</span>
                     <select
+                      ref={logLevelField}
                       className="app-select settings-select-input"
                       value={fileLogLevelInput}
                       disabled={isSaving}
@@ -1940,9 +1942,24 @@ const SettingsPage: React.FC<{
                     </button>
                     <button
                       className="secondary-button"
+                      type="button"
+                      disabled={isSaving || !logLevelChanged}
+                      onClick={() => {
+                        if (!settings) return;
+                        logLevelField.current?.focus();
+                        setFileLogLevelInput(settings.file_log_level);
+                        report("protokoll");
+                      }}
+                    >
+                      {t("draft.discard")}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
                       disabled={isSaving || fileLogLevelInput === settings?.file_log_level_default}
                       onClick={() => {
                         if (!settings) return;
+                        logLevelField.current?.focus();
                         setFileLogLevelInput(settings.file_log_level_default);
                         report("protokoll");
                       }}

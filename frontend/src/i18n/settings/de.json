@@ -320,7 +320,7 @@
     "location": "Speicherort des Fehlerprotokolls",
     "open": "Protokollordner öffnen",
     "save": "Detailgrad speichern",
-    "reset": "Auf Standard zurücksetzen",
+    "reset": "Standard-Detailgrad wählen",
     "saved": "Detailgrad des Fehlerprotokolls gespeichert.",
     "unsaved": "Ungespeicherte Änderung. Wähle „Detailgrad speichern“, um sie zu übernehmen.",
     "policy": "Änderungen gelten nach dem Speichern.",

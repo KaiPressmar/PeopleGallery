@@ -220,6 +220,8 @@
   "couldntDisplayInterface": "Oberfläche konnte nicht dargestellt werden:",
   "couldntDisplayThisView": "Diese Ansicht konnte nicht angezeigt werden",
   "reloadThisViewIfTheProblemPersists": "Lade diese Ansicht erneut. Falls der Fehler erneut auftritt, findest du unten die technische Meldung.",
+  "reloadApplication": "Anwendung neu laden",
+  "reloadApplicationHint": "Diese Ansicht konnte nicht geladen werden. Speichere zuerst deine Änderungen in anderen Ansichten. Beim Neuladen gehen ungespeicherte Änderungen verloren.",
   "reloadView": "Ansicht erneut laden",
   "technicalDetails": "Technische Information",
   "subfoldersOfValue": "Unterordner von {{value}}",

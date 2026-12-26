@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { AppPage } from "../../App";
 import { navigationHash } from "../../utils/navigation";
 import { useBoundedPanel } from "./useBoundedPanel";
+import { ThemeMenu } from "./Topbar";
 import {
   COLLECTION_ITEM,
   MANAGEMENT_ITEMS,
@@ -18,10 +19,11 @@ type NavItem = (typeof PRIMARY_ITEMS)[number] | (typeof SECONDARY_ITEMS)[number]
 
 const Sidebar: React.FC<{
   page: AppPage;
+  showThemeMenu: boolean;
   onChangePage: (p: AppPage) => void;
   onShowReleaseNotes?: () => void;
   onShowUpdate?: () => void;
-}> = ({ page, onChangePage, onShowReleaseNotes, onShowUpdate }) => {
+}> = ({ page, showThemeMenu, onChangePage, onShowReleaseNotes, onShowUpdate }) => {
   const { t } = useTranslation("shell");
 
   const { holidayLook, snowPaused } = useTheme();
@@ -215,6 +217,11 @@ const Sidebar: React.FC<{
             <div className="sidebar__section-label sidebar__management">{t("manage")}</div>
             {MANAGEMENT_ITEMS.map(renderItem)}
             <div className="workflow-sidebar__compact-info">
+              {showThemeMenu && moreOpen && (
+                <div className="workspace-more-theme">
+                  <ThemeMenu showLabel />
+                </div>
+              )}
               {onShowReleaseNotes ? (
                 <button
                   type="button"

@@ -53,6 +53,8 @@ class LinuxBundleTest(unittest.TestCase):
         self.write_target(bundle.TARGETS["26.04"])
         (self.package / "DEBIAN").chmod(0o755)
         (self.package / "usr/bin/face-manager").chmod(0o755)
+        (self.package / "usr/lib/face-manager/lan-firewall").chmod(0o755)
+        (self.package / "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy").chmod(0o644)
         self.encoder_dir = self.package / bundle.PREFIX / ENCODER_DIR
         self.encoder_dir.mkdir(parents=True, exist_ok=True)
         for filename in ("mobilenet.onnx", "mobilenet.json", "LICENSE"):
@@ -92,6 +94,11 @@ class LinuxBundleTest(unittest.TestCase):
         )
         self.assertEqual(build.returncode, 0, build.stderr)
         bundle.check(self.artifact, "1.2.3")
+
+    def test_package_rejects_writable_firewall_helper(self):
+        (self.package / "usr/lib/face-manager/lan-firewall").chmod(0o775)
+        with self.assertRaisesRegex(SystemExit, "Unsafe packaged network helper"):
+            self.check_package()
 
     def test_package_accepts_the_visual_encoder_graph_and_recipe(self):
         self.check_package()

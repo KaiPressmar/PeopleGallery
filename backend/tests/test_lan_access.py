@@ -4,7 +4,7 @@ import json
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from aioquic.h3.exceptions import H3Error
 from urllib.parse import parse_qs, urlsplit
@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from backend.api import library
-from backend.lan_access import LanAccess, LanConfig, _suspend_offset
+from backend.lan_access import LanAccess, LanConfig, ShareOptions, _suspend_offset
 from backend.lan_transport import TransportSession, _configuration, _LanProtocol
 
 
@@ -121,6 +121,7 @@ class LanAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.request("POST", "/api/lan/resume", {"token": token}, replay))[0], 401)
 
     async def test_reject_rename_and_individual_revocation(self):
+        self.lan._options = ShareOptions(locations=True)
         pending = await self.pair()
         self.lan.reject(pending["id"])
         self.assertEqual((await self.request("GET", "/api/lan/pair"))[0], 403)
@@ -184,6 +185,56 @@ class LanAccessTests(unittest.IsolatedAsyncioTestCase):
         for _ in range(10):
             self.assertEqual((await self.request("POST", "/api/lan/pair", {"token": token}))[0], 401)
         self.assertEqual((await self.request("POST", "/api/lan/pair", {"token": token}))[0], 429)
+
+    async def test_start_requires_matching_network_and_stops_lease_with_listener(self):
+        access = LanAccess(APIRouter())
+        await access.attach()
+        self.addAsyncCleanup(access.close)
+        config = self.lan._configured
+        network = {"networkId": "home", "networkLabel": "Home Wi-Fi", "setupAvailable": True, "public": False}
+        server = Mock(port=47835)
+        lease = Mock(close=AsyncMock(), valid=Mock(return_value=True))
+        with (
+            patch.object(LanConfig, "from_network", return_value=config),
+            patch("backend.lan_access.describe_network", return_value=network),
+            patch(
+                "backend.lan_access.start_transport", new_callable=AsyncMock, return_value=(server, "a" * 64)
+            ) as bind,
+            patch("backend.lan_access.open_network", new_callable=AsyncMock, return_value=lease) as open_network,
+        ):
+            self.assertEqual((await asyncio.to_thread(access.status))["networkId"], "home")
+            for identity in [None, "different"]:
+                self.assertEqual((await asyncio.to_thread(access.start, None, {}, identity))["error"], "networkChanged")
+            bind.assert_not_awaited()
+            options = {"minutes": 15, "photoIds": [8, 8]}
+            result = await asyncio.to_thread(access.start, "#/bilder/foto/3", options, "home", True)
+            self.assertTrue(result["active"], result)
+            self.assertLessEqual(access._expires - time.monotonic(), 15 * 60)
+            self.assertGreater(access._expires - time.monotonic(), 14 * 60)
+            self.assertEqual(
+                result["permissions"],
+                {
+                    "count": 1,
+                    "restricted": True,
+                    "people": False,
+                    "locations": False,
+                    "favorites": False,
+                },
+            )
+            self.assertEqual(result["invitation"]["target"], "#/bilder")
+            bind.assert_awaited_once_with(access, config.interface, 47835, config.origin)
+            open_network.assert_awaited_once_with(config.interface, 47835, "home", True)
+            self.assertEqual((await asyncio.to_thread(access.start, None, {}, "home"))["error"], "alreadyActive")
+            self.assertEqual(access.invite("#/weltkarte/foto/8")["invitation"]["target"], "#/bilder/foto/8")
+            self.assertFalse((await asyncio.to_thread(access.stop))["active"])
+            lease.close.assert_awaited_once()
+            server.close.assert_called_once()
+
+    async def test_invalid_options_do_not_start_or_broaden_a_share(self):
+        for options in [{"minutes": 90}, {"photoIds": []}, {"photoIds": None}, {"photoIds": [True]}, {"unknown": True}]:
+            with self.subTest(options=options):
+                result = await asyncio.to_thread(self.lan.start, None, options)
+                self.assertEqual(result["error"], "invalidOptions")
 
 
 class LanConfigTests(unittest.TestCase):

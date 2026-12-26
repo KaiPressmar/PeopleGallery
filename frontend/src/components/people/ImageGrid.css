@@ -450,8 +450,9 @@
 }
 
 @media (max-width: 360px) {
-  .photo-selection-toolbar__album-label-suffix {
-    display: none;
+  .app-shell--photos .photo-selection-toolbar__album {
+    max-inline-size: 13ch;
+    white-space: normal;
   }
   .app-shell--photos .photo-selection-toolbar__actions button {
     padding-inline: 0.35rem;
@@ -786,13 +787,6 @@
   max-inline-size: min(7rem, 27vw);
 }
 
-:root[data-workspace-tight] .filter-bar--photos .photo-library-select__noun {
-  display: none;
-}
-
-:root[data-workspace-tight] .filter-bar--photos .photo-library-select {
-  text-transform: capitalize;
-}
 :root[data-workspace-tight] .filter-bar--photos .filter-bar__toggle-label {
   display: none;
 }

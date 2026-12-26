@@ -6,6 +6,8 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### New
 
+- On your phone, view just one photo, a selection or the whole library. Choose how long to share and whether to include names, locations or changes to favorites.
+- On Ubuntu with an active firewall, you can request temporary access for your home network when you start sharing.
 - Under “Appearance”, choose English, German or your system language. You can also read past release notes in either language.
 
 ### Improved
@@ -16,9 +18,14 @@ These notes describe changes you can see in Face Manager. For technical details,
 - Face Manager downloads and verifies models for you, including during repairs. Setup shows download sizes and lets you enable automatic downloads. You no longer need to import packages.
 - Face recognition needs a new model after the update. Photo search reuses compatible data in the background. Your photos and assignments stay intact. You can then remove old packages under “Models and search”.
 - Faces you mark or correct yourself can now help improve suggestions for other photos.
+- After renaming files, browse all available file details and filter by errors, skipped files or renamed files.
 
 ### Fixed
 
+- Tools stay within reach in narrow windows. Keyboard focus stays in place when section navigation switches to a compact menu.
+- Photo actions and profile reviews have clearer labels for voice control. Background task announcements follow the selected language.
+- On your phone, you can return from a photo to the profile you opened it from.
+- Closing the app now warns you about unsaved log level changes. If a view fails to load, you can reload the app.
 - You can confirm several people in the same photo as reliable examples.
 
 ## [0.33.0] - 2026-12-24

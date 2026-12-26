@@ -20,6 +20,8 @@ behaviors while improving discoverability and localization. The work below
 does not introduce another model migration or a switch back to retired models.
 
 **Integration status:** See the [task inventory, pilot decisions and evidence](../reviews/ui-integration.md).
+See the [application-wide UI review and redesign slices](../reviews/ui-redesign-2026-12.md) for the next U1–U3 and R1 priorities.
+
 The pilots and the shared language infrastructure are implemented. The table
 distinguishes integration from exhaustive application and platform acceptance.
 Use public fixtures and repeat only the affected tasks while iterating.

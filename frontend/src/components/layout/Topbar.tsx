@@ -47,7 +47,7 @@ const ThemeIcon: Record<ThemeMode, React.ReactElement> = {
   ),
 };
 
-function ThemeMenu() {
+export function ThemeMenu({ showLabel = false }: { showLabel?: boolean }) {
   const { t } = useTranslation("shell");
 
   const { mode, setMode, holidayLook, setHolidayLook } = useTheme();
@@ -112,6 +112,7 @@ function ThemeMenu() {
         <span className="topbar-theme__icon" aria-hidden="true">
           {ThemeIcon[mode]}
         </span>
+        {showLabel && <span>{t("scheme")}</span>}
       </button>
       {open && (
         <div
@@ -205,6 +206,7 @@ const stableImportId = /^[a-f0-9]{32}$/;
 
 const Topbar: React.FC<{
   page: AppPage;
+  showThemeMenu: boolean;
   route: string;
   sharedLibrary?: SharedLibraryState | null;
   sharedLibraryReadError?: string | null;
@@ -213,6 +215,7 @@ const Topbar: React.FC<{
   action?: TopbarAction;
 }> = ({
   page,
+  showThemeMenu,
   route,
   sharedLibrary,
   sharedLibraryReadError,
@@ -553,7 +556,7 @@ const Topbar: React.FC<{
             </span>
             <span className="topbar-help-label">{t("help")}</span>
           </button>
-          <ThemeMenu />
+          {showThemeMenu && <ThemeMenu />}
         </div>
       </div>
 

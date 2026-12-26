@@ -9,6 +9,8 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Auf dem Handy kannst du ein Foto, eine Auswahl oder die ganze Bibliothek ansehen. Du bestimmst die Dauer und ob du Namen, Orte oder Änderungen an Favoriten freigibst.
+- Unter Ubuntu kannst du bei aktiver Firewall beim Start der Freigabe vorübergehend Zugriff aus deinem Heimnetz erlauben.
 - Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Auch frühere Versionshinweise kannst du in beiden Sprachen lesen.
 
 ### Verbessert
@@ -19,9 +21,14 @@ Requests, nicht in diese Versionshinweise.
 - Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
 - Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
+- Nach dem Umbenennen kannst du alle verfügbaren Dateimeldungen durchblättern und nach Fehlern, übersprungenen oder umbenannten Dateien filtern.
 
 ### Behoben
 
+- In schmalen Fenstern bleiben die Werkzeuge erreichbar. Beim Wechsel zur kompakten Bereichsauswahl bleibt der Tastaturfokus erhalten.
+- Fotoaktionen und Personenprüfungen sind für die Sprachsteuerung eindeutiger beschriftet. Meldungen zu Hintergrundaufgaben folgen der gewählten Sprache.
+- Auf dem Smartphone kommst du von einem Foto wieder zum Personenprofil zurück, aus dem du es geöffnet hast.
+- Vor dem Schließen wirst du auch bei ungespeicherten Änderungen am Detailgrad des Fehlerprotokolls gewarnt. Lässt sich eine Ansicht nicht laden, kannst du die Anwendung neu laden.
 - Du kannst mehrere Personen auf demselben Foto als verlässliche Beispiele bestätigen.
 
 ## [0.33.0] - 2026-12-24

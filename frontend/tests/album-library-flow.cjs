@@ -69,6 +69,7 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     });
     await page.goto(`${webBase}/#/bilder`);
     await cards.nth(1).waitFor();
+    assert.equal((await selectButton.innerText()).trim(), "Fotos auswählen");
     const chosen = (await photoIds()).slice(0, 2).sort((left, right) => left - right);
 
     const first = cards.first().getByRole("button", { name: /in Galerie öffnen$/ });
@@ -211,7 +212,9 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
       });
     await page.waitForTimeout(250);
     const beforeSaving = await onScreen();
-    await page.getByRole("button", { name: "Zum Album hinzufügen", exact: true }).click();
+    const addToAlbum = page.getByRole("button", { name: "Zum Album hinzufügen", exact: true });
+    assert.equal((await addToAlbum.innerText()).trim(), "Zum Album hinzufügen");
+    await addToAlbum.click();
     await create("Sommerwege");
     await page.getByRole("status").filter({ hasText: "Album „Sommerwege“ erstellt." }).waitFor();
     const afterSaving = await onScreen();
@@ -419,9 +422,15 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await albumSearch.fill("Nur ein Foto");
     const cover = page.getByRole("button", { name: "Album Nur ein Foto anzeigen" });
     await cover.waitFor();
-    const switcher = page
-      .getByRole("navigation", { name: "Sammlungen" })
-      .locator("[data-section-switch]");
+    const sections = page.getByRole("navigation", { name: "Sammlungen" });
+    const switcher = sections.locator("[data-section-switch]");
+    const allAlbums = sections.getByRole("button", { name: "Alle Alben", exact: true });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await switcher.waitFor({ state: "hidden" });
+    await albumSearch.and(page.locator(":focus")).waitFor();
+    await allAlbums.focus();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await switcher.and(page.locator(":focus")).waitFor();
     await switcher.press("ArrowDown");
     await page.getByRole("button", { name: "Reisealben" }).and(page.locator(":focus")).waitFor();
     await page.keyboard.press("End");
@@ -434,8 +443,19 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await page.getByText("Kein passendes Album gefunden.").waitFor();
-    await switcher.click();
-    await page.getByRole("button", { name: "Alle Alben", exact: true }).click();
+    await switcher.press("ArrowDown");
+    await allAlbums.and(page.locator(":focus")).waitFor();
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await switcher.waitFor({ state: "hidden" });
+    await allAlbums.and(page.locator(":focus")).waitFor();
+    assert.equal(
+      await sections.locator('[aria-current="page"]').innerText(),
+      "Reisealben",
+      "Resizing must not select the focused option",
+    );
+    await allAlbums.press("Enter");
+    await page.setViewportSize({ width: 320, height: 720 });
+    await switcher.waitFor();
     await cover.click();
     await page.getByRole("heading", { name: "Bilder", exact: true }).waitFor();
     await page.goBack();

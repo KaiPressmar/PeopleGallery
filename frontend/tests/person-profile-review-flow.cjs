@@ -152,10 +152,13 @@ module.exports = async function personProfileReviewFlow(browser, errors, newPage
       name: "Zuordnungen prüfen",
       exact: true,
     });
-    const chooseReviewTool = async (name) => {
-      await navigation
-        .getByRole("button", { name: "Weitere Prüfungen", exact: true })
-        .press("Enter");
+    const chooseReviewTool = async (name, current = "Weitere Prüfungen") => {
+      const trigger = navigation.getByRole("button", { name: current, exact: true });
+      assert.equal((await trigger.innerText()).trim(), current);
+      if (current !== "Weitere Prüfungen") {
+        assert.equal(await trigger.getAttribute("aria-description"), "Weitere Prüfungen");
+      }
+      await trigger.press("Enter");
       await navigation
         .getByRole("group", { name: "Weitere Prüfungen" })
         .getByRole("button", { name, exact: true })
@@ -198,8 +201,13 @@ module.exports = async function personProfileReviewFlow(browser, errors, newPage
     assert.equal(await findingRow(ben).count(), 0);
     assert.equal(await corrections.getAttribute("aria-current"), "true");
 
-    await chooseReviewTool("Passende Gesichter");
+    await chooseReviewTool("Passende Gesichter", "Mögliche Fehler");
     await page.waitForURL(`${webBase}/${suggestionsPath(anna)}`);
+    const matchingFaces = navigation.getByRole("button", {
+      name: "Passende Gesichter",
+      exact: true,
+    });
+    assert.equal((await matchingFaces.innerText()).trim(), "Passende Gesichter");
     assert.equal(await proposalRow(ben).count(), 0);
     await proposalRow(anna).click();
     await page.waitForURL(`${webBase}/${proposalPath(anna)}`);

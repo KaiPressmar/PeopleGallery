@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { workspaceModules } from "./components/layout/workspaceModules";
+import { workspaceLoader, workspaceModules } from "./components/layout/workspaceModules";
 import WorkspaceLoading from "./components/shared/WorkspaceLoading";
 import LoadingStatus from "./components/shared/LoadingStatus";
 import React, { Suspense, lazy, memo, useCallback, useEffect, useRef, useState } from "react";
@@ -88,7 +88,9 @@ const ImageRenamePage = memo(lazy(workspaceModules.renaming));
 const SettingsPage = memo(lazy(workspaceModules.settings));
 const MapPage = memo(lazy(workspaceModules.map));
 const AssignmentReview = lazy(workspaceModules.assignments);
-const PersonOutlierReview = lazy(() => import("./components/clusters/PersonOutlierReview"));
+const PersonOutlierReview = lazy(
+  workspaceLoader(() => import("./components/clusters/PersonOutlierReview")),
+);
 const HelpTour = lazy(() => import("./components/shared/HelpTour"));
 
 const PAGE_ORDER: AppPage[] = ["people", "albums", "map", "renaming", "review", "settings"];

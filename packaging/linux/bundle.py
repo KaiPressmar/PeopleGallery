@@ -61,6 +61,8 @@ COMMON_DISTRIBUTIONS = {
 }
 REQUIRED_FILES = {
     "usr/bin/face-manager",
+    "usr/lib/face-manager/lan-firewall",
+    "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy",
     DESKTOP_FILE,
     DESKTOP_ICON,
     APPSTREAM_FILE,
@@ -245,6 +247,13 @@ def check(artifact, version):
                     if not member.isfile() or not 0 < member.size <= 64 * 1024:
                         raise SystemExit(f"Invalid packaged metadata: {name}")
                     values[name] = archive.extractfile(member).read().decode("utf-8").strip()
+                if name in {
+                    "usr/lib/face-manager/lan-firewall",
+                    "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy",
+                }:
+                    expected = 0o755 if name.endswith("lan-firewall") else 0o644
+                    if not member.isfile() or member.uid or member.gid or member.mode != expected:
+                        raise SystemExit(f"Unsafe packaged network helper: {name}")
                 if name == "usr/bin/face-manager" and not member.mode & 0o111:
                     raise SystemExit("The desktop launcher is not executable")
                 if name == DESKTOP_ICON:

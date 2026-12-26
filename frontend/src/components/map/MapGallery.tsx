@@ -10,6 +10,7 @@ import {
 } from "../../utils/api";
 import type { GeoPhotoSelection } from "../../utils/geoPhotoSelection";
 import FullscreenImageGallery from "../people/FullscreenImageGallery";
+import { lanApi, openLanAccess } from "../layout/LanAccessButton";
 import { fetchMapSelection, MAP_PHOTO_PAGE_SIZE } from "./mapData";
 import { useAutoLoadMore } from "./useAutoLoadMore";
 import MapPhotoTile from "./MapPhotoTile";
@@ -41,6 +42,7 @@ export default function MapGallery({
   onNavigateToCluster,
 }: Props) {
   const { t } = useTranslation("map");
+  const { t: media } = useTranslation("media");
   const [page, setPage] = useState(opening);
   const [index, setIndex] = useState(opening.index);
   const [pending, setPending] = useState(false);
@@ -281,6 +283,16 @@ export default function MapGallery({
                   onClick={(event) => onAddToAlbum(event.currentTarget, actionableSelection)}
                 >
                   {t("toAlbum")}
+                </button>
+              )}
+              {selecting && lanApi() && (
+                <button
+                  type="button"
+                  aria-describedby={scopeId}
+                  disabled={!actionable}
+                  onClick={() => openLanAccess("#/weltkarte", [...marked])}
+                >
+                  {media("openOnAnotherDevice")}
                 </button>
               )}
             </div>

@@ -45,8 +45,18 @@ const LIVE_REFRESH_BATCH_MS = 2500;
 const FINAL_REFRESH_DELAY_MS = 120;
 const USER_IDLE_DELAY_MS = 900;
 const REVIEW_PAGE_SIZE = 20;
+const OUTCOME_PAGE_SIZE = 12;
 type ImageGroupingMode = "date" | "folder";
 type SortDirection = "desc" | "asc";
+type OutcomeFilter = "all" | "errors" | "skipped" | "renamed";
+
+interface OutcomeRow {
+  path: string;
+  label: ReturnType<typeof skipReasonKey> | "fileError" | "renamed";
+  description?: string;
+  recoveryPath?: string;
+  destination?: string;
+}
 
 interface RenameReview {
   payload: ApplyImageRenamePayload;
@@ -129,6 +139,140 @@ function skippedReasonCounts(items: ReadonlyArray<{ reason: string | null }>) {
     }
   }
   return counts;
+}
+
+function RenameOutcomeDetails({
+  result,
+  onCopyPath,
+}: {
+  result: ApplyImageRenameResult;
+  onCopyPath: (path: string) => Promise<void>;
+}) {
+  const { t } = useTranslation("tasks");
+  const [filter, setFilter] = useState<OutcomeFilter>("all");
+  const [page, setPage] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const records = useMemo((): Record<Exclude<OutcomeFilter, "all">, OutcomeRow[]> => {
+    const errors = result.errors ?? [];
+    return {
+      errors: [
+        ...errors.filter((item) => item.recovery_path),
+        ...errors.filter((item) => !item.recovery_path),
+      ].map((item) => ({
+        path: item.path,
+        label: "fileError",
+        description: item.reason,
+        recoveryPath: item.recovery_path,
+      })),
+      skipped: (result.skipped ?? []).map((item) => ({
+        path: item.path,
+        label: skipReasonKey(item.reason),
+      })),
+      renamed: (result.renamed ?? []).map((item) => ({
+        path: item.from_path,
+        label: "renamed",
+        destination: item.to_path,
+      })),
+    };
+  }, [result]);
+  const rows = useMemo(
+    () =>
+      filter === "all"
+        ? [...records.errors, ...records.skipped, ...records.renamed]
+        : records[filter],
+    [filter, records],
+  );
+  if (!rows.length) return null;
+
+  const start = page * OUTCOME_PAGE_SIZE;
+  const end = start + OUTCOME_PAGE_SIZE;
+  const total = rows.length;
+  const showPage = (nextPage: number) => {
+    setPage(nextPage);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
+
+  return (
+    <details className="rename-outcome__details" open={Boolean(records.errors[0]?.recoveryPath)}>
+      <summary>{t("fileMessages")}</summary>
+      <div className="rename-outcome__tools">
+        <label className="rename-pagination__field">
+          {t("fileResultFilter")}
+          <select
+            className="app-select"
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value as OutcomeFilter);
+              showPage(0);
+            }}
+          >
+            <option value="all">{t("allFileResults")}</option>
+            <option value="errors" disabled={!records.errors.length}>
+              {t("fileResultErrors")}
+            </option>
+            <option value="skipped" disabled={!records.skipped.length}>
+              {t("skipped")}
+            </option>
+            <option value="renamed" disabled={!records.renamed.length}>
+              {t("renamed")}
+            </option>
+          </select>
+        </label>
+        <p role="status">
+          {t("fileDetailsRange", { start: start + 1, end: Math.min(end, total), total })}
+        </p>
+      </div>
+      <ul ref={listRef} tabIndex={0} aria-label={t("fileMessages")}>
+        {rows.slice(start, end).map(({ path, label, description, recoveryPath, destination }) => (
+          <li key={`${label}:${path}`}>
+            <strong>{t(label)}</strong>
+            <code>{path}</code>
+            {destination && (
+              <code aria-label={t("newPath", { path: destination })}>→ {destination}</code>
+            )}
+            {description && <span>{description}</span>}
+            {recoveryPath && (
+              <div className="rename-outcome__recovery">
+                <strong>{t("recoveryPath")}</strong>
+                <code>{recoveryPath}</code>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void onCopyPath(recoveryPath)}
+                >
+                  {t("copyPath")}
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {total > OUTCOME_PAGE_SIZE && (
+        <nav className="rename-outcome__tools" aria-label={t("fileResultPages")}>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-disabled={page === 0}
+            onClick={() => {
+              if (page > 0) showPage(page - 1);
+            }}
+          >
+            {t("back")}
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-disabled={end >= total}
+            onClick={() => {
+              if (end < total) showPage(page + 1);
+            }}
+          >
+            {t("next")}
+          </button>
+        </nav>
+      )}
+    </details>
+  );
 }
 
 function previewOrder(reason: string | null) {
@@ -978,24 +1122,10 @@ const ImageRenamePage: React.FC<{
         (skippedByReason.get(label) ?? 0) + result.skipped_count - skipped.length,
       );
     }
-    const recoveryErrors = errors.filter((item) => item.recovery_path);
-    const ordinaryErrors = errors
-      .filter((item) => !item.recovery_path)
-      .slice(0, Math.max(0, 12 - recoveryErrors.length));
-    const details: { path: string; label: string; description?: string; destination?: string }[] = [
-      ...[...recoveryErrors, ...ordinaryErrors].map((item) => ({
-        path: item.path,
-        label: t("fileError"),
-        description: item.reason,
-      })),
-      ...skipped
-        .slice(0, 12)
-        .map((item) => ({ path: item.path, label: t(skipReasonKey(item.reason)) })),
-      ...renamed
-        .slice(0, 12)
-        .map((item) => ({ path: item.from_path, label: t("renamed"), destination: item.to_path })),
-    ];
-    const entryCount = errors.length + skipped.length + renamed.length;
+    const unavailableDetails =
+      Math.max(0, result.error_count - errors.length) +
+      Math.max(0, result.skipped_count - skipped.length) +
+      Math.max(0, result.renamed_count - renamed.length);
 
     return (
       <section
@@ -1021,41 +1151,10 @@ const ImageRenamePage: React.FC<{
           {result.error_count > 0 && <li>{t("hasErrors", { count: result.error_count })}</li>}
           {unreported > 0 && <li>{t("unreported", { count: unreported })}</li>}
         </ul>
-        {recoveryErrors.map((item) => (
-          <div className="rename-outcome__recovery" key={item.path}>
-            <strong>{t("recoveryPath")}</strong>
-            <code>{item.recovery_path}</code>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => void copyCandidatePath(item.recovery_path!)}
-            >
-              {t("copyPath")}
-            </button>
-          </div>
-        ))}
-        {details.length > 0 && (
-          <details className="rename-outcome__details">
-            <summary>{t("fileMessages")}</summary>
-            {details.length < entryCount && (
-              <p>{t("shownMessages", { shown: details.length, total: entryCount })}</p>
-            )}
-            <ul>
-              {details.map((item, index) => (
-                <li key={`${item.path}-${index}`}>
-                  <strong>{item.label}</strong>
-                  <code>{item.path}</code>
-                  {item.destination && (
-                    <code aria-label={t("newPath", { path: item.destination })}>
-                      → {item.destination}
-                    </code>
-                  )}
-                  {item.description && <span>{item.description}</span>}
-                </li>
-              ))}
-            </ul>
-          </details>
+        {unavailableDetails > 0 && (
+          <p>{t("fileDetailsUnavailable", { count: unavailableDetails })}</p>
         )}
+        <RenameOutcomeDetails result={result} onCopyPath={copyCandidatePath} />
       </section>
     );
   };

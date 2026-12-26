@@ -1,9 +1,27 @@
 import locale from "i18next";
+
+export interface LanPermissions {
+  people: boolean;
+  locations: boolean;
+  favorites: boolean;
+  restricted: boolean;
+  count: number;
+}
+
+export const LEGACY_LAN_PERMISSIONS: LanPermissions = {
+  people: true,
+  locations: true,
+  favorites: true,
+  restricted: false,
+  count: 0,
+};
+
 export interface LanSession {
   state: "authorized";
   target: string;
   expiresAt: string;
   resumeToken?: string;
+  permissions?: LanPermissions;
 }
 
 export type LanPairing = LanSession | { state: "pending"; code: string };

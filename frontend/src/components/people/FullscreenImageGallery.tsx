@@ -36,7 +36,7 @@ import { FaceVisibility, useFaceVisibility } from "./FaceVisibility";
 import { personAccessibleName } from "../../utils/personNameCore";
 import { usePersonLabeler, usePersonStoreReady } from "../../utils/personNames";
 import { copyTextToClipboard } from "../../utils/clipboard";
-import { lanApi } from "../layout/LanAccessButton";
+import { lanApi, openLanAccess } from "../layout/LanAccessButton";
 import type { NormalizedFaceRectangle, SavedManualFace } from "../../utils/manualFaces";
 import { ActionButton } from "../shared/ActionButton";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
@@ -999,11 +999,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   const area = window.location.hash.startsWith("#/weltkarte")
                     ? "weltkarte"
                     : "bilder";
-                  window.dispatchEvent(
-                    new CustomEvent("face-manager:open-lan-access", {
-                      detail: `#/${area}/foto/${image.id}`,
-                    }),
-                  );
+                  openLanAccess(`#/${area}/foto/${image.id}`);
                 }}
               >
                 {t("openOnAnotherDevice")}

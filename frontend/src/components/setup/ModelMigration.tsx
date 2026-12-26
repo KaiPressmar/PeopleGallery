@@ -27,7 +27,6 @@ export function ModelMigration({
   setup: Setup;
   onClose: () => void;
 }) {
-  const { setPreference } = useUiPreferences();
   const { index, semantic } = setup;
   const needsFace =
     face.installed === false &&
@@ -37,7 +36,8 @@ export function ModelMigration({
     (semantic.status.enabled || index.status?.enabled);
   if (!needsFace && !needsSearch) return null;
   const bytes =
-    (needsFace ? 39000000 : 0) + (needsSearch ? (semantic.status?.model_bytes ?? 377366538) : 0);
+    (needsFace ? face.downloadBytes : 0) +
+    (needsSearch ? (semantic.status?.model_bytes ?? 377366538) : 0);
   const busy = face.busy || setup.busy;
   const error = (needsFace && face.error) || (needsSearch && semantic.actionError);
   const feature = needsFace
@@ -52,9 +52,9 @@ export function ModelMigration({
         <p role="status">
           {busy
             ? "Download läuft im Hintergrund."
-            : "Fehlende Modelle automatisch von GitHub laden · jetzt ca. " +
+            : "Einmalig von GitHub laden · ca. " +
               Math.round(bytes / 1e6) +
-              " MB. Deine Fotos bleiben auf diesem Gerät."}
+              " MB. GitHub erhält deine IP-Adresse und Abrufdaten. Deine Fotos bleiben auf diesem Gerät."}
         </p>
         {error && <p role="alert">{error}</p>}
       </div>
@@ -64,10 +64,6 @@ export function ModelMigration({
             className="primary-button"
             type="button"
             onClick={() => {
-              setPreference(
-                "automatic_model_downloads",
-                needsFace ? (needsSearch ? "all" : "face") : "search",
-              );
               if (needsFace) void face.install();
               if (needsSearch) void semantic.change(downloadSemanticSearchModel, "download");
             }}
@@ -140,8 +136,8 @@ export function ModelDownloadSettings() {
         <option value="face">Nur Gesichtserkennung</option>
       </select>
       <p className="settings-card__copy">
-        Die Dateien kommen von GitHub. Deine Fotos bleiben auf diesem Gerät. Eine ausgeschaltete
-        Suche bleibt aus.
+        Beim Download erhält GitHub deine IP-Adresse und Abrufdaten. Deine Fotos bleiben auf diesem
+        Gerät. Eine ausgeschaltete Suche bleibt aus.
       </p>
     </section>
   );

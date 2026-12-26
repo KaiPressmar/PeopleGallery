@@ -8,7 +8,7 @@ export default function FaceModelSettings() {
       <h4 id="settings-face-model" className="settings-card__title">
         Gesichtserkennung
       </h4>
-      <FaceModelSetup model={model} allowReplacement />
+      <FaceModelSetup model={model} />
     </section>
   );
 }

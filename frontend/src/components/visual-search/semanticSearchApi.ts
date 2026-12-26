@@ -3,7 +3,7 @@ import type { VisualSearchResult, VisualSearchStatus } from "./visualSearchApi";
 
 export interface SemanticModelOperation {
   id: string;
-  method: "download" | "file";
+  method: "download";
   phase: "connecting" | "transferring" | "installing";
   received_bytes: number;
   total_bytes: number;
@@ -13,7 +13,6 @@ export interface SemanticSearchStatus extends VisualSearchStatus {
   model_installed: boolean;
   model_health?: "missing" | "damaged" | "ready";
   model_bytes: number;
-  model_download_url: string;
   model_operation?: SemanticModelOperation;
 }
 
@@ -71,17 +70,6 @@ export const clearSemanticSearchIndex = () =>
   request<SemanticSearchStatus>(`${base}/index`, "Der Inhaltsindex konnte nicht gelöscht werden.", {
     method: "DELETE",
   });
-
-export const installSemanticSearchModel = (file: File) =>
-  request<SemanticSearchStatus>(
-    `${base}/model`,
-    "Das Modellpaket konnte nicht installiert werden.",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/zip" },
-      body: file,
-    },
-  );
 
 export const downloadSemanticSearchModel = () =>
   request<SemanticSearchStatus>(

@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 import hashlib
 import shutil
 import sys
@@ -13,11 +14,11 @@ from zipfile import ZipFile
 
 import numpy as np
 from fastapi import HTTPException
-from starlette.requests import ClientDisconnect
 
 from backend.api import semantic_search
 from backend.db import schema
 from backend.models import semantic_model
+from backend.services import model_download
 
 _ASSETS = {
     "models/image.onnx": b"image",
@@ -25,18 +26,6 @@ _ASSETS = {
     "tokenizer/tokenizer.json": b"tokenizer",
 }
 _ALBUM_ID = "a" * 32
-
-
-class RawUpload:
-    def __init__(self, chunks, *, mime="application/zip", size=None):
-        self.chunks = chunks
-        self.headers = {"content-type": mime}
-        if size is not None:
-            self.headers["content-length"] = str(size)
-
-    async def stream(self):
-        for chunk in self.chunks:
-            yield chunk
 
 
 class SearchService:
@@ -240,11 +229,14 @@ class SemanticModelTest(unittest.TestCase):
 
     def test_pinned_download_checks_length_digest_and_preserves_a_valid_model(self):
         class FakeResponse(BytesIO):
+            status = 200
+
             def __init__(self, content, length=None):
                 super().__init__(content)
                 self.headers = {"Content-Length": str(length)} if length is not None else {}
 
-        with patch.object(semantic_model, "build_opener") as opener:
+        item = replace(semantic_model.SIGLIP, size=len(self.zipped), sha256=hashlib.sha256(self.zipped).hexdigest())
+        with patch.object(semantic_model, "SIGLIP", item), patch.object(model_download, "build_opener") as opener:
             open_response = opener.return_value.open
             open_response.side_effect = [
                 FakeResponse(self.zipped, len(self.zipped)),
@@ -264,20 +256,21 @@ class SemanticModelTest(unittest.TestCase):
             )
             installed = next(self.root.rglob("image.onnx"))
             self.assertEqual(open_response.call_args.args[0].full_url, semantic_model.SEMANTIC_ARCHIVE_URL)
-            self.assertRegex(semantic_model.SEMANTIC_ARCHIVE_URL, r"/face-manager/[0-9a-f]{40}/model-assets/")
+            self.assertRegex(
+                semantic_model.SEMANTIC_ARCHIVE_URL, r"/face-manager/releases/download/models-siglip2-124a5ea25819/"
+            )
             self.assertEqual(semantic_model.semantic_model_health(self.root), "ready")
-            for error in (
-                semantic_model.SemanticModelDownloadError,
-                semantic_model.SemanticModelError,
-                semantic_model.SemanticModelDownloadError,
-            ):
+            semantic_model.download_semantic_model(self.root)
+            self.assertEqual(open_response.call_count, 1)
+            self.patches.enter_context(patch.object(semantic_model, "semantic_model_health", return_value="missing"))
+            for error in [semantic_model.SemanticModelDownloadError] * 3:
                 with self.assertRaises(error):
                     semantic_model.download_semantic_model(self.root)
                 self.assertEqual(list(self.root.rglob("image.onnx")), [installed])
 
     def test_redirect_to_another_model_host_is_rejected(self):
         with self.assertRaises(semantic_model.SemanticModelDownloadError):
-            semantic_model._ModelRedirects().redirect_request(
+            model_download.ModelRedirects(semantic_model.SIGLIP.redirect_host).redirect_request(
                 None,
                 None,
                 302,
@@ -314,21 +307,14 @@ class SemanticModelTest(unittest.TestCase):
         status = routes["GET", "/status"]
         change = routes["PATCH", "/status"]
         query = routes["POST", "/query"]
-        upload = routes["POST", "/model"]
+        self.assertNotIn(("POST", "/model"), routes)
 
         self.assertFalse(status()["model_installed"])
         with self.assertRaises(HTTPException) as error:
             change(semantic_search.VisualSearchOptions(enabled=True))
         self.assertEqual(error.exception.status_code, 409)
-        for request, expected in (
-            (RawUpload([self.zipped], mime="text/plain"), 415),
-            (RawUpload([self.zipped[:-1]], size=len(self.zipped) - 1), 422),
-            (RawUpload([self.zipped, b"extra"]), 413),
-        ):
-            with self.assertRaises(HTTPException) as error:
-                asyncio.run(upload(request))
-            self.assertEqual(error.exception.status_code, expected)
-        response = asyncio.run(upload(RawUpload([self.zipped[:23], self.zipped[23:]])))
+        semantic_model.install_semantic_model(self.root, BytesIO(self.zipped))
+        response = status()
         self.assertEqual(
             response,
             {
@@ -336,7 +322,6 @@ class SemanticModelTest(unittest.TestCase):
                 "model_installed": True,
                 "model_health": "ready",
                 "model_bytes": len(self.zipped),
-                "model_download_url": semantic_model.SEMANTIC_ARCHIVE_URL,
             },
         )
         next(self.root.rglob("image.onnx")).write_bytes(b"other")
@@ -383,11 +368,14 @@ class SemanticModelTest(unittest.TestCase):
             for method in route.methods
         }
         status = routes["GET", "/status"]
-        upload = routes["POST", "/model"]
+        self.assertNotIn(("POST", "/model"), routes)
         download = routes["POST", "/model/download"]
         snapshots = []
 
         def fake_download(root, progress):
+            with self.assertRaises(HTTPException) as busy:
+                asyncio.run(download())
+            self.assertEqual(busy.exception.status_code, 409)
             snapshots.append(status()["model_operation"])
             progress("transferring", 23)
             snapshots.append(status()["model_operation"])
@@ -395,26 +383,10 @@ class SemanticModelTest(unittest.TestCase):
             snapshots.append(status()["model_operation"])
             semantic_model.install_semantic_model(root, BytesIO(self.zipped))
 
-        class InterruptedUpload(RawUpload):
-            async def stream(self):
-                snapshots.append(status()["model_operation"])
-                with self_test.assertRaises(HTTPException) as busy:
-                    await download()
-                self_test.assertEqual(busy.exception.status_code, 409)
-                yield self.chunks[0]
-                snapshots.append(status()["model_operation"])
-                raise ClientDisconnect()
-
-        self_test = self
         with patch.object(semantic_search, "download_semantic_model", side_effect=fake_download):
             result = asyncio.run(download())
             self.assertTrue(result["model_installed"])
             self.assertNotIn("model_operation", result)
-            self.assertNotIn("model_operation", status())
-            with self.assertRaises(HTTPException) as interrupted:
-                asyncio.run(upload(InterruptedUpload([self.zipped[:23]])))
-            self.assertEqual(interrupted.exception.status_code, 400)
-            self.assertTrue(status()["model_installed"])
             self.assertNotIn("model_operation", status())
         self.assertEqual(
             [(item["method"], item["phase"], item["received_bytes"]) for item in snapshots],
@@ -422,11 +394,7 @@ class SemanticModelTest(unittest.TestCase):
                 ("download", "connecting", 0),
                 ("download", "transferring", 23),
                 ("download", "installing", total),
-                ("file", "transferring", 0),
-                ("file", "transferring", 23),
             ],
         )
         self.assertEqual({item["total_bytes"] for item in snapshots}, {total})
-        self.assertEqual(len({item["id"] for item in snapshots[:3]}), 1)
-        self.assertEqual(snapshots[3]["id"], snapshots[4]["id"])
-        self.assertNotEqual(snapshots[0]["id"], snapshots[3]["id"])
+        self.assertEqual(len({item["id"] for item in snapshots}), 1)

@@ -9,7 +9,6 @@ import {
   cleanupSearchModels,
   clearSemanticSearchIndex,
   downloadSemanticSearchModel,
-  installSemanticSearchModel,
   updateSemanticSearch,
 } from "./semanticSearchApi";
 import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
@@ -31,78 +30,25 @@ export default function SemanticSearchControls({
 }) {
   const { status, error, actionError, busy, change, retry, modelActivity } = state;
   const visual = useVisualIndexStatus(allowClear);
-  const [file, setFile] = useState<File>();
   const [confirmClear, setConfirmClear] = useState(false);
-  const install = async (method: "download" | "file") => {
-    const action =
-      method === "download"
-        ? downloadSemanticSearchModel
-        : file
-          ? () => installSemanticSearchModel(file)
-          : undefined;
-    if (!action) return;
-    if (await change(action, method)) setFile(undefined);
-  };
   const modelSize = status && number.format(Math.round(status.model_bytes / 1_000_000));
-  const modelSetup = status && (
+  const modelSetup = status && !combined && (
     <div className="visual-search-dialog__setup">
-      {!combined && (
-        <>
-          {" "}
-          <p>
-            Einmalig {modelSize} MB von GitHub für beide Sucharten. Die Fotos bleiben auf dem
-            Face-Manager-Rechner.
-          </p>
-          <p>
-            Suchmodell:{" "}
-            <a
-              href="https://huggingface.co/google/siglip2-base-patch16-224"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Google SigLIP 2 INT8 (Apache 2.0)
-            </a>
-            .
-          </p>
-          <div className="settings-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={busy}
-              onClick={() => void install("download")}
-            >
-              Modell herunterladen und installieren
-            </button>
-          </div>
-        </>
-      )}
-      <details>
-        <summary>Modellpaket manuell installieren</summary>
-        <p>
-          Falls der direkte Download nicht klappt, kannst du das{" "}
-          <a href={status.model_download_url} target="_blank" rel="noreferrer">
-            passende ZIP-Paket von GitHub laden
-          </a>{" "}
-          (auch an einem anderen Rechner). Wähle die Datei hier aus, ohne sie zu entpacken.
-        </p>
-        <label>
-          Modellpaket (ZIP){" "}
-          <input
-            type="file"
-            accept=".zip,application/zip"
-            disabled={busy}
-            onChange={(event) => setFile(event.currentTarget.files?.[0])}
-          />
-        </label>
+      <p>
+        Einmalig {modelSize} MB für beide Sucharten. GitHub erhält deine IP-Adresse und Abrufdaten.
+        Die Fotos bleiben auf dem Face-Manager-Rechner.
+      </p>
+      <p>Google SigLIP 2 INT8 (Apache 2.0)</p>
+      <div className="settings-actions">
         <button
           type="button"
           className="secondary-button"
-          disabled={!file?.size || busy}
-          onClick={() => void install("file")}
+          disabled={busy}
+          onClick={() => void change(downloadSemanticSearchModel, "download")}
         >
-          Modellpaket installieren
+          Modell herunterladen und installieren
         </button>
-      </details>
+      </div>
     </div>
   );
   return (
@@ -189,10 +135,6 @@ export default function SemanticSearchControls({
                 </button>
               ))}
           </div>
-          <details>
-            <summary>Modell reparieren</summary>
-            {modelSetup}
-          </details>
         </>
       )}
       {confirmClear && (

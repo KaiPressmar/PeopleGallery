@@ -1,19 +1,16 @@
 """Explicit, verified installation of the OpenCV pair and cleanup of verified legacy bundles."""
 
-import hashlib
 import os
 import shutil
-import urllib.request
 from threading import Lock
-from time import monotonic
 from uuid import uuid4
 
-from ..models.embedding_space import OPENCV_SHA256
+from ..models.model_catalog import OPENCV, OPENCV_SHA256
 from . import face_model_setup as setup
+from .model_download import download
 
-FILES = {"detection": "face_detection_yunet_2026may.onnx", "recognition": "face_recognition_sface_2021dec.onnx"}
-SIZES = {"detection": 229738, "recognition": 38696353}
-_BASE = "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models"
+FILES = {task: item.url.rsplit("/", 1)[1] for task, item in OPENCV.items()}
+SIZES = {task: item.size for task, item in OPENCV.items()}
 _space_lock = Lock()
 _mandatory_roots = {}
 
@@ -74,6 +71,7 @@ def model_status():
     return {
         "installed": ready,
         "opencv_installed": ready,
+        "download_bytes": sum(SIZES.values()),
         "buffalo_installed": legacy,
         "active_model": "opencv",
         "selected_model": "opencv",
@@ -85,46 +83,29 @@ def model_status():
 def _download(bundle, progress):
     total = sum(SIZES.values())
     received = 0
-    deadline = monotonic() + 180
     for task, filename in FILES.items():
-        url = f"{_BASE}/{filename.rsplit('_', 1)[0]}/{filename}"
         progress("connecting", received, total)
-        digest = hashlib.sha256()
-        remaining = SIZES[task]
-        with urllib.request.urlopen(url, timeout=15) as response, (bundle / filename).open("xb") as target:
-            while block := response.read1(min(remaining + 1, 128 * 1024)):
-                if monotonic() > deadline:
-                    raise TimeoutError("OpenCV download timed out")
-                remaining -= len(block)
-                if remaining < 0:
-                    raise setup.FaceModelImportError("Die Modelldatei ist zu groß.")
-                digest.update(block)
-                target.write(block)
-                received += len(block)
-                progress("downloading", received, total)
-            if remaining or digest.hexdigest() != OPENCV_SHA256[task]:
-                raise setup.FaceModelImportError("Die Prüfung der OpenCV-Modelldateien ist fehlgeschlagen.")
+        with (bundle / filename).open("xb") as target:
+            download(OPENCV[task], target, lambda n, start=received: progress("downloading", start + n, total), 180)
             target.flush()
             os.fsync(target.fileno())
+        received += SIZES[task]
 
 
-def install_opencv(progress, archive=None):
+def install_opencv(progress):
     from ..models.opencv_face import OpenCVFace
 
     root = _root() / "opencv"
     if root.is_symlink() or root.parent.is_symlink():
         raise OSError("Unsafe model directory")
-    if archive is None and _installed():
+    if _installed():
         return model_status()
     root.mkdir(parents=True, exist_ok=True)
     bundle = root / f"bundle-{uuid4().hex}"
     bundle.mkdir(mode=0o700)
     published = False
     try:
-        if archive is None:
-            _download(bundle, progress)
-        else:
-            setup.copy_weight_pair(archive, bundle, "opencv", FILES, SIZES, OPENCV_SHA256)
+        _download(bundle, progress)
         progress("verifying")
         OpenCVFace({task: bundle / name for task, name in FILES.items()})
         progress("installing")

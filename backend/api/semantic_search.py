@@ -1,7 +1,6 @@
 """HTTP endpoints for optional, local photo search by description."""
 
 import logging
-import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -13,17 +12,14 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
-from starlette.requests import ClientDisconnect
 
 from ..models.semantic_model import (
     SEMANTIC_ARCHIVE_BYTES,
-    SEMANTIC_ARCHIVE_URL,
     ModelTransferPhase,
     SemanticModelBusy,
     SemanticModelDownloadError,
     SemanticModelError,
     download_semantic_model,
-    install_semantic_model,
     semantic_model_health,
 )
 from ..services.geo_query import GeoPhotoSelection
@@ -37,18 +33,18 @@ logger = logging.getLogger(__name__)
 
 class _ModelOperationStatus(TypedDict):
     id: str
-    method: Literal["download", "file"]
+    method: Literal["download"]
     phase: Literal["connecting", "transferring", "installing"]
     received_bytes: int
     total_bytes: int
 
 
 class _ModelOperation:
-    def __init__(self, method: Literal["download", "file"]):
+    def __init__(self):
         self.snapshot: _ModelOperationStatus = {
             "id": uuid4().hex,
-            "method": method,
-            "phase": "connecting" if method == "download" else "transferring",
+            "method": "download",
+            "phase": "connecting",
             "received_bytes": 0,
             "total_bytes": SEMANTIC_ARCHIVE_BYTES,
         }
@@ -71,21 +67,21 @@ class SemanticQuery(BaseModel):
 def create_semantic_search_router(service: SearchMode | VisualSearchService, data_root: Path) -> APIRouter:
     router = APIRouter(prefix="/api/semantic-search")
     query_slot = BoundedSemaphore()
-    upload_slot = BoundedSemaphore()
+    install_slot = BoundedSemaphore()
     model_operation: _ModelOperation | None = None
     data_root = Path(data_root)
 
     @contextmanager
-    def model_transfer(method: Literal["download", "file"]) -> Iterator[_ModelOperation]:
+    def model_transfer() -> Iterator[_ModelOperation]:
         nonlocal model_operation
-        if not upload_slot.acquire(blocking=False):
+        if not install_slot.acquire(blocking=False):
             raise HTTPException(409, "Das Suchmodell wird bereits installiert.")
         try:
-            model_operation = _ModelOperation(method)
+            model_operation = _ModelOperation()
             yield model_operation
         finally:
             model_operation = None
-            upload_slot.release()
+            install_slot.release()
 
     def with_model_status(status: dict) -> dict:
         health = semantic_model_health(data_root)
@@ -94,7 +90,6 @@ def create_semantic_search_router(service: SearchMode | VisualSearchService, dat
             "model_installed": health == "ready",
             "model_health": health,
             "model_bytes": SEMANTIC_ARCHIVE_BYTES,
-            "model_download_url": SEMANTIC_ARCHIVE_URL,
         }
 
     def status():
@@ -183,50 +178,10 @@ def create_semantic_search_router(service: SearchMode | VisualSearchService, dat
         finally:
             query_slot.release()
 
-    @router.post("/model")
-    async def upload_model(request: Request):
-        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        if content_type not in {"application/zip", "application/x-zip-compressed", "application/octet-stream"}:
-            raise HTTPException(415, "Wähle die ZIP-Datei des Suchmodells.")
-        length = request.headers.get("content-length")
-        if length is not None and length != str(SEMANTIC_ARCHIVE_BYTES):
-            if length.isascii() and length.isdecimal() and len(length) <= 16 and int(length) > SEMANTIC_ARCHIVE_BYTES:
-                raise HTTPException(413, "Die ZIP-Datei des Suchmodells ist zu groß.")
-            raise HTTPException(422, "Die ZIP-Datei hat nicht die erwartete Größe.")
-        try:
-            with model_transfer("file") as operation:
-                data_root.mkdir(parents=True, exist_ok=True)
-                with tempfile.TemporaryFile(dir=data_root) as archive:
-                    received = 0
-                    async for part in request.stream():
-                        received += len(part)
-                        if received > SEMANTIC_ARCHIVE_BYTES:
-                            raise HTTPException(413, "Die ZIP-Datei des Suchmodells ist zu groß.")
-                        if part:
-                            await run_in_threadpool(archive.write, part)
-                            operation.advance("transferring", received)
-                    if received != SEMANTIC_ARCHIVE_BYTES:
-                        raise HTTPException(422, "Die ZIP-Datei hat nicht die erwartete Größe.")
-                    operation.advance("installing", received)
-                    await run_in_threadpool(install_semantic_model, data_root, archive)
-                await run_in_threadpool(service.wake)
-                return await run_in_threadpool(status)
-        except ClientDisconnect as error:
-            raise HTTPException(400, "Die Übertragung des Suchmodells wurde abgebrochen.") from error
-        except SemanticModelBusy as error:
-            raise HTTPException(409, str(error)) from error
-        except SemanticModelError as error:
-            raise HTTPException(422, str(error)) from error
-        except OSError as error:
-            logger.warning("Could not install semantic search model", exc_info=True)
-            raise HTTPException(
-                507, "Das Suchmodell konnte nicht gespeichert werden. Prüfe den freien Speicher."
-            ) from error
-
     @router.post("/model/download")
     async def download_model():
         try:
-            with model_transfer("download") as operation:
+            with model_transfer() as operation:
                 await run_in_threadpool(download_semantic_model, data_root, operation.advance)
                 await run_in_threadpool(service.wake)
                 return await run_in_threadpool(status)

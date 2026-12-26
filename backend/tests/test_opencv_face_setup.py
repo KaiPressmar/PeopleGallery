@@ -1,12 +1,12 @@
 """Offline checks for explicit downloads, model choice and the OpenCV pipeline."""
 
 import hashlib
+from dataclasses import replace
 import unittest
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
-from zipfile import ZipFile
 
 import numpy as np
 from fastapi import FastAPI
@@ -20,6 +20,13 @@ from backend.services import face_model_setup as legacy, opencv_face_setup as se
 
 _URL = "/api/setup/face-model"
 _HEADERS = {"X-Model-Setup": "1"}
+
+
+class Response(BytesIO):
+    headers = {}
+    status = 200
+
+
 _CONTENT = {"detection": b"test Yunet", "recognition": b"test SFace"}
 
 
@@ -32,8 +39,15 @@ class OpenCVFaceSetupTest(unittest.TestCase):
         for module, attr, value in (
             (legacy, "get_data_root", lambda: self.root),
             (legacy, "_legacy_pack", lambda: self.root / "legacy"),
-            (api, "get_data_root", lambda: self.root),
             (schema, "DB_PATH", str(self.root / "database.sqlite")),
+            (
+                setup,
+                "OPENCV",
+                {
+                    k: replace(setup.OPENCV[k], size=len(v), sha256=hashlib.sha256(v).hexdigest())
+                    for k, v in _CONTENT.items()
+                },
+            ),
             (setup, "SIZES", {key: len(body) for key, body in _CONTENT.items()}),
             (setup, "OPENCV_SHA256", {key: hashlib.sha256(body).hexdigest() for key, body in _CONTENT.items()}),
             (setup, "_mandatory_roots", {}),
@@ -49,17 +63,21 @@ class OpenCVFaceSetupTest(unittest.TestCase):
 
     def download(self):
         with (
-            patch("urllib.request.urlopen", side_effect=[BytesIO(body) for body in _CONTENT.values()]) as fetch,
+            patch(
+                "urllib.request.OpenerDirector.open", side_effect=[Response(body) for body in _CONTENT.values()]
+            ) as fetch,
             patch.object(opencv_face, "OpenCVFace") as load,
         ):
             response = self.client.post(_URL + "/download", headers=_HEADERS)
         self.assertEqual(response.status_code, 200, response.text)
         load.assert_called_once()
-        self.assertEqual([call.args[0].split("/")[-1] for call in fetch.call_args_list], list(setup.FILES.values()))
+        self.assertEqual(
+            [call.args[0].full_url.split("/")[-1] for call in fetch.call_args_list], list(setup.FILES.values())
+        )
         return response.json()
 
     def test_explicit_download_and_cached_retry(self):
-        with patch("urllib.request.urlopen") as fetch:
+        with patch("urllib.request.OpenerDirector.open") as fetch:
             self.assertFalse(self.client.get(_URL).json()["installed"])
             self.assertEqual(self.client.post(_URL + "/download").status_code, 400)
             fetch.assert_not_called()
@@ -69,7 +87,7 @@ class OpenCVFaceSetupTest(unittest.TestCase):
         self.assertFalse(status["restart_required"])
         self.assertEqual(face_model.get_active_embedding_space(), SFACE_SPACE)
         self.wake.assert_called_once()
-        with patch("urllib.request.urlopen") as fetch:
+        with patch("urllib.request.OpenerDirector.open") as fetch:
             self.assertEqual(self.client.post(_URL + "/download", headers=_HEADERS).json(), status)
             fetch.assert_not_called()
         with (
@@ -183,7 +201,9 @@ class OpenCVFaceSetupTest(unittest.TestCase):
     def test_bad_download_or_failed_inference_is_never_published(self):
         for last in (b"", b"x" * len(_CONTENT["recognition"]), b"oversize" * 10, _CONTENT["recognition"]):
             with (
-                patch("urllib.request.urlopen", side_effect=[BytesIO(_CONTENT["detection"]), BytesIO(last)]),
+                patch(
+                    "urllib.request.OpenerDirector.open", side_effect=[Response(_CONTENT["detection"]), Response(last)]
+                ),
                 patch.object(opencv_face, "OpenCVFace", side_effect=legacy.ModelWeightsInvalid()) as probe,
             ):
                 response = self.client.post(_URL + "/download", headers=_HEADERS)
@@ -195,19 +215,9 @@ class OpenCVFaceSetupTest(unittest.TestCase):
                 self.assertFalse(list((setup._root() / "opencv").iterdir()))
         self.wake.assert_not_called()
 
-    def test_zip_import_is_offline_and_validates_integrity_on_reopen(self):
-        archive = BytesIO()
-        with ZipFile(archive, "w") as z:
-            for task, name in setup.FILES.items():
-                z.writestr(f"opencv/{name}", _CONTENT[task])
-        with patch("urllib.request.urlopen") as fetch, patch.object(opencv_face, "OpenCVFace"):
-            response = self.client.post(
-                _URL + "/import-opencv",
-                headers={**_HEADERS, "Content-Type": "application/zip"},
-                content=archive.getvalue(),
-            )
-            self.assertTrue(response.json()["installed"])
-            fetch.assert_not_called()
+    def test_only_standard_download_is_available_and_reopen_validates_integrity(self):
+        self.assertEqual(self.client.post(_URL + "/import-opencv", headers=_HEADERS, content=b"zip").status_code, 404)
+        self.download()
         setup.opencv_weights()["recognition"].write_bytes(b"corrupt")
         self.assertFalse(self.client.get(_URL).json()["installed"])
         with self.assertRaises(legacy.ModelWeightsInvalid):

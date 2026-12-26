@@ -4,6 +4,8 @@ This module stays free of model runtime imports so that database setup can use
 the constants without loading ONNX Runtime or InsightFace.
 """
 
+from .model_catalog import OPENCV_SHA256
+
 # Changing how photos become model input changes every embedding. Such a
 # change needs a library migration or re-embedding, never only a new value.
 PREPROCESSING_VERSION = "exif-upright-pillow-rgb-insightface-l2-f32le-512-v3"
@@ -36,10 +38,6 @@ CANONICAL_EMBEDDING_SPACE = embedding_space_for(
     PINNED_WEIGHT_SHA256["recognition"],
 )
 
-OPENCV_SHA256 = {
-    "detection": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",
-    "recognition": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
-}
 SFACE_SPACE = (
     f"yunet-{OPENCV_SHA256['detection'][:12]}+sface-{OPENCV_SHA256['recognition'][:12]}"
     "+exif-upright-bgr-align5-l2-f32le-128x4-half-v1"

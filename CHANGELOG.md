@@ -16,6 +16,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
+- Kurze Animationen zeigen, welcher Bereich oder welches Menü sich öffnet. Beim Darüberfahren bleiben Fotos an ihrem Platz. Die App berücksichtigt die Systemeinstellung für reduzierte Bewegung.
 - Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
 - Symbole und Pfeiltasten erleichtern die Navigation. Die Einstellungssuche findet auch Begriffe wie „Dunkler Modus“ und „Sprache ändern“. Beim Zurückgehen bleibt deine Suche erhalten.

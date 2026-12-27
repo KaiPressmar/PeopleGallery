@@ -247,8 +247,16 @@
   overflow-wrap: anywhere;
 }
 
-.visual-search-dialog__match:hover:not(:disabled, [aria-pressed="true"]) {
-  background: var(--theme-group);
+@media (hover: hover) {
+  .visual-search-dialog__match {
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .visual-search-dialog__match:hover:not(:disabled, [aria-pressed="true"]) {
+    border-color: var(--theme-control-border);
+    background: var(--theme-group);
+  }
 }
 .visual-search-dialog__match[aria-pressed="true"] {
   border-color: var(--theme-action);

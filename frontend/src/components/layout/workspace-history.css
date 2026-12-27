@@ -122,18 +122,6 @@
   box-shadow: var(--shadow-card);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .topbar-theme__menu {
-    animation: theme-menu-in 140ms ease-out both;
-  }
-}
-
-@keyframes theme-menu-in {
-  from {
-    opacity: 0;
-  }
-}
-
 .topbar-theme__menu button {
   display: grid;
   grid-template-columns: 1.25em 1fr 1em;

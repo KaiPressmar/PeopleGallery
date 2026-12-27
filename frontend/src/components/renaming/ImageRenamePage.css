@@ -432,11 +432,17 @@
   background: transparent;
   box-shadow: none;
   transform: none;
-  transition: background var(--dur-fast) var(--ease);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
-.rename-page .rename-row:not([data-selected="true"]):has(.rename-row__select:hover input:enabled) {
-  background: var(--wash-3);
+@media (hover: hover) and (pointer: fine) {
+  .rename-page
+    .rename-row:not([data-selected="true"]):has(.rename-row__select:hover input:enabled) {
+    background: var(--wash-4);
+    box-shadow: inset 3px 0 0 var(--border-strong);
+  }
 }
 
 .rename-page .rename-row--skeleton {
@@ -523,9 +529,11 @@
   font-size: 18px;
 }
 
-.rename-row .rename-row__file-actions button:hover {
-  background: var(--wash-4);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .rename-row .rename-row__file-actions button:enabled:hover {
+    background: var(--wash-4);
+    color: var(--text);
+  }
 }
 
 .rename-row .rename-row__file-actions button:focus-visible {

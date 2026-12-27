@@ -83,9 +83,18 @@
   color: var(--theme-text-secondary);
   font-size: var(--font-control);
 }
-.albums-cover:hover span {
-  outline: 2px solid var(--theme-action);
-  outline-offset: 2px;
+@media (hover: hover) {
+  .albums-cover > span {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition:
+      outline-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease);
+  }
+  .albums-cover:enabled:hover > span {
+    outline-color: var(--theme-action);
+    box-shadow: var(--shadow-card-hover);
+  }
 }
 .albums-draft {
   display: inline-flex;

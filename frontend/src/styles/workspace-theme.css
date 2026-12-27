@@ -65,7 +65,7 @@
 }
 
 .app-shell .sidebar__nav .neon-card::before {
-  display: none;
+  background: currentColor;
 }
 .app-shell .sidebar__nav .neon-card:hover {
   background: var(--theme-group);

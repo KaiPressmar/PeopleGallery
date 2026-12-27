@@ -303,10 +303,12 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.22s ease;
 }
-.gps-page__photo:hover img {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .gps-page__photo:enabled:hover,
+  .gps-page__photo--selectable:has(input:enabled):hover {
+    border-color: var(--theme-action);
+  }
 }
 .gps-page__photo-name {
   position: absolute;
@@ -624,9 +626,20 @@
   gap: 8px 17px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gps-page__photo img {
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  .gps-map__marker-core,
+  .gps-map__frame,
+  .gps-map__journey-stop-core {
+    transition:
+      fill var(--dur-fast) var(--ease),
+      stroke var(--dur-fast) var(--ease),
+      stroke-width var(--dur-fast) var(--ease);
+  }
+  .gps-page__photo {
+    transition: border-color var(--dur-fast) var(--ease);
+  }
+  .gps-page__photo-name {
+    transition: opacity var(--dur-fast) var(--ease);
   }
 }
 .gps-map-discovery {

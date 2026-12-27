@@ -488,6 +488,18 @@
   cursor: pointer;
 }
 
+/* Keep the image aligned with its face overlays. Selection owns the stronger edge. */
+@media (hover: hover) {
+  .image-gallery-card__open {
+    transition: box-shadow var(--dur-fast) var(--ease);
+  }
+  .image-gallery-card:not(.image-gallery-card--selected) .image-gallery-card__open:enabled:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--media-focus-dark),
+      inset 0 0 0 2px var(--media-focus-light);
+  }
+}
+
 .image-gallery-card__open:focus-visible ~ .image-open-cue {
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
@@ -611,6 +623,18 @@
 .image-gallery-card__preview:focus-visible {
   outline: 2px solid var(--theme-focus);
   outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .image-gallery-card__selection {
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease),
+      scale var(--dur-fast) var(--ease);
+  }
+  .image-gallery-card__open:enabled:active .image-gallery-card__selection {
+    scale: 0.88;
+  }
 }
 
 .image-gallery-card__open[aria-pressed="true"] .image-gallery-card__selection {
@@ -945,8 +969,8 @@
 .image-gallery-card__favorite.favorite-toggle--overlay:not(.favorite-toggle--active) {
   opacity: 0;
   transition:
-    opacity 0.18s ease,
-    background-color 0.18s ease;
+    opacity var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
 }
 
 .image-gallery-card:hover .image-gallery-card__favorite,
@@ -1028,7 +1052,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .image-grid-viewport--stale {
-    animation-duration: 0.01s;
+    opacity: 0.5;
   }
 }
 

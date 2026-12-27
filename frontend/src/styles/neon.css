@@ -25,7 +25,7 @@
 }
 
 .neon-button:not(:disabled):active {
-  transform: translateY(0) scale(0.98);
+  filter: brightness(0.92);
 }
 
 .neon-button:disabled {
@@ -135,7 +135,7 @@
 }
 
 .topbar-import-button:active {
-  transform: translateY(0) scale(0.98);
+  filter: brightness(0.92);
 }
 
 .topbar-import-notice {
@@ -200,7 +200,7 @@
 }
 
 .theme-toggle:active {
-  transform: scale(0.96);
+  filter: brightness(0.92);
 }
 
 .compute-mode-badge--gpu {
@@ -288,7 +288,6 @@ button.sidebar__version {
 button.sidebar__version:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  transform: translateY(-1px);
 }
 
 .sidebar__update-button {
@@ -386,16 +385,8 @@ button.sidebar__version:hover {
   background: linear-gradient(180deg, var(--neon-cyan), var(--neon-magenta));
   transform: translateY(-50%) scaleY(0);
   transform-origin: center;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--dur) var(--ease);
   pointer-events: none;
-}
-
-.sidebar__nav .neon-card:hover {
-  transform: translateX(2px);
-}
-
-.sidebar__nav .neon-card:active {
-  transform: translateX(1px) scale(0.99);
 }
 
 .sidebar__nav .neon-card--active {
@@ -687,7 +678,6 @@ button.sidebar__version:hover {
   border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
   background: var(--accent-soft);
   color: var(--accent-text);
-  transform: translateY(-1px);
 }
 
 .task-icon-button:focus-visible {
@@ -916,27 +906,11 @@ body {
 
 /* Animationen für das Gesichter-Grid */
 .face-grid-tile {
-  transition:
-    border-color 0.2s ease-in-out,
-    transform 0.15s ease-in-out;
   /* Skip layout/paint for off-screen tiles so a large cluster's grid does not
      block the initial render. The intrinsic size matches the fixed tile box so
      scroll height stays correct while tiles are unrendered. */
   content-visibility: auto;
   contain-intrinsic-size: 120px 120px;
-}
-
-.face-grid-tile:hover {
-  border-color: var(--border-strong) !important;
-  transform: translateY(-2px);
-}
-
-/* Hover-Effekt für den Löschen-Button */
-.remove-face-btn:hover {
-  background: var(--danger-strong) !important;
-  color: #fff !important;
-  box-shadow: 0 0 14px var(--danger-strong) !important;
-  transform: scale(1.1);
 }
 
 /* The filter takes the room it needs; the controls wrap underneath instead of
@@ -1362,17 +1336,13 @@ button.folder-expand-button:hover:not(:disabled) {
   opacity: 0;
   /* Invisible chips must not swallow clicks meant for the face labels below. */
   pointer-events: none;
-  transform: translateY(-4px);
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .image-gallery-card:hover .image-file-actions,
 .image-gallery-card:focus-within .image-file-actions {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
 }
 
 /* Face labels are the main content of a card: they stay readable above the file chips,
@@ -1390,7 +1360,6 @@ button.folder-expand-button:hover:not(:disabled) {
   .image-file-actions {
     opacity: 1;
     pointer-events: auto;
-    transform: translateY(0);
   }
 }
 
@@ -1434,25 +1403,6 @@ button.folder-expand-button:hover:not(:disabled) {
 .image-gallery-card:focus-visible .image-open-cue {
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .image-gallery-card,
-  .image-gallery-card::after,
-  .image-gallery-card > img,
-  .image-open-cue {
-    transition-duration: 0.01ms !important;
-  }
-
-  .sidebar__nav .neon-card,
-  .sidebar__nav .neon-card:hover,
-  .sidebar__nav .neon-card:active {
-    transform: none !important;
-  }
-
-  .sidebar__nav .neon-card::before {
-    transition-duration: 0.01ms !important;
-  }
 }
 
 .fullscreen-gallery {
@@ -1656,8 +1606,10 @@ button.folder-expand-button:hover:not(:disabled) {
   transform: translateY(-50%);
 }
 
-.gallery-nav:hover {
-  transform: translateY(-50%) scale(1.04);
+@media (hover: hover) and (pointer: fine) {
+  .gallery-nav:enabled:hover {
+    background: var(--gallery-control-hover);
+  }
 }
 
 .gallery-nav:disabled {
@@ -1886,7 +1838,6 @@ button.folder-expand-button:hover:not(:disabled) {
 .folder-picker-modal__browse:hover:not(:disabled) {
   border-color: var(--neon-cyan);
   background: color-mix(in srgb, var(--accent-soft) 82%, var(--surface-2));
-  transform: translateY(-1px);
 }
 
 .folder-picker-modal__browse .folder-icon {
@@ -2105,10 +2056,6 @@ button.folder-expand-button:hover:not(:disabled) {
     width: 56px;
     height: 50px;
     transform: none;
-  }
-
-  .gallery-nav:hover {
-    transform: scale(1.04);
   }
 
   .gallery-nav:disabled {

@@ -71,7 +71,23 @@ module.exports = async function workspaceNavigationFlow(
     assert.equal(await sidebar.getByRole("link").count(), 6);
     await page.setViewportSize({ width: 390, height: 844 });
     await sidebar.getByText("Bilder", { exact: true }).waitFor();
-    await sidebar.getByRole("button", { name: "Mehr" }).waitFor();
+    const compactMenu = sidebar.getByRole("button", { name: "Mehr" });
+    const panel = sidebar.locator(".workflow-sidebar__additional");
+    for (const reducedMotion of ["no-preference", "reduce"]) {
+      await page.emulateMedia({ reducedMotion });
+      const bounds = await compactMenu.boundingBox();
+      await compactMenu.press("ArrowDown");
+      await panel.waitFor();
+      const hasMotion = await panel.evaluate(
+        (element) => getComputedStyle(element).animationName !== "none",
+      );
+      assert.equal(hasMotion, reducedMotion === "no-preference");
+      assert.deepEqual(await compactMenu.boundingBox(), bounds);
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden" });
+      await compactMenu.and(page.locator(":focus")).waitFor();
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 1212, height: 799 });
     await page.getByRole("button", { name: "Seitenleiste erweitern" }).click();
     await page.keyboard.press("Control+f");

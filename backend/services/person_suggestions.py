@@ -20,6 +20,8 @@ from ..models.clustering import FaceClustering
 from .assignment_review_metadata import assignment_metadata_available, record_assignment_provenance
 from .background_pass import YieldingPass
 from .capture_evidence import capture_evidence, distinct_capture_indexes, same_capture
+from .clustering_profile import clustering_profile_is_manual
+from .suggestion_profiles import ReviewProfiles, closer_rejection, rejection_examples, temporal_centers
 from .comparable_embeddings import comparable_embedding
 from .face_action_history import record_face_action
 from .face_geometry import face_boxes_overlap
@@ -258,7 +260,7 @@ def _proposal_appearance_centers(vectors, captures, trusted):
     return np.vstack(centers)
 
 
-def _load_person_proposal_references(conn, can_continue):
+def _load_person_proposal_references(conn, can_continue, profiles):
     modes = defaultdict(list)
     examples = defaultdict(dict)
     photo_boxes = defaultdict(list)
@@ -274,7 +276,7 @@ def _load_person_proposal_references(conn, can_continue):
     rows = conn.execute(
         f"""SELECT f.id, f.image_id, f.video_time_ms, {comparable_embedding()} AS embedding, f.cluster_id, c.person_id,
                    {trust_field} AS trusted_person_id,
-                   {rejection_field} AS rejects_label, {_CAPTURE_FIELDS}, {_FACE_BOX_FIELDS}
+                   {rejection_field} AS rejects_label, i.latitude, i.longitude, {_CAPTURE_FIELDS}, {_FACE_BOX_FIELDS}
            FROM face f JOIN cluster c ON c.id = f.cluster_id
            JOIN image i ON i.id = f.image_id
            {metadata_join}
@@ -310,6 +312,10 @@ def _load_person_proposal_references(conn, can_continue):
             [captures[index] for index in unique_positions],
             trusted[unique_positions],
         )
+        if profiles is not None:
+            confirmed = [index for index in unique_positions if trusted[index]]
+            profiles.observe(person_id, valid, vectors, captures, confirmed)
+            centers = temporal_centers(centers, vectors[confirmed], [captures[index] for index in confirmed])
         appearances = np.argmax(vectors @ centers.T, axis=1)
         for mode, center in enumerate(centers):
             positions = np.flatnonzero(appearances == mode)
@@ -452,6 +458,28 @@ def _score_person_proposal_groups(rows, prototypes, can_continue):
         yield from score()
 
 
+def _separation_partners(conn, face_ids=None):
+    """Both directions of a human separation, including still-unnamed partners."""
+    partners = defaultdict(list)
+    if not assignment_metadata_available(conn):
+        return partners
+    ids = json.dumps(list(face_ids)) if face_ids is not None else None
+    for first, second in (("first_face_id", "second_face_id"), ("second_face_id", "first_face_id")):
+        where = f"AND s.{first} IN (SELECT value FROM json_each(?))" if ids is not None else ""
+        for face, partner, person in conn.execute(
+            f"""SELECT s.{first}, s.{second}, c.person_id FROM face_pair_separation s
+                JOIN face f ON f.id = s.{second} LEFT JOIN cluster c ON c.id = f.cluster_id
+                WHERE f.review_status = ? {where}""",
+            (FACE_REVIEW_STATUS_ACTIVE,) if ids is None else (FACE_REVIEW_STATUS_ACTIVE, ids),
+        ):
+            partners[face].append((partner, person))
+    return partners
+
+
+def _separation_conflict(partners, proposed, face_id, person_id):
+    return any(person_id == named or person_id == proposed.get(other) for other, named in partners.get(face_id, ()))
+
+
 def _proposal_rejections(conn):
     rejected = set()
     rejected_crops = defaultdict(list)
@@ -470,7 +498,8 @@ def _proposal_rejections(conn):
 
 def _collect_person_proposals(conn, can_continue):
     """Score one proposal per original group without changing any assignment."""
-    references = _load_person_proposal_references(conn, can_continue)
+    profiles = None if clustering_profile_is_manual(conn) else ReviewProfiles()
+    references = _load_person_proposal_references(conn, can_continue, profiles)
     if references is None:
         return None
     prototypes, examples, named_photo_boxes = references
@@ -480,9 +509,11 @@ def _collect_person_proposals(conn, can_continue):
     anchor_limit = profile["person_anchor_threshold"]
     required_margin = profile["ambiguity_margin"]
     rejected, rejected_crops = _proposal_rejections(conn)
+    partners = _separation_partners(conn)
+    negatives = rejection_examples(conn) if profiles is not None else {}
     rows = conn.execute(
         f"""SELECT f.id, f.image_id, f.video_time_ms, {comparable_embedding()} AS embedding, f.cluster_id, {_CAPTURE_FIELDS},
-                   {_FACE_BOX_FIELDS}
+                   i.latitude, i.longitude, {_FACE_BOX_FIELDS}
            FROM face f JOIN cluster c ON c.id = f.cluster_id
            JOIN image i ON i.id = f.image_id
            WHERE f.review_status = ? AND c.person_id IS NULL
@@ -505,6 +536,18 @@ def _collect_person_proposals(conn, can_continue):
             anchor = distances <= min(anchor_limit, 0.34)
         if rejected:
             anchor &= np.asarray([(face_id, int(winner)) not in rejected for face_id, winner in zip(face_ids, winners)])
+        if profiles is not None:
+            for index in np.flatnonzero(anchor):
+                person = int(winners[index])
+                if distances[index] > profiles.limits.get(person, 1.0) or closer_rejection(
+                    negatives.get(person), vectors[index], distances[index]
+                ):
+                    anchor[index] = False
+        if partners:
+            proposed = {face_ids[i]: int(winners[i]) for i in np.flatnonzero(anchor)}
+            for index in np.flatnonzero(anchor):
+                if _separation_conflict(partners, proposed, face_ids[index], winners[index]):
+                    anchor[index] = False
         group_photo_boxes = defaultdict(list)
         for index in sorted(np.flatnonzero(anchor), key=lambda position: (distances[position], face_ids[position])):
             row = valid[index]
@@ -569,6 +612,11 @@ def _collect_person_proposals(conn, can_continue):
             score = float(0.40 * ratio + 0.25 * distance_quality + 0.35 * margin_quality)
         else:
             score = float(0.50 * ratio + 0.50 * distance_quality)
+        if profiles is not None:
+            positions = np.flatnonzero(supported)
+            score = profiles.prioritize(
+                score, winner, [valid[i] for i in positions], [captures[i] for i in positions], distance
+            )
         reference_ids = hint_references if kind == "hint" else _reference_face_ids(examples[winner], vectors[supported])
         proposals.append(
             (
@@ -1247,6 +1295,10 @@ def accept_person_suggestion_assignments(assignments: list[dict], *, record_hist
             selected_ids = set(face_ids)
             selections.extend((person_id, face) for face in active_faces if face["id"] in selected_ids)
 
+        proposed = {face["id"]: person for person, face in selections}
+        partners = _separation_partners(cur, proposed)
+        if any(_separation_conflict(partners, proposed, face, person) for face, person in proposed.items()):
+            raise StalePersonSuggestionError()
         _validate_proposal_photo_choices(cur, selections)
         new_clusters = []
 

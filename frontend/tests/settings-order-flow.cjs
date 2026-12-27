@@ -36,11 +36,12 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     await automatic.waitFor();
     assert.ok(await automatic.isChecked());
     assert.equal(await slider.count(), 0);
-    const rules = page.locator(".settings-clustering-details");
-    assert.equal(await rules.getAttribute("open"), null);
-    await rules.locator("summary").press("Enter");
-    await rules.getByText(/Bei Unsicherheit bleibt das Gesicht/).waitFor();
-    await rules.locator("summary").press("Enter");
+    const quality = page.locator(".recognition-quality");
+    assert.equal(await quality.getAttribute("open"), null);
+    await quality.locator("summary").press("Enter");
+    await quality.locator("strong").waitFor();
+    assert.equal(await quality.locator("input,select").count(), 0);
+    await quality.locator("summary").press("Enter");
 
     const taskSearch = page.getByRole("searchbox", { name: "Einstellungen finden" });
     const findSetting = page.getByRole("button", { name: "Einstellungen finden", exact: true });
@@ -229,6 +230,13 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     await automatic.press("Space");
     await slider.waitFor();
     await page.getByText(/Wenn unterschiedliche Personen in einer Gruppe landen/).waitFor();
+    assert.equal(await quality.count(), 0);
+    const rules = page.locator(".settings-clustering-details");
+    assert.equal(await rules.getAttribute("open"), null);
+    await rules.locator("summary").press("Enter");
+    await rules.getByText(/Bei Unsicherheit bleibt das Gesicht/).waitFor();
+    await rules.locator("summary").press("Enter");
+
     await slider.press("Home");
     await slider.press("ArrowRight");
     await slider.press("Tab");

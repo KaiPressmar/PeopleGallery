@@ -324,6 +324,20 @@
     "policy": "Änderungen gelten nach dem Speichern.",
     "saveError": "Der Detailgrad des Fehlerprotokolls konnte nicht gespeichert werden."
   },
+  "quality": {
+    "title": "Erkennungsqualität",
+    "loading": "Prüfergebnis wird geladen…",
+    "failed": "Das Prüfergebnis konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "waiting": "Face Manager prüft deine Zuordnungen im Hintergrund.",
+    "insufficient": "Face Manager braucht noch weitere Beispiele.",
+    "kept": "Die aktuellen Einstellungen passen weiterhin.",
+    "applied": "Face Manager hat die Erkennung angepasst.",
+    "checked": "Zuletzt geprüft am {{date}}",
+    "advice": "Nutze Face Manager wie gewohnt. Mit jeder bestätigten Person kommen neue Beispiele hinzu.",
+    "examples": "Für diese Personen gibt es bisher nur ein bestätigtes Foto. Weitere Fotos können helfen.",
+    "sample": "{{faces}} Gesichter von {{people}} Personen"
+  },
   "grouping": {
     "precision": "Wie genau soll gruppiert werden?",
     "about": "Wenn unterschiedliche Personen in einer Gruppe landen, erhöhe die Genauigkeit. Bei zu vielen kleinen Gruppen senke sie.",
@@ -337,21 +351,16 @@
     "saved": "Änderungen werden automatisch gespeichert.",
     "details": "Wie funktioniert die Gruppierung?",
     "rules": "Face Manager prüft, wie ähnlich sich Gesichter sind und wie gut sie zur Gruppe passen. Bei Unsicherheit bleibt das Gesicht ohne Zuordnung.",
-    "similarity": "Ähnlichkeit",
-    "cohesion": "Einheitlichkeit der Gruppe",
-    "assignment": "Zuordnung zu Personen",
-    "required": "{{percent}} % erforderliche Übereinstimmung",
     "regroup": "Bestehende Gesichtsgruppen neu ordnen",
     "when": "Die Einstellung gilt für neue Gesichter. Du kannst auch bestehende Gruppen neu prüfen lassen. Bestätigte Zuordnungen bleiben erhalten.",
     "start": "Gesichtsgruppen jetzt neu ordnen",
     "starting": "Wird gestartet…",
-    "why": "Die Neuordnung prüft unzugewiesene Gesichter und Untergruppen bestätigter Personen. Nach manuellen Zuordnungen läuft diese Prüfung normalerweise im Leerlauf.",
     "confirm": "Gesichtsgruppen jetzt neu ordnen?",
     "confirmButton": "Jetzt neu ordnen",
     "duration": "Das kann bei großen Bibliotheken (mehrere zehntausend Fotos) mehrere Minuten bis Stunden dauern. Du kannst währenddessen weiterarbeiten. Bestätigte Personen bleiben geschützt.",
     "stop": "Wenn du die Neuordnung unterbrichst, indem du Gesichter zuordnest, wird sie nicht von selbst neu gestartet.",
     "automatic": "Automatisch optimieren",
-    "adaptive": "Face Manager passt die Gruppierung und die Personenvorschläge im Leerlauf an, sobald genügend bestätigte Fotos verschiedener Personen vorliegen."
+    "adaptive": "Face Manager lernt aus deinen Bestätigungen und Korrekturen und passt die Vorschläge im Hintergrund an."
   },
   "paths": {
     "title": "Bildspeicherorte prüfen",

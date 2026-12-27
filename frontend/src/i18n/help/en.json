@@ -97,7 +97,7 @@
   "settingsTitle": "Back up assignments and settings",
   "settings_find_title": "Open data and maintenance",
   "settings_find_text": "Find settings searches the section index. In a narrow window, the magnifier opens it. Search for “change language” or “backup”. Use the arrow keys to select a result and press Enter to open it. Returning to the compact finder keeps your query. Appearance changes apply immediately; filename rules, log level and cache limits are saved explicitly.",
-  "settings_find_note": "In “Face recognition and grouping”, “Optimize automatically” adjusts grouping and person suggestions using confirmed assignments. Turn it off to set precision manually. Reordering face groups asks for confirmation. Large libraries can take minutes or hours; you can keep working. Assigning a face interrupts the requested reorder and it does not restart by itself.",
+  "settings_find_note": "In “Face recognition and grouping”, “Optimize automatically” adjusts grouping and person suggestions using confirmed assignments. Open “Recognition quality” to see the last check and who could benefit from more photos. Turn off automatic optimization to set precision manually. Reordering face groups asks for confirmation. Large libraries can take minutes or hours; you can keep working. Assigning a face interrupts the requested reorder and it does not restart by itself.",
   "open_maintenance": "Open data and maintenance and continue",
   "settings_backup_title": "Create a backup",
   "settings_backup_text": "In the desktop app, choose where to save the backup. Open its folder afterwards. When restoring, inspect the filename, date and counts in the preview; cancel to leave the current library unchanged.",

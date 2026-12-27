@@ -36,6 +36,7 @@ from .api.album_suggestions import create_album_suggestions_router
 from .api.albums import router as albums_router
 from .api.favorites import router as favorites_router
 from .api.assignment_review import create_assignment_review_router
+from .api.recognition_quality import create_recognition_quality_router
 from .api.clusters_overview import create_clusters_overview_router
 from .api.face_rectangles import (
     create_face_rectangles_router,
@@ -3531,6 +3532,7 @@ _AssignmentReviewId = Annotated[int, Field(gt=0, le=2**63 - 1)]
 _AssignmentReviewFingerprint = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
 
+app.include_router(create_recognition_quality_router(get_library_epoch))
 app.include_router(create_assignment_review_router(shared_library_preview, _SHARED_FACE_HISTORY_BLOCK))
 
 

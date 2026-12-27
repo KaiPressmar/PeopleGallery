@@ -259,19 +259,6 @@
   font-size: var(--font-control);
   line-height: 1.5;
 }
-.settings-page .settings-clustering-details__values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 1px;
-  overflow-wrap: anywhere;
-}
-.settings-page .settings-clustering-details__values span {
-  border-radius: 0;
-  border: none;
-  background: var(--theme-panel);
-  font-variant-numeric: tabular-nums;
-  padding: 8px 12px;
-}
 .settings-page .settings-clustering-recluster {
   border-color: var(--theme-border);
 }

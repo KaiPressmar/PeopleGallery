@@ -16,6 +16,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
+- Die Einstellungen zeigen offene Änderungen und die installierte Version. Gesichtsgruppen und Personenvorschläge passen sich im Hintergrund an bestätigte Zuordnungen an. Manuelle Einstellungen bleiben erhalten. Beim Bearbeiten der Dateinamen bleiben Vorschau und Speichern in ausreichend hohen Fenstern sichtbar. Strg+F öffnet die Suche auch im schmalen Fenster.
 - Kurze Animationen zeigen, welcher Bereich oder welches Menü sich öffnet. Beim Darüberfahren bleiben Fotos an ihrem Platz. Die App berücksichtigt die Systemeinstellung für reduzierte Bewegung.
 - Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.

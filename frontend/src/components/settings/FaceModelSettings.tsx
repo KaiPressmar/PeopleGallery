@@ -1,3 +1,4 @@
+import "./settings-models.css";
 import { useTranslation } from "react-i18next";
 import { FaceModelSetup } from "../setup/ModelPackageControls";
 import { useModelPackage } from "../setup/useModelPackage";

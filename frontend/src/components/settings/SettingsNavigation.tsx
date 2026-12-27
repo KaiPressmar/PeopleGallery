@@ -20,6 +20,8 @@ interface Props {
   section: SettingsSection;
   current?: SettingsTarget;
   sharedAvailable: boolean;
+  filenameDirty: boolean;
+  logDirty: boolean;
   onChoose: (target: SettingsTarget) => void;
 }
 
@@ -28,6 +30,8 @@ export default function SettingsNavigation({
   section,
   current,
   sharedAvailable,
+  filenameDirty,
+  logDirty,
   onChoose,
 }: Props) {
   const { t } = useTranslation("settings");
@@ -41,6 +45,15 @@ export default function SettingsNavigation({
   const list = useRef<HTMLDivElement>(null);
   const groups = useSettingsTasks(sharedAvailable, query);
   const isOpen = active && open;
+  const pending: SettingsTarget[] = [];
+  if (filenameDirty) pending.push("dateinamen");
+  if (logDirty) pending.push("daten", "settings-diagnostics");
+  const pendingLabel = pending.length
+    ? [
+        t("draft.pending"),
+        ...pending.filter((id) => id !== "daten").map((id) => t(`section.${id}`)),
+      ].join(" · ")
+    : undefined;
   useLayoutEffect(() => {
     if (!isOpen || !list.current) return;
     list.current.scrollTop = scrollTop.current;
@@ -84,6 +97,7 @@ export default function SettingsNavigation({
   const results = groups.length ? (
     <SettingsTasks
       heading={isOpen ? "h3" : "h2"}
+      pending={pending}
       groups={groups}
       current={current ?? section}
       onChoose={choose}
@@ -140,22 +154,19 @@ export default function SettingsNavigation({
                     type="button"
                     className="settings-nav__link"
                     data-help-anchor={id === "daten" ? "maintenance" : undefined}
+                    aria-description={pending.includes(id) ? t("draft.pending") : undefined}
                     aria-current={section === id ? "location" : undefined}
                     onClick={() => onChoose(id)}
                   >
                     <Icon name={settingsIcons[id]} size={17} />
-                    <span>
-                      {t(`section.${id}`)}
-                      {id === "erkennung" && (
-                        <span className="settings-advanced-tag">{t("nav.advanced")}</span>
-                      )}
-                    </span>
+                    <span>{t(`section.${id}`)}</span>
                   </button>
                 ))}
               </nav>
               <MaintenanceLinks
                 heading="h2"
                 sharedAvailable={sharedAvailable}
+                logDirty={logDirty}
                 current={current}
                 onChoose={onChoose}
               />
@@ -170,32 +181,50 @@ export default function SettingsNavigation({
         aria-label={t("nav.find")}
         title={t("nav.find")}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        aria-keyshortcuts="Control+F"
+        onClick={(event) => {
+          // The desktop search command uses button.click(). Start typing a new query
+          // there, but resume at the previous result on a normal activation.
+          if (!event.isTrusted) lastResult.current = undefined;
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
       >
         <Icon name="search" />
         <span>{t("nav.find")}</span>
       </button>
       <label className="settings-compact-navigation">
-        <span>
-          {t("nav.section")}
-          {current && section !== current && <> · {t(`section.${current}`)}</>}
-        </span>
-        <select
-          className="app-select settings-select-input"
-          aria-label={t("nav.section")}
-          data-help-anchor="maintenance"
-          value={section}
-          onChange={(event) => {
-            const match = SETTINGS_NAV_ITEMS.find((id) => id === event.target.value);
-            if (match) onChoose(match);
-          }}
+        <span
+          className="settings-compact-navigation__caption"
+          data-pending={pendingLabel ? "" : undefined}
         >
-          {SETTINGS_NAV_ITEMS.map((id) => (
-            <option key={id} value={id}>
-              {t(`section.${id}`)}
-            </option>
-          ))}
-        </select>
+          {pendingLabel ??
+            (current && section !== current ? t(`section.${current}`) : t("nav.section"))}
+        </span>
+        <span className="settings-compact-navigation__picker">
+          <span aria-hidden="true">
+            {t(`section.${section}`)}
+            <Icon name="chevron" size={16} />
+          </span>
+          <select
+            className="app-select settings-select-input"
+            aria-label={t("nav.section")}
+            aria-description={pendingLabel}
+            data-help-anchor="maintenance"
+            value={section}
+            onChange={(event) => {
+              const match = SETTINGS_NAV_ITEMS.find((id) => id === event.target.value);
+              if (match) onChoose(match);
+            }}
+          >
+            {SETTINGS_NAV_ITEMS.map((id) => (
+              <option key={id} value={id}>
+                {t(`section.${id}`)}
+                {pending.includes(id) ? ` · ${t("draft.pending")}` : ""}
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
       {isOpen &&
         createPortal(

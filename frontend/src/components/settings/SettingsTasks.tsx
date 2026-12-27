@@ -53,7 +53,7 @@ const terms: Record<SettingsTarget, string> = {
   dateinamen:
     "umbenennen namen personen vorname nachname spitzname format trennzeichen benennungsschema rename name person nickname separator filename",
   erkennung:
-    "cluster gesichter neu ordnen genauigkeit schwelle schwellenwert präzision ähnlichkeit recognition grouping precision threshold faces",
+    "cluster gesichter neu ordnen genauigkeit schwelle schwellenwert präzision ähnlichkeit recognition grouping precision threshold faces personenerkennung personenvorschläge automatisch optimieren automatic tuning optimize person matching",
   updates: "version aktualisierung automatische suchen updates check automatically",
   daten: "bibliotheksstatus library status maintenance",
   sicherung: "backup export wiederherstellen restore sicherung",
@@ -108,12 +108,15 @@ export function SettingsTasks({
   heading: Heading = "h3",
   onChoose,
   current,
+  pending = [],
 }: {
+  pending?: readonly SettingsTarget[];
   groups: ReturnType<typeof useSettingsTasks>;
   onChoose: (section: SettingsTarget) => void;
   heading?: "h2" | "h3";
   current?: SettingsTarget;
 }) {
+  const { t } = useTranslation("settings");
   return (
     <>
       {groups.map(({ id, title, tasks }) => (
@@ -125,6 +128,7 @@ export function SettingsTasks({
                 <button
                   className="settings-nav__link"
                   type="button"
+                  aria-description={pending.includes(section) ? t("draft.pending") : undefined}
                   data-settings-target={section}
                   aria-current={section === current ? "location" : undefined}
                   onClick={() => onChoose(section)}
@@ -144,11 +148,13 @@ export function SettingsTasks({
 
 export function MaintenanceLinks({
   heading,
+  logDirty,
   sharedAvailable,
   current,
   onChoose,
 }: {
   sharedAvailable: boolean;
+  logDirty: boolean;
   heading?: "h2" | "h3";
   current?: SettingsTarget;
   onChoose: (target: SettingsTarget) => void;
@@ -157,7 +163,13 @@ export function MaintenanceLinks({
   const groups = useSettingsTasks(sharedAvailable);
   return (
     <nav className="settings-maintenance-nav" aria-label={t("section.daten")}>
-      <SettingsTasks heading={heading} groups={groups} current={current} onChoose={onChoose} />
+      <SettingsTasks
+        pending={logDirty ? ["settings-diagnostics"] : []}
+        heading={heading}
+        groups={groups}
+        current={current}
+        onChoose={onChoose}
+      />
     </nav>
   );
 }

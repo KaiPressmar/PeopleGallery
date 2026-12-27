@@ -372,7 +372,7 @@ The sample portraits are from NASA and the U.S. Navy. [NASA portrait in scikit i
 <details>
 <summary>Filenames</summary>
 
-Under **Settings → Filenames**, choose full name, first name, or nickname with first name as fallback. This keeps full names in the library while allowing filenames such as “IMG_1234 Anna, Tom.jpg”. If two people in the photo share a first name, Face Manager adds enough of each surname to distinguish them. Switching name formats replaces an earlier suffix rather than appending a second one. This includes older single-name, abbreviated, “und”-joined and underscore-separated formats. Review the preview carefully if names or custom separators have changed.
+Under **Settings → Filenames**, choose full name, first name, or nickname with first name as fallback. This keeps full names in the library while allowing filenames such as “IMG_1234 Anna, Tom.jpg”. If two people in the photo share a first name, Face Manager adds enough of each surname to distinguish them. Switching name formats replaces an earlier suffix rather than appending a second one. This includes older single-name, abbreviated, “und”-joined and underscore-separated formats. Check the preview and choose **Save filename rules** (**Save** in smaller windows). **Discard change** restores the saved selection. Saving filename rules leaves pending log changes untouched.
 
 ![Filename rules and preview](docs/screenshots/settings-filenames.webp)
 
@@ -594,9 +594,13 @@ If photo preparation stops unexpectedly, the import pauses. Read its notice in *
 <details>
 <summary>Settings and shared folders</summary>
 
-Choose a task on the left or use **Find settings**. Try “dark mode” or “change language”. Use the arrow keys to browse results. Enter opens a single match. In narrow windows, use the magnifier. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics. Advanced options are labeled. In grouping settings, choose how closely faces must match, or use automatic tuning. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library. A direct link opens its settings section.
+Choose a task on the left or use **Find settings**. Try “dark mode” or “change language”. Press **Ctrl+F** to search, then use the arrow keys to browse results. Enter opens a single match. In narrow windows, the magnifier also opens the search. A dot marks sections with unsaved edits. In narrow windows their names appear above the section picker. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Face recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics.
 
-Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. In a narrow window, open **More → App color scheme**. System follows the operating system. **Find settings** remains available when switching sections, including behind the magnifier beside the section picker on narrow screens.
+In **Face recognition and grouping**, **Optimize automatically** adapts grouping and person suggestions in the background as you confirm photos of different people. New libraries start in automatic mode. A previous manual setting stays in effect until you enable the option. Turn it off to adjust precision yourself. Expand **How does grouping work?** for details. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library.
+
+![Grouping precision and controls for existing groups](docs/screenshots/settings-grouping.webp)
+
+Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. In a narrow window, open **More → App color scheme**. System follows the operating system.
 
 The optional holiday theme adds a string of lights and an interactive winter village. Snow collects on the ground, and browsing may reveal a shooting star, dancing hat or sleigh. Move the pointer across the village to blow the snow. Click three times or press Space three times on the village to build a snowman. On small screens, use the village in the preview.
 

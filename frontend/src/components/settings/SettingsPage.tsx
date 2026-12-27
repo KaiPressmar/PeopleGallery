@@ -2,13 +2,13 @@ import translations from "i18next";
 import { SettingsLoading } from "../shared/WorkspaceLoading";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "../../i18n/LanguagePicker";
+import { workspaceLayoutScale } from "../../utils/workspaceZoom";
 import { useUnsavedSettings } from "./useUnsavedSettings";
 import SettingsNavigation from "./SettingsNavigation";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AppSettings,
   type FilenamePersonNameForm,
-  autoTuneClusterThreshold,
   checkForUpdates,
   exportDatabase,
   fetchSettings,
@@ -56,8 +56,9 @@ import ArchiveRepair from "./ArchiveRepair";
 import UbuntuUpdateOutcome from "../shared/UbuntuUpdateOutcome";
 import { publishWorkspaceLibraryId, subscribeToTopic } from "../../utils/events";
 import "./settings-maintenance-navigation.css";
-import "./settings-advanced-tag.css";
 import "./settings-card-title-row.css";
+import "./settings-workspace.css";
+import { Icon } from "../shared/Icon";
 
 const THEME_OPTIONS: ThemeMode[] = ["system", "light", "dark"];
 const PERSON_NAME_JOINER_PRESETS = [
@@ -367,12 +368,16 @@ const SettingsPage: React.FC<{
   const [fileLogLevelInput, setFileLogLevelInput] =
     useState<AppSettings["file_log_level"]>("ERROR");
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isSavingClustering, setIsSavingClustering] = useState(false);
+  // These writes return complete settings snapshots. Keep them serialized.
+  const [savingAction, setSavingAction] = useState<
+    "filename" | "logs" | "updates" | "grouping" | null
+  >(null);
+  const nameFormField = useRef<HTMLDivElement>(null);
   const [clusteringSaveState, setClusteringSaveState] = useState<"saved" | "pending" | "error">(
     "saved",
   );
-  const [isAutoTuning, setIsAutoTuning] = useState(false);
+  const isSaving = savingAction !== null || clusteringSaveState === "pending";
+  const automaticGrouping = settings?.clustering_automatic ?? true;
   const [isReclustering, setIsReclustering] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -398,8 +403,6 @@ const SettingsPage: React.FC<{
     isImporting ||
     isInspectingBackup ||
     isSaving ||
-    isSavingClustering ||
-    isAutoTuning ||
     cachePolicySaving ||
     pendingRestore !== null;
   const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
@@ -482,9 +485,7 @@ const SettingsPage: React.FC<{
     pendingStrictnessRef.current = null;
     queuedStrictnessRef.current = null;
     setClusteringSaveState("saved");
-    setIsSavingClustering(false);
-    setIsSaving(false);
-    setIsAutoTuning(false);
+    setSavingAction(null);
     setFeedback({});
     setFilenameFeedback(null);
   }, []);
@@ -628,6 +629,42 @@ const SettingsPage: React.FC<{
     [invalidateSettingsDrafts],
   );
 
+  // The compact switcher grows when a translation wraps or a second draft appears.
+  useLayoutEffect(() => {
+    const page = settingsPageRef.current;
+    const nav = page?.querySelector<HTMLElement>(".settings-navigation");
+    const scroller = page?.closest<HTMLElement>(".page-content");
+    if (!active || isLoading || !page || !nav || !scroller) return;
+    let previousOffset = 0;
+    const measure = () => {
+      const offset = nav.offsetHeight + parseFloat(getComputedStyle(scroller).paddingBlockStart);
+      page.style.setProperty("--settings-nav-offset", offset + "px");
+      const heading = document.activeElement;
+      // Preserve the anchored heading when the selected label grows or shrinks.
+      if (
+        previousOffset &&
+        previousOffset !== offset &&
+        heading instanceof HTMLElement &&
+        page.contains(heading) &&
+        heading.matches("h2, h3, h4") &&
+        nav.querySelector("select")?.getClientRects().length
+      ) {
+        const top = heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        if (top >= 0 && top <= (previousOffset + 24) * workspaceLayoutScale()) {
+          (heading.closest(".settings-group__header")?.parentElement ?? heading).scrollIntoView({
+            block: "start",
+          });
+        }
+      }
+      previousOffset = offset;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [active, isLoading]);
+
   useLayoutEffect(() => {
     if (!active || isLoading || !activeSection) return;
     const target = document.getElementById(`settings-${activeSection}`);
@@ -659,13 +696,14 @@ const SettingsPage: React.FC<{
     const update = () => {
       frame = undefined;
       const scrollerTop = scroller.getBoundingClientRect().top;
+      const scale = workspaceLayoutScale();
       let visible: SettingsSection = "darstellung";
       for (const { section, element } of sections) {
         // A section scrolled into view rests below the sticky switcher (its scroll margin), so that
         // resting place counts as "reached" even when it lies further down than the default band.
         const margin = Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
         const threshold =
-          scrollerTop + Math.max(Math.min(96, scroller.clientHeight / 4), margin + 8);
+          scrollerTop + scale * Math.max(Math.min(96, scroller.clientHeight / 4), margin + 8);
         if (element.getBoundingClientRect().top > threshold) break;
         visible = section;
       }
@@ -682,7 +720,7 @@ const SettingsPage: React.FC<{
           if (!node) return false;
           const top = node.getBoundingClientRect().top;
           const margin = parseFloat(getComputedStyle(node).scrollMarginTop) || 0;
-          return top <= scrollerTop + Math.max(96, margin + 16);
+          return top <= scrollerTop + scale * Math.max(96, margin + 16);
         })
         .slice(-1)[0];
       setSubsection(subsection);
@@ -691,6 +729,8 @@ const SettingsPage: React.FC<{
       frame ??= window.requestAnimationFrame(update);
     };
     const resize = new ResizeObserver(measure);
+    const nav = page.querySelector(".settings-navigation");
+    if (nav) resize.observe(nav);
     resize.observe(page);
     resize.observe(scroller);
     scroller.addEventListener("scroll", measure, { passive: true });
@@ -709,7 +749,6 @@ const SettingsPage: React.FC<{
     }
     const { value, revision, libraryId } = save;
     strictnessSaveInFlightRef.current = true;
-    setIsSavingClustering(true);
     setClusteringSaveState("pending");
     try {
       const next = await updateSettings(
@@ -737,8 +776,6 @@ const SettingsPage: React.FC<{
       queuedStrictnessRef.current = null;
       if (queued) {
         void persistStrictness(queued);
-      } else if (strictnessRevisionRef.current === revision) {
-        setIsSavingClustering(false);
       }
     }
   };
@@ -788,45 +825,25 @@ const SettingsPage: React.FC<{
     void persistStrictness({ value, revision, libraryId: settingsLibraryId.current });
   };
 
-  const handleAutoTuneThreshold = async () => {
-    if (localRestoreInFlight.current) return;
+  const handleAutomaticGrouping = async (enabled: boolean) => {
+    if (isSaving || localRestoreInFlight.current) return;
     const epoch = settingsEpoch.current;
-    if (strictnessSaveTimerRef.current !== null) {
-      window.clearTimeout(strictnessSaveTimerRef.current);
-      strictnessSaveTimerRef.current = null;
-    }
-    pendingStrictnessRef.current = null;
-    strictnessRevisionRef.current += 1;
-    setIsAutoTuning(true);
+    setSavingAction("grouping");
     report("erkennung");
     try {
-      const result = await autoTuneClusterThreshold(settingsLibraryId.current);
-      if (epoch !== settingsEpoch.current) return;
-      setStrictnessInput(result.strictness.toFixed(2));
-      setSettings((current) =>
-        current
-          ? {
-              ...current,
-              cluster_distance_threshold: result.threshold,
-              clustering_strictness: result.strictness,
-              clustering_profile: result.profile,
-            }
-          : current,
+      const next = await updateSettings(
+        { clustering_automatic: enabled },
+        settingsLibraryId.current,
       );
+      if (epoch !== settingsEpoch.current) return;
+      setSettings(next);
+      setStrictnessInput(next.clustering_strictness.toFixed(2));
       setClusteringSaveState("saved");
-      report(
-        "erkennung",
-        t("feedback.tuned", { count: result.person_count }) + " " + t("feedback.groupingHint"),
-      );
-    } catch (tuneError) {
-      if (epoch !== settingsEpoch.current) return;
-      report(
-        "erkennung",
-        tuneError instanceof Error ? tuneError.message : t("feedback.autoTuneFailed"),
-        true,
-      );
+    } catch {
+      if (epoch === settingsEpoch.current)
+        report("erkennung", t("feedback.groupingSaveFailed"), true);
     } finally {
-      if (epoch === settingsEpoch.current) setIsAutoTuning(false);
+      if (epoch === settingsEpoch.current) setSavingAction(null);
     }
   };
 
@@ -857,7 +874,7 @@ const SettingsPage: React.FC<{
   const handleSaveSuffixFormat = async () => {
     if (!canSaveFilenameFormat || localRestoreInFlight.current) return;
     const epoch = settingsEpoch.current;
-    setIsSaving(true);
+    setSavingAction("filename");
     setFilenameFeedback(null);
     try {
       const next = await updateSettings(
@@ -884,14 +901,14 @@ const SettingsPage: React.FC<{
         error: true,
       });
     } finally {
-      if (epoch === settingsEpoch.current) setIsSaving(false);
+      if (epoch === settingsEpoch.current) setSavingAction(null);
     }
   };
 
   const handleSaveLogLevel = async () => {
-    if (localRestoreInFlight.current) return;
+    if (isSaving || localRestoreInFlight.current) return;
     const epoch = settingsEpoch.current;
-    setIsSaving(true);
+    setSavingAction("logs");
     report("protokoll");
     try {
       const next = await updateSettings(
@@ -912,14 +929,14 @@ const SettingsPage: React.FC<{
         true,
       );
     } finally {
-      if (epoch === settingsEpoch.current) setIsSaving(false);
+      if (epoch === settingsEpoch.current) setSavingAction(null);
     }
   };
 
   const handleAutomaticUpdateChecks = async (enabled: boolean) => {
-    if (localRestoreInFlight.current) return;
+    if (isSaving || localRestoreInFlight.current) return;
     const epoch = settingsEpoch.current;
-    setIsSaving(true);
+    setSavingAction("updates");
     report("updates");
     try {
       const next = await updateSettings(
@@ -940,7 +957,7 @@ const SettingsPage: React.FC<{
         true,
       );
     } finally {
-      if (epoch === settingsEpoch.current) setIsSaving(false);
+      if (epoch === settingsEpoch.current) setSavingAction(null);
     }
   };
 
@@ -1223,6 +1240,8 @@ const SettingsPage: React.FC<{
       ) : (
         <div className="settings-layout">
           <SettingsNavigation
+            filenameDirty={filenameFormatChanged}
+            logDirty={logLevelChanged}
             active={active}
             section={selectedSection}
             current={subsection}
@@ -1236,8 +1255,7 @@ const SettingsPage: React.FC<{
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">{t("appearance.choose")}</h2>
-                  <p className="settings-card__copy">{t("appearance.description")}</p>
+                  <p className="settings-card__copy">{t("appearance.immediate")}</p>
 
                   <div
                     className="settings-theme-options"
@@ -1261,6 +1279,9 @@ const SettingsPage: React.FC<{
                           aria-describedby={`settings-theme-${option}-description`}
                           onChange={() => setThemeMode(option)}
                         />
+                        <span className="theme-sample" data-mode={option} aria-hidden="true">
+                          {themeMode === option && <Icon name="check" size={16} />}
+                        </span>
                         <strong>{t(`appearance.${option}`)}</strong>
                         <span id={`settings-theme-${option}-description`}>
                           {t(`appearance.${option}Description`)}
@@ -1271,18 +1292,16 @@ const SettingsPage: React.FC<{
                   <div className="settings-language" id="settings-language">
                     <LanguagePicker />
                   </div>
-                  <HolidayLookSettings />
                   <AccentSettings />
-                  {themeSaveFailed ? (
+                  {themeSaveFailed && (
                     <div className="settings-feedback settings-feedback--error">
                       <p role="alert">{t("appearance.saveError")}</p>
                       <button className="secondary-button" type="button" onClick={retryThemeSave}>
                         {t("appearance.retry")}
                       </button>
                     </div>
-                  ) : (
-                    <p className="settings-card__copy">{t("appearance.immediate")}</p>
                   )}
+                  <HolidayLookSettings />
                 </section>
               </div>
             </section>
@@ -1309,9 +1328,6 @@ const SettingsPage: React.FC<{
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">{t("filename.title")}</h2>
-                  <p className="settings-card__copy">{t("filename.scope")}</p>
-
                   <section
                     className="filename-rule-card filename-rule-card--name"
                     aria-labelledby="filename-rule-name"
@@ -1326,6 +1342,7 @@ const SettingsPage: React.FC<{
                       className="settings-format-presets"
                       role="group"
                       aria-label={t("filename.nameForm")}
+                      ref={nameFormField}
                     >
                       {NAME_FORM_OPTIONS.map((option) => (
                         <button
@@ -1337,6 +1354,7 @@ const SettingsPage: React.FC<{
                           }
                           type="button"
                           disabled={isSaving}
+                          data-name-form={option}
                           aria-pressed={nameFormInput === option}
                           aria-describedby={`filename-name-form-${option}`}
                           onClick={() => {
@@ -1518,37 +1536,10 @@ const SettingsPage: React.FC<{
                     </section>
                   </div>
 
-                  <div className="settings-format-preview filename-format-result">
-                    <span className="settings-format-preview__label">{t("filename.preview")}</span>
-                    <code>{suffixPreview}</code>
+                  <div className="settings-actions filename-defaults">
                     <small>
                       {t("filename.originalPreview")} <code>{SAMPLE_BASENAME}</code>
                     </small>
-                  </div>
-
-                  <div className="settings-actions">
-                    <button
-                      className="primary-button"
-                      onClick={handleSaveSuffixFormat}
-                      disabled={!canSaveFilenameFormat}
-                    >
-                      {isSaving ? t("filename.saving") : t("filename.save")}
-                    </button>
-                    {filenameFormatChanged && (
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={isSaving}
-                        onClick={() => {
-                          setFilenameBlockSeparatorInput(settings.filename_person_block_separator);
-                          setPersonJoinerInput(settings.filename_person_joiner);
-                          setNameFormInput(settings.filename_person_name_form ?? "full");
-                          setFilenameFeedback(null);
-                        }}
-                      >
-                        {t("draft.discard")}
-                      </button>
-                    )}
                     <button
                       className="secondary-button"
                       disabled={isSaving}
@@ -1565,26 +1556,81 @@ const SettingsPage: React.FC<{
                       {t("filename.defaults")}
                     </button>
                   </div>
-                  {filenameFormatChanged && !filenameFeedback && (
-                    <small
-                      className="settings-save-state settings-save-state--pending"
-                      role="status"
-                    >
-                      {t("filename.unsaved")}
-                    </small>
-                  )}
-                  {filenameFeedback && (
-                    <p
-                      className={
-                        filenameFeedback.error
-                          ? "settings-feedback settings-feedback--error"
-                          : "settings-feedback"
-                      }
-                      role={filenameFeedback.error ? "alert" : "status"}
-                    >
-                      {filenameFeedback.text}
-                    </p>
-                  )}
+                  <div
+                    className="filename-decision"
+                    data-dirty={filenameFormatChanged || undefined}
+                  >
+                    <div className="settings-format-preview filename-format-result">
+                      <span className="settings-format-preview__label">
+                        {t("filename.preview")}
+                      </span>
+                      <code>{suffixPreview}</code>
+                    </div>
+
+                    <div className="settings-actions">
+                      <button
+                        className="primary-button"
+                        onClick={handleSaveSuffixFormat}
+                        aria-label={
+                          savingAction === "filename" ? t("filename.saving") : t("filename.save")
+                        }
+                        disabled={!canSaveFilenameFormat}
+                      >
+                        {savingAction === "filename" ? (
+                          t("filename.saving")
+                        ) : (
+                          <>
+                            <span className="draft-wide">{t("filename.save")}</span>
+                            <span className="draft-small">{t("draft.saveShort")}</span>
+                          </>
+                        )}
+                      </button>
+                      {filenameFormatChanged && (
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          aria-label={t("draft.discard")}
+                          disabled={isSaving}
+                          onClick={() => {
+                            nameFormField.current
+                              ?.querySelector<HTMLButtonElement>(
+                                `button[data-name-form="${settings.filename_person_name_form ?? "full"}"]`,
+                              )
+                              ?.focus();
+                            setFilenameBlockSeparatorInput(
+                              settings.filename_person_block_separator,
+                            );
+                            setPersonJoinerInput(settings.filename_person_joiner);
+                            setNameFormInput(settings.filename_person_name_form ?? "full");
+                            setFilenameFeedback(null);
+                          }}
+                        >
+                          <span className="draft-wide">{t("draft.discard")}</span>
+                          <span className="draft-small">{t("draft.discardShort")}</span>
+                        </button>
+                      )}
+                    </div>
+                    {filenameFormatChanged && !filenameFeedback && (
+                      <small
+                        className="settings-save-state settings-save-state--pending"
+                        role="status"
+                      >
+                        {t("filename.unsaved")}
+                      </small>
+                    )}
+                    {filenameFeedback && (
+                      <p
+                        className={
+                          filenameFeedback.error
+                            ? "settings-feedback settings-feedback--error"
+                            : "settings-feedback"
+                        }
+                        role={filenameFeedback.error ? "alert" : "status"}
+                      >
+                        {filenameFeedback.text}
+                      </p>
+                    )}
+                  </div>
                   <a className="rename-settings-link" href="#/dateinamen">
                     {t("filename.suggestions")} <span aria-hidden="true">→</span>
                   </a>
@@ -1595,78 +1641,88 @@ const SettingsPage: React.FC<{
             <section className="settings-group" id="settings-erkennung">
               <header className="settings-group__header">
                 <h2 tabIndex={-1}>{t("section.erkennung")}</h2>
-                <span className="settings-advanced-tag">{t("nav.advanced")}</span>
-                <p>{t("grouping.intro")}</p>
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card settings-card--clustering">
                   <div className="settings-card__title-row">
-                    <h2 className="settings-card__title">{t("grouping.precision")}</h2>
+                    <h3 className="settings-card__title">{t("grouping.precision")}</h3>
                     <GlossaryHint term="groupingPrecision" />
                   </div>
-                  <p className="settings-card__copy">{t("grouping.about")}</p>
-
-                  <div className="settings-clustering-control">
-                    <label className="settings-field">
-                      <span className="settings-clustering-control__label">
-                        <strong>{t("grouping.accuracy")}</strong>
-                        <output>{Math.round(Number(strictnessInput) * 100)} %</output>
-                      </span>
-                      <input
-                        className="settings-clustering-slider"
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={strictnessInput}
-                        onChange={(event) => scheduleStrictnessSave(event.target.value)}
-                        onPointerUp={flushStrictnessSave}
-                        onBlur={flushStrictnessSave}
-                        aria-label={t("grouping.slider")}
-                        disabled={isAutoTuning}
-                      />
-                      <span className="settings-clustering-scale">
-                        <span>{t("grouping.looser")}</span>
-                        <span>{t("grouping.stricter")}</span>
-                      </span>
-                    </label>
-
-                    <div className="settings-clustering-actions">
-                      <button
-                        className="primary-button settings-auto-tune-button"
-                        type="button"
-                        onClick={handleAutoTuneThreshold}
-                        disabled={isAutoTuning || isSavingClustering}
-                        title={t("grouping.optimizeHelp")}
-                      >
-                        {isAutoTuning ? t("grouping.optimizing") : t("grouping.optimize")}
-                      </button>
-                      <button
-                        className="settings-text-button"
-                        type="button"
-                        onClick={handleResetStrictness}
-                        disabled={isAutoTuning || isSavingClustering}
-                      >
-                        {t("grouping.reset")}
-                      </button>
-                    </div>
-
-                    <span
-                      className={`settings-save-state settings-save-state--${clusteringSaveState}`}
-                      role="status"
-                    >
-                      {clusteringSaveState === "pending"
-                        ? t("grouping.pending")
-                        : clusteringSaveState === "error"
-                          ? t("grouping.failed")
-                          : t("grouping.saved")}
+                  <label className="settings-toggle-row settings-grouping-toggle">
+                    <input
+                      type="checkbox"
+                      checked={automaticGrouping}
+                      aria-labelledby="grouping-mode"
+                      aria-describedby="grouping-summary"
+                      aria-disabled={isSaving || !settings}
+                      onChange={(event) => void handleAutomaticGrouping(event.target.checked)}
+                    />
+                    <span>
+                      <strong id="grouping-mode">{t("grouping.automatic")}</strong>
+                      <small id="grouping-summary">
+                        {t(automaticGrouping ? "grouping.adaptive" : "grouping.about")}
+                      </small>
                     </span>
-                  </div>
+                  </label>
+                  {savingAction === "grouping" && (
+                    <span role="status">{t("grouping.pending")}</span>
+                  )}
+                  {!automaticGrouping && (
+                    <div className="settings-clustering-control">
+                      <label className="settings-field">
+                        <span className="settings-clustering-control__label">
+                          <strong>{t("grouping.accuracy")}</strong>
+                          <output>{Math.round(Number(strictnessInput) * 100)} %</output>
+                        </span>
+                        <input
+                          className="settings-clustering-slider"
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                          value={strictnessInput}
+                          onChange={(event) => scheduleStrictnessSave(event.target.value)}
+                          onPointerUp={flushStrictnessSave}
+                          onBlur={flushStrictnessSave}
+                          aria-label={t("grouping.slider")}
+                          aria-describedby="grouping-summary"
+                          aria-valuetext={`${Math.round(Number(strictnessInput) * 100)} %`}
+                          disabled={savingAction !== null}
+                        />
+                        <span className="settings-clustering-scale">
+                          <span>{t("grouping.looser")}</span>
+                          <span>{t("grouping.stricter")}</span>
+                        </span>
+                      </label>
 
+                      <div className="settings-clustering-actions">
+                        <button
+                          className="settings-text-button"
+                          type="button"
+                          onClick={handleResetStrictness}
+                          disabled={isSaving}
+                        >
+                          {t("grouping.reset")}
+                        </button>
+                      </div>
+
+                      <span
+                        className={`settings-save-state settings-save-state--${clusteringSaveState}`}
+                        role="status"
+                      >
+                        {clusteringSaveState === "pending"
+                          ? t("grouping.pending")
+                          : clusteringSaveState === "error"
+                            ? t("grouping.failed")
+                            : t("grouping.saved")}
+                      </span>
+                    </div>
+                  )}
                   {settings && (
                     <details className="settings-clustering-details">
                       <summary>{t("grouping.details")}</summary>
                       <p>{t("grouping.rules")}</p>
+                      <p>{t("grouping.why")}</p>
                       <div className="settings-clustering-details__values">
                         <span>
                           {t("grouping.similarity")}{" "}
@@ -1701,12 +1757,11 @@ const SettingsPage: React.FC<{
                       className="secondary-button"
                       type="button"
                       onClick={() => setConfirmRecluster(true)}
-                      disabled={isReclustering || isAutoTuning || isSavingClustering}
+                      disabled={isReclustering || isSaving}
                     >
                       {isReclustering ? t("grouping.starting") : t("grouping.start")}
                     </button>
                   </div>
-                  <p className="settings-clustering-recluster__note">{t("grouping.why")}</p>
                   {sectionFeedback("erkennung")}
                   {confirmRecluster && (
                     <ConfirmActionDialog
@@ -1730,8 +1785,21 @@ const SettingsPage: React.FC<{
               </header>
               <div className="settings-group__cards">
                 <section className="settings-card">
-                  <h2 className="settings-card__title">{t("updates.title")}</h2>
-                  <p className="settings-card__copy">{t("updates.intro")}</p>
+                  <div className="settings-version">
+                    <div>
+                      <strong>Face Manager</strong>
+                      <span>{t("updates.installed", { version: __APP_VERSION__ })}</span>
+                    </div>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={handleManualUpdateCheck}
+                      disabled={isCheckingUpdates}
+                    >
+                      <Icon name="refresh" size={16} />
+                      {isCheckingUpdates ? t("updates.checking") : t("updates.doCheck")}
+                    </button>
+                  </div>
                   <label className="settings-toggle-row">
                     <input
                       type="checkbox"
@@ -1744,16 +1812,8 @@ const SettingsPage: React.FC<{
                       <small>{t("updates.note")}</small>
                     </span>
                   </label>
-                  <div className="settings-actions">
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      onClick={handleManualUpdateCheck}
-                      disabled={isCheckingUpdates}
-                    >
-                      {isCheckingUpdates ? t("updates.checking") : t("updates.doCheck")}
-                    </button>
-                  </div>
+                  <p className="settings-card__copy">{t("updates.intro")}</p>
+                  {savingAction === "updates" && <span role="status">{t("filename.saving")}</span>}
                   {sectionFeedback("updates")}
                   <UbuntuUpdateOutcome result={lastUbuntuUpdate} />
                 </section>
@@ -1766,6 +1826,7 @@ const SettingsPage: React.FC<{
               </header>
               <div className="settings-maintenance-compact">
                 <MaintenanceLinks
+                  logDirty={logLevelChanged}
                   sharedAvailable={sharedMaintenanceAvailable}
                   current={subsection}
                   onChoose={goToTask}
@@ -1825,7 +1886,7 @@ const SettingsPage: React.FC<{
               <div className="settings-group__cards">
                 <section className="settings-card">
                   <h3 id="settings-sicherung" tabIndex={-1} className="settings-card__title">
-                    {t("restore.heading")}
+                    <Icon name="history" size={18} /> {t("restore.heading")}
                   </h3>
                   <p className="settings-card__copy">{t("restore.headingHelp")}</p>
 
@@ -1875,7 +1936,7 @@ const SettingsPage: React.FC<{
 
                 <div className="settings-maintenance-group">
                   <h3 id="settings-speicherorte" tabIndex={-1}>
-                    {t("section.speicherorte")}
+                    <Icon name="folder" size={18} /> {t("section.speicherorte")}
                   </h3>
                   <ImagePathCleanupCard
                     key={settings?.library_id}
@@ -1897,7 +1958,7 @@ const SettingsPage: React.FC<{
 
                 <section className="settings-card">
                   <h3 id="settings-diagnostics" tabIndex={-1} className="settings-card__title">
-                    {t("logs.title")}
+                    <Icon name="activity" size={18} /> {t("logs.title")}
                   </h3>
                   <p className="settings-card__copy">{t("logs.about")}</p>
 
@@ -1938,7 +1999,7 @@ const SettingsPage: React.FC<{
                       onClick={handleSaveLogLevel}
                       disabled={isSaving || !logLevelChanged}
                     >
-                      {isSaving ? t("filename.saving") : t("logs.save")}
+                      {savingAction === "logs" ? t("filename.saving") : t("logs.save")}
                     </button>
                     <button
                       className="secondary-button"

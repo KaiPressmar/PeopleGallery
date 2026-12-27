@@ -1,13 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="216" fill="#07575c"/>
-  <path d="M212 689 118 253a26 26 0 0 1 20-31l538-115a26 26 0 0 1 31 20l25 113"
-    fill="none" stroke="#f8efd9" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
-  <g transform="matrix(1 0 -.045 1 25 0)">
-    <rect x="252" y="260" width="622" height="606" rx="34" fill="#f8efd9"/>
-    <path d="M304 312h518v454H304z" fill="#07575c"/>
-    <path d="M330 338h466v402H330z" fill="#f8efd9"/>
-    <circle cx="688" cy="442" r="66" fill="#fc6847"/>
-    <circle cx="505" cy="533" r="85" fill="#07575c"/>
-    <path d="M338 740c26-68 91-114 167-114s141 46 167 114z" fill="#07575c"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="tile" cx=".1" cy="0" r="1.25">
+      <stop stop-color="#35d9c6"/>
+      <stop offset=".32" stop-color="#098888"/>
+      <stop offset=".68" stop-color="#064958"/>
+      <stop offset="1" stop-color="#042d3d"/>
+    </radialGradient>
+    <linearGradient id="light" x2=".35" y2="1">
+      <stop stop-color="#e4fff9" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#a8fff2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#001b2b" stop-opacity=".35"/>
+    </linearGradient>
+    <linearGradient id="mint" x1=".2" y1="0" x2=".5" y2="1">
+      <stop stop-color="#82ffe4"/>
+      <stop offset="1" stop-color="#1bc1a7"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".35" y2="1">
+      <stop stop-color="#fffefa"/>
+      <stop offset="1" stop-color="#f3f5ef"/>
+    </linearGradient>
+    <linearGradient id="portrait" x1="0" y1="0" x2=".6" y2="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(390 360) scale(400)">
+      <stop stop-color="#09928c"/>
+      <stop offset="1" stop-color="#045866"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".5" y2="1">
+      <stop stop-color="#ff9953"/>
+      <stop offset="1" stop-color="#fa5b40"/>
+    </linearGradient>
+    <filter id="shade" x="-35%" y="-35%" width="170%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="25"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="236" fill="url(#tile)"/>
+  <rect x="4" y="4" width="1016" height="1016" rx="232" fill="none" stroke="url(#light)" stroke-width="8"/>
+  <g id="photos">
+    <g transform="rotate(-12 462 478)">
+      <rect x="179" y="213" width="566" height="570" rx="55" fill="#001b23" opacity=".35" filter="url(#shade)"/>
+      <rect x="179" y="193" width="566" height="570" rx="55" fill="url(#mint)"/>
+      <rect x="182" y="196" width="560" height="564" rx="52" fill="none" stroke="url(#light)" stroke-width="6"/>
+    </g>
+    <rect x="259" y="279" width="580" height="580" rx="62" fill="#001b26" opacity=".5" filter="url(#shade)"/>
+    <rect x="259" y="254" width="580" height="584" rx="62" fill="#c6dfd9"/>
+    <rect x="259" y="250" width="580" height="580" rx="62" fill="url(#paper)"/>
+    <circle cx="727" cy="363" r="59" fill="url(#sun)"/>
+    <path fill="url(#portrait)" d="M651 492a108 108 0 1 1-216 0 108 108 0 1 1 216 0ZM352 731c9-64 75-105 146-105h90c71 0 137 41 146 105q3 21-19 21H371q-22 0-19-21Z"/>
   </g>
 </svg>

@@ -23,7 +23,7 @@ Face Manager organizes photos on your Windows or Ubuntu computer. Put names to f
 
 On Ubuntu, open a terminal in your downloads folder and run `sudo apt install` with the filename for your release. To update manually, close Face Manager and repeat the command with the new file. If you upgrade Ubuntu, install the package built for your new Ubuntu release.
 
-When you open a local `.deb`, Ubuntu App Center shows the package name `face-manager`, its short description and a generic package icon. After installation, look for the Face Manager icon in the applications menu. [How App Center displays local packages](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
+When you open a local `.deb`, Ubuntu App Center shows the package name `face-manager`, its short description and a generic package icon. After installation, look for the teal Face Manager icon with two stacked photos in the applications menu. [How App Center displays local packages](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
 
 ```bash
 # Example for Ubuntu 22.04. Replace X.Y.Z with the downloaded version.

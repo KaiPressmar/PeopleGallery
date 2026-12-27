@@ -37,7 +37,7 @@ jobs:
           test -z "$(find . -regextype posix-extended -type f ! -regex './(index.html|LICENSES.txt|assets/[A-Za-z0-9._-]+[.](js|css|svg))' -print -quit)"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist-lan/lan
 

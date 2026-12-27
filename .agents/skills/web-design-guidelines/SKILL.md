@@ -1,6 +1,6 @@
 ---
 name: web-design-guidelines
-description: Optional second opinion for Face Manager. Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices".
+description: Optional second opinion for PeopleGallery. Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices".
 metadata:
   author: vercel
   version: "1.1.0"

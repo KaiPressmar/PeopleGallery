@@ -1,6 +1,6 @@
-# Open Face Manager on another device
+# Open PeopleGallery on another device
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/wlan-browser-access.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/wlan-browser-access.md)
 
 ### Session scope
 
@@ -20,7 +20,7 @@ Scan a one-use invitation within five minutes. Compare the six digits on both sc
 
 ### HTTPS bootstrap on a home network
 
-The QR code opens the [static project page](https://kaipressmar.github.io/face-manager/). Connection details and the one-use invitation are in the URL fragment, not the HTTP request. Remove the fragment before connecting. The browser uses direct WebTransport with the session certificate fingerprint. Generate fresh credentials per share. Do not relay photos or library operations through the public host.
+The QR code opens the [static project page](https://kaipressmar.github.io/PeopleGallery/). Connection details and the one-use invitation are in the URL fragment, not the HTTP request. Remove the fragment before connecting. The browser uses direct WebTransport with the session certificate fingerprint. Generate fresh credentials per share. Do not relay photos or library operations through the public host.
 
 Build the mobile bundle with `npm --prefix frontend run build:lan`. Build and deploy only from main, with deployment credentials confined to the deployment job. The current Pages project shares its origin with other projects under the same owner; a dedicated domain requires separate DNS, hosting and coordinated desktop migration. Publish only the static entry, without third-party scripts or analytics. Keep it compatible with installed desktop versions. The existing Pages workflow publishes from main or by manual dispatch. The bootstrap is executable code and needs the same integrity controls as an application release.
 

@@ -133,7 +133,7 @@ function Styleguide() {
       <header>
         <LanguagePicker />
         <div>
-          <img src="/favicon.svg" alt="" width="36" height="36" /> Face Manager
+          <img src="/favicon.svg" alt="" width="36" height="36" /> PeopleGallery
         </div>
         <ModeSwitch
           label={t("colorScheme")}

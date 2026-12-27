@@ -53,7 +53,7 @@ LEGACY_EMBEDDING_SPACE = "det-5838f7fe0536+rec-4c06341c33c2+exif-upright-pillow-
 
 
 class LibraryNewerThanAppError(RuntimeError):
-    """The library was written by a newer Face Manager and must stay untouched."""
+    """The library was written by a newer PeopleGallery and must stay untouched."""
 
     reason = LIBRARY_NEWER_THAN_APP
 

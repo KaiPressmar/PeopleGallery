@@ -71,13 +71,13 @@ def _wait_for_server(
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         if startup_error:
-            raise RuntimeError("Face Manager backend failed to start:\n\n" + startup_error[0])
+            raise RuntimeError("PeopleGallery backend failed to start:\n\n" + startup_error[0])
         if not server_thread.is_alive():
-            raise RuntimeError("Face Manager backend stopped before it could listen")
+            raise RuntimeError("PeopleGallery backend stopped before it could listen")
         if server.started:
             return
         time.sleep(0.1)
-    raise TimeoutError("Face Manager backend did not start within 30 seconds")
+    raise TimeoutError("PeopleGallery backend did not start within 30 seconds")
 
 
 def _load_backend_app():
@@ -530,7 +530,7 @@ def main() -> None:
     preference = load_language_preference()
     os_locale = system_locale()
     language = os_locale.split("-")[0].lower() if preference == "system" else preference
-    logger.info("Launching Face Manager desktop %s", APP_VERSION)
+    logger.info("Launching PeopleGallery desktop %s", APP_VERSION)
     start_native_folder_picker()
     host = "127.0.0.1"
     server = None
@@ -562,7 +562,7 @@ def main() -> None:
         logger.error("Desktop backend could not be recovered automatically")
         try:
             error_window = webview.create_window(
-                title=f"Face Manager {APP_VERSION}",
+                title=f"PeopleGallery {APP_VERSION}",
                 html=_build_error_page(message, language),
                 width=720,
                 height=480,
@@ -582,7 +582,7 @@ def main() -> None:
         state = load_window_preferences()
         _fit_native_screen(state)
         window = webview.create_window(
-            title=f"Face Manager {APP_VERSION}",
+            title=f"PeopleGallery {APP_VERSION}",
             url=f"{origin}/?{urlencode({'desktopLanguage': preference, 'desktopLocale': os_locale})}",
             width=state.width,
             height=state.height,
@@ -677,7 +677,7 @@ if __name__ == "__main__":
             report.write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         report.write_text(
-            f"Face Manager {APP_VERSION}, ONNX Runtime {ort_version} and CPU inference passed. "
+            f"PeopleGallery {APP_VERSION}, ONNX Runtime {ort_version} and CPU inference passed. "
             "Photo source recovery passed.\n",
             encoding="utf-8",
         )

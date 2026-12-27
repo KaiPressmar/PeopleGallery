@@ -1,7 +1,7 @@
 ---
 name: face-manager-database
 description: >
-  Change Face Manager's SQLite queries, write transactions, versioned library
+  Change PeopleGallery's SQLite queries, write transactions, versioned library
   schema, or database backup and restore behavior.
 ---
 

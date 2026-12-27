@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent
 APP_ID = "face-manager"
 sys.path[:0] = [str(ROOT / "vendor"), str(ROOT)]
 # InsightFace imports this package transitively; its version check is unrelated
-# to Face Manager's update policy and should not delay an offline startup.
+# to PeopleGallery's update policy and should not delay an offline startup.
 os.environ["NO_ALBUMENTATIONS_UPDATE"] = "1"
 
 
@@ -23,7 +23,7 @@ def configure_desktop_identity() -> None:
     # GTK uses the GLib program name as the Wayland app ID. Set it before
     # loading GTK so the shell can match the window to face-manager.desktop.
     GLib.set_prgname(APP_ID)
-    GLib.set_application_name("Face Manager")
+    GLib.set_application_name("PeopleGallery")
 
     from gi.repository import Gdk, Gtk
 

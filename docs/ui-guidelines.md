@@ -1,4 +1,4 @@
-# Face Manager UI guidelines
+# PeopleGallery UI guidelines
 
 Use the [page and component guide](design-system.md) and [information architecture](information-architecture.md)
 to choose where a task belongs. The [reference analysis](design-research.md)
@@ -73,7 +73,7 @@ A task has at most **one emphasized primary action**. Navigation, filters, statu
 
 ## What we borrow from other photo applications
 
-| Reference                                                                                                                                                                                                                | What Face Manager takes from it                                                                                                                                                                       |
+| Reference                                                                                                                                                                                                                | What PeopleGallery takes from it                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Immich: web search and map area](https://github.com/immich-app/immich/discussions/31408)                                                                                                                                | Keep common search criteria directly accessible and group advanced criteria. Show photos for the current map area. Keep filters and map actions distinct.                                             |
 | [Apple Photos: filter popover](https://support.apple.com/en-lk/guide/photos/pht5f5daeb1b/mac) and [original photo view](https://support.apple.com/en-am/guide/photos/pht8b9ba4aa9/mac)                                   | Identify selected criteria clearly and keep the photo more prominent than the toolbar. Do not copy icons, glass surfaces or toolbar arrangements.                                                     |
@@ -88,4 +88,4 @@ A task has at most **one emphasized primary action**. Navigation, filters, statu
 - Does the visible feedback match loading, errors, empty results and concurrent work? After an action or closing a view, are focus and any still-valid selection restored appropriately?
 - Review the affected UI in English and German. Keep README screenshots in English only.
 
-Face Manager examples: The [album removal confirmation](screenshots/album-remove-confirmation.webp) names the album, the number of photos and what stays unchanged. The [photo comparison](screenshots/photo-comparison.webp) shows why working views do not belong in standard confirmation dialogs. These illustrate individual behaviors, not blanket approval of existing layouts. Explain justified departures in the normal review rather than adding another approval step.
+PeopleGallery examples: The [album removal confirmation](screenshots/album-remove-confirmation.webp) names the album, the number of photos and what stays unchanged. The [photo comparison](screenshots/photo-comparison.webp) shows why working views do not belong in standard confirmation dialogs. These illustrate individual behaviors, not blanket approval of existing layouts. Explain justified departures in the normal review rather than adding another approval step.

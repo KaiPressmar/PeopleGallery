@@ -1,6 +1,6 @@
 # Map, trips and background activity
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-map-and-activities.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-map-and-activities.md)
 
 **Historical scope:** 0.17.0. Use the [current design plan](app-design-and-layout.md) for present navigation and layout.
 

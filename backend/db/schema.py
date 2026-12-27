@@ -629,7 +629,7 @@ def _migrate_image_locations(conn, *, scan_sources: bool):
     if "content_hash" not in location_columns:
         cur.execute("ALTER TABLE image_location ADD COLUMN content_hash TEXT")
     if "person_name_suffix" not in location_columns:
-        # The exact person block Face Manager appended at the last rename.
+        # The exact person block PeopleGallery appended at the last rename.
         cur.execute("ALTER TABLE image_location ADD COLUMN person_name_suffix TEXT")
     if {"search_filename_key", "search_path_key"} <= location_columns:
         # Copied rows get their search keys too; a library below version 4 gets them from migration 4.
@@ -1245,7 +1245,7 @@ def _snapshot_before_migration(conn, from_version: int) -> None:
 
 _PRE_MIGRATION_BACKUP_FAILED = (
     "Die Bibliothek konnte vor der Aktualisierung nicht gesichert werden und wurde nicht verändert. "
-    "Prüfe den freien Speicherplatz und starte Face Manager erneut."
+    "Prüfe den freien Speicherplatz und starte PeopleGallery erneut."
 )
 
 

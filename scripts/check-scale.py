@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive a real Face Manager backend on a scale library and check budgets.
+"""Drive a real PeopleGallery backend on a scale library and check budgets.
 
 Scale, background-concurrency and timing bugs (#271, #273, #288, #296, #300,
 #302) only showed up on a real library of ~125,000 faces. This tool acts like

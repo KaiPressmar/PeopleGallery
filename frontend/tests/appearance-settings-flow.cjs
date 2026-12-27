@@ -48,7 +48,17 @@ module.exports = async function appearanceSettingsFlow(browser, errors, newPage,
       "Draft changed the application palette",
     );
     const language = appearance.getByRole("combobox", { name: /Sprache|Language/ });
+    const description = page.locator('meta[name="description"]');
+    assert.equal(await page.title(), "PeopleGallery");
+    assert.equal(
+      await description.getAttribute("content"),
+      require("../src/i18n/common/de.json").appDescription,
+    );
     await language.selectOption("en");
+    assert.equal(
+      await description.getAttribute("content"),
+      require("../src/i18n/common/en.json").appDescription,
+    );
     assert.equal(await accent.count(), 0);
     const englishAccent = appearance.getByRole("group", { name: "Accent color" });
     assert.equal(

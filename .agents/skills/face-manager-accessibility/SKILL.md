@@ -1,9 +1,9 @@
 ---
 name: face-manager-accessibility
-description: Implement or audit accessibility behavior in Face Manager controls and workspaces, including keyboard navigation, focus, and English and German accessible names.
+description: Implement or audit accessibility behavior in PeopleGallery controls and workspaces, including keyboard navigation, focus, and English and German accessible names.
 ---
 
-# Face Manager Accessibility
+# PeopleGallery Accessibility
 
 - Prefer native controls with role, name and state that match the actual action.
   Localize labels, icon-only names, descriptions and errors in the feature's

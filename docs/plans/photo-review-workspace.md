@@ -1,8 +1,8 @@
-# Face Manager: photo, people and map workflows
+# PeopleGallery: photo, people and map workflows
 
 See [implementation packages for maps and settings](ui-implementation.md) for pilot delivery and acceptance.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-review-workspace.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-review-workspace.md)
 
 ## Localization implementation decision
 
@@ -178,7 +178,7 @@ Give the directory and profiles the width for their photos. In face review, use 
 <details>
 <summary>References and examples</summary>
 
-[KaiPressmar / face-manager · people-review.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-review.webp) · [KaiPressmar / face-manager · people-unnamed.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-unnamed.webp) · [KaiPressmar / face-manager · people-review-compact.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-review-compact.webp) · [KaiPressmar / face-manager · people-suggestions-compact.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-suggestions-compact.webp) · [KaiPressmar / face-manager · photo-map-selected-journey-laptop.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/photo-map-selected-journey-laptop.webp) · [KaiPressmar / face-manager · photo-map-compact.webp](https://github.com/KaiPressmar/face-manager/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/photo-map-compact.webp)
+[KaiPressmar / face-manager · people-review.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-review.webp) · [KaiPressmar / face-manager · people-unnamed.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-unnamed.webp) · [KaiPressmar / face-manager · people-review-compact.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-review-compact.webp) · [KaiPressmar / face-manager · people-suggestions-compact.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/people-suggestions-compact.webp) · [KaiPressmar / face-manager · photo-map-selected-journey-laptop.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/photo-map-selected-journey-laptop.webp) · [KaiPressmar / face-manager · photo-map-compact.webp](https://github.com/KaiPressmar/PeopleGallery/blob/659091cd30930a5e78ac31aff8ddf95e36b13e78/docs/screenshots/photo-map-compact.webp)
 
 </details>
 

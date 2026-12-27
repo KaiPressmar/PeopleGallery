@@ -151,7 +151,7 @@ def pick_folder(prefer_windows_dialog: bool = False) -> str | None:
                 (
                     "Add-Type -AssemblyName System.Windows.Forms; "
                     "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog; "
-                    '$dialog.Description = "Select a folder to import into Face Manager"; '
+                    '$dialog.Description = "Select a folder to import into PeopleGallery"; '
                     "$dialog.UseDescriptionForTitle = $true; "
                     "if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) "
                     "{ Write-Output $dialog.SelectedPath }"

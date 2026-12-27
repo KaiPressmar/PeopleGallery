@@ -1,7 +1,7 @@
 ---
 name: face-manager-backend-review
 description: >
-  Review a Face Manager backend diff or architecture for concrete behavioral,
+  Review a PeopleGallery backend diff or architecture for concrete behavioral,
   data integrity, or maintainability regressions without implementing changes.
 ---
 

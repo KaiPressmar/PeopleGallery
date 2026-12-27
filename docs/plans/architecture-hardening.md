@@ -1,6 +1,6 @@
 # Architecture hardening and delivery record
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/architecture-hardening.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/architecture-hardening.md)
 
 **Baseline:** v0.27.0, 9 December 2026, `1086a06`. This is a follow-up to the [independent architecture review](../reviews/architecture-greenfield-2026-12.md), not a proposal to replace the application.
 

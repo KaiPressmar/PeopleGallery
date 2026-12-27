@@ -1,6 +1,6 @@
 # Incremental application refactoring
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/app-refactoring.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/app-refactoring.md)
 
 **December 2026.** Preserve desktop and browser behavior as responsibilities move into smaller modules. Start with the [backend review](../reviews/backend-architecture-2026-12.md). Keep FastAPI, local SQLite/WAL, React, TypeScript and Vite. Do not mix ranking, grouping, thresholds, permissions or product decisions into structural changes.
 
@@ -10,7 +10,7 @@
 2. Keep library identity independent from suggestions. Separate connection creation, schema steps and recovery. The [restore service](../../backend/services/library_restore.py) owns the use case; application lifespan owns the task. [Worker startup](../../backend/services/library_worker_start.py) handles waits and locks. This is not yet a per-instance worker registry.
 3. Separate reference data, scoring, publication, pagination and acceptance. Share geometry and embedding compatibility checks. Revalidate library identity and selection before writing.
 4. Keep [App](../../frontend/src/App.tsx) focused on composition. Use existing navigation state. Separate help, release controls and transport without changing API errors or events.
-5. Connect activity reporting vertically, keeping durable jobs separate from estimates. [PR 328](https://github.com/KaiPressmar/face-manager/pull/328) introduced person review and model transfer indicators.
+5. Connect activity reporting vertically, keeping durable jobs separate from estimates. [PR 328](https://github.com/KaiPressmar/PeopleGallery/pull/328) introduced person review and model transfer indicators.
 6. Share photo selection contracts, not view layouts. Isolate preparation, photo commit and cleanup. For shared libraries keep comparison, plan, revision checks, application and recovery distinct.
 7. Follow the [UI roadmap](app-design-and-layout.md) for map and settings. Preserve selection, focus, drafts and history in both languages.
 

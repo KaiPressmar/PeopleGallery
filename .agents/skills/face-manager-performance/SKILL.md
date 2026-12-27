@@ -1,6 +1,6 @@
 ---
 name: face-manager-performance
-description: Diagnose Face Manager latency, memory or throughput regressions and verify optimizations on comparable workloads. Not for recognition accuracy or routine UI acceptance.
+description: Diagnose PeopleGallery latency, memory or throughput regressions and verify optimizations on comparable workloads. Not for recognition accuracy or routine UI acceptance.
 ---
 
 # Measure the affected operation

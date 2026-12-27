@@ -20,7 +20,7 @@ def has_distribution(name):
 # AlbumentationsX replaces albumentations under the same import name but is AGPL-3.0.
 if has_distribution("albumentationsx"):
     raise SystemExit(
-        "albumentationsx (AGPL-3.0) is installed. Face Manager is MIT-licensed; "
+        "albumentationsx (AGPL-3.0) is installed. PeopleGallery is MIT-licensed; "
         "install the MIT-licensed albumentations<2.1 instead."
     )
 

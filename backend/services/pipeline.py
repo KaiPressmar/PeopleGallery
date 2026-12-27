@@ -97,7 +97,7 @@ IMPORT_ISSUE_MESSAGES = {
     "image_unreadable": "Die Datei konnte nicht als Bild gelesen werden.",
     "image_changed": "Der Inhalt der Datei hat sich geändert.",
     "image_failed": "Die Verarbeitung der Datei konnte nicht abgeschlossen werden.",
-    ANALYSIS_INTERRUPTED: "Die Analyse der Datei hat Face Manager wiederholt beendet.",
+    ANALYSIS_INTERRUPTED: "Die Analyse der Datei hat PeopleGallery wiederholt beendet.",
 }
 
 # Recognize common image filenames without opening them. Keep this independent
@@ -1184,7 +1184,7 @@ class ImportProcessor:
                     )
                 except AnalysisInterrupted:
                     unreadable_images += 1
-                    logger.warning("Skipping %s because analyzing it repeatedly ended Face Manager", image_path)
+                    logger.warning("Skipping %s because analyzing it repeatedly ended PeopleGallery", image_path)
                     last_error = _report_import_issue(
                         progress_callback,
                         image_path,

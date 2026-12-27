@@ -1,6 +1,6 @@
 ---
 name: face-manager-product-design
-description: Design or simplify Face Manager journeys, menus, navigation and information architecture. Use for UX planning, confusing workflows, new features and redesign alternatives.
+description: Design or simplify PeopleGallery journeys, menus, navigation and information architecture. Use for UX planning, confusing workflows, new features and redesign alternatives.
 ---
 
 Start with what a person wants to accomplish, not the current component tree.

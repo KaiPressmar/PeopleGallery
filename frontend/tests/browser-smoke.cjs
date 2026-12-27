@@ -1650,7 +1650,7 @@ async function durablePreferencesFlow(browser, errors) {
       "Groß",
     );
     assert.equal(
-      await reopened.getByText("Möchtest du Face Manager kennenlernen?", { exact: true }).count(),
+      await reopened.getByText("Möchtest du PeopleGallery kennenlernen?", { exact: true }).count(),
       0,
     );
   } finally {
@@ -3975,7 +3975,7 @@ async function freshInstallFlow(browser, errors) {
     await page.waitForFunction(
       () => !document.querySelector('[aria-labelledby="whats-new-title"]'),
     );
-    assert.equal(await page.getByRole("dialog", { name: /Neu in Face Manager/ }).count(), 0);
+    assert.equal(await page.getByRole("dialog", { name: /Neu in PeopleGallery/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.unroute("**/api/changelog/current");
     await page.route("**/api/changelog/current", (route) =>
@@ -4010,10 +4010,10 @@ async function freshInstallFlow(browser, errors) {
     await page.reload();
     const news = page.getByRole("button", { name: "Was ist neu?" });
     await news.waitFor();
-    assert.equal(await page.getByRole("dialog", { name: /Neu in Face Manager/ }).count(), 0);
+    assert.equal(await page.getByRole("dialog", { name: /Neu in PeopleGallery/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await news.click();
-    const release = page.getByRole("dialog", { name: /Neu in Face Manager/ });
+    const release = page.getByRole("dialog", { name: /Neu in PeopleGallery/ });
     await release.waitFor();
     await release.getByRole("button", { name: "Gesamtes Änderungsprotokoll anzeigen" }).click();
     const changelog = page.getByRole("dialog", { name: "Änderungsprotokoll" });

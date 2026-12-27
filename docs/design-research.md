@@ -1,14 +1,14 @@
 <a id="von-der-foto-app-zum-designsystem-für-face-manager"></a>
 
-# From photo applications to the Face Manager design system
+# From photo applications to the PeopleGallery design system
 
-Photo apps answer three different questions: Where is my photo? How do I view the same collection differently? What decision am I making about this person? Face Manager needs its own pattern for the third. A suggestion, a confirmed identity and a selection for editing must never look the same.
+Photo apps answer three different questions: Where is my photo? How do I view the same collection differently? What decision am I making about this person? PeopleGallery needs its own pattern for the third. A suggestion, a confirmed identity and a selection for editing must never look the same.
 
 <a id="vom-porträt-zur-zuordnung"></a>
 
 ## From portrait to assignment
 
-| Reference                                                               | Observation                                                    | Decision for Face Manager                                                                                    |
+| Reference                                                               | Observation                                                    | Decision for PeopleGallery                                                                                   |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | [Immich](https://docs.immich.app/features/facial-recognition/)          | Photo details connect recognized people with more photos.      | Put the people list beside the photo; it must work even when face markers are hidden.                        |
 | [Google Photos](https://support.google.com/photos/answer/6128838?hl=de) | People can name a face group and correct one wrong assignment. | Before changing a face, show the portrait and its current name. Offer a separate entry for group-wide edits. |
@@ -18,7 +18,7 @@ Photo apps answer three different questions: Where is my photo? How do I view th
 
 ## What needs a documented rule?
 
-The [U.S. Web Design System](https://designsystem.digital.gov/design-tokens/) defines a limited scale for values that could otherwise vary continuously. Its [button guidance](https://designsystem.digital.gov/components/button/) documents usage, variants, interaction and implementation together. For Face Manager, distinguish four levels:
+The [U.S. Web Design System](https://designsystem.digital.gov/design-tokens/) defines a limited scale for values that could otherwise vary continuously. Its [button guidance](https://designsystem.digital.gov/components/button/) documents usage, variants, interaction and implementation together. For PeopleGallery, distinguish four levels:
 
 1. **Principle** – The relevant image remains visible. A new option gets its place according to its scope.
 2. **Token** — Use named roles for text, surface, selection, focus and danger. A custom accent must not change the meaning of a warning.
@@ -74,9 +74,9 @@ The [screenshot workflow](screenshots/maintenance.md) uses public sample photos.
 
 ## Comparing subpages, maps and activities
 
-[Apple Photos](https://support.apple.com/en-asia/guide/photos/pht56eafa987/mac) groups time views above the grid. [Immich](https://docs.immich.app/features/facial-recognition/) separates the people directory from tools for one person. [Google Photos](https://blog.google/products-and-platforms/products/photos/google-photo-tools-holiday-season-2026/) offers direct person filtering in shared albums. For Face Manager, keep review sections visible, scope search to the current section and let the portrait open its person. The active section must remain identifiable beside several four-digit counts.
+[Apple Photos](https://support.apple.com/en-asia/guide/photos/pht56eafa987/mac) groups time views above the grid. [Immich](https://docs.immich.app/features/facial-recognition/) separates the people directory from tools for one person. [Google Photos](https://blog.google/products-and-platforms/products/photos/google-photo-tools-holiday-season-2026/) offers direct person filtering in shared albums. For PeopleGallery, keep review sections visible, scope search to the current section and let the portrait open its person. The active section must remain identifiable beside several four-digit counts.
 
-These examples document particular versions. The following limits apply to adopting their patterns in Face Manager, not to the reference products in general.
+These examples document particular versions. The following limits apply to adopting their patterns in PeopleGallery, not to the reference products in general.
 
 | Observation                                                                                                                                              | Risk here                                                                                                     | Design decision                                                                                                             |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ Compare before and after with identical photos, window, zoom, theme and scroll a
 ## Accessibility as an acceptance criterion
 
 - [WCAG 2.2 text contrast](https://www.w3.org/TR/WCAG22/#contrast-minimum) sets AA minimums of 4.5:1 for normal text and 3:1 for large text. [Non-text contrast](https://www.w3.org/TR/WCAG22/#non-text-contrast) generally requires 3:1 for essential control/state information against adjacent colors. Check labels over light, dark and busy photos.
-- [Target size](https://www.w3.org/TR/WCAG22/#target-size-minimum) concerns the clickable area: 24 × 24 CSS px at AA, subject to the stated exceptions. Enlarge the hit area around small icons. [Keyboard focus](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum) must not be entirely obscured by sticky bars; Face Manager aims to keep the whole ring visible.
+- [Target size](https://www.w3.org/TR/WCAG22/#target-size-minimum) concerns the clickable area: 24 × 24 CSS px at AA, subject to the stated exceptions. Enlarge the hit area around small icons. [Keyboard focus](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum) must not be entirely obscured by sticky bars; PeopleGallery aims to keep the whole ring visible.
 - [Command menus](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) use arrow navigation and a return path from submenus; a filter form remains a form. For a [modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), focus moves inside, Tab stays inside and closing returns focus. For irreversible actions, focus the safer option first.
 
 <a id="vom-aufnahmeort-zur-fotobuchseite"></a>
@@ -135,8 +135,8 @@ Compare before and after with identical photos, window, zoom, theme and scroll a
 
 These observations concern the platforms and versions documented in the linked help or source.
 
-- [Immich Web](https://github.com/immich-app/immich/blob/main/web/src/routes/%28user%29/map/%5B%5Bphotos%3Dphotos%5D%5D/%5B%5BassetId%3Did%5D%5D/%2Bpage.svelte) opens a dismissible location-group photo view with a count and selection actions, alongside the map when wide and below it when narrow. Face Manager keeps the desktop grid beside the map. In compact mode, a strip of four previews shows what the Photos pane contains.
-- [Google Photos for Android](https://support.google.com/photos/answer/6153599?hl=de&co=GENIE.Platform%3DAndroid) connects Places to photos within the viewport and uses a heatmap to reveal concentrations. Face Manager also needs a fixed area so comparing nearby locations or designing a book cannot silently change the chosen photos.
+- [Immich Web](https://github.com/immich-app/immich/blob/main/web/src/routes/%28user%29/map/%5B%5Bphotos%3Dphotos%5D%5D/%5B%5BassetId%3Did%5D%5D/%2Bpage.svelte) opens a dismissible location-group photo view with a count and selection actions, alongside the map when wide and below it when narrow. PeopleGallery keeps the desktop grid beside the map. In compact mode, a strip of four previews shows what the Photos pane contains.
+- [Google Photos for Android](https://support.google.com/photos/answer/6153599?hl=de&co=GENIE.Platform%3DAndroid) connects Places to photos within the viewport and uses a heatmap to reveal concentrations. PeopleGallery also needs a fixed area so comparing nearby locations or designing a book cannot silently change the chosen photos.
 - [Apple Photos on iPhone](https://support.apple.com/de-de/guide/iphone/iph390138909/ios) offers the map in the library and in collections. Thumbnails open a place’s photos. An album map should therefore begin with that album’s places in view and retain a way back.
 
 <a id="prüfwege"></a>

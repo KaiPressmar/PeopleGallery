@@ -150,7 +150,7 @@ def recover_interrupted_analysis(connection) -> list[str]:
         )
     connection.execute("DELETE FROM import_inflight")
     for path in paths:
-        logger.warning("Face Manager stopped unexpectedly while analyzing %s", path)
+        logger.warning("PeopleGallery stopped unexpectedly while analyzing %s", path)
     return paths
 
 

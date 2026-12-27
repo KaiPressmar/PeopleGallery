@@ -1,12 +1,12 @@
 # Release notes
 
-These notes describe changes you can see in Face Manager. For technical details, see the pull requests.
+These notes describe changes you can see in PeopleGallery. For technical details, see the pull requests.
 
 ## [Unreleased]
 
 ### New
 
-- Face Manager checks your library while idle, repairs incorrect search entries and shows advice in Settings. The diagnostic report stays on your device.
+- PeopleGallery checks your library while idle, repairs incorrect search entries and shows advice in Settings. The diagnostic report stays on your device.
 - Review possible additions to a trip, including photos without a date. Save your choices or undo a decision without changing the originals.
 - On your phone, view just one photo, a selection or the whole library. Choose how long to share and whether to include names, locations or changes to favorites.
 - On Ubuntu with an active firewall, you can request temporary access for your home network when you start sharing.
@@ -14,14 +14,14 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### Improved
 
-- The new app icon shows a portrait on two stacked photos and is easier to recognize at small sizes.
+- Face Manager is now PeopleGallery. Look for the new portrait icon. Updating keeps your library, assignments and settings in place. If the app cannot find updates after the move, install PeopleGallery over your existing version once.
 - Settings shows unsaved changes and the installed version. The filename preview and save action stay in view while editing when the window is tall enough. Ctrl+F also opens search in narrow windows.
 - Automatic suggestions now draw on older photos and your corrections. Open “Recognition quality” to see who could benefit from more photos. Manual settings are preserved.
 - Brief animations show which workspace or menu is opening. Photos stay in place as you move the pointer over them. The app respects your system’s reduced motion setting.
 - After an update, open model setup from the top bar when you need it. Your photos stay in view.
 - See more of the map at once. Select a place to see its photos or open Trips directly.
 - Icons and arrow keys make navigation easier. Find settings using phrases such as “dark mode” and “change language”. Your search stays in place when you go back.
-- Face Manager downloads and verifies models for you, including during repairs. Setup shows download sizes and lets you enable automatic downloads. You no longer need to import packages.
+- PeopleGallery downloads and verifies models for you, including during repairs. Setup shows download sizes and lets you enable automatic downloads. You no longer need to import packages.
 - Face recognition needs a new model after the update. Photo search reuses compatible data in the background. Your photos and assignments stay intact. You can then remove old packages under “Models and search”.
 - Faces you mark or correct yourself can now help improve suggestions for other photos.
 - After renaming files, browse all available file details and filter by errors, skipped files or renamed files.

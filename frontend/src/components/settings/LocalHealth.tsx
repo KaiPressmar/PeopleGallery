@@ -81,7 +81,7 @@ export default function LocalHealth({ libraryId }: { libraryId: string }) {
           ? "clear"
           : "pending";
   const report = [
-    `Face Manager ${__APP_VERSION__}`,
+    `PeopleGallery ${__APP_VERSION__}`,
     ...rows.map(({ label, result }) => `${label} — ${result}`),
   ].join("\n");
   const checkedAt = new Date(Number(data.checked_at) * 1000);
@@ -133,7 +133,7 @@ export default function LocalHealth({ libraryId }: { libraryId: string }) {
               try {
                 downloadFile(
                   new Blob([report], { type: "text/plain;charset=utf-8" }),
-                  "face-manager-report.txt",
+                  "peoplegallery-report.txt",
                 );
                 setFeedback(null);
               } catch {

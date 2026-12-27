@@ -82,7 +82,7 @@ Distinguish planned translations from behavior verified in the running app.
 
 ## User interface
 
-Prioritize task success, usability and consistency across Face Manager. Make
+Prioritize task success, usability and consistency across PeopleGallery. Make
 the interface modern and visually coherent without hiding essential actions.
 Use the relevant local skills for the work at hand:
 
@@ -102,7 +102,7 @@ appropriate toolbar, anchored popover, inspector, or focused dialog instead.
 ## Separate release notes from developer notes
 
 Before finishing any implementation, review the complete local diff and classify
-the pull request as **user-visible**, **internal-only**, or **mixed**. The German and English changelogs are displayed inside Face Manager and therefore contain only
+the pull request as **user-visible**, **internal-only**, or **mixed**. The German and English changelogs are displayed inside PeopleGallery and therefore contain only
 outcomes a person using the released application can notice.
 
 - **User-visible:** Add or refine an item under `## [Unreleased]`. This includes
@@ -193,4 +193,4 @@ Use the repository skills for commits, releases, and validation:
 
 The vendored Caveman skills are optional. Use them when explicitly requested.
 `cavecrew` requires installed presets and `caveman-stats` requires Claude Code
-hooks. The Face Manager runbooks work independently of either installation.
+hooks. The PeopleGallery runbooks work independently of either installation.

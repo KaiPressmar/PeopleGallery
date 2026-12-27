@@ -1,7 +1,7 @@
 ---
 name: release-cut
 description: >
-  Cut the next Face Manager version end to end. Runs the release-preparation
+  Cut the next PeopleGallery version end to end. Runs the release-preparation
   runbook: bumps VERSION via scripts/release-version.sh, finalizes both
   changelogs into a dated release, merges the locally checked
   release-prep PR into develop, then opens and auto-merges the release PR from

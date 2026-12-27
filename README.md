@@ -1,6 +1,10 @@
-# Face Manager
+# PeopleGallery
 
-Face Manager organizes photos on your Windows or Ubuntu computer. Put names to faces, explore where a photo was taken, and turn a trip into an album or a map for your photo book.
+**Find photos of the people you care about on your PC.** PeopleGallery groups faces across folders, years and trips on Windows and Ubuntu. Give someone a name, confirm the matches and open their photos in one place. Face recognition runs locally without a separate server or cloud account.
+
+Previously called **Face Manager**. [Version 0.34.0](https://github.com/KaiPressmar/face-manager/releases/tag/v0.34.0) is the first PeopleGallery release. Install PeopleGallery over your existing copy and choose **Keep current data and update the application** on Windows. The app opens the same library with your assignments and settings. The installer filenames and Ubuntu package keep their original identifiers.
+
+If an older version cannot find updates after the repository move, [download the latest installer](https://github.com/KaiPressmar/PeopleGallery/releases/latest) once. Use the same user account and installation folder. Keep your existing data folder and any custom library location. Back up the library first and keep the original photos separately. PeopleGallery checks for subsequent updates automatically unless you have disabled update checks.
 
 [Download](#download-and-install) · [First steps](#first-import) · [Illustrated tour](#app-tour) · [Privacy](#data-and-privacy) · [License](#license) · [Run from source](#run-from-source)
 
@@ -12,7 +16,7 @@ Face Manager organizes photos on your Windows or Ubuntu computer. Put names to f
 
 ## Download and installation
 
-[Download the latest release](https://github.com/KaiPressmar/face-manager/releases/latest). Under **Assets**, choose the installer for your operating system. SHA-256 checksums are provided alongside the packages.
+[Download the latest release](https://github.com/KaiPressmar/PeopleGallery/releases/latest). Under **Assets**, choose the installer for your operating system. SHA-256 checksums are provided alongside the packages.
 
 | System                 | Package                                     | Installation                          |
 | ---------------------- | ------------------------------------------- | ------------------------------------- |
@@ -21,16 +25,16 @@ Face Manager organizes photos on your Windows or Ubuntu computer. Put names to f
 | Ubuntu 24.04 LTS amd64 | `face-manager_X.Y.Z_ubuntu-24.04_amd64.deb` | Install the downloaded file with APT. |
 | Ubuntu 26.04 LTS amd64 | `face-manager_X.Y.Z_amd64.deb`              | Install the downloaded file with APT. |
 
-On Ubuntu, open a terminal in your downloads folder and run `sudo apt install` with the filename for your release. To update manually, close Face Manager and repeat the command with the new file. If you upgrade Ubuntu, install the package built for your new Ubuntu release.
+On Ubuntu, open a terminal in your downloads folder and run `sudo apt install` with the filename for your release. To update manually, close PeopleGallery and repeat the command with the new file. If you upgrade Ubuntu, install the package built for your new Ubuntu release.
 
-When you open a local `.deb`, Ubuntu App Center shows the package name `face-manager`, its short description and a generic package icon. After installation, look for the teal Face Manager icon with two stacked photos in the applications menu. [How App Center displays local packages](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
+When you open a local `.deb`, Ubuntu App Center shows the package name `face-manager`, its short description and a generic package icon. After installation, look for the teal PeopleGallery icon with two stacked photos in the applications menu. [How App Center displays local packages](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
 
 ```bash
 # Example for Ubuntu 22.04. Replace X.Y.Z with the downloaded version.
 sudo apt install ./face-manager_X.Y.Z_ubuntu-22.04_amd64.deb
 ```
 
-Open Face Manager from the applications menu. On first launch, **Set up photo search** appears in **Photos**; you can choose English or German right there. Photo search finds similar images and lets you search with words (about 377 MB). **Set up photo and people search** adds face recognition (about 416 MB in total). The dialog shows the size of the files you still need. Face Manager verifies the download and starts processing automatically. GitHub receives your IP address and request details, but your photos are analyzed on your computer.
+Open PeopleGallery from the applications menu. On first launch, **Set up photo search** appears in **Photos**; you can choose English or German right there. Photo search finds similar images and lets you search with words (about 377 MB). **Set up photo and people search** adds face recognition (about 416 MB in total). The dialog shows the size of the files you still need. PeopleGallery verifies the download and starts processing automatically. GitHub receives your IP address and request details, but your photos are analyzed on your computer.
 
 The first download does not authorize future downloads. To opt in, select **Automatically download missing files in future**. Change this later under **Settings → Models and search → Download missing models at startup**, or choose **Manual only**. **Set up individual features** lets you install each model separately. New or damaged packages need an internet connection; verified packages work offline. The two searches can be enabled separately but share an index, so pausing one pauses indexing for both. Face recognition uses YuNet and SFace on your CPU (about 39 MB).
 
@@ -39,7 +43,7 @@ The first download does not authorize future downloads. To opt in, select **Auto
 ### After an update
 
 1. Face recognition now uses OpenCV, and both photo searches use SigLIP 2. The old models no longer work. If a feature you used is missing files, open **Update models** in the top bar. **Update automatically** downloads those files once; it does not change your preference for future downloads. Choose **Later** to keep browsing.
-2. Face Manager consolidates search data in the background. Compatible SigLIP features and image fingerprints are retained. Connect the drives holding your originals so the app can recalculate face features and any missing or unusable search data. Names, assignments and corrections stay intact. Follow progress in **Activities**.
+2. PeopleGallery consolidates search data in the background. Compatible SigLIP features and image fingerprints are retained. Connect the drives holding your originals so the app can recalculate face features and any missing or unusable search data. Names, assignments and corrections stay intact. Follow progress in **Activities**.
 3. Once migration finishes, **Settings → Models and search** lets you remove obsolete packages and old search indexes managed by the app. Deletion requires separate confirmation. Your own files and backups are kept.
 
 ![Model setup after an update](docs/screenshots/model-upgrade.webp)
@@ -48,13 +52,13 @@ The first download does not authorize future downloads. To opt in, select **Auto
 
 You can import photos without installing a face model. Open them from **Activities → View photos**. Their face analysis remains pending until you set up the model and choose **Analyze faces** for that import. Even after a restart, only the outstanding work is processed.
 
-To finish analysis, Face Manager needs a registered location for the unchanged original in the linked photo folder. If the folder moved, link its new location before resuming. Copies outside that folder are not used automatically; those photos remain pending.
+To finish analysis, PeopleGallery needs a registered location for the unchanged original in the linked photo folder. If the folder moved, link its new location before resuming. Copies outside that folder are not used automatically; those photos remain pending.
 
 ![Choose search and face recognition features on first launch](docs/screenshots/model-setup.webp)
 
 [First launch in a narrow window](docs/screenshots/model-setup-compact.webp) · [Download settings for search and face recognition models](docs/screenshots/settings-models.webp)
 
-Check for a new release under **Settings → Updates → Check for updates now**. Choose **Download update**, then **Install update**. Face Manager verifies the update’s digital signature before installation. On Ubuntu, the app closes and you confirm installation in the terminal. If in-app installation is unavailable, choose **Open GitHub** to get the package.
+Check for a new release under **Settings → Updates → Check for updates now**. Choose **Download update**, then **Install update**. PeopleGallery verifies the update’s digital signature before installation. On Ubuntu, the app closes and you confirm installation in the terminal. If in-app installation is unavailable, choose **Open GitHub** to get the package.
 
 When updating manually on Windows, choose **Keep current data and update the application (recommended)** if the installer asks. Windows SmartScreen may show a warning for the unsigned installer. [Release notes in English](CHANGELOG.en.md) · [German release notes](CHANGELOG.md)
 
@@ -68,7 +72,7 @@ When updating manually on Windows, choose **Keep current data and update the app
 2. Open **People → Unnamed**, choose a group and select the faces that belong together. Under **Suggestions**, compare proposed names with existing assignments.
 3. In **Photos**, type in **Search photos**. Results update as you type; the magnifier or Enter applies the search immediately. Combine text with people, folders, albums or favorites. **Map** shows photos with recorded locations.
 
-Open **Help** to start a seven-step tour that highlights the controls as you go. Face Manager remembers your place if you stop. Resume the introduction later, or choose **Show tips** to see help for the current view or a topic you select.
+Open **Help** to start a seven-step tour that highlights the controls as you go. PeopleGallery remembers your place if you stop. Resume the introduction later, or choose **Show tips** to see help for the current view or a topic you select.
 
 Choose **System**, **English** or **Deutsch** under **Settings → Appearance → Language**. The language is a preference for this device, not for the shared library. A paired browser has its own language selection. Names, paths and other library data are not translated.
 
@@ -90,7 +94,7 @@ Use the arrow keys to move between destinations in the sidebar. In narrow window
 
 The screenshots show the English interface, mostly in dark mode. The landscape photos are from the U.S. National Park Service. [National park photo credits](docs/screenshots/photo-credits.md)
 
-The portraits and trip photos in this earlier walkthrough were generated with OpenAI. [Watch the silent video with English captions](docs/screenshots/face-manager-demo.mp4?raw=true)
+The portraits and trip photos in this earlier walkthrough, recorded under the Face Manager name, were generated with OpenAI. [Watch the silent video with English captions](docs/screenshots/face-manager-demo.mp4?raw=true)
 
 <details>
 <summary>Photos, gallery and import</summary>
@@ -105,7 +109,7 @@ Import JPEG (JPG, JPEG, JFIF), PNG, WebP, AVIF, GIF, TIFF (TIF, TIFF) and BMP im
 
 The **Timeline** jumps to a month using the file date by which the list is sorted; this can differ from the camera’s capture date. Back and Forward restore your selection and scroll position. In the Ubuntu desktop app, the side buttons on a mouse work too. Open a photo for the full-screen gallery. A preview appears while the original loads, if available. **Image details** shows locations and file actions beside the photo, or below it in a narrow window. In wide windows you can resize the details panel or choose whether it opens with the photo. **View** controls sorting and grid size.
 
-In **View**, group photos by file year, month or day. Undated files appear under **No date**. When sorted by folder (A–Z or Z–A), use folder names as headings instead. Face Manager remembers the two grouping choices separately. Turn off grouping to return to a continuous grid.
+In **View**, group photos by file year, month or day. Undated files appear under **No date**. When sorted by folder (A–Z or Z–A), use folder names as headings instead. PeopleGallery remembers the two grouping choices separately. Turn off grouping to return to a continuous grid.
 
 The face icon toggles face markers across the grid, galleries and manual face marking. Its arrow lets you choose all faces or assigned faces only; the same options appear under **View → Face markers**. When several unnamed faces would obscure a photo, a single count such as “12 faces” opens that photo in the gallery.
 
@@ -131,7 +135,7 @@ Use the heart on a tile or **Favorite** in the gallery; the **F** key also toggl
 
 [Favorites in a narrow window](docs/screenshots/photo-favorites-compact.webp)
 
-**Remove from album** removes the photo from that album only. **Remove from library** removes the photo and its assignments from Face Manager. Neither action deletes the original file.
+**Remove from album** removes the photo from that album only. **Remove from library** removes the photo and its assignments from PeopleGallery. Neither action deletes the original file.
 
 ![Confirm removal from an album without deleting the original photos](docs/screenshots/album-remove-confirmation.webp)
 
@@ -143,9 +147,9 @@ Choose **Search options → Search photos by content** to describe a subject wit
 
 During model setup, **View in Activities** shows the download, verification and installation. A percentage appears only when the total size is known. The activity links back to the search or to **Settings → Models and search**. You can keep using the app; closing the app can interrupt the download.
 
-**Activities → Photo indexes** shows progress for both searches, the current phase and why work is waiting. You can temporarily speed up indexing. When you search from a photo that has not yet been indexed, Face Manager processes it first.
+**Activities → Photo indexes** shows progress for both searches, the current phase and why work is waiting. You can temporarily speed up indexing. When you search from a photo that has not yet been indexed, PeopleGallery processes it first.
 
-Under **Activities → Background options**, you can allow background work to speed up after 90 seconds without input. When you use Face Manager again, it schedules new work at the normal rate. Available processor cores and free memory are taken into account.
+Under **Activities → Background options**, you can allow background work to speed up after 90 seconds without input. When you use PeopleGallery again, it schedules new work at the normal rate. Available processor cores and free memory are taken into account.
 
 ![Photo search results grouped by year](docs/screenshots/photo-library.webp)
 
@@ -167,7 +171,7 @@ Under **Activities → Background options**, you can allow background work to sp
 
 Videos appear alongside photos, with a play icon and clip duration. Use **Filters** to show videos only. Open a clip, pause at the frame you want, then copy that frame to the clipboard or save a PNG at the frame’s original resolution. These actions also work with animated GIFs.
 
-When a face model is installed, Face Manager analyzes selected frames locally. A video match in face review opens the clip at the matching time. A brief appearance between sampled frames may not be detected. Videos and their assignments are available in the desktop library. The paired browser shows a thumbnail; shared folders sync assignments for photos.
+When a face model is installed, PeopleGallery analyzes selected frames locally. A video match in face review opens the clip at the matching time. A brief appearance between sampled frames may not be detected. Videos and their assignments are available in the desktop library. The paired browser shows a thumbnail; shared folders sync assignments for photos.
 
 Gallery playback depends on the codecs on your system. Even if a clip cannot play, you can still view and save available frames. **Open file location** takes you to the original for use in your own video player.
 
@@ -179,15 +183,15 @@ Gallery playback depends on the codecs on your system. Even if a clip cannot pla
 
 **Photos → Manage folders** lists photo folders even after you clear import history. Add a folder to import it now or remember it for later. On desktop, open its location in the file manager. Check a folder for new photos and subfolders, then import them or enable automatic import. You can enable automatic checks for folders carried over from older import history.
 
-Under **Subfolders and exceptions**, choose a known subfolder or enter its relative path if it is offline. Excluding a branch prevents future imports from that branch, even where import folders overlap. Include it again to remove the exception. Existing photos and originals stay intact. If files have been permanently deleted, preview the location check for the folder or subfolder. It identifies missing locations and photos that would lose their last location. Confirm before removing orphaned library entries. Face Manager never deletes originals here and does not treat an offline drive as a deleted folder. Settings also offers a library-wide check.
+Under **Subfolders and exceptions**, choose a known subfolder or enter its relative path if it is offline. Excluding a branch prevents future imports from that branch, even where import folders overlap. Include it again to remove the exception. Existing photos and originals stay intact. If files have been permanently deleted, preview the location check for the folder or subfolder. It identifies missing locations and photos that would lose their last location. Confirm before removing orphaned library entries. PeopleGallery never deletes originals here and does not treat an offline drive as a deleted folder. Settings also offers a library-wide check.
 
 Hide a branch from the library to hide its already imported photos from library views. The preview counts affected photos and those still visible through other locations. Show the branch again to reverse the change. Neither action changes import rules, deletes files or removes assignments.
 
-If a drive is missing at startup, look for its location in **Activities**. Reconnect or mount the drive using your file manager. Face Manager checks again automatically. If the drive is connected but the folder is missing, it reports an unreachable photo folder. You can also trigger a check immediately. Once the source is verified, the warning disappears and the open gallery retries failed previews. If the folder moved, change its location under **Photos → Manage folders**.
+If a drive is missing at startup, look for its location in **Activities**. Reconnect or mount the drive using your file manager. PeopleGallery checks again automatically. If the drive is connected but the folder is missing, it reports an unreachable photo folder. You can also trigger a check immediately. Once the source is verified, the warning disappears and the open gallery retries failed previews. If the folder moved, change its location under **Photos → Manage folders**.
 
 If you intentionally disconnected a drive, choose **Hide warning** in Activities. Checks continue. Restore the warning with **Show storage warnings again**.
 
-On Linux, Face Manager also remembers recognized drives mounted inside a photo folder. If one goes offline, its imports wait and path cleanup preserves the corresponding locations.
+On Linux, PeopleGallery also remembers recognized drives mounted inside a photo folder. If one goes offline, its imports wait and path cleanup preserves the corresponding locations.
 
 If a folder moved, **Change location** checks the new path. Review verified, ambiguous and missing photos. Apply the new location if correct; inspect ambiguous matches if several files could fit. Regular folder checking becomes available again once you apply or discard the preview.
 
@@ -215,7 +219,7 @@ Search for a person and open their profile. **Sort order** offers name or face c
 
 Use **Manage person** to edit given names (including middle names), surname or nickname, merge duplicate people or remove an entry. If a nickname matches several people, select the intended profile from the list with the arrow keys and press Enter. Before merging or removing someone, the app shows what will happen to their faces.
 
-Short names use the nickname or first given name. If that is ambiguous, Face Manager adds enough of the surname to distinguish people, for example “Anna M.” and “Anna S.”. The full name remains in the profile, pickers and tooltip. When older names are first split into given and family names, ambiguous results are flagged for review in the directory. Names you type yourself, such as “Tante Berta”, are not flagged.
+Short names use the nickname or first given name. If that is ambiguous, PeopleGallery adds enough of the surname to distinguish people, for example “Anna M.” and “Anna S.”. The full name remains in the profile, pickers and tooltip. When older names are first split into given and family names, ambiguous results are flagged for review in the directory. Names you type yourself, such as “Tante Berta”, are not flagged.
 
 ![People directory with names and portraits](docs/screenshots/people-directory.webp)
 
@@ -240,7 +244,7 @@ For an uncertain suggestion, compare portraits and select the faces that match. 
 
 To accept well-supported suggestions together, enter multiple selection and choose suggestions for a person. Select all available recommendations to include displayed recommendations whose previews have loaded. You can deselect faces or show more person suggestions. If there is a conflict, jump to the first conflicting crop in either individual or batch review. Resolve that selection before assigning the remainder. Review individual lookalikes in detail. For manual assignment, browse all names or narrow them by typing. After the first assignment, continue to other matching faces. You can undo confirmed suggestions in local change history.
 
-You can act on valid suggestions while an import runs and move straight to the next valid one after confirmation. Face Manager batches group updates after consecutive assignments. Suggestions refresh in the background and explain temporary locks.
+You can act on valid suggestions while an import runs and move straight to the next valid one after confirmation. PeopleGallery batches group updates after consecutive assignments. Suggestions refresh in the background and explain temporary locks.
 
 During an import, open processed faces in **Activities** to inspect, select, assign or set aside individual crops. Refresh the list to load more without selecting them. When the import finishes, **Review new faces** opens the groups for that import.
 
@@ -292,7 +296,7 @@ Under **More reviews → Unusual faces**, inspect faces or groups that may not b
 
 [Review possible mismatches in a narrow window](docs/screenshots/people-outliers-compact.webp)
 
-Under **People → Possible mistakes**, Face Manager checks locally during idle time for cases such as two separate crops of the same person in one photo, unexpected similarities or outliers. Backup evidence is listed under previous archive status in review options. Search for a person to see all of their findings, or sort the whole list by person. In the profile review, confirm clear reference photos or correct faces from several groups together. Open the originals for context and select the affected faces. Moving them to **Unnamed** keeps them visible for later naming; setting them aside as unknown moves them to the archive.
+Under **People → Possible mistakes**, PeopleGallery checks locally during idle time for cases such as two separate crops of the same person in one photo, unexpected similarities or outliers. Backup evidence is listed under previous archive status in review options. Search for a person to see all of their findings, or sort the whole list by person. In the profile review, confirm clear reference photos or correct faces from several groups together. Open the originals for context and select the affected faces. Moving them to **Unnamed** keeps them visible for later naming; setting them aside as unknown moves them to the archive.
 
 Confirm reference photos from different ages and angles, or with and without glasses, to make later comparisons easier.
 
@@ -372,7 +376,7 @@ The sample portraits are from NASA and the U.S. Navy. [NASA portrait in scikit i
 <details>
 <summary>Filenames</summary>
 
-Under **Settings → Filenames**, choose full name, first name, or nickname with first name as fallback. This keeps full names in the library while allowing filenames such as “IMG_1234 Anna, Tom.jpg”. If two people in the photo share a first name, Face Manager adds enough of each surname to distinguish them. Switching name formats replaces an earlier suffix rather than appending a second one. This includes older single-name, abbreviated, “und”-joined and underscore-separated formats. Check the preview and choose **Save filename rules** (**Save** in smaller windows). **Discard change** restores the saved selection. Saving filename rules leaves pending log changes untouched.
+Under **Settings → Filenames**, choose full name, first name, or nickname with first name as fallback. This keeps full names in the library while allowing filenames such as “IMG_1234 Anna, Tom.jpg”. If two people in the photo share a first name, PeopleGallery adds enough of each surname to distinguish them. Switching name formats replaces an earlier suffix rather than appending a second one. This includes older single-name, abbreviated, “und”-joined and underscore-separated formats. Check the preview and choose **Save filename rules** (**Save** in smaller windows). **Discard change** restores the saved selection. Saving filename rules leaves pending log changes untouched.
 
 ![Filename rules and preview](docs/screenshots/settings-filenames.webp)
 
@@ -381,7 +385,7 @@ Under **Settings → Filenames**, choose full name, first name, or nickname with
 In **Filenames**, select files by checkbox or filename. Select the current page to add its rows to the selection. **Review renaming** compares current and proposed names and separates blocked files from those already correct. The final button counts only files that will change. Sorting and changing page size retain the selection; if changing filters resets it, the app tells you.
 After renaming, open **File details** and use **File status** to find errors, skipped files or renamed files. Recovery paths appear first. Browse the remaining pages without repeating the rename.
 
-After an interruption, Face Manager checks pending renames. Under **Interrupted renames**, copy affected paths or retry the check.
+After an interruption, PeopleGallery checks pending renames. Under **Interrupted renames**, copy affected paths or retry the check.
 Renames from a different library backup list the recorded paths for manual review. You can continue using the current library while you check them.
 
 If the status of interrupted renames cannot be loaded, choose **Reload status**.
@@ -561,15 +565,15 @@ In trip-album help, **Open timeline and continue** opens the appropriate map vie
 
 Activities lists running tasks and progress first. Open the queue for pending work and the recently finished section for results. Browse photos already available in an import, then review its new faces when ready. Pause background work; cancel only imports. If a manual assignment temporarily interrupts regrouping, its status explains the pause and automatic continuation. Background grouping skips faces you just changed. The import result names skipped formats such as HEIC and camera RAW. The affected-paths view lists unreachable or damaged files, decoder crashes and files whose analysis was stopped twice. These are skipped until reviewed; once all affected entries are visible you can retry them specifically. Before clearing history, the confirmation distinguishes one entry from the whole history. A paused import yields its slot after finishing the current photo safely. Resuming keeps existing photos and outstanding reviews.
 
-Reconnect or mount a missing photo drive, then choose **Check again now** if needed. Activities shows the check in progress. The warning clears once Face Manager can verify the originals. During face grouping, saving and preparing results follow the stage that checks individual faces.
+Reconnect or mount a missing photo drive, then choose **Check again now** if needed. Activities shows the check in progress. The warning clears once PeopleGallery can verify the originals. During face grouping, saving and preparing results follow the stage that checks individual faces.
 
 Activities distinguishes queued from running face suggestions and links directly to the relevant review. Backups, restores and batch renames also appear while they run. After exporting a photo book, you can return to its existing saved draft. File selection stays in the corresponding dialog; for browser downloads, the app reports that the download started, not a confirmed location.
 
 If suggestions are waiting for one specific import, open that import’s progress from Activities. When several imports are pending, the message does not single one out. A missing-original warning links to its folder only when the source can still be identified.
 
-Possible mistakes shows whether Face Manager is waiting or checking faces, both in review and in Activities. Existing findings stay available while the next check runs.
+Possible mistakes shows whether PeopleGallery is waiting or checking faces, both in review and in Activities. Existing findings stay available while the next check runs.
 
-OpenCV face recognition runs on the CPU. Face Manager verifies the model files against known checksums. If they are missing or have changed, download OpenCV again under **Settings → Models and search**.
+OpenCV face recognition runs on the CPU. PeopleGallery verifies the model files against known checksums. If they are missing or have changed, download OpenCV again under **Settings → Models and search**.
 
 If photo preparation stops unexpectedly, the import pauses. Read its notice in **Activities** and choose **Resume** to continue.
 
@@ -598,7 +602,7 @@ Choose a task on the left or use **Find settings**. Try “dark mode” or “ch
 
 In **Face recognition and grouping**, **Optimize automatically** adapts grouping and person suggestions in the background as you confirm photos of different people. New libraries start in automatic mode. A previous manual setting stays in effect until you enable the option. Turn it off to adjust precision yourself. In manual mode, expand **How does grouping work?** for details. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library.
 
-In automatic mode, Face Manager samples confirmed photos across your library, including earlier years. Rejected matches can prevent similar suggestions. Capture dates, nearby places and familiar companions can help sort existing suggestions. Face Manager leaves confirmed assignments in place. There is nothing to configure.
+In automatic mode, PeopleGallery samples confirmed photos across your library, including earlier years. Rejected matches can prevent similar suggestions. Capture dates, nearby places and familiar companions can help sort existing suggestions. PeopleGallery leaves confirmed assignments in place. There is nothing to configure.
 
 Open **Recognition quality** to see the last check and find people who could benefit from another confirmed photo. [See the result](docs/screenshots/recognition-quality.webp) or [view a narrow window](docs/screenshots/recognition-quality-compact.webp).
 
@@ -614,7 +618,7 @@ The optional holiday theme adds a string of lights and an interactive winter vil
 
 [Holiday theme in a narrow window](docs/screenshots/winter-village-compact.webp)
 
-In **Settings → Appearance**, choose an accent preset or pick a custom color. The preview shows its use on buttons, selections and keyboard focus. Face Manager adapts the chosen color to both light and dark themes.
+In **Settings → Appearance**, choose an accent preset or pick a custom color. The preview shows its use on buttons, selections and keyboard focus. PeopleGallery adapts the chosen color to both light and dark themes.
 
 ![Settings organized by task](docs/screenshots/settings-tasks.webp)
 
@@ -622,7 +626,7 @@ In **Settings → Appearance**, choose an accent preset or pick a custom color. 
 
 Back up your library under **Data and maintenance → Backup**. On desktop, select a destination in the file dialog; after saving, open the backup folder directly. The library folder action opens the active library’s location; diagnostics can open the log folder. Library status shows the last backup export. Locations and previews lets you set the local preview cache size. The location check counts unreachable originals. Review cleanup to see affected photos, face assignments and album memberships before confirming removal.
 
-Under **Data and maintenance → Diagnostics**, Face Manager shows the latest local checks. While idle it repairs incorrect file search entries and retries failed preview cleanup within your chosen limit. Library access checks cover availability and schema compatibility. Keep regular backups. Performance and recognition checks need comparable observations, so some results may stay pending. **Preview report** shows exactly what you can copy or save as text. It contains only the app version and check results. Face Manager sends no diagnostic data.
+Under **Data and maintenance → Diagnostics**, PeopleGallery shows the latest local checks. While idle it repairs incorrect file search entries and retries failed preview cleanup within your chosen limit. Library access checks cover availability and schema compatibility. Keep regular backups. Performance and recognition checks need comparable observations, so some results may stay pending. **Preview report** shows exactly what you can copy or save as text. It contains only the app version and check results. PeopleGallery sends no diagnostic data.
 
 ![Local checks and report preview](docs/screenshots/local-health.webp)
 [View the compact layout](docs/screenshots/local-health-compact.webp)
@@ -647,18 +651,18 @@ Under **Data and maintenance → Diagnostics**, Face Manager shows the latest lo
 
 ![Available update with release notes and download action](docs/screenshots/updates.webp)
 
-Select the version number in the sidebar to read the complete release history in your chosen language. If Face Manager cannot save your acknowledgment of release notes, the notice remains available. Choose **Try again** to save the acknowledgment.
+Select the version number in the sidebar to read the complete release history in your chosen language. If PeopleGallery cannot save your acknowledgment of release notes, the notice remains available. Choose **Try again** to save the acknowledgment.
 
-On Ubuntu, if one terminal cannot be started for an update, Face Manager tries the next supported terminal. **Settings → Updates** shows the last installation outcome even after the terminal closes.
+On Ubuntu, if one terminal cannot be started for an update, PeopleGallery tries the next supported terminal. **Settings → Updates** shows the last installation outcome even after the terminal closes.
 
 </details>
 
 <details>
-<summary>Open Face Manager on another device</summary>
+<summary>Open PeopleGallery on another device</summary>
 
 Choose **Open on another device** in the desktop toolbar, in a photo’s details or for selected photos. A photo or selection starts with just those photos, not your whole library. Review the scope, duration and home network. Photos are read-only by default. Allow people’s names, map locations or changes to favorites separately. Filenames can contain names or places, so they appear as photo numbers unless both permissions are enabled. These choices apply to every device in this session. To change them, stop sharing and start again.
 
-Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow Face Manager on private networks only if Windows asks. Windows may retain this decision after sharing stops. A managed computer can block incoming connections. No router port forwarding is required.
+Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow PeopleGallery on private networks only if Windows asks. Windows may retain this decision after sharing stops. A managed computer can block incoming connections. No router port forwarding is required.
 
 Start sharing, scan the QR code within five minutes and grant local-network access in the browser if asked. Compare the codes on both devices before choosing **Allow** on the computer. Keep the computer awake, unlocked and on the same network. **Connected devices** lets you disconnect one browser; **Stop sharing** ends access for all. Revoking access cannot erase pictures already seen or saved by someone else.
 
@@ -666,7 +670,7 @@ Start sharing, scan the QR code within five minutes and grant local-network acce
 
 [Device access in a narrow window](docs/screenshots/wlan-access-compact.webp) · [Map and photos on a paired phone](docs/screenshots/wlan-mobile.webp)
 
-The browser loads the connection page from GitHub Pages over the internet; [GitHub logs the IP address](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). After pairing, photos, names, map locations and changes travel directly between your devices over an encrypted connection on your home network. You do not need a domain of your own or changes to your FRITZ!Box. Use a current Chrome on Android, or Safari on iOS/iPadOS 26.4 or later. An isolated guest network or the computer’s firewall can block access. If you reload the browser tab, open a fresh link from the computer. [Browser connection page](https://kaipressmar.github.io/face-manager/) · [Technical design and acceptance](docs/plans/wlan-browser-access.md#automatisches-https-im-fritzbox-heimnetz)
+The browser loads the connection page from GitHub Pages over the internet; [GitHub logs the IP address](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). After pairing, photos, names, map locations and changes travel directly between your devices over an encrypted connection on your home network. You do not need a domain of your own or changes to your FRITZ!Box. Use a current Chrome on Android, or Safari on iOS/iPadOS 26.4 or later. An isolated guest network or the computer’s firewall can block access. If you reload the browser tab, open a fresh link from the computer. [Browser connection page](https://kaipressmar.github.io/PeopleGallery/) · [Technical design and acceptance](docs/plans/wlan-browser-access.md#automatisches-https-im-fritzbox-heimnetz)
 
 </details>
 
@@ -676,17 +680,17 @@ The browser loads the connection page from GitHub Pages over the internet; [GitH
 
 ## Data and privacy
 
-Photo analysis runs on your device. Face Manager stores names, assignments and detected facial features in a local library that references your photo folders. It recovers missing metadata from verifiable originals and rebuilds enabled search indexes and the preview cache in the background. If you move a folder, link the new path under **Photos → Manage folders → Change location**.
+Photo analysis runs on your device. PeopleGallery stores names, assignments and detected facial features in a local library that references your photo folders. It recovers missing metadata from verifiable originals and rebuilds enabled search indexes and the preview cache in the background. If you move a folder, link the new path under **Photos → Manage folders → Change location**.
 
 Facial features used to uniquely identify a person can be biometric data under [GDPR Articles 4(14) and 9](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de). Outside purely personal or household use, the operator must assess the requirements for processing or sharing this data. Local processing does not in itself create an exemption. Do not post libraries, backups or identifiable screenshots in GitHub issues.
 
-Before a new version updates your library, Face Manager creates a copy under `pre-migration-backups` in the data directory. It keeps the three most recent copies. An older version will not open or modify a library already saved by a newer version; install the current version instead.
+Before a new version updates your library, PeopleGallery creates a copy under `pre-migration-backups` in the data directory. It keeps the three most recent copies. An older version will not open or modify a library already saved by a newer version; install the current version instead.
 
 Use **Settings → Data and maintenance** to back up the library or restore a previous backup. The preview shows the number of photos, people and albums in the file. Appearance settings come from the backup; the preview cache size remains a device preference. After confirmation, you can save the previous library. Resume outstanding imports from the restored backup in **Activities**. Back up your original photos separately.
 
-If Face Manager detects a damaged library while running, it does not replace it with an empty library.
+If PeopleGallery detects a damaged library while running, it does not replace it with an empty library.
 
-If the rollback copy is missing after an interrupted restore, **Open recovery** lets you select an external backup. Check the preview and confirm the restore. Face Manager keeps the interrupted operation’s files in the data directory.
+If the rollback copy is missing after an interrupted restore, **Open recovery** lets you select an external backup. Check the preview and confirm the restore. PeopleGallery keeps the interrupted operation’s files in the data directory.
 
 <details>
 <summary>Recover without a rollback copy</summary>
@@ -707,9 +711,9 @@ The map, trip timeline and photo book export include local map and satellite dat
 
 ## License
 
-Face Manager’s own source code is covered by the [MIT License](LICENSE). Third-party libraries, models, maps and photos have their own terms; see the [third-party notices](THIRD_PARTY_NOTICES.md).
+PeopleGallery’s own source code is covered by the [MIT License](LICENSE). Third-party libraries, models, maps and photos have their own terms; see the [third-party notices](THIRD_PARTY_NOTICES.md).
 
-**Face recognition.** The OpenCV Zoo licenses are MIT for YuNet and Apache 2.0 for SFace. Face Manager neither bundles nor downloads the previously used InsightFace weights.
+**Face recognition.** The OpenCV Zoo licenses are MIT for YuNet and Apache 2.0 for SFace. PeopleGallery neither bundles nor downloads the previously used InsightFace weights.
 
 <a id="run-from-source"></a>
 
@@ -720,8 +724,8 @@ Face Manager’s own source code is covered by the [MIT License](LICENSE). Third
 On Ubuntu 22.04 or later, or in WSL2, run the development setup:
 
 ```bash
-git clone https://github.com/KaiPressmar/face-manager.git
-cd face-manager
+git clone https://github.com/KaiPressmar/PeopleGallery.git
+cd PeopleGallery
 ./scripts/setup-dev.sh
 ```
 

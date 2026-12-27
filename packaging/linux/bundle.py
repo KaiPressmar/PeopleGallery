@@ -20,7 +20,7 @@ from backend.changelog import find_release, load_changelog  # noqa: E402
 
 
 PACKAGE = "face-manager"
-APPLICATION_NAME = "Face Manager"
+APPLICATION_NAME = "PeopleGallery"
 PREFIX = "opt/face-manager"
 MANIFEST = f"{PREFIX}/bundle-manifest.json"
 MANIFEST_FORMAT = 2
@@ -238,7 +238,7 @@ def check(artifact, version):
     if version is not None and debian_version != version:
         raise SystemExit("Linux package does not match VERSION")
     if not deb_field(artifact, "Description").startswith(f"{APPLICATION_NAME} "):
-        raise SystemExit("The Debian package synopsis must identify Face Manager")
+        raise SystemExit("The Debian package synopsis must identify PeopleGallery")
     depends = deb_field(artifact, "Depends").split(", ")
 
     files = set()
@@ -268,7 +268,7 @@ def check(artifact, version):
                 if name == DESKTOP_ICON:
                     icon = DESKTOP_ICON_SOURCE.read_bytes()
                     if not member.isfile() or member.size != len(icon) or archive.extractfile(member).read() != icon:
-                        raise SystemExit("The desktop icon differs from the official Face Manager icon")
+                        raise SystemExit("The desktop icon differs from the official PeopleGallery icon")
                 if name in LICENSE_FILES:
                     source = (PROJECT_ROOT / LICENSE_FILES[name]).read_bytes()
                     if not member.isfile() or archive.extractfile(member).read() != source:
@@ -317,7 +317,7 @@ def check(artifact, version):
         or not component.findtext("summary")
         or not component.findtext("description/p")
     ):
-        raise SystemExit("AppStream metainfo does not match the Face Manager desktop entry and icon")
+        raise SystemExit("AppStream metainfo does not match the PeopleGallery desktop entry and icon")
     release = component.find("releases/release")
     attributes = release.attrib if release is not None else None
     if attributes != appstream_release_attributes(debian_version):

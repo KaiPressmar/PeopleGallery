@@ -1,4 +1,4 @@
-"""Filesystem transport for a configured Face Manager share.
+"""Filesystem transport for a configured PeopleGallery share.
 
 Only run this synchronous code in the share I/O helper. A local capability
 probe does not qualify a real SMB deployment for writing.

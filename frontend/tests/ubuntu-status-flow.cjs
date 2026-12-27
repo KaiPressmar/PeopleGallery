@@ -73,7 +73,7 @@ module.exports = async function ubuntuStatusFlow(browser, errors, newPage, webBa
         ),
       version,
     );
-    const updateDialog = page.getByRole("dialog", { name: `Face Manager ${version}` });
+    const updateDialog = page.getByRole("dialog", { name: `PeopleGallery ${version}` });
     await updateDialog.getByText(pendingText, { exact: false }).waitFor();
     await updateDialog.getByRole("button", { name: "Update-Hinweis schließen" }).click();
     await updateDialog.waitFor({ state: "hidden" });

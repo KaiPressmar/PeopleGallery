@@ -45,7 +45,7 @@ _HAS_LOCATION = "EXISTS (SELECT 1 FROM image_location loc WHERE loc.image_id = i
 def _require_session(request: Request) -> ShareOptions:
     options = getattr(request.state, "lan_options", None)
     if not getattr(request.state, "lan_session_id", None) or not isinstance(options, ShareOptions):
-        raise HTTPException(401, "Verbinde diesen Browser zuerst mit Face Manager.")
+        raise HTTPException(401, "Verbinde diesen Browser zuerst mit PeopleGallery.")
     return options
 
 

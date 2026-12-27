@@ -252,7 +252,7 @@ def finalize_unreleased(
 
 
 def render_release_notes(release: dict[str, Any]) -> str:
-    lines = [f"# Face Manager v{release['version']}"]
+    lines = [f"# PeopleGallery v{release['version']}"]
     for section in release["sections"]:
         if not section["items"]:
             continue

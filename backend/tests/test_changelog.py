@@ -104,7 +104,7 @@ class ChangelogTest(unittest.TestCase):
 
         self.assertEqual(
             render_release_notes(release),
-            "# Face Manager v1.2.0\n\n## Neu\n\n- Eine sichtbare Neuerung.\n",
+            "# PeopleGallery v1.2.0\n\n## Neu\n\n- Eine sichtbare Neuerung.\n",
         )
 
     def test_release_requires_user_facing_entry(self):

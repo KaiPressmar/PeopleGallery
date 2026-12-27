@@ -1,4 +1,4 @@
-"""Record when Face Manager last generated a downloadable library snapshot."""
+"""Record when PeopleGallery last generated a downloadable library snapshot."""
 
 import logging
 import os

@@ -6,11 +6,13 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
+from backend.changelog import render_release_notes
 from backend.services import update_signing
 from backend.services.update_manager import (
     UpdateError,
@@ -21,7 +23,13 @@ from backend.services.update_manager import (
 )
 
 
-def release_payload(version="1.2.0", variant="cpu", content=b"installer", ubuntu_suffix=""):
+CURRENT_REPO = "KaiPressmar/PeopleGallery"
+LEGACY_REPO = "KaiPressmar/face-manager"
+LATEST_URL = "https://api.github.com/repositories/1261113380/releases/latest"
+LEGACY_URL = f"https://api.github.com/repos/{LEGACY_REPO}/releases/latest"
+
+
+def release_payload(version="1.2.0", variant="cpu", content=b"installer", ubuntu_suffix="", repository=CURRENT_REPO):
     suffix = "-GPU" if variant == "gpu" else ""
     installer = (
         f"face-manager_{version}{ubuntu_suffix}_amd64.deb"
@@ -29,10 +37,10 @@ def release_payload(version="1.2.0", variant="cpu", content=b"installer", ubuntu
         else f"FaceManager-Setup{suffix}-{version}.exe"
     )
     checksum = hashlib.sha256(content).hexdigest()
-    base = f"https://github.com/KaiPressmar/face-manager/releases/download/v{version}"
+    base = f"https://github.com/{repository}/releases/download/v{version}"
     return {
         "tag_name": f"v{version}",
-        "html_url": f"https://github.com/KaiPressmar/face-manager/releases/tag/v{version}",
+        "html_url": f"https://github.com/{repository}/releases/tag/v{version}",
         "published_at": "2026-07-20T12:00:00Z",
         "draft": False,
         "prerelease": False,
@@ -86,6 +94,101 @@ class UpdateMetadataTest(unittest.TestCase):
             [{"title": "Neu", "items": ["Ein sichtbares Update."]}],
         )
         self.assertEqual(candidate["version"], "1.2.0")
+
+    def test_renamed_release_in_original_repository_preserves_installer_names(self):
+        payload = release_payload("0.34.0", repository=LEGACY_REPO)
+        sections = [{"title": "New", "items": ["A visible change."]}]
+        payload["body"] = render_release_notes({"version": "0.34.0", "sections": sections})
+        self.assertTrue(payload["body"].startswith("# PeopleGallery v0.34.0\n"))
+        manager = UpdateManager()
+        with patch.object(
+            manager, "_request", return_value=FakeResponse(json.dumps(payload).encode(), LATEST_URL)
+        ) as request:
+            result = manager.check("0.33.0", "cpu")
+        request.assert_called_once_with(LATEST_URL)
+        candidate = manager._candidate
+        self.assertTrue(result["update_available"])
+        self.assertEqual(result["sections"], sections)
+        self.assertEqual(result["release_url"], "https://github.com/KaiPressmar/face-manager/releases/tag/v0.34.0")
+        self.assertEqual(
+            candidate["installer_url"],
+            "https://github.com/KaiPressmar/face-manager/releases/download/v0.34.0/FaceManager-Setup-0.34.0.exe",
+        )
+
+    def test_same_repository_id_before_and_after_rename(self):
+        manager = UpdateManager()
+        responses = [
+            FakeResponse(json.dumps(release_payload(repository=repo)).encode(), LATEST_URL)
+            for repo in (LEGACY_REPO, CURRENT_REPO)
+        ]
+        with patch.object(manager, "_request", side_effect=responses) as request:
+            first = manager.check("0.34.0", "cpu")
+            self.assertEqual(first["release_url"], f"https://github.com/{LEGACY_REPO}/releases/tag/v1.2.0")
+            old = manager._candidate
+            current = manager.check("0.34.0", "cpu", force=True)
+            self.assertEqual(current["release_url"], f"https://github.com/{CURRENT_REPO}/releases/tag/v1.2.0")
+            self.assertTrue(current["update_available"])
+            self.assertTrue(current["download_available"])
+            self.assertIn(f"/{CURRENT_REPO}/", manager._candidate["installer_url"])
+            self.assertEqual(request.call_args_list, [call(LATEST_URL), call(LATEST_URL)])
+        # A previously prepared legacy installer is not the canonical release even with the same version.
+        manager._set_download_ready(old, Path(old["installer_name"]), 100, "ab" * 32)
+        self.assertNotIn("installer_url", manager.download_state())
+        with (
+            patch.object(manager, "can_install", return_value=True),
+            self.assertRaisesRegex(UpdateError, "nicht bereit"),
+        ):
+            manager.launch_downloaded_installer("1.2.0")
+
+    def test_no_fallback_on_network_failure_wrong_endpoint_or_invalid_metadata(self):
+        for failure in (
+            urllib.error.HTTPError(LATEST_URL, 403, "Forbidden", {}, None),
+            urllib.error.HTTPError(LATEST_URL, 500, "Server error", {}, None),
+            urllib.error.HTTPError(LATEST_URL, 404, "Not Found", {}, None),
+            urllib.error.URLError("timeout"),
+            FakeResponse(b"not JSON", LATEST_URL),
+            FakeResponse(json.dumps(release_payload(repository="Other/PeopleGallery")).encode(), LATEST_URL),
+            FakeResponse(json.dumps(release_payload(repository="KaiPressmar/PeopleGallery-old")).encode(), LATEST_URL),
+            FakeResponse(json.dumps(release_payload()).encode(), LEGACY_URL),
+        ):
+            with self.subTest(failure=failure):
+                manager = UpdateManager()
+                with (
+                    patch.object(manager, "_request", side_effect=[failure]) as request,
+                    self.assertRaises(UpdateError),
+                ):
+                    manager.check("0.34.0", "cpu")
+                request.assert_called_once_with(LATEST_URL)
+                self.assertIsNone(manager._candidate)
+
+    def test_both_channels_reject_mixed_release_and_asset_urls(self):
+        for repo, other in ((CURRENT_REPO, LEGACY_REPO), (LEGACY_REPO, CURRENT_REPO)):
+            for index in (None, 0, 1, 2):
+                with self.subTest(repository=repo, index=index):
+                    manager = UpdateManager()
+                    payload = release_payload(repository=repo)
+                    foreign = release_payload(repository=other)
+                    if index is None:
+                        payload["html_url"] = foreign["html_url"]
+                    else:
+                        payload["assets"][index] = foreign["assets"][index]
+                    response = FakeResponse(json.dumps(payload).encode(), LATEST_URL)
+                    with patch.object(manager, "_request", return_value=response), self.assertRaises(UpdateError):
+                        manager.check("0.34.0", "cpu")
+                    self.assertIsNone(manager._candidate)
+
+    def test_metadata_and_assets_cannot_redirect_to_another_github_repository(self):
+        handler = _UpdateRedirectHandler()
+        for source, destination in (
+            (LATEST_URL, LEGACY_URL),
+            (LATEST_URL, "https://objects.githubusercontent.com/metadata"),
+            (
+                release_payload()["assets"][0]["browser_download_url"],
+                release_payload(repository=LEGACY_REPO)["assets"][0]["browser_download_url"],
+            ),
+        ):
+            with self.subTest(destination=destination), self.assertRaises(UpdateError):
+                handler.redirect_request(urllib.request.Request(source), None, 302, "", {}, destination)
 
     def test_release_without_matching_checksum_is_not_downloadable(self):
         payload = release_payload()
@@ -156,7 +259,7 @@ class UpdateMetadataTest(unittest.TestCase):
         manager = UpdateManager()
         response = FakeResponse(
             json.dumps(release_payload()).encode("utf-8"),
-            "https://api.github.com/repos/KaiPressmar/face-manager/releases/latest",
+            LATEST_URL,
         )
         with (
             patch.object(manager, "_request", return_value=response) as request,

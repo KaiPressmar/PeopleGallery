@@ -6,7 +6,7 @@ This plan records the reasoning behind the photo workspace and its constraints. 
 
 References: [photo review workspace](photo-review-workspace.md) · [face model combination](face-model-combination.md).
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-workspace-ui.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-workspace-ui.md)
 
 <a id="vergleichsbasis"></a>
 

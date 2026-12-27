@@ -1,6 +1,6 @@
 ---
 name: face-manager-ui-review
-description: Review rendered Face Manager screens and workflows for usability, visual quality, accessibility, complexity and cross-page consistency. Use for UI audits, before/after comparisons and interface acceptance.
+description: Review rendered PeopleGallery screens and workflows for usability, visual quality, accessibility, complexity and cross-page consistency. Use for UI audits, before/after comparisons and interface acceptance.
 ---
 
 Judge the result independently of the implementation rationale. A beautiful

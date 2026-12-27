@@ -6,7 +6,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from ..models.model_catalog import Artifact
+from ..models.model_catalog import SIGLIP, Artifact
 
 
 class ModelDownloadError(RuntimeError):
@@ -32,7 +32,9 @@ class ModelRedirects(HTTPRedirectHandler):
 
 
 def _open(item, offset):
-    headers = {"User-Agent": "Face Manager model download", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": "PeopleGallery model download", "Accept-Encoding": "identity"}
+    if item.url == SIGLIP.url:
+        headers["Accept"] = "application/octet-stream"
     if offset:
         headers["Range"] = f"bytes={offset}-"
     opener = build_opener(ModelRedirects(item.redirect_host))

@@ -1,7 +1,7 @@
 ## Summary
 
 Describe what changed and why.
-For UI modernization work, reference the relevant package from the [implementation plan](https://github.com/KaiPressmar/face-manager/blob/develop/docs/plans/ui-implementation.md) and name the user task.
+For UI modernization work, reference the relevant package from the [implementation plan](https://github.com/KaiPressmar/PeopleGallery/blob/develop/docs/plans/ui-implementation.md) and name the user task.
 
 ## Change Classification
 

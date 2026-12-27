@@ -1,9 +1,9 @@
 ---
 name: face-manager-frontend-testing
-description: Write or repair Face Manager frontend regression tests with Node test files and Playwright workflow fixtures. Not for choosing release or platform validation gates.
+description: Write or repair PeopleGallery frontend regression tests with Node test files and Playwright workflow fixtures. Not for choosing release or platform validation gates.
 ---
 
-# Face Manager Frontend Testing
+# PeopleGallery Frontend Testing
 
 - For pure logic, follow the existing [Node tests](../../../frontend/tests):
   `node:test`, `node:assert/strict`, and [load-typescript.cjs](../../../frontend/tests/load-typescript.cjs)

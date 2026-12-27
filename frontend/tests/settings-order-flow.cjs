@@ -106,7 +106,7 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     const preview = health.locator("summary");
     await preview.press("Enter");
     const report = await health.locator("pre").innerText();
-    assert.match(report, /^Face Manager [0-9]+\.[0-9]+\.[0-9]+/);
+    assert.match(report, /^PeopleGallery [0-9]+\.[0-9]+\.[0-9]+/);
     assert.match(report, /Dateisuche — Automatisch repariert/);
     assert.match(report, /Hardwarebeschleunigung — Noch kein Ergebnis/);
     assert.ok(libraryId && !(await health.innerText()).includes(libraryId));
@@ -115,7 +115,7 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       page.waitForEvent("download"),
       health.getByRole("button", { name: "Als Text speichern" }).press("Enter"),
     ]);
-    assert.equal(download.suggestedFilename(), "face-manager-report.txt");
+    assert.equal(download.suggestedFilename(), "peoplegallery-report.txt");
     assert.equal(await require("node:fs/promises").readFile(await download.path(), "utf8"), report);
     await preview.press("Enter");
     await taskSearch.fill("Backup");

@@ -356,7 +356,7 @@ class RestoreVersionTest(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         body = response.json()
         self.assertEqual((body["code"], body["reason"]), ("library_recovery_required", "library_newer_than_app"))
-        self.assertIn("neueren Version von Face Manager", body["detail"])
+        self.assertIn("neueren Version von PeopleGallery", body["detail"])
         library.set_recovery_required(True)
         self.assertEqual(library.recovery_reason, "interrupted_restore")
         self.assertIn("unterbrochenen Wiederherstellung", library.recovery_message())

@@ -1,4 +1,4 @@
-# Face Manager implementation plan: one product, two languages
+# PeopleGallery implementation plan: one product, two languages
 
 **Purpose:** Make finding, reviewing and organizing photos easier across the
 desktop and LAN interfaces. Keep the primary content in view and give similar

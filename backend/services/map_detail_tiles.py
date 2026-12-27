@@ -28,7 +28,7 @@ _VECTOR_TYPES = {
     "application/protobuf",
     "application/octet-stream",
 }
-_USER_AGENT = "FaceManager/OnlineMap (+https://github.com/KaiPressmar/face-manager)"
+_USER_AGENT = "PeopleGallery/OnlineMap (+https://github.com/KaiPressmar/PeopleGallery)"
 
 
 class MapDetailUnavailable(Exception):

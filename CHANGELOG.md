@@ -39,6 +39,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Behoben
 
+- Wenn du ein Foto entfernst und dieselbe Suche wiederholst, verschwindet es sofort aus den Ergebnissen.
 - Teilen sich mehrere Personen einen Spitznamen, wählst du beim Suchen und Zusammenführen selbst die richtige Person aus.
 - In der kompakten Bildansicht schließt Esc zuerst die Tastenkürzel. Nach dem Zurücksetzen einer erfolglosen Albumsuche kannst du direkt weitertippen.
 - In kleinen Fenstern bleiben die Aktionen für Videobilder, Personennamen und Dateinamen erreichbar. Die Reiseprüfung und die Fotobuchvorschau lassen mehr Platz für Fotos. Beim Wechsel zur kompakten Bereichsauswahl bleibt der Tastaturfokus erhalten.

@@ -112,6 +112,13 @@ class _Ranking(NamedTuple):
     candidates: int
 
 
+class _CachedTextResult(NamedTuple):
+    signature: tuple
+    journal: tuple[str, int, int] | None
+    ranking: _Ranking
+    coverage: dict
+
+
 class VisualSearchError(Exception):
     """An expected condition that can be presented without exposing local paths."""
 
@@ -425,7 +432,7 @@ class VisualSearchService:
         self._enabled, self._paused = read_search_options(self._settings_path)
         self._revision = 0
         self._text_vectors: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()
-        self._text_results: OrderedDict[tuple, tuple[tuple, list[dict], dict]] = OrderedDict()
+        self._text_results: OrderedDict[tuple, _CachedTextResult] = OrderedDict()
         self._readers = 0
         self._counts_loaded = False
         self._scan_generation: int | None = None
@@ -1902,7 +1909,9 @@ class VisualSearchService:
             )
 
         key = (self._search_signature(), version, size)
-        matrix = self._vector_cache.matrix(key, load)
+        # WAL file stamps can change before a deletion commits. Bind the
+        # matrix to the same committed library snapshot as the ranking.
+        matrix = self._vector_cache.matrix((key, read_state(conn)), load)
         self._warm_key = key
         return matrix
 
@@ -2312,11 +2321,21 @@ class VisualSearchService:
         if signature is not None:
             with self._lock:
                 cached = self._text_results.get(result_key)
-                if cached is not None and cached[0] == signature:
-                    self._text_results.move_to_end(result_key)
+            if cached is not None and cached.signature == signature:
+                with self.library_read(*request) as conn:
+                    current = read_state(conn)
+                if cached.journal == current:
+                    with self._lock:
+                        if self._text_results.get(result_key) is cached:
+                            self._text_results.move_to_end(result_key)
                     return {
-                        **self._result([dict(item) for item in cached[1]], *request, cached[3], cached[4]),
-                        "coverage": dict(cached[2]),
+                        **self._result(
+                            [dict(item) for item in cached.ranking.items],
+                            *request,
+                            cached.ranking.truncated,
+                            cached.ranking.candidates,
+                        ),
+                        "coverage": dict(cached.coverage),
                     }
         query = self._text_vectors.get((text, version)) if version else None
         if query is not None:
@@ -2346,6 +2365,7 @@ class VisualSearchService:
         if has_index:
             with self._read_index(request) as conn:
                 conn.execute("BEGIN")
+                journal = read_state(conn)
                 ranking = self._rank(conn, query, version, limit, eligible_ids, request=request)
                 with self._ranking_budget(conn):
                     coverage = self._coverage(conn, version, eligible_ids)
@@ -2353,12 +2373,11 @@ class VisualSearchService:
                 self._remember(
                     self._text_results,
                     result_key,
-                    (
+                    _CachedTextResult(
                         signature,
-                        [dict(item) for item in ranking.items],
+                        journal,
+                        ranking._replace(items=[dict(item) for item in ranking.items]),
                         dict(coverage),
-                        ranking.truncated,
-                        ranking.candidates,
                     ),
                     16,
                 )

@@ -36,6 +36,7 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### Fixed
 
+- When you remove a photo and repeat the same search, it disappears from the results immediately.
 - When several people share a nickname, you choose the right person when searching or merging profiles.
 - In the compact gallery, Esc closes keyboard shortcuts first. After clearing an album search with no results, you can type again immediately.
 - Video frame controls, name editing and filename actions stay within reach in small windows. Trip review and photobook previews leave more room for photos. Keyboard focus stays in place when section navigation switches to a compact menu.

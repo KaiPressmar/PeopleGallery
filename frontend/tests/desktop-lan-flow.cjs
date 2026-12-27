@@ -203,13 +203,18 @@ module.exports = async function desktopLanFlow(browser, errors, newPage, webBase
     const marked = Number(await tile.getAttribute("data-image-id"));
     await mapShare.click();
     const english = page.getByRole("dialog", { name: "Open on another device" });
-    await english.getByRole("checkbox", { name: "I trust this network" }).check();
+    const mapTrust = english.getByRole("checkbox", { name: "I trust this network" });
+    await mapTrust.check();
     await english.getByRole("button", { name: "Start sharing" }).click();
     await english.getByRole("button", { name: "Stop sharing" }).waitFor();
     assert.deepEqual(calls.at(-1).payload.options.photoIds, [marked]);
     assert.equal(calls.at(-1).payload.target, "#/bilder");
     await english.getByRole("button", { name: "Stop sharing" }).click();
+    // Escape is disabled until the desktop bridge finishes stopping and refreshes the network.
+    await mapTrust.and(page.locator(":enabled")).waitFor();
+    assert.equal(await mapTrust.isChecked(), false, "Stopping map sharing must reset trust");
     await page.keyboard.press("Escape");
+    await english.waitFor({ state: "hidden" });
     await mapShare.and(page.locator(":focus")).waitFor();
     console.log("PASS desktop sharing: trust, read-only defaults, photo and selection scopes");
   } finally {

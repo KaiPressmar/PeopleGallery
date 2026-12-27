@@ -160,8 +160,14 @@
   text-align: start;
 }
 
-.review-queue-row__control:not(:disabled, :has(input:disabled)):hover {
-  background: var(--theme-group);
+@media (hover: hover) {
+  .review-queue-row__control {
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+
+  .review-queue-row__control:not(:disabled, :has(input:disabled), [data-marked]):hover {
+    background: var(--theme-group);
+  }
 }
 
 .review-queue-row__control[data-marked] {

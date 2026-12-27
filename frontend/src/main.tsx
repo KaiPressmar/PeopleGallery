@@ -20,6 +20,7 @@ import "./styles/hologram.css";
 import "./styles/responsive.css";
 import "./styles/workflow.css";
 import "./styles/workspace-theme.css";
+import "./styles/motion.css";
 
 // Apply any explicitly pinned theme before the first paint so a Light/Dark
 // choice never flashes the wrong theme.

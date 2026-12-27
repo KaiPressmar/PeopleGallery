@@ -206,11 +206,21 @@
   border-radius: var(--radius-control);
   background: var(--theme-group);
   box-shadow: none;
+  transform: none;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
 }
 
-.settings-page :is(.settings-format-preset, .settings-theme-option, .settings-toggle-row):hover {
-  background: var(--theme-selected);
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .settings-page
+    :is(.settings-format-preset, .settings-theme-option, .settings-toggle-row):hover:not(
+      :disabled,
+      :has(:disabled),
+      [aria-disabled="true"]
+    ) {
+    background: var(--theme-selected);
+  }
 }
 
 .settings-page
@@ -278,9 +288,24 @@
   font-size: var(--font-control);
 }
 
-.settings-tasks .settings-nav__link:hover {
-  background: var(--theme-selected);
-  color: var(--theme-selected-text);
+@media (hover: hover) and (pointer: fine) {
+  .settings-tasks .settings-nav__link:where(:enabled):hover {
+    background: var(--theme-selected);
+    color: var(--theme-selected-text);
+  }
+  .settings-nav__link:enabled:hover > svg {
+    color: currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-nav__link > svg {
+      transition:
+        color var(--dur-fast) var(--ease),
+        translate var(--dur-fast) var(--ease);
+    }
+    .settings-tasks .settings-nav__link:enabled:hover > svg:last-child {
+      translate: 2px;
+    }
+  }
 }
 
 .settings-navigation .settings-nav__link,
@@ -459,8 +484,10 @@
   .settings-index .settings-tasks svg:last-child {
     display: none;
   }
-  .settings-index .settings-tasks .settings-nav__link:hover {
-    background: var(--theme-group);
+  @media (hover: hover) and (pointer: fine) {
+    .settings-index .settings-tasks .settings-nav__link:enabled:hover:not([aria-current]) {
+      background: var(--theme-group);
+    }
   }
   .settings-index .settings-nav__link {
     overflow-wrap: anywhere;

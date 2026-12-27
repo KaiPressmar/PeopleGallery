@@ -600,7 +600,7 @@ Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settin
 
 The optional holiday theme adds a string of lights and an interactive winter village. Snow collects on the ground, and browsing may reveal a shooting star, dancing hat or sleigh. Move the pointer across the village to blow the snow. Click three times or press Space three times on the village to build a snowman. On small screens, use the village in the preview.
 
-**Pause snow** stops animations and stays paused after a restart. Reduced-motion mode keeps the landscape still automatically. Turn the holiday theme off from the color scheme menu or Appearance settings; your existing colors are preserved.
+**Pause snow** stops animations and stays paused after a restart. Enable reduced motion in your operating system to keep the landscape still and skip animations when switching workspaces or opening menus. Turn the holiday theme off from the color scheme menu or Appearance settings; your existing colors are preserved.
 
 ![Holiday theme with a snowy village](docs/screenshots/winter-village.webp)
 

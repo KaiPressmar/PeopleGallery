@@ -124,8 +124,32 @@
   padding: 4px;
   border-radius: var(--radius-lg);
 }
-.lan-navigation a:hover {
-  background: var(--theme-group);
+.lan-person-list a {
+  border-radius: inherit;
+}
+
+.lan-app :is(.lan-navigation a, .lan-back, .lan-photo-link, .lan-person-list a) {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lan-navigation a:not([aria-current]):hover,
+  .lan-back:hover,
+  .lan-person-list a:hover,
+  .lan-photo-link:enabled:hover {
+    background-color: var(--theme-group);
+  }
+
+  .lan-photo-link:enabled:hover,
+  .lan-person-list a:hover {
+    box-shadow: 0 0 0 1px var(--theme-action);
+  }
+}
+
+.lan-app :is(.lan-navigation a, .lan-back, .lan-photo-link:enabled, .lan-person-list a):active {
+  background-color: var(--theme-selected);
 }
 @media (max-width: 32rem) {
   .lan-navigation a {

@@ -13,6 +13,7 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### Improved
 
+- Brief animations show which workspace or menu is opening. Photos stay in place as you move the pointer over them. The app respects your system’s reduced motion setting.
 - After an update, open model setup from the top bar when you need it. Your photos stay in view.
 - See more of the map at once. Select a place to see its photos or open Trips directly.
 - Icons and arrow keys make navigation easier. Find settings using phrases such as “dark mode” and “change language”. Your search stays in place when you go back.

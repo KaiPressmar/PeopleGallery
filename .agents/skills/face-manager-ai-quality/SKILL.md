@@ -1,6 +1,6 @@
 ---
 name: face-manager-ai-quality
-description: Evaluate Face Manager recognition, clustering, person suggestions, search relevance and model or index changes. Use for result quality and compatibility, not speed alone.
+description: Evaluate PeopleGallery recognition, clustering, person suggestions, search relevance and model or index changes. Use for result quality and compatibility, not speed alone.
 ---
 
 # Evaluate results, not just execution

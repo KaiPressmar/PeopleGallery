@@ -1,6 +1,6 @@
 # Desktop regression review for 0.17.1
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/desktop-audit-0171.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/desktop-audit-0171.md)
 
 The isolated test library contained nine trips with overlapping dates and places, plus real photos with varied formats and capture conditions.
 

@@ -61,7 +61,7 @@ export function frontendLicenseNotices() {
         }
       }
       const notices = Array.from(roots, packageNotice).sort();
-      const project = `Face Manager\n\n${readFileSync(projectLicense, "utf8").trim()}`;
+      const project = `PeopleGallery\n\n${readFileSync(projectLicense, "utf8").trim()}`;
       this.emitFile({
         type: "asset",
         fileName: "LICENSES.txt",

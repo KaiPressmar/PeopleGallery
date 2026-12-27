@@ -36,7 +36,7 @@ _TARGET = re.compile(
     r"#/(?:bilder(?:/foto/[1-9][0-9]{0,17})?|"
     r"gesichter-pruefen/(?:verzeichnis|person/[1-9][0-9]{0,17})|weltkarte(?:/foto/[1-9][0-9]{0,17})?)"
 )
-_BOOTSTRAP = "https://kaipressmar.github.io/face-manager/"
+_BOOTSTRAP = "https://kaipressmar.github.io/PeopleGallery/"
 _INVITE_SECONDS = 300
 _PRESENCE_SECONDS = 40
 _MAX_DEVICES = 5

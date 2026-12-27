@@ -41,7 +41,7 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/setup-dev.sh [options]
 
-Set up the Face Manager backend and frontend on Ubuntu 22.04 or newer.
+Set up the PeopleGallery backend and frontend on Ubuntu 22.04 or newer.
 
 Options:
   --cpu                   Force the CPU-only ONNX Runtime setup.

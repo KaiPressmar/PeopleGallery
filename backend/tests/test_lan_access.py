@@ -59,7 +59,7 @@ class LanAccessTests(unittest.IsolatedAsyncioTestCase):
         status = self.lan.invite(target)
         parsed = urlsplit(status["invitation"]["url"])
         self.assertEqual(
-            f"{parsed.scheme}://{parsed.netloc}{parsed.path}", "https://kaipressmar.github.io/face-manager/"
+            f"{parsed.scheme}://{parsed.netloc}{parsed.path}", "https://kaipressmar.github.io/PeopleGallery/"
         )
         query = parse_qs(parsed.fragment)
         self.assertEqual(query["host"], ["192.168.9.4"])

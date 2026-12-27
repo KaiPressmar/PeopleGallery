@@ -1,7 +1,7 @@
 ---
 name: release-commit
 description: >
-  Commit and push local changes the Face Manager way, then open and merge
+  Commit and push local changes the PeopleGallery way, then open and merge
   a pull request into develop. Classifies the diff (user-visible / internal-only /
   mixed), routes user outcomes to both changelogs in English and German and technical
   detail to the PR Developer Notes, writes a Conventional Commit, runs the

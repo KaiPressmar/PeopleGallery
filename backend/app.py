@@ -344,7 +344,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "Diese Sicherung wurde mit einer neueren Version von Face Manager erstellt. "
+                    "Diese Sicherung wurde mit einer neueren Version von PeopleGallery erstellt. "
                     "Installiere die aktuelle Version, um sie wiederherzustellen."
                 ),
             )
@@ -359,7 +359,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
         ):
             raise HTTPException(
                 status_code=400,
-                detail="In der ausgewählten Datei fehlen benötigte Face-Manager-Daten.",
+                detail="In der ausgewählten Datei fehlen benötigte PeopleGallery-Daten.",
             )
         return {
             "photos": conn.execute("SELECT COUNT(*) FROM image").fetchone()[0],
@@ -369,7 +369,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
     except sqlite3.DatabaseError as exc:
         raise HTTPException(
             status_code=400,
-            detail="Die ausgewählte Datei ist keine gültige Face-Manager-Sicherung.",
+            detail="Die ausgewählte Datei ist keine gültige PeopleGallery-Sicherung.",
         ) from exc
     finally:
         if conn is not None:
@@ -750,7 +750,7 @@ def _suggestion_blocking_import_job_id() -> str | None:
 
 def _source_scan_generation(expected=None):
     if photo_work.installing:
-        raise HTTPException(409, "Face Manager wird für das Update geschlossen.")
+        raise HTTPException(409, "PeopleGallery wird für das Update geschlossen.")
     return library.get_generation(expected)
 
 
@@ -1733,7 +1733,7 @@ def configure_cors(application: FastAPI) -> None:
     )
 
 
-app = FastAPI(title="Face Manager API", version=APP_VERSION, lifespan=lifespan)
+app = FastAPI(title="PeopleGallery API", version=APP_VERSION, lifespan=lifespan)
 configure_cors(app)
 install_media_revision_header(app)
 app.include_router(create_visual_search_router(visual_search))
@@ -1888,7 +1888,7 @@ async def log_unhandled_request_errors(request: Request, call_next):
         and path not in _PHOTO_WORK_CONTROLS
     )
     if not photo_work.begin_request(foreground=track_foreground, mutation=mutation, interactive_read=interactive_read):
-        return JSONResponse(status_code=409, content={"detail": "Face Manager wird geschlossen."})
+        return JSONResponse(status_code=409, content={"detail": "PeopleGallery wird geschlossen."})
     started = monotonic()
     slow_request = slow_requests.begin(request.method, path)
     read_admitted = False
@@ -2113,7 +2113,7 @@ def api_install_update(data: dict = Body(...)):
         library.get_generation()
         if not photo_work.reserve_installer():
             raise HTTPException(
-                409, "Face Manager beendet gerade noch einen Arbeitsschritt. Versuche es gleich erneut."
+                409, "PeopleGallery beendet gerade noch einen Arbeitsschritt. Versuche es gleich erneut."
             )
     try:
         activity = _describe_background_activity()

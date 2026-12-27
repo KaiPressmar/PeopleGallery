@@ -724,7 +724,7 @@ module.exports = async function assignmentReviewFlow(
     });
     const beforeLimits = await limitedNotice.boundingBox();
     await limits.press("Enter");
-    await page.getByText(/berücksichtigt Face Manager nur einen Teil/).waitFor();
+    await page.getByText(/berücksichtigt PeopleGallery nur einen Teil/).waitFor();
     assert.deepEqual(await limitedNotice.boundingBox(), beforeLimits);
     await page.keyboard.press("Escape");
     await limits.and(page.locator(":focus")).waitFor();

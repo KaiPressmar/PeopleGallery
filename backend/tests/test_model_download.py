@@ -3,6 +3,7 @@ import unittest
 from dataclasses import replace
 from io import BytesIO
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import Request
 
 from backend.models.model_catalog import OPENCV, SIGLIP
@@ -24,6 +25,21 @@ class Interrupted(Stream):
 
 
 class ModelDownloadTest(unittest.TestCase):
+    @patch("backend.services.model_download.build_opener")
+    def test_github_asset_requires_binary_response_and_has_no_fallback(self, factory):
+        fetch = factory.return_value.open
+        for item, accept in [(SIGLIP, "application/octet-stream"), (OPENCV["detection"], None)]:
+            with self.subTest(source=item.url):
+                fetch.reset_mock()
+                with BytesIO() as body:
+                    fetch.side_effect = [HTTPError(item.url, 404, "missing", {}, body)]
+                    with self.assertRaises(ModelDownloadError):
+                        download(item, BytesIO(), lambda n: None, 5)
+                fetch.assert_called_once()
+                request = fetch.call_args.args[0]
+                self.assertEqual(request.full_url, item.url)
+                self.assertEqual(request.get_header("Accept"), accept)
+
     def test_release_redirect_is_restricted_by_source(self):
         host = "release-assets.githubusercontent.com"
         url = f"https://{host}/example"

@@ -31,9 +31,10 @@ OPENCV = {
     ),
 }
 OPENCV_SHA256 = {key: item.sha256 for key, item in OPENCV.items()}
+# Numeric IDs keep the verified siglip2-base-224-block-int8-124a5ea25819.zip
+# asset independent of the repository name.
 SIGLIP = Artifact(
-    "https://github.com/KaiPressmar/face-manager/releases/download/models-siglip2-124a5ea25819/"
-    "siglip2-base-224-block-int8-124a5ea25819.zip",
+    "https://api.github.com/repositories/1261113380/releases/assets/948144072",
     377_366_538,
     "124a5ea25819f276ac9cd1cfe43a82a73e5c14f7f171b5841378a8e2014e320d",
     "Apache-2.0",

@@ -1,12 +1,12 @@
 <a id="bedienung-und-farbgestaltung-von-face-manager"></a>
 
-# Face Manager appearance and interaction
+# PeopleGallery appearance and interaction
 
 This historical redesign distinguishes proposals and measurements from the current design system. The live theme is authoritative for current color values and components.
 
 References: [design system](../design-system.md#gesichter-auf-fotos) · [theme.css](../../frontend/src/styles/theme.css).
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/theme-redesign.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/theme-redesign.md)
 
 <a id="funktionsverbesserungen-und-abnahme"></a>
 

@@ -36,6 +36,10 @@ export function initializeLanguage(entry: "app" | "lan" | "preview", resources: 
 
   i18n.on("languageChanged", (language) => {
     document.documentElement.lang = language;
+    if (entry === "app") {
+      const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+      if (description) description.content = i18n.t("appDescription");
+    }
     if (entry === "lan") document.title = i18n.t("lan:title");
   });
   // Both languages are bundled. Do not fetch catalogs on startup or remount

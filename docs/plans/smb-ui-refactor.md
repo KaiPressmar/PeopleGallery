@@ -1,6 +1,6 @@
 # Changes following the Samba field test
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/smb-ui-refactor.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/smb-ui-refactor.md)
 
 **Baseline:** `144f851`. Production UI, isolated FastAPI databases and Samba 4.22 negotiating SMB 3.1.1 over a Linux FUSE client. These measurements do not establish native Windows or Linux CIFS behavior.
 

@@ -1,6 +1,6 @@
 ---
 name: face-manager-design-system
-description: Design, implement or refactor Face Manager UI components, page composition, responsive layouts, themes, typography and visual hierarchy across React and CSS.
+description: Design, implement or refactor PeopleGallery UI components, page composition, responsive layouts, themes, typography and visual hierarchy across React and CSS.
 ---
 
 Optimize for task success, usability and consistency. A modern photo workspace

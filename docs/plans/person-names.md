@@ -4,7 +4,7 @@
 
 At the original baseline after PR #252, a single `person.name` served both as identity and as the label everywhere. This plan separates those jobs: a stable unique full name, editable parts, short distinguishable labels and predictable names written into filenames. A library with full names can produce „IMG_1234 Anna, Tom.jpg“ without losing „Anna Müller“ or „Tom Schmidt“ in the database.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md)
 
 <a id="begriffe"></a>
 <a id="grundsätze"></a>
@@ -32,7 +32,7 @@ Require at least one of first, last or nickname. Normalize edited parts to NFC, 
 
 Use one backend splitter. Fill names where the basis differs, including older restores or renames by an older application; rerunning against the same basis must be a no-op. Integrate with all creation/rename/merge/shared-import paths. Migration must not emit history, shared invalidation or assignment side effects. Keep full names and capitalization unchanged. Shared libraries derive local parts deterministically rather than synchronizing guesses.
 
-Preserve apostrophes and hyphens. Extract quoted nicknames („Johanna „Hanni“ Müller“); flag parenthetical qualifiers and comma forms such as „Müller, Anna“ for review. Titles, particles, kinship terms („Oma Gerda“), multiword surnames and non-name text need explicit handling. Preserve ambiguous group names, digits and separators as a nickname instead of silently inventing individual identities. The [rule and fixture matrix](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#aufteilungsregeln) specifies precedence and exceptions.
+Preserve apostrophes and hyphens. Extract quoted nicknames („Johanna „Hanni“ Müller“); flag parenthetical qualifiers and comma forms such as „Müller, Anna“ for review. Titles, particles, kinship terms („Oma Gerda“), multiword surnames and non-name text need explicit handling. Preserve ambiguous group names, digits and separators as a nickname instead of silently inventing individual identities. The [rule and fixture matrix](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#aufteilungsregeln) specifies precedence and exceptions.
 
 A directory filter „Namen prüfen“ opens the normal management form. Confirming parts clears the review flag without modifying the full name unless explicitly edited. Review is optional and must not block other work.
 
@@ -74,7 +74,7 @@ Record the suffix actually written in `image_location.person_name_suffix` for th
 
 ## API, clients and help
 
-Return stable IDs, full names, structured parts, computed labels and review state where needed. Keep older payloads usable. Preview the edited profile and other affected labels without mutation. Check expected original name and library at write time. Keep rename and merge separate: a conflict opens a review, not an automatic merge. The [endpoint matrix](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#schnittstellen-backend) documents the detailed contract.
+Return stable IDs, full names, structured parts, computed labels and review state where needed. Keep older payloads usable. Preview the edited profile and other affected labels without mutation. Check expected original name and library at write time. Keep rename and merge separate: a conflict opens a review, not an automatic merge. The [endpoint matrix](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#schnittstellen-backend) documents the detailed contract.
 
 Use a person store keyed to verified library identity. Search over complete and alternate names, render compact labels in cards, filters and overlays, and disclose the full name when labels differ. Do not lose the original identity in saved filters, URL parameters, comparisons or history descriptions. Use the existing cluster event with a reason rather than introducing a new persons event topic. In the management form, users can review an automatically suggested full name, override it and see the result before saving. Keep README, help and release-note examples aligned with both UI languages.
 
@@ -87,4 +87,4 @@ Use a person store keyed to verified library identity. Search over complete and 
 
 Test migration idempotence, older restores, shared triggers and mixed Unicode forms. Test global uniqueness through chained collisions, duplicate nicknames, single names and compound names. Verify stale/concurrent writes, same-photo duplicates, punctuation, suffix changes, preview/apply drift and filename conflicts. Exercise directory search and rename, merge and undo, accessible labels and the actual filename preview/application path; run the repository gate and focused browser workflows.
 
-This plan does not add family-name-first sorting, a title field, birthdates as discriminators, forced renames, nickname uniqueness or an international naming scheme imposed on user data. Two reviews refined suffix tracking, stable identity, fallbacks and fixed-point disambiguation; see the [original decision record](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#review-ergebnis). The „Eileen Marie Collins“ fixture illustrates why a person may retain middle names in their data while labels and the first-name filename form use „Eileen“.
+This plan does not add family-name-first sorting, a title field, birthdates as discriminators, forced renames, nickname uniqueness or an international naming scheme imposed on user data. Two reviews refined suffix tracking, stable identity, fallbacks and fixed-point disambiguation; see the [original decision record](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-names.md#review-ergebnis). The „Eileen Marie Collins“ fixture illustrates why a person may retain middle names in their data while labels and the first-name filename form use „Eileen“.

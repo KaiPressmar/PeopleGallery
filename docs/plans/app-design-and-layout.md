@@ -1,8 +1,8 @@
-# Face Manager: design, layout and usability roadmap
+# PeopleGallery: design, layout and usability roadmap
 
 See the [implementation sequence](ui-implementation.md) for work packages, dependencies, tests and rollout. This roadmap explains the design decisions.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/app-design-and-layout.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/app-design-and-layout.md)
 
 ## Language and localization
 

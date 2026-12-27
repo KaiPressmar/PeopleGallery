@@ -1,7 +1,7 @@
 ---
 name: face-manager-backend-architecture
 description: >
-  Design or implement Face Manager backend changes that cross route, domain,
+  Design or implement PeopleGallery backend changes that cross route, domain,
   or worker ownership boundaries in the FastAPI desktop application.
 ---
 

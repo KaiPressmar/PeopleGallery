@@ -153,7 +153,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
         <header className="update-modal__header">
           <div>
             <span className="update-modal__eyebrow">{copy("newVersionAvailable")}</span>
-            <h2 id="update-title">Face Manager {version}</h2>
+            <h2 id="update-title">PeopleGallery {version}</h2>
             <p>
               {copy("installedVersion")} {update.current_version}
               {update.build_variant && ` · ${update.build_variant.toUpperCase()}`}

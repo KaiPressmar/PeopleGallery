@@ -2,7 +2,7 @@
 
 # Find photos using a reference image
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/visual-photo-search.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/visual-photo-search.md)
 
 <a id="plan-und-unabhängiger-review"></a>
 

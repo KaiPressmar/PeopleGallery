@@ -52,7 +52,7 @@ python="$work_dir/build-env/bin/python"
 HNSWLIB_NO_NATIVE=1 "$python" -m pip install --disable-pip-version-check --timeout 60 --no-cache-dir --no-compile --target "$vendor" \
     -r "$project_root/backend/requirements.txt" -r "$packaging_dir/requirements.txt"
 # Console scripts point to the temporary build venv. The ONNX libraries also
-# ship their own test and example models, which Face Manager does not use.
+# ship their own test and example models, which PeopleGallery does not use.
 rm -rf -- "$vendor/bin" "$vendor/onnx/backend/test/data" "$vendor/onnxruntime/datasets"
 find "$vendor" -name '*.onnx' -type f -delete
 
@@ -93,14 +93,14 @@ Version: $version
 Architecture: amd64
 Section: graphics
 Priority: optional
-Maintainer: Face Manager maintainers <KaiPressmar@users.noreply.github.com>
+Maintainer: PeopleGallery maintainers <KaiPressmar@users.noreply.github.com>
 Installed-Size: $installed_size
 Depends: $depends
 Recommends: xwayland, pkexec, iptables, iproute2, network-manager
-Homepage: https://github.com/KaiPressmar/face-manager
-Description: Face Manager organizes local photos by people and places
+Homepage: https://github.com/KaiPressmar/PeopleGallery
+Description: PeopleGallery organizes local photos and finds pictures of people
  Browse photos by person or place, compare similar photos, and organize
- images into albums. Face Manager can show photo locations and create maps
+ images into albums. PeopleGallery can show photo locations and create maps
  for photo books. Your photos stay on your computer.
 EOF
 

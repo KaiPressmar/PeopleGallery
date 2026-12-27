@@ -4,7 +4,7 @@
 
 This plan supplements the [people workspace review](../reviews/people-workspace.md). The directory is for finding or switching people; the profile is for working with one person’s photos and faces.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-profile-navigation.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/person-profile-navigation.md)
 
 <a id="leitfaden"></a>
 

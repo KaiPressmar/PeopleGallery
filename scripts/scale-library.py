@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a deterministic synthetic Face Manager library at realistic scale.
+"""Generate a deterministic synthetic PeopleGallery library at realistic scale.
 
 Why: several bugs only showed up against a real library of about 125,000
 faces, while CI fixtures hold a dozen faces. This tool builds a library with
@@ -1215,7 +1215,7 @@ def write_history(cur, rng, cfg: Config, plan: Structure, face_id_of, cluster_id
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate a synthetic Face Manager library at realistic scale.")
+    parser = argparse.ArgumentParser(description="Generate a synthetic PeopleGallery library at realistic scale.")
     parser.add_argument("data_dir", type=Path)
     parser.add_argument("--size", choices=sorted(PRESETS), default="small")
     parser.add_argument("--seed", type=int, default=20260101)

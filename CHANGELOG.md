@@ -1,6 +1,6 @@
 # Änderungsprotokoll
 
-Dieses Protokoll wird in Face Manager angezeigt und beschreibt ausschließlich
+Dieses Protokoll wird in PeopleGallery angezeigt und beschreibt ausschließlich
 Änderungen, die Anwender in der veröffentlichten Anwendung wahrnehmen können.
 Technische Entwicklungs-, Test- und Release-Details gehören in Commits und Pull
 Requests, nicht in diese Versionshinweise.
@@ -9,7 +9,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
-- Face Manager prüft deine Bibliothek im Leerlauf, repariert fehlerhafte Sucheinträge und zeigt Hinweise in den Einstellungen. Der Diagnosebericht bleibt auf deinem Gerät.
+- PeopleGallery prüft deine Bibliothek im Leerlauf, repariert fehlerhafte Sucheinträge und zeigt Hinweise in den Einstellungen. Der Diagnosebericht bleibt auf deinem Gerät.
 - Prüfe, welche Fotos noch zu einer Reise passen, auch wenn ein Datum fehlt. Du kannst deine Auswahl merken oder rückgängig machen. Die Originale bleiben unverändert.
 - Auf dem Handy kannst du ein Foto, eine Auswahl oder die ganze Bibliothek ansehen. Du bestimmst die Dauer und ob du Namen, Orte oder Änderungen an Favoriten freigibst.
 - Unter Ubuntu kannst du bei aktiver Firewall beim Start der Freigabe vorübergehend Zugriff aus deinem Heimnetz erlauben.
@@ -17,14 +17,14 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
-- Das neue App-Symbol zeigt ein Porträt auf zwei Fotokarten und ist auch in der Taskleiste leichter zu erkennen.
+- Face Manager heißt jetzt PeopleGallery. Du erkennst die App am neuen Porträt-Symbol. Beim Update bleiben deine Bibliothek, Zuordnungen und Einstellungen erhalten. Falls die App nach dem Umzug kein Update findet, installiere PeopleGallery einmal über die vorhandene Version.
 - Die Einstellungen zeigen offene Änderungen und die installierte Version. Beim Bearbeiten der Dateinamen bleiben Vorschau und Speichern in ausreichend hohen Fenstern sichtbar. Strg+F öffnet die Suche auch im schmalen Fenster.
 - Die Automatik nutzt auch ältere Fotos und deine Korrekturen für Personenvorschläge. Unter „Erkennungsqualität“ siehst du, bei wem weitere Fotos helfen können. Manuelle Einstellungen bleiben erhalten.
 - Kurze Animationen zeigen, welcher Bereich oder welches Menü sich öffnet. Beim Darüberfahren bleiben Fotos an ihrem Platz. Die App berücksichtigt die Systemeinstellung für reduzierte Bewegung.
 - Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
 - Symbole und Pfeiltasten erleichtern die Navigation. Die Einstellungssuche findet auch Begriffe wie „Dunkler Modus“ und „Sprache ändern“. Beim Zurückgehen bleibt deine Suche erhalten.
-- Face Manager lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
+- PeopleGallery lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
 - Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
 - Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
 - Nach dem Umbenennen kannst du alle verfügbaren Dateimeldungen durchblättern und nach Fehlern, übersprungenen oder umbenannten Dateien filtern.

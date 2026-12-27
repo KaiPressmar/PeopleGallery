@@ -2,9 +2,9 @@
 
 # Activities across the application
 
-Anyone waiting on Face Manager should be able to tell what is happening, why it is waiting, what is already usable, and where to go next. The activity panel and the workspace must agree. Neither should take the user away from a photo or an unfinished decision.
+Anyone waiting on PeopleGallery should be able to tell what is happening, why it is waiting, what is already usable, and where to go next. The activity panel and the workspace must agree. Neither should take the user away from a photo or an unfinished decision.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/activities-across-app.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/activities-across-app.md)
 
 <a id="recherche-was-face-manager-übernimmt--und-was-nicht"></a>
 <a id="1-was-heute-fehlt"></a>

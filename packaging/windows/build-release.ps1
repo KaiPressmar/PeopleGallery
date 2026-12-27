@@ -84,8 +84,8 @@ $appVersionInfo = (Get-Item $appExe).VersionInfo
 if ($appVersionInfo.ProductVersion -ne $version) {
     throw "FaceManager.exe product version is '$($appVersionInfo.ProductVersion)', expected '$version'"
 }
-if ($appVersionInfo.ProductName -ne "Face Manager") {
-    throw "FaceManager.exe product name is '$($appVersionInfo.ProductName)', expected 'Face Manager'"
+if ($appVersionInfo.ProductName -ne "PeopleGallery") {
+    throw "FaceManager.exe product name is '$($appVersionInfo.ProductName)', expected 'PeopleGallery'"
 }
 
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

@@ -4,7 +4,7 @@
 
 This review began on develop after PR #143. It compared recurring photo, people and map tasks at 390 × 740, 768 × 600 and 1440 × 900. The findings below describe that baseline and its acceptance fixtures.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/focused-workspaces.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/focused-workspaces.md)
 
 <a id="befunde-und-umbau"></a>
 

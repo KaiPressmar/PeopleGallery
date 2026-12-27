@@ -4,7 +4,7 @@
 
 Historical design and acceptance notes for the 0.18.0 navigation changes. The three reference tasks were finding a photo or trip, editing an assignment and returning to the originating view.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/ui-facelift-0180.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/ui-facelift-0180.md)
 
 <a id="gestaltung-und-orientierung"></a>
 

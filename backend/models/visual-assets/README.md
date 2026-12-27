@@ -4,7 +4,7 @@
 average pooling and L2 normalization. It accepts a normalized NCHW float32
 image of size 1 × 3 × 224 × 224 and returns a 1280-element embedding.
 `mobilenet.json` pins the official TorchVision `IMAGENET1K_V1` checkpoint and
-the ordered ZIP members used to reconstruct its external weights. Face Manager
+the ordered ZIP members used to reconstruct its external weights. PeopleGallery
 fetches the checkpoint only when the user enables the visual index and checks
 the SHA-256 of both the download and the reconstructed weights. [Model and preprocessing](https://docs.pytorch.org/vision/0.22/models/generated/torchvision.models.mobilenet_v2.html)
 

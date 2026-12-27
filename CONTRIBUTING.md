@@ -148,7 +148,7 @@ Also test user-visible behavior manually where applicable. Update documentation
 in the same pull request when commands, configuration, UI behavior, or release
 outputs change.
 
-Face Manager targets Windows and Ubuntu PCs and laptops. Validate UI changes in
+PeopleGallery targets Windows and Ubuntu PCs and laptops. Validate UI changes in
 a desktop window and a smaller laptop window with a mouse and keyboard. Include
 window resizing and text zoom where the change affects layout or navigation.
 Use the [UI guidelines](docs/ui-guidelines.md) when designing and reviewing new or
@@ -315,7 +315,7 @@ change has one integration commit.
   ```bash
   python3 scripts/update-signing-key.py generate \
     --private-key-out ~/face-manager-update-signing.key
-  gh secret set UPDATE_SIGNING_KEY --repo KaiPressmar/face-manager \
+  gh secret set UPDATE_SIGNING_KEY --repo KaiPressmar/PeopleGallery \
     < ~/face-manager-update-signing.key
   ```
 
@@ -465,6 +465,12 @@ always renders them from the matching released sections in both changelogs. On a
 retry for the same unchanged release commit, it synchronizes the draft title
 and notes before continuing with the artifacts.
 
+### Upgrade compatibility
+
+PeopleGallery previously shipped as Face Manager. Publish 0.34.0 at the former address before renaming the original repository to `KaiPressmar/PeopleGallery`. Keep the old URL free for GitHub redirects. The 0.33.0 updater checks the complete release URL. Anyone who misses the transition can install a signed PeopleGallery update manually over the existing installation. Redeploy the WLAN start page at the new project path after the move.
+
+Keep the Windows AppId and executable, Debian package name, data directories, browser storage keys, update signing keys and signed asset filenames stable. A new release must update existing installations in place.
+
 ### Published artifacts
 
 | Artifact                                           | Purpose                                                                                   |
@@ -486,9 +492,9 @@ or package was built by this repository's release workflow with GitHub CLI:
 
 ```bash
 gh attestation verify FaceManager-Setup-X.Y.Z.exe \
-  --repo KaiPressmar/face-manager
+  --repo KaiPressmar/PeopleGallery
 gh attestation verify face-manager_X.Y.Z_amd64.deb \
-  --repo KaiPressmar/face-manager
+  --repo KaiPressmar/PeopleGallery
 ```
 
 The adjacent checksum can be verified from Linux/WSL2 with:
@@ -501,7 +507,7 @@ The dependency inventory generated under `build/` is a local review aid. It is
 not packaged into the application or uploaded to the GitHub Release.
 
 The same curated version section is bundled with the desktop application. On
-the first start after an update, the UI shows it once as **Neu in Face Manager**.
+the first start after an update, the UI shows it once as **Neu in PeopleGallery**.
 After dismissal, users can reopen it by clicking the version number beside the
 application name in the sidebar.
 

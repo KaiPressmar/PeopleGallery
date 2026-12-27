@@ -2,7 +2,7 @@
 
 # Third-party software and data notices
 
-Face Manager’s own source code is available under the [MIT License](LICENSE). Third-party software, models and data used by the application have their own terms. This document identifies the main components and their licenses. The terms that apply to the particular files used and to their sources govern.
+PeopleGallery’s own source code is available under the [MIT License](LICENSE). Third-party software, models and data used by the application have their own terms. This document identifies the main components and their licenses. The terms that apply to the particular files used and to their sources govern.
 
 “Verified” means that the information was checked against package metadata, license files, published wheels or `frontend/package-lock.json`. The “Verification” column identifies the source where it matters. “Not verified” means that the information comes from project documentation and was not confirmed against an installed package. The source inventory (`scripts/inventory-dependencies.py`) covers declared Python requirements and the frontend lockfile. It does not list the Python package versions or native libraries actually bundled. Ubuntu packages include a separate list of bundled Python package versions in `/opt/face-manager/bundle-manifest.json`.
 
@@ -44,7 +44,7 @@ Additional transitive dependencies of InsightFace 0.7.3, verified against the pa
 | scikit-learn | BSD-3-Clause | Ubuntu; on Windows only if imported |
 | prettytable | BSD-3-Clause | Ubuntu; on Windows only if imported |
 | cython (InsightFace build dependency only) | Apache-2.0 | Ubuntu (in the private package directory); not executed |
-| easydict | LGPL-3.0 | Ubuntu (as readable, replaceable Python source in the private package directory); not imported by Face Manager |
+| easydict | LGPL-3.0 | Ubuntu (as readable, replaceable Python source in the private package directory); not imported by PeopleGallery |
 
 Windows only: pywebview 5.4 depends on bottle (MIT), proxy_tools (MIT), pythonnet (MIT) and clr_loader (MIT). These are verified against PyPI metadata; the clr_loader license was verified against the license file in wheel 0.3.1.
 
@@ -87,7 +87,7 @@ Development tools are not bundled as programs. Notices for embedded Vite helper 
 
 **MobileNetV2 (former image search).** The distribution includes the ONNX graph derived from TorchVision but not the external weights. The graph’s BSD-3-Clause license (Copyright Soumith Chintala 2016) is included in `backend/models/visual-assets/LICENSE`. The former image search used TorchVision’s `IMAGENET1K_V2` checkpoint (`7ebf99e0.pth`). The BSD license for the TorchVision code does not establish rights to the weights or training data; [TorchVision explicitly notes that separate terms may apply](https://docs.pytorch.org/vision/0.22/models.html#general-information-on-pre-trained-weights).
 
-**SigLIP 2 Base Patch16 224 (image similarity and content search).** The [pinned Google model card](https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2) lists Apache-2.0. The INT8 package is not part of the installers. The project distributes it as a separate GitHub Release Asset, which users can choose to download from GitHub. The verified archive contains the Apache-2.0 license text and notices identifying Google, the downstream Timich ONNX export and Face Manager’s quantization. Changes to the intermediate export require a separate check of its licensing and provenance. See [model-assets/README.md](model-assets/README.md).
+**SigLIP 2 Base Patch16 224 (image similarity and content search).** The [pinned Google model card](https://huggingface.co/google/siglip2-base-patch16-224/tree/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2) lists Apache-2.0. The INT8 package is not part of the installers. The project distributes it as a separate GitHub Release Asset, which users can choose to download from GitHub. The verified archive contains the Apache-2.0 license text and notices identifying Google, the downstream Timich ONNX export and PeopleGallery’s quantization. Changes to the intermediate export require a separate check of its licensing and provenance. See [model-assets/README.md](model-assets/README.md).
 
 **Map and relief data.**
 
@@ -109,7 +109,7 @@ Attribution appears on the map and in exported images.
 
 ## OpenCV Zoo for local face recognition
 
-On request, Face Manager downloads two unmodified model files from OpenCV Zoo. No images are sent as part of this download. The published licensing information is documented in each model’s directory.
+On request, PeopleGallery downloads two unmodified model files from OpenCV Zoo. No images are sent as part of this download. The published licensing information is documented in each model’s directory.
 
 - [YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) · `face_detection_yunet_2026may.onnx` · MIT · Copyright (c) 2020 Shiqi Yu
 - [SFace](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface) · `face_recognition_sface_2021dec.onnx` · Apache License 2.0
@@ -120,11 +120,11 @@ The license texts for both models appear at the end of this file.
 
 ## InsightFace and the `buffalo_l` face model
 
-Face Manager uses the [InsightFace](https://github.com/deepinsight/insightface) library. The library code is licensed under the MIT License.
+PeopleGallery uses the [InsightFace](https://github.com/deepinsight/insightface) library. The library code is licensed under the MIT License.
 
-Face Manager does **not** distribute the pretrained `buffalo_l` weights. The current version neither downloads them nor supports their installation or use. The [InsightFace license notice](https://github.com/deepinsight/insightface#license) restricts the public release to noncommercial research, regardless of whether the download is automatic or manual. Private photo management does not automatically qualify as research. For other uses, clarify the appropriate permission with InsightFace (`recognition-oss-pack@insightface.ai`). Face Manager’s MIT License does not apply to the weights.
+PeopleGallery does **not** distribute the pretrained `buffalo_l` weights. The current version neither downloads them nor supports their installation or use. The [InsightFace license notice](https://github.com/deepinsight/insightface#license) restricts the public release to noncommercial research, regardless of whether the download is automatic or manual. Private photo management does not automatically qualify as research. For other uses, clarify the appropriate permission with InsightFace (`recognition-oss-pack@insightface.ai`). PeopleGallery’s MIT License does not apply to the weights.
 
-Face Manager verifies downloaded weights against pinned SHA-256 values.
+PeopleGallery verifies downloaded weights against pinned SHA-256 values.
 
 <a id="nvidia-cuda-laufzeitbibliotheken"></a>
 

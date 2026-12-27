@@ -674,6 +674,8 @@ def main() -> int:
             ("last_seen_changelog_version", (ROOT / "VERSION").read_text().strip()),
             ("automatic_update_checks", "0"),
             ("ui_theme", "system" if os.environ.get("README_SCREENSHOT_LIGHT_OUT") else "dark"),
+            # Like a restored SFace library, keep the seeded vectors comparable without installed model files.
+            ("face_profile_active", "sface"),
             ("clustering_recipe", f"{CLUSTERING_RECIPE_VERSION}:current"),
         ],
     )

@@ -263,7 +263,7 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       <header className="lan-header">
         <LanguagePicker />
         <div>
-          <strong>Face Manager</strong>
+          <strong>PeopleGallery</strong>
           {connection.state === "live" && <span>{t("online")}</span>}
         </div>
         {connection.state === "live" && (

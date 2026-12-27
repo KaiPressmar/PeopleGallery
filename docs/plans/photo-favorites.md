@@ -1,6 +1,6 @@
 # Photo favorites
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-favorites.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-favorites.md)
 
 **Baseline:** develop after PR 251. A favorite belongs to a library photo, not to an individual file location. Copies of the same photo share a heart. Keep the mark local to the library and separate from recognition and person assignments.
 

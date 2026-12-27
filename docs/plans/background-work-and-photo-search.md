@@ -2,7 +2,7 @@
 
 # Background work and local photo search
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/background-work-and-photo-search.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/background-work-and-photo-search.md)
 
 <a id="github-issues-und-geprüfter-umfang"></a>
 
@@ -10,11 +10,11 @@
 
 The reviewed design separates visual and semantic indexes. Both check the active library and model, label partial coverage, and support reversible acceleration. The issue review distinguished work delivered together from unrelated work:
 
-- [#196](https://github.com/KaiPressmar/face-manager/issues/196): installer handoff blocks new changes and waits for indexing; the Ubuntu terminal error still needs reproduction and terminal output.
-- [#197](https://github.com/KaiPressmar/face-manager/issues/197): published suggestions stay usable during recomputation; acceptance still checks for stale evidence.
-- [#198](https://github.com/KaiPressmar/face-manager/issues/198): the import notice must not cover the activity panel.
-- [#199](https://github.com/KaiPressmar/face-manager/issues/199): distinguish hardware not yet tested from failure. The reported Ubuntu package behavior requires a target-device test.
-- [#200](https://github.com/KaiPressmar/face-manager/issues/200), [#201](https://github.com/KaiPressmar/face-manager/issues/201) and [#202](https://github.com/KaiPressmar/face-manager/issues/202) track full name selection, per-person batch suggestions and map/zoom controls separately.
+- [#196](https://github.com/KaiPressmar/PeopleGallery/issues/196): installer handoff blocks new changes and waits for indexing; the Ubuntu terminal error still needs reproduction and terminal output.
+- [#197](https://github.com/KaiPressmar/PeopleGallery/issues/197): published suggestions stay usable during recomputation; acceptance still checks for stale evidence.
+- [#198](https://github.com/KaiPressmar/PeopleGallery/issues/198): the import notice must not cover the activity panel.
+- [#199](https://github.com/KaiPressmar/PeopleGallery/issues/199): distinguish hardware not yet tested from failure. The reported Ubuntu package behavior requires a target-device test.
+- [#200](https://github.com/KaiPressmar/PeopleGallery/issues/200), [#201](https://github.com/KaiPressmar/PeopleGallery/issues/201) and [#202](https://github.com/KaiPressmar/PeopleGallery/issues/202) track full name selection, per-person batch suggestions and map/zoom controls separately.
 
 <a id="erster-produktiver-schritt"></a>
 

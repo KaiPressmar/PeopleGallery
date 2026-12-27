@@ -1,9 +1,9 @@
 ---
 name: face-manager-react-architecture
-description: Structure Face Manager React features and refactors involving state ownership, async data, workspace navigation, or component boundaries. Not for visual design reviews.
+description: Structure PeopleGallery React features and refactors involving state ownership, async data, workspace navigation, or component boundaries. Not for visual design reviews.
 ---
 
-# Face Manager React Architecture
+# PeopleGallery React Architecture
 
 - Start in the existing feature directory under [components](../../../frontend/src/components).
   Keep view state and feature-specific hooks there; put reusable pure logic in

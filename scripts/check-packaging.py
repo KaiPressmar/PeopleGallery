@@ -45,6 +45,8 @@ def main() -> None:
         version_info = version_info_path.read_text(encoding="utf-8")
         if f"StringStruct('ProductVersion', '{version}')" not in version_info:
             raise RuntimeError("Generated Windows metadata does not match VERSION")
+        if "StringStruct('ProductName', 'PeopleGallery')" not in version_info:
+            raise RuntimeError("The Windows application must identify itself as PeopleGallery")
 
         inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
         if inventory["project_version"] != version:
@@ -83,6 +85,10 @@ def main() -> None:
 
     installer = (PROJECT_ROOT / "packaging/windows/FaceManager.iss").read_text(encoding="utf-8")
     required_installer_metadata = (
+        '#define MyAppName "PeopleGallery"',
+        '#define MyAppExeName "FaceManager.exe"',
+        "AppId={{0E1A7413-4FD3-4A24-A59A-3A4B359EA5D0}",
+        r"{localappdata}\FaceManager",
         "AppPublisherURL=",
         "AppSupportURL=",
         "AppUpdatesURL=",

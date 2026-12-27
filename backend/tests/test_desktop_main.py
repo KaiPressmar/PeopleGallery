@@ -63,6 +63,8 @@ class DesktopStartupTests(unittest.TestCase):
             ),
         ):
             self.desktop.main()
+            title = f"PeopleGallery {self.desktop.APP_VERSION}"
+            self.assertEqual(self.desktop.webview.create_window.call_args.kwargs["title"], title)
             query = parse_qs(urlsplit(self.desktop.webview.create_window.call_args.kwargs["url"]).query)
             self.assertEqual(query, {"desktopLanguage": ["system"], "desktopLocale": ["de-AT"]})
             self.assertEqual(start_window.call_args.args[1][0].title, "Datei")
@@ -82,7 +84,9 @@ class DesktopStartupTests(unittest.TestCase):
             self.assertEqual(start_window.call_args.args[1][0].title, "File")
 
             self.desktop.main()
+            self.assertEqual(self.desktop.webview.create_window.call_args.kwargs["title"], title)
             recovery = self.desktop.webview.create_window.call_args.kwargs["html"]
+            self.assertIn("PeopleGallery could not start", recovery)
             self.assertIn('<html lang="en">', recovery)
             self.assertIn("Show technical details", recovery)
             self.assertIn("&lt;err&gt;", recovery)
@@ -428,6 +432,9 @@ class DesktopStartupTests(unittest.TestCase):
             connection.getresponse.return_value = partial
             window.create_confirmation_dialog.return_value = True
             self.assertEqual(save_library_backup(True)["status"], "error")
+            self.assertEqual(
+                window.create_file_dialog.call_args.kwargs["save_filename"], "face-manager-vorherige-bibliothek.sqlite"
+            )
             connection.request.assert_called_with("GET", "/api/database/restore-backup/file")
             self.assertEqual(target.read_bytes(), payload)
             self.assertEqual(set(Path(folder).iterdir()), {source, target})

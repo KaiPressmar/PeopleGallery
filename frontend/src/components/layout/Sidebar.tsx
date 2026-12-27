@@ -141,12 +141,12 @@ const Sidebar: React.FC<{
             type="button"
             className="sidebar__rail-info"
             aria-label={t("notes")}
-            title={`Face Manager ${__APP_VERSION__} · ${t("notes")}`}
+            title={`PeopleGallery ${__APP_VERSION__} · ${t("notes")}`}
             onClick={onShowReleaseNotes}
           />
         )}
         <div className="sidebar__brand-copy">
-          <div className="sidebar__title">Face Manager</div>
+          <div className="sidebar__title">PeopleGallery</div>
           <div className="sidebar__brand-meta">
             {onShowReleaseNotes ? (
               <button
@@ -259,10 +259,10 @@ const Sidebar: React.FC<{
                     onShowReleaseNotes();
                   }}
                 >
-                  Face Manager {__APP_VERSION__}
+                  PeopleGallery {__APP_VERSION__}
                 </button>
               ) : (
-                <span>Face Manager {__APP_VERSION__}</span>
+                <span>PeopleGallery {__APP_VERSION__}</span>
               )}
               {onShowUpdate && (
                 <button

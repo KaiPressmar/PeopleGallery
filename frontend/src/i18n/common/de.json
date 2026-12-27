@@ -1,4 +1,5 @@
 {
+  "appDescription": "Finde Fotos auf deinem PC nach Personen.",
   "language": "Sprache",
   "system": "System",
   "restart": "Die Menüs der Desktop-App übernehmen die Sprache nach einem Neustart.",
@@ -10,7 +11,7 @@
   "close": "Schließen",
   "cancel": "Abbrechen",
   "save": "Speichern",
-  "newerLibrary": "Diese Bibliothek benötigt eine neuere Version von Face Manager. Aktualisiere die App, bevor du sie öffnest.",
+  "newerLibrary": "Diese Bibliothek benötigt eine neuere Version von PeopleGallery. Aktualisiere die App, bevor du sie öffnest.",
   "busy": "wird geladen",
   "narrowNavigation": "Mit Pfeil nach unten öffnen. Esc schließt die Liste.",
   "wideNavigation": "Mit den Pfeiltasten links und rechts wechseln, mit Eingabe öffnen.",
@@ -107,7 +108,7 @@
   "apiOpenTheFileLocation": "Der Dateispeicherort konnte nicht geöffnet werden.",
   "apiSaveTheFavorite": "Der Favorit konnte nicht gespeichert werden.",
   "apiSaveFavorites": "Die Favoriten konnten nicht gespeichert werden.",
-  "apiRemoveThisPhotoFromFaceManager": "Das Bild konnte nicht aus Face Manager entfernt werden.",
+  "apiRemoveThisPhotoFromFaceManager": "Das Bild konnte nicht aus PeopleGallery entfernt werden.",
   "apiLoadTheRenamePreview": "Die Umbenennungsvorschau konnte nicht geladen werden.",
   "apiCountRenameSuggestions": "Die Anzahl der Umbenennungsvorschläge konnte nicht geladen werden.",
   "apiUpdateFilenames": "Die Dateinamen konnten nicht aktualisiert werden.",

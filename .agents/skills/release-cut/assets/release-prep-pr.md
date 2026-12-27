@@ -1,6 +1,6 @@
 ## Summary
 
-Prepare the next Face Manager release by updating canonical version metadata and finalizing both curated changelogs.
+Prepare the next PeopleGallery release by updating canonical version metadata and finalizing both curated changelogs.
 
 ## Change Classification
 

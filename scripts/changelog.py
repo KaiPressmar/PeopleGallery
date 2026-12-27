@@ -34,7 +34,7 @@ def write_output(content: str, output: Path | None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate, finalize, and extract Face Manager release notes.")
+    parser = argparse.ArgumentParser(description="Validate, finalize, and extract PeopleGallery release notes.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     check_parser = subparsers.add_parser("check")

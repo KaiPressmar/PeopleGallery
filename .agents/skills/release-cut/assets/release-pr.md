@@ -1,6 +1,6 @@
 ## Summary
 
-Publish the combined, reviewed Face Manager release from develop to main.
+Publish the combined, reviewed PeopleGallery release from develop to main.
 
 ## Change Classification
 

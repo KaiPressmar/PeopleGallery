@@ -13,7 +13,7 @@ if ($env:CI -ne "true") {
 
 $installerPath = (Get-Item -LiteralPath $Installer).FullName
 $fixtureRoot = Join-Path ([System.IO.Path]::GetTempPath()) "face-manager-smoke-$([guid]::NewGuid().ToString('N'))"
-$installDirectory = Join-Path $fixtureRoot "Face Manager"
+$installDirectory = Join-Path $fixtureRoot "PeopleGallery"
 $reportPath = Join-Path $fixtureRoot "runtime.txt"
 $savedDataDirectory = $env:FACE_MANAGER_DATA_DIR
 New-Item -ItemType Directory -Path $fixtureRoot | Out-Null
@@ -32,11 +32,11 @@ try {
         -ArgumentList "--check-runtime `"$reportPath`""
     if (-not $app.WaitForExit(120000)) {
         $app.Kill($true)
-        throw "Installed Face Manager runtime check timed out."
+        throw "Installed PeopleGallery runtime check timed out."
     }
     $report = if (Test-Path -LiteralPath $reportPath) { Get-Content -LiteralPath $reportPath -Raw } else { "No runtime report" }
-    if ($app.ExitCode -ne 0 -or $report -notlike "Face Manager $Version,* CPU inference passed. Photo source recovery passed.*") {
-        throw "Installed Face Manager runtime check failed with exit code $($app.ExitCode): $report"
+    if ($app.ExitCode -ne 0 -or $report -notlike "PeopleGallery $Version,* CPU inference passed. Photo source recovery passed.*") {
+        throw "Installed PeopleGallery runtime check failed with exit code $($app.ExitCode): $report"
     }
     Write-Host $report
 } finally {

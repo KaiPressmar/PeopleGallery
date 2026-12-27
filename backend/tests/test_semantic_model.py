@@ -256,8 +256,9 @@ class SemanticModelTest(unittest.TestCase):
             )
             installed = next(self.root.rglob("image.onnx"))
             self.assertEqual(open_response.call_args.args[0].full_url, semantic_model.SEMANTIC_ARCHIVE_URL)
-            self.assertRegex(
-                semantic_model.SEMANTIC_ARCHIVE_URL, r"/face-manager/releases/download/models-siglip2-124a5ea25819/"
+            self.assertEqual(
+                semantic_model.SEMANTIC_ARCHIVE_URL,
+                "https://api.github.com/repositories/1261113380/releases/assets/948144072",
             )
             self.assertEqual(semantic_model.semantic_model_health(self.root), "ready")
             semantic_model.download_semantic_model(self.root)

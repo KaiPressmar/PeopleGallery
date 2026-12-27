@@ -1,6 +1,6 @@
-#define MyAppName "Face Manager"
-#define MyAppPublisher "Face Manager Project"
-#define MyAppURL "https://github.com/KaiPressmar/face-manager"
+#define MyAppName "PeopleGallery"
+#define MyAppPublisher "PeopleGallery Project"
+#define MyAppURL "https://github.com/KaiPressmar/PeopleGallery"
 #define MyAppExeName "FaceManager.exe"
 #ifndef InstallerCompression
   #define InstallerCompression "lzma2/max"
@@ -18,7 +18,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-AppComments=Local desktop application for organizing photos by recognized faces
+AppComments=Organize local photos and find pictures of people
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
@@ -76,6 +76,7 @@ var
   ExistingInstallDetected: Boolean;
   ExistingInstallVersion: string;
   ExistingInstallDir: string;
+  PreviousGroup: string;
   ExistingUninstallString: string;
   ExistingUninstallExe: string;
   ExistingUninstallParams: string;
@@ -99,7 +100,7 @@ begin
   Result := ExistingInstallDetected or not RegKeyExists(HKLM64, UninstallKey);
   if not Result then
     SuppressibleMsgBox(
-      'A machine-wide Face Manager installation was found. This per-user installer cannot update it.',
+      'A machine-wide PeopleGallery installation was found. This per-user installer cannot update it.',
       mbCriticalError, MB_OK, IDOK
     );
 end;
@@ -157,7 +158,7 @@ end;
 function ExistingInstallSummary(): string;
 begin
   Result :=
-    'Face Manager is already installed on this computer.' + #13#10 + #13#10 +
+    'PeopleGallery is already installed on this computer.' + #13#10 + #13#10 +
     'Installed version: ' + ExistingInstallVersion + #13#10 +
     'Install location: ' + ExistingInstallDir + #13#10 +
     'Data folder: ' + AppDataDir() + #13#10 + #13#10 +
@@ -179,12 +180,18 @@ begin
   ExistingInstallDir := RemoveBackslashUnlessRoot(ExistingInstallDir);
   if ExistingInstallDir <> '' then
     WizardForm.DirEdit.Text := ExistingInstallDir;
+  { /GROUP can change the destination. Read the old group before setup
+    replaces the uninstall record, so its shortcut can still be found. }
+  if not RegQueryStringValue(HKCU64, UninstallKey, 'Inno Setup: Icon Group', PreviousGroup) then
+    PreviousGroup := WizardForm.GroupEdit.Text;
+  if CompareText(WizardForm.GroupEdit.Text, 'Face Manager') = 0 then
+    WizardForm.GroupEdit.Text := '{#MyAppName}';
 
   ExistingInstallPage :=
     CreateCustomPage(
       wpWelcome,
       'Update Existing Installation',
-      'Choose how the installer should handle the current Face Manager installation'
+      'Choose how the installer should handle the current PeopleGallery installation'
     );
 
   ExistingInstallInfoLabel := TNewStaticText.Create(ExistingInstallPage);
@@ -243,7 +250,7 @@ begin
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode
   ) or (ResultCode <> 0) then
     StopInstallation(
-      'The current library could not be backed up. Close Face Manager, check available disk space, and retry setup.'
+      'The current library could not be backed up. Close PeopleGallery, check available disk space, and retry setup.'
     );
   Log('Saved a pre-update SQLite backup in ' + AddBackslash(AppDataDir()) + 'update-backups');
 end;
@@ -257,7 +264,7 @@ begin
 
   if (ExistingInstallDir = '') or
      (CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExistingInstallDir) <> 0) then
-    StopInstallation('Setup could not resolve the current per-user Face Manager installation directory.');
+    StopInstallation('Setup could not resolve the current per-user PeopleGallery installation directory.');
 
   PreviousExe := AddBackslash(ExistingInstallDir) + '{#MyAppExeName}';
   if not FileExists(PreviousExe) then
@@ -282,7 +289,7 @@ begin
      (CompareText(ExtractFileExt(ExistingUninstallExe), '.exe') <> 0) then
   begin
     MsgBox(
-      'The existing Face Manager uninstaller could not be resolved.' + #13#10 +
+      'The existing PeopleGallery uninstaller could not be resolved.' + #13#10 +
       'Please uninstall the current version manually and run the installer again.',
       mbCriticalError,
       MB_OK
@@ -311,7 +318,7 @@ begin
   ) then
   begin
     MsgBox(
-      'The existing Face Manager installation could not be updated automatically.' + #13#10 +
+      'The existing PeopleGallery installation could not be updated automatically.' + #13#10 +
       'Please close the application and try again.',
       mbCriticalError,
       MB_OK
@@ -322,7 +329,7 @@ begin
   if ResultCode <> 0 then
   begin
     MsgBox(
-      'The existing Face Manager installation returned an error during the update step.' + #13#10 +
+      'The existing PeopleGallery installation returned an error during the update step.' + #13#10 +
       'Exit code: ' + IntToStr(ResultCode) + #13#10 +
       'Please close the application and try again.',
       mbCriticalError,
@@ -332,7 +339,7 @@ begin
   end;
 
   if DirExists(AppDataDir()) and not DelTree(AppDataDir(), True, True, True) then
-    StopInstallation('Setup could not remove the default local library. Close Face Manager and retry setup.');
+    StopInstallation('Setup could not remove the default local library. Close PeopleGallery and retry setup.');
 end;
 
 function IsRuntimeVersion(const Version: string): Boolean;
@@ -374,6 +381,47 @@ begin
   end;
 end;
 
+{ Only retire an old shortcut after its replacement exists. Leave unrelated
+  shortcuts and custom launch arguments alone, even if the name matches. }
+procedure RetireShortcut(const OldLink, NewLink: string);
+var
+  Shell, Link: Variant;
+  Target, Arguments, ReplacementTarget: string;
+begin
+  if not FileExists(OldLink) or not FileExists(NewLink) then
+    exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(NewLink);
+    ReplacementTarget := Link.TargetPath;
+    Link := Shell.CreateShortcut(OldLink);
+    Target := Link.TargetPath;
+    Arguments := Link.Arguments;
+    if (CompareText(Target, AddBackslash(ExistingInstallDir) + '{#MyAppExeName}') = 0)
+      and (CompareText(Target, ReplacementTarget) = 0) and (Arguments = '') then
+      DeleteFile(OldLink);
+  except
+    Log('Could not inspect the previous application shortcut.');
+  end;
+end;
+
+procedure RetirePreviousShortcuts();
+var
+  OldGroup: string;
+begin
+  if not ExistingInstallDetected or (ExistingInstallDir = '') then
+    exit;
+  RetireShortcut(ExpandConstant('{autodesktop}\Face Manager.lnk'),
+    ExpandConstant('{autodesktop}\{#MyAppName}.lnk'));
+  if (PreviousGroup = '') or (Pos('..', PreviousGroup) > 0) or (Pos(':', PreviousGroup) > 0) then
+    exit;
+  OldGroup := AddBackslash(ExpandConstant('{autoprograms}')) + PreviousGroup;
+  RetireShortcut(AddBackslash(OldGroup) + 'Face Manager.lnk',
+    ExpandConstant('{group}\{#MyAppName}.lnk'));
+  if CompareText(PreviousGroup, 'Face Manager') = 0 then
+    RemoveDir(OldGroup);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
@@ -392,6 +440,7 @@ begin
   if CurStep = ssDone then
   begin
     InstallCompleted := True;
+    RetirePreviousShortcuts();
     RemoveUnusedRuntime();
   end;
 end;
@@ -405,7 +454,7 @@ begin
     DeleteFile(RollbackExe)
   else if not MoveFileEx(RollbackExe, PreviousExe, MoveFileReplaceExisting or MoveFileWriteThrough) then
     SuppressibleMsgBox(
-      'Setup could not restore the previous executable. Close Face Manager and use the recovery copy at:' + #13#10 +
+      'Setup could not restore the previous executable. Close PeopleGallery and use the recovery copy at:' + #13#10 +
       RollbackExe,
       mbCriticalError, MB_OK, IDOK
     );

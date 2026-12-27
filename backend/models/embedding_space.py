@@ -11,7 +11,7 @@ from .model_catalog import OPENCV_SHA256
 PREPROCESSING_VERSION = "exif-upright-pillow-rgb-insightface-l2-f32le-512-v3"
 
 # SHA-256 of the files in the official InsightFace v0.7 buffalo_l.zip that
-# Face Manager runs. The pack's other files (1k3d68, 2d106det, genderage) are
+# PeopleGallery runs. The pack's other files (1k3d68, 2d106det, genderage) are
 # not loaded and therefore not pinned.
 PINNED_WEIGHT_SHA256 = {
     "detection": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",

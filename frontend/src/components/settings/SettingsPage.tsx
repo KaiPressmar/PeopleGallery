@@ -1774,7 +1774,7 @@ const SettingsPage: React.FC<{
                 <section className="settings-card">
                   <div className="settings-version">
                     <div>
-                      <strong>Face Manager</strong>
+                      <strong>PeopleGallery</strong>
                       <span>{t("updates.installed", { version: __APP_VERSION__ })}</span>
                     </div>
                     <button

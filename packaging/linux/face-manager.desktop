@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Face Manager
-Comment=Organize a local photo library by the people in it
-Comment[de]=Lokale Fotos nach Personen organisieren
+Name=PeopleGallery
+Comment=Organize local photos and find pictures of people
+Comment[de]=Lokale Fotos ordnen und Bilder von Personen finden
 Exec=/usr/bin/face-manager
 Icon=face-manager
 StartupWMClass=face-manager

@@ -1025,7 +1025,7 @@ const scenes = {
     await open(page, "#/einstellungen/erkennung");
     await page.getByRole("button", { name: /Mehr/ }).first().click();
     await page
-      .getByText(/^Face Manager \d/)
+      .getByText(/^PeopleGallery \d/)
       .first()
       .waitFor();
     await capture(page, "navigation-compact");
@@ -1239,7 +1239,7 @@ const scenes = {
           latest_version: next,
           update_available: true,
           download_available: true,
-          release_url: `https://github.com/KaiPressmar/face-manager/releases/tag/v${next}`,
+          release_url: `https://github.com/KaiPressmar/PeopleGallery/releases/tag/v${next}`,
           published_at: "2026-12-01T09:00:00Z",
           sections: [
             {
@@ -1429,7 +1429,7 @@ const scenes = {
     await openProPerson(page);
     await page.getByRole("button", { name: "Weitere Vorschlagsaktionen" }).click();
     await page.getByRole("button", { name: /^Alle .* der Auswahl zuordnen/ }).click();
-    // Face Manager asks before it also assigns faces that are not loaded yet.
+    // PeopleGallery asks before it also assigns faces that are not loaded yet.
     await page
       .getByRole("dialog", { name: "Ganze Auswahl zuordnen?" })
       .getByRole("button", { name: /^Alle .* zuordnen$/ })
@@ -1798,7 +1798,7 @@ const indexingScenes = {
 
 // The WLAN scenes pair real browsers with the desktop dialog (scripts/lan-ui-fixture.py serves API and phone page).
 const lanBase = api.replace(/\/api$/, "");
-const BOOTSTRAP = "https://kaipressmar.github.io/face-manager/";
+const BOOTSTRAP = "https://kaipressmar.github.io/PeopleGallery/";
 
 async function lanControl(command, method = "POST") {
   const response = await fetch(`${lanBase}/_test/lan/${command}`, { method });

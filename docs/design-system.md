@@ -1,4 +1,4 @@
-# Face Manager – design and composition
+# PeopleGallery – design and composition
 
 1. **Keep the subject in view.** Give photos, faces, maps and print previews the largest continuous area.
 2. **Make context legible.** Show the workspace, source and selection once each. Keep an unfiltered map free of an empty inspector. A scoped album can open with results immediately.
@@ -12,7 +12,7 @@ See the [reference analysis](design-research.md), [task architecture](informatio
 
 ## Brand identity
 
-The [app mark](../frontend/public/favicon.svg) places an ivory portrait card over a tilted mint print on a teal tile. Keep the coral sun separate from the portrait so both remain clear at small sizes. Use the same SVG for Linux and the sidebar. Export the Windows icon at 16, 24, 32, 48, 64, 128 and 256 px. Use an opaque square background for touch icons and keep the maskable artwork inside the central safe circle (80% diameter). Use it without distortion on a neutral background. At 36 px, leave at least 6 px clear around it. On wide screens place the name and version alongside it; on narrow screens prioritize navigation. Never watermark photos or exports.
+The [app mark](../frontend/public/favicon.svg) places an ivory portrait card over a tilted mint print on a teal tile. Keep the coral sun separate from the portrait so both remain clear at small sizes. Use the same SVG for Linux and the sidebar. The two-tone PeopleGallery wordmark uses outlined letters so it needs no installed font. Below 96 px the web icon and small Windows icons keep the portrait alone for clarity. Export the Windows icon at 16, 24, 32, 48, 64, 128 and 256 px. Use an opaque square background for touch icons and keep the maskable artwork inside the central safe circle (80% diameter). Use it without distortion on a neutral background. At 36 px, leave at least 6 px clear around it. On wide screens place the name and version alongside it; on narrow screens prioritize navigation. Never watermark photos or exports.
 
 Teal connects navigation and primary actions; coral belongs to the mark. Favorites and danger each have separate colors. People and map markers remain distinguishable with a custom accent. Keep dark surfaces muted and light surfaces paper-neutral. Avoid gradients behind text and colored tile shadows: the photo, not its frame, should determine perceived brightness and color.
 

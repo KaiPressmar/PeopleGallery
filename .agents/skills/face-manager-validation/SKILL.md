@@ -1,7 +1,7 @@
 ---
 name: face-manager-validation
 description: >
-  Validate Face Manager changes on Windows and Ubuntu. Use when selecting tests
+  Validate PeopleGallery changes on Windows and Ubuntu. Use when selecting tests
   for backend, browser workflows, desktop installers, updates, or shared libraries,
   or when verifying a change before handoff.
 ---

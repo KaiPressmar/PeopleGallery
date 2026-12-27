@@ -4,7 +4,7 @@
 
 Use stacks as a **reversible view of related photos**, not as a new photo identity or evidence of a person’s identity. Keep analyzing each distinct photo. The [workspace implementation plan](photo-review-workspace.md) owns execution; the [UI scope contract](photo-workspace-ui.md) governs filters and selection.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/face-model-combination.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/face-model-combination.md)
 
 <a id="p0--personenzuordnung-während-langer-importe"></a>
 
@@ -21,7 +21,7 @@ The acceptance plan includes overlapping saves and placement, growing groups, ch
 
 ## What to reuse and what not to copy
 
-Other products help distinguish duplicates, variants and named people. Face Manager already has content identity, per-location visibility, capture evidence, face groups, proposals, source comparison and image search. Use those paths; do not infer a person from a visually similar photo, transpose boxes or names across a burst, or use a global gallery as authorization for files at a particular location.
+Other products help distinguish duplicates, variants and named people. PeopleGallery already has content identity, per-location visibility, capture evidence, face groups, proposals, source comparison and image search. Use those paths; do not infer a person from a visually similar photo, transpose boxes or names across a burst, or use a global gallery as authorization for files at a particular location.
 
 <a id="stapelmodell-nutzersicht-und-rechenersparnis-getrennt-planen"></a>
 

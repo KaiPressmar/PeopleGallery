@@ -4,7 +4,7 @@
 
 Compare the same verified sources, decoded pixels, face coordinates and ranked results. A faster code path is not a win if it changes identity checks, silently loses a face or serves a stale crop.
 
-[Original decision record and detailed evidence](https://github.com/KaiPressmar/face-manager/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-processing-refactor.md)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/photo-processing-refactor.md)
 
 <a id="ergebnisse-der-prüfung"></a>
 <a id="arbeitsgröße-für-gesichter"></a>

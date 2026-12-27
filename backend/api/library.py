@@ -28,8 +28,8 @@ RECOVERY_REASON_LIBRARY_NEWER_THAN_APP = "library_newer_than_app"
 _RECOVERY_MESSAGES = {
     RECOVERY_REASON_INTERRUPTED_RESTORE: "Die Bibliothek muss nach einer unterbrochenen Wiederherstellung repariert werden.",
     RECOVERY_REASON_LIBRARY_NEWER_THAN_APP: (
-        "Diese Bibliothek wurde mit einer neueren Version von Face Manager gespeichert. "
-        "Installiere die aktuelle Version von Face Manager, um sie wieder zu öffnen. "
+        "Diese Bibliothek wurde mit einer neueren Version von PeopleGallery gespeichert. "
+        "Installiere die aktuelle Version von PeopleGallery, um sie wieder zu öffnen. "
         "Die Bibliothek bleibt unverändert."
     ),
 }

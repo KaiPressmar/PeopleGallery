@@ -143,7 +143,7 @@ def degrees(decimal):
 
 def make_exif(captured, latitude, longitude, timing, orientation):
     exif = Image.Exif()
-    exif[271] = "Face Manager test fixture"
+    exif[271] = "PeopleGallery test fixture"
     exif[272] = "Synthetic holiday library"
     exif[274] = orientation
     if timing != "missing":

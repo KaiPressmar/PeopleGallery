@@ -42,7 +42,7 @@ def create_motion_export(choose_destination, confirm_overwrite):
             return {"status": "error", "message": "Ein Einzelbild wird bereits gespeichert."}
         try:
             data = _validate_png(encoded)
-            name = export_filename(filename, ".png", "Face-Manager-Einzelbild")
+            name = export_filename(filename, ".png", "PeopleGallery-Einzelbild")
             destination = choose_destination(name, "PNG (*.png)")
             if destination is None:
                 return {"status": "cancelled"}

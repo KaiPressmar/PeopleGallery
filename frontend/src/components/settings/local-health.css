@@ -1,0 +1,34 @@
+.settings-local-health {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: var(--font-control);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.settings-local-health > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-local-health > strong svg {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+.settings-local-health ul {
+  margin: 0;
+  padding-inline-start: 1.3em;
+  max-width: 72ch;
+}
+.settings-local-health pre {
+  padding: 12px;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--text);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.settings-local-health .settings-actions {
+  margin-block: 8px;
+}

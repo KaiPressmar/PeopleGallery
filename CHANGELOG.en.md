@@ -6,6 +6,7 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### New
 
+- Face Manager checks your library while idle, repairs incorrect search entries and shows advice in Settings. The diagnostic report stays on your device.
 - Review possible additions to a trip, including photos without a date. Save your choices or undo a decision without changing the originals.
 - On your phone, view just one photo, a selection or the whole library. Choose how long to share and whether to include names, locations or changes to favorites.
 - On Ubuntu with an active firewall, you can request temporary access for your home network when you start sharing.

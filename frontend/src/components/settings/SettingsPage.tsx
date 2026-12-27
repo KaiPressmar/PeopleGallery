@@ -53,6 +53,7 @@ import { beginOperationActivity } from "../import/operationActivity";
 import OperationActivityLink from "../import/OperationActivityLink";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
 import GlossaryHint from "../shared/GlossaryHint";
+import LocalHealth from "./LocalHealth";
 import ArchiveRepair from "./ArchiveRepair";
 import UbuntuUpdateOutcome from "../shared/UbuntuUpdateOutcome";
 import { publishWorkspaceLibraryId, subscribeToTopic } from "../../utils/events";
@@ -1944,8 +1945,12 @@ const SettingsPage: React.FC<{
 
                 <section className="settings-card">
                   <h3 id="settings-diagnostics" tabIndex={-1} className="settings-card__title">
-                    <Icon name="activity" size={18} /> {t("logs.title")}
+                    <Icon name="activity" size={18} /> {t("section.settings-diagnostics")}
                   </h3>
+                  {active && settings?.library_id && (
+                    <LocalHealth key={settings.library_id} libraryId={settings.library_id} />
+                  )}
+                  <h4 className="settings-card__title">{t("logs.title")}</h4>
                   <p className="settings-card__copy">{t("logs.about")}</p>
 
                   <label className="settings-field">

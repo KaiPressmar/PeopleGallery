@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from contextlib import closing
+from hashlib import sha256
 import json
 import sqlite3
 from time import time
@@ -181,6 +182,24 @@ def _previous_report(conn, space):
     return report if isinstance(report, dict) and report.get("_space") == space else {}
 
 
+def _compare_holdout(report, previous, holdout):
+    """Keep a local reference only for identical trusted faces and labels."""
+    identities = sorted((example.id, example.person_id) for example in holdout)
+    digest = sha256(json.dumps(identities).encode()).hexdigest()
+    report["_holdout"] = digest
+    if (
+        previous.get("_space") == report["_space"]
+        and previous.get("_holdout") == digest
+        and previous.get("pairs") == report["pairs"]
+    ):
+        errors = previous.get("errors_after")
+        if type(errors) is int and 0 <= errors <= report["pairs"]:
+            reference = previous.get("_reference_errors")
+            if type(reference) is int and 0 <= reference < errors:
+                errors = reference
+            report["_reference_errors"] = errors
+
+
 def refresh_automatic_profile(can_continue):
     """Apply at most one update per settled generation, without regrouping any faces."""
     global _checked
@@ -248,6 +267,7 @@ def refresh_automatic_profile(can_continue):
             candidate = proposed
         else:
             report["outcome"] = "kept"
+        _compare_holdout(report, previous, holdout)
     # Queue readiness can take locks. Check it before fencing the short write.
     if not can_continue() or active_embedding_space() != space:
         return False

@@ -914,6 +914,18 @@ const scenes = {
     await page.getByRole("button", { name: "Suchmodell laden und aktivieren" }).waitFor();
     await capture(page, "settings-models");
   },
+  async "local-health"(browser) {
+    for (const [name, viewport] of [
+      ["local-health", DESKTOP],
+      ["local-health-compact", COMPACT],
+    ]) {
+      const page = await newPage(browser, viewport);
+      await open(page, "#/einstellungen/daten");
+      await page.locator(".settings-local-health details > summary").click();
+      await scrollToTop(page.locator("#settings-diagnostics"), 8);
+      await capture(page, name);
+    }
+  },
   async "settings-tasks"(browser) {
     const page = await newPage(browser, DESKTOP);
     await open(page, "#/einstellungen/daten");

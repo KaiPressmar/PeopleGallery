@@ -65,7 +65,7 @@ const terms: Record<SettingsTarget, string> = {
   inhaltssuche:
     "motiv bilder suche siglip fotos text beschreibung semantisch worten begriffe content search semantic words subject descriptions",
   "settings-diagnostics":
-    "fehlerprotokoll detailgrad logs protokollierung diagnostics logging errors",
+    "fehlerprotokoll detailgrad logs protokollierung diagnostics logging errors selbstdiagnose diagnosebericht reparatur health report repair",
   "model-download-policy":
     "fehlende modelle beim start laden automatisch automatische downloads herunterladen nur manuell automatic download missing models startup manual policy",
   "settings-language":

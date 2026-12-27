@@ -52,6 +52,7 @@ from .api.face_review_groups import create_face_review_groups_router
 from .api.import_review import create_import_review_router
 from .api.import_sources import create_import_sources_router, normalized_source_path
 from .api.image_path_cleanup import create_image_path_cleanup_router
+from .api.local_health import create_local_health_router
 from .api.map import router as map_router
 from .api.media_revision_header import install_media_revision_header
 from .api.motion_media import create_motion_media_router
@@ -237,6 +238,7 @@ from .services.filename_rename import (
     recover_interrupted_image_renames,
 )
 from .services.library_epoch import LibraryEpochBusyError, get_library_epoch
+from .services.local_health import LocalHealthWorker
 from .services.person_suggestions import (
     allow_listing_changes_reuse,
     is_person_suggestion_epoch_current,
@@ -1281,6 +1283,7 @@ _VISUAL_BACKGROUND_POLLING = {
     "/api/assignment-review/status",
     "/api/assignment-review/activity",
     "/api/maintenance/image-paths",
+    "/api/maintenance/local-health",
     "/api/database/export-status",
     "/api/person-suggestions/status",
 }
@@ -1306,6 +1309,9 @@ def _visual_analysis_may_run() -> bool:
 
 def _visual_scan_may_run() -> bool:
     return _source_scan_idle() and photo_work.may_start()
+
+
+local_health = LocalHealthWorker(library, _visual_scan_may_run, invalidate_image_query_cache)
 
 
 def _visual_index_slot(name: str):
@@ -1570,6 +1576,7 @@ def _stop_background_workers(assist_thread: threading.Thread | None, timeout: fl
         *_photo_indexes(),
         person_suggestion_worker,
         assignment_review_worker,
+        local_health,
         geo_backfill,
         image_path_cleanup,
         face_thumbnail_warmup_queue,
@@ -1638,6 +1645,7 @@ async def lifespan(_app: FastAPI):
         face_thumbnail_warmup_queue.start()
         person_suggestion_worker.start()
         assignment_review_worker.start()
+        local_health.start()
         shared_library_preview.start()
         if shared_library_preview.analysis_available():
             assist_thread = threading.Thread(
@@ -4220,6 +4228,7 @@ def get_folders(request: Request):
 
 
 app.include_router(create_image_path_cleanup_router(image_path_cleanup))
+app.include_router(create_local_health_router(local_health, APP_VERSION))
 
 
 def _stored_image_geometry(row) -> tuple[int, int, int] | None:

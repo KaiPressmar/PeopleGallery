@@ -27,6 +27,7 @@ from ..services.face_model_setup import (
     weight_sha256,
     weight_identity as _weight_identity,
 )
+from ..services.inference_timing import InferenceTimings, timed_inference
 from ..services.opencv_face_setup import (
     enable_mandatory_space as enable_mandatory_space,
     mandatory_space,
@@ -134,6 +135,14 @@ def get_active_embedding_space() -> str | None:
     except (OSError, RuntimeError):
         logger.warning("Could not identify the active embedding space", exc_info=True)
         return None
+
+
+def get_analysis_timing_status():
+    active_model_ref = _active_model
+    model = active_model_ref() if active_model_ref is not None else None
+    if model is None or model._active is None:
+        return "unknown"
+    return model._inference_timings.status(model._active[1])
 
 
 def get_runtime_provider_details():
@@ -360,6 +369,7 @@ class FaceModel:
         global _active_model, _last_provider_error
         self._lock = Lock()
         self._provider_lock = Lock()
+        self._inference_timings = InferenceTimings()
         self._active = None
         self._status = ("checking", "initializing", None)
         self._attempts = []
@@ -601,7 +611,7 @@ class FaceModel:
         if self._opencv:
             with self._lock:
                 try:
-                    faces = self._active[0].infer(image_np)
+                    faces = timed_inference(self, CPU_PROVIDER, self._active[0].infer, image_np)
                 except RuntimeError:
                     self._publish("error", "cpu_inference_failed")
                     raise
@@ -613,7 +623,7 @@ class FaceModel:
             app, provider = active
             if provider == CPU_PROVIDER:
                 try:
-                    faces = app.get(image_np)
+                    faces = timed_inference(self, provider, app.get, image_np)
                 except (EPFail, Fail, RuntimeException, RuntimeError):
                     self._publish("error", "cpu_inference_failed")
                     raise
@@ -626,7 +636,7 @@ class FaceModel:
                 if self._active is not active:
                     continue
                 try:
-                    faces = app.get(image_np)
+                    faces = timed_inference(self, provider, app.get, image_np)
                     break
                 except (EPFail, Fail, RuntimeException, RuntimeError):
                     logger.warning("%s failed during inference; retrying the image", provider, exc_info=True)

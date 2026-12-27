@@ -622,6 +622,11 @@ In **Settings → Appearance**, choose an accent preset or pick a custom color. 
 
 Back up your library under **Data and maintenance → Backup**. On desktop, select a destination in the file dialog; after saving, open the backup folder directly. The library folder action opens the active library’s location; diagnostics can open the log folder. Library status shows the last backup export. Locations and previews lets you set the local preview cache size. The location check counts unreachable originals. Review cleanup to see affected photos, face assignments and album memberships before confirming removal.
 
+Under **Data and maintenance → Diagnostics**, Face Manager shows the latest local checks. While idle it repairs incorrect file search entries and retries failed preview cleanup within your chosen limit. Library access checks cover availability and schema compatibility. Keep regular backups. Performance and recognition checks need comparable observations, so some results may stay pending. **Preview report** shows exactly what you can copy or save as text. It contains only the app version and check results. Face Manager sends no diagnostic data.
+
+![Local checks and report preview](docs/screenshots/local-health.webp)
+[View the compact layout](docs/screenshots/local-health-compact.webp)
+
 **Shared folders** are available as a developer preview for syncing assignments through a configured share. In the desktop app you can open the photo folder or sync folder in your file manager. [Preview status and setup](docs/shared-library-design.md)
 
 ![Choose system, light or dark appearance](docs/screenshots/appearance.webp)

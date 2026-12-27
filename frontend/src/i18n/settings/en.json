@@ -626,5 +626,54 @@
     "bytes_other": "bytes",
     "transferTotal": "{{received}} of {{total}} {{unit}} downloaded",
     "transfer": "{{received}} {{unit}} downloaded"
+  },
+  "health": {
+    "about": "Face Manager checks the library in the background and fixes minor issues automatically. Diagnostics stay on this device.",
+    "loading": "Loading diagnostics…",
+    "failed": "Diagnostics are unavailable. Face Manager will try again shortly.",
+    "summary": {
+      "review": "Items to review",
+      "pending": "First check pending",
+      "checking": "Checking file search",
+      "repaired": "Repaired automatically",
+      "clear": "No issues in completed checks"
+    },
+    "checks": {
+      "database": "Library access",
+      "search": "File search",
+      "previews": "Preview storage",
+      "hardware": "Hardware acceleration",
+      "analysis": "Photo analysis",
+      "imports": "Imports",
+      "recognition": "Face recognition"
+    },
+    "states": {
+      "ok": "OK",
+      "unknown": "No result yet",
+      "repaired": "Repaired automatically",
+      "checking": "Checking",
+      "attention": "Needs attention",
+      "slow": "Slow",
+      "repeated": "Repeated failures",
+      "declined": "Less reliable",
+      "fallback": "Acceleration unavailable"
+    },
+    "advice": {
+      "database": "Pause imports and keep existing backups. Check that the drive is available.",
+      "search": "Check free disk space and restart Face Manager if search results remain incomplete.",
+      "previews": "Check free disk space and the limit under “Storage locations and previews”.",
+      "hardware": "Analysis continues with reduced acceleration. Check for graphics driver updates if needed.",
+      "analysis": "Analysis is taking longer. Try closing other demanding apps.",
+      "imports": "A file failed to import repeatedly. Check Activities for the affected file.",
+      "recognition": "Recognition was less reliable in the latest comparison. Confirm matching faces and correct any mistaken assignments."
+    },
+    "preview": "Preview report",
+    "checked": "Last checked {{time}}",
+    "privacy": "The report includes only the version and results shown above. Face Manager does not send it anywhere.",
+    "save": "Save as text",
+    "copy": "Copy report",
+    "copied": "Report copied.",
+    "copyFailed": "Could not copy the report. Select and copy the text in the preview.",
+    "saveFailed": "Could not save the report. You can still copy it."
   }
 }

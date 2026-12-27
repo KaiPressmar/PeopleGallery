@@ -14,6 +14,7 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### Improved
 
+- The new app icon shows a portrait on two stacked photos and is easier to recognize at small sizes.
 - Settings shows unsaved changes and the installed version. The filename preview and save action stay in view while editing when the window is tall enough. Ctrl+F also opens search in narrow windows.
 - Automatic suggestions now draw on older photos and your corrections. Open “Recognition quality” to see who could benefit from more photos. Manual settings are preserved.
 - Brief animations show which workspace or menu is opening. Photos stay in place as you move the pointer over them. The app respects your system’s reduced motion setting.

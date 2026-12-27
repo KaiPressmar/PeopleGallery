@@ -872,7 +872,8 @@ class ImportQueueTest(unittest.TestCase):
         self.assertTrue(changes.wait(1.0), "enqueue did not notify on_change")
         # Progress updates from the running job must also notify subscribers.
         self.wait_for(lambda: self.processor.started == ["/photos/notify"])
-        self.assertGreaterEqual(change_count["n"], 2)
+        # RecordingProcessor records the start before calling the progress handler.
+        self.wait_for(lambda: change_count["n"] >= 2)
 
     def test_queued_job_can_be_removed(self):
         self.queue.enqueue("/photos/running")

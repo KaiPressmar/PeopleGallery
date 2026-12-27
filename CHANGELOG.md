@@ -17,6 +17,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Verbessert
 
+- Das neue App-Symbol zeigt ein Porträt auf zwei Fotokarten und ist auch in der Taskleiste leichter zu erkennen.
 - Die Einstellungen zeigen offene Änderungen und die installierte Version. Beim Bearbeiten der Dateinamen bleiben Vorschau und Speichern in ausreichend hohen Fenstern sichtbar. Strg+F öffnet die Suche auch im schmalen Fenster.
 - Die Automatik nutzt auch ältere Fotos und deine Korrekturen für Personenvorschläge. Unter „Erkennungsqualität“ siehst du, bei wem weitere Fotos helfen können. Manuelle Einstellungen bleiben erhalten.
 - Kurze Animationen zeigen, welcher Bereich oder welches Menü sich öffnet. Beim Darüberfahren bleiben Fotos an ihrem Platz. Die App berücksichtigt die Systemeinstellung für reduzierte Bewegung.

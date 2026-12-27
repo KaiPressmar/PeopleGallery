@@ -267,10 +267,8 @@ from .services.storage import (
     delete_image,
     get_automatic_update_checks,
     get_available_image_path,
-    get_cluster_distance_threshold,
     get_cluster_faces,
     get_cluster_summary,
-    get_clustering_profile,
     get_clustering_recipe_state,
     get_face_preview_source,
     get_faces_for_review_group,
@@ -297,8 +295,6 @@ from .services.storage import (
     restore_faces_to_manual_review,
     save_missing_image_geometry,
     set_automatic_update_checks,
-    set_cluster_distance_threshold,
-    set_clustering_strictness,
     set_file_log_level,
     set_filename_person_block_separator,
     set_filename_person_joiner,
@@ -311,7 +307,12 @@ from .services.storage import (
     set_ui_theme,
 )
 from .services.person_directory import StalePersonRenameTargetError
-from .services.clustering_profile import auto_tune_cluster_distance_threshold
+from .services.adaptive_clustering import refresh_automatic_profile
+from .services.clustering_profile import (
+    auto_tune_cluster_distance_threshold,
+    read_clustering_settings,
+    update_clustering_settings,
+)
 from .services.reclustering import (
     count_reclusterable_faces,
     count_scoped_reclusterable_faces,
@@ -1230,6 +1231,9 @@ def _refresh_assignment_background() -> bool:
     if now >= _next_face_calibration_check:
         _next_face_calibration_check = now + 30.0
         refresh_face_calibration(_person_suggestion_work_ready)
+        refresh_automatic_profile(
+            lambda: _review_work_may_continue(assignment_review_worker) and is_backend_idle_for_reclustering()
+        )
     return review(profile_comparisons=True)
 
 
@@ -2384,14 +2388,11 @@ def api_get_settings():
     def load_settings():
         block_separator = get_filename_person_block_separator()
         joiner = get_filename_person_joiner()
-        clustering_profile = get_clustering_profile()
         ui_theme, ui_accent = get_ui_appearance()
         return {
-            "cluster_distance_threshold": get_cluster_distance_threshold(),
+            **read_clustering_settings(),
             "cluster_distance_threshold_default": DEFAULT_CLUSTER_DISTANCE_THRESHOLD,
-            "clustering_strictness": clustering_profile["strictness"],
             "clustering_strictness_default": DEFAULT_CLUSTER_STRICTNESS,
-            "clustering_profile": clustering_profile,
             "filename_person_suffix_format": build_filename_person_format_summary(
                 block_separator=block_separator,
                 joiner=joiner,
@@ -2480,6 +2481,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
         | {
             "cluster_distance_threshold",
             "clustering_strictness",
+            "clustering_automatic",
             "file_log_level",
             "ui_theme",
             "ui_accent_color",
@@ -2491,17 +2493,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
             detail="Es wurde keine Einstellung zum Speichern übermittelt.",
         )
 
-    requested_threshold = (
-        validate_cluster_distance_threshold(data["cluster_distance_threshold"])
-        if "cluster_distance_threshold" in data
-        else None
-    )
-    requested_strictness = (
-        validate_cluster_distance_threshold(data["clustering_strictness"]) if "clustering_strictness" in data else None
-    )
     with _handle_sqlite_write_contention():
-        threshold = get_cluster_distance_threshold()
-        clustering_profile = get_clustering_profile()
         block_separator = get_filename_person_block_separator()
         joiner = get_filename_person_joiner()
         name_form = get_filename_person_name_form()
@@ -2511,12 +2503,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
         try:
             with library_settings_transaction(renames_changed=bool(data.keys() & rename_keys)) as conn:
                 ui_theme, ui_accent = get_ui_appearance(conn=conn)
-                if requested_strictness is not None:
-                    clustering_profile = set_clustering_strictness(requested_strictness, conn=conn)
-                    threshold = clustering_profile["neighbor_threshold"]
-                elif requested_threshold is not None:
-                    threshold = set_cluster_distance_threshold(requested_threshold, conn=conn)
-                    clustering_profile = get_clustering_profile(conn)
+                clustering_settings = update_clustering_settings(data, validate_cluster_distance_threshold, conn)
                 if "filename_person_block_separator" in data:
                     block_separator = set_filename_person_block_separator(
                         str(data["filename_person_block_separator"]), conn=conn
@@ -2543,11 +2530,9 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
 
     return {
         "library_id": identity,
-        "cluster_distance_threshold": threshold,
+        **clustering_settings,
         "cluster_distance_threshold_default": DEFAULT_CLUSTER_DISTANCE_THRESHOLD,
-        "clustering_strictness": clustering_profile["strictness"],
         "clustering_strictness_default": DEFAULT_CLUSTER_STRICTNESS,
-        "clustering_profile": clustering_profile,
         "filename_person_suffix_format": build_filename_person_format_summary(
             block_separator=block_separator,
             joiner=joiner,

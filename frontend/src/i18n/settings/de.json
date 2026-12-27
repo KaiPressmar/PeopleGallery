@@ -9,7 +9,6 @@
     "close": "Schließen",
     "sections": "Bereiche",
     "section": "Einstellungsbereich",
-    "advanced": "Für Fortgeschrittene",
     "application": "Anwendung",
     "library": "Bibliothek verwalten",
     "diagnosis": "Suche und Diagnose",
@@ -104,8 +103,6 @@
     "unavailable": "Ohne eindeutigen Vergleich: {{count, number}}. Die Zuordnungen bleiben erhalten."
   },
   "appearance": {
-    "choose": "Darstellung auswählen",
-    "description": "Wähle das Erscheinungsbild. Im Modus „System“ übernimmt Face Manager automatisch die Einstellung des Betriebssystems.",
     "system": "System",
     "light": "Hell",
     "dark": "Dunkel",
@@ -117,9 +114,7 @@
     "immediate": "Die Auswahl gilt sofort und wird automatisch gespeichert."
   },
   "filename": {
-    "title": "Benennungsschema",
-    "intro": "Lege fest, wie zugeordnete Personennamen in den Dateinamenvorschlägen erscheinen.",
-    "scope": "Speichere die Regel für künftige Vorschläge. Welche Fotos du umbenennst, entscheidest du anschließend in der Dateinamen-Ansicht.",
+    "intro": "Hier legst du fest, wie Namen in Vorschlägen erscheinen. Erst in „Dateinamen“ benennst du Dateien um.",
     "chooseName": "Welcher Name?",
     "chooseHelp": "Wähle, welche Namensform in den Dateinamen steht. Jede Person behält dabei ihren vollständigen Namen.",
     "nameForm": "Namensform im Dateinamen",
@@ -166,6 +161,9 @@
     "doubleHyphen": "Doppelter Bindestrich"
   },
   "draft": {
+    "pending": "Ungespeichert",
+    "saveShort": "Speichern",
+    "discardShort": "Verwerfen",
     "discard": "Änderung verwerfen"
   },
   "restore": {
@@ -292,8 +290,8 @@
     "unavailable_other": "{{count, number}} Fotos konnten nicht vorbereitet werden. Prüfe, ob die Originale erreichbar sind."
   },
   "updates": {
-    "title": "Automatisch nach Updates suchen",
-    "intro": "Face Manager prüft höchstens einmal pro Stunde auf GitHub, ob eine neue Version verfügbar ist. Es werden keine Bild- oder Personendaten übertragen.",
+    "installed": "Installierte Version {{version}}",
+    "intro": "Face Manager fragt höchstens einmal pro Stunde bei GitHub nach Updates. Fotos und Personendaten bleiben auf deinem Gerät.",
     "enable": "Stündliche Prüfung aktivieren",
     "note": "Bei einer neuen Version erscheint automatisch ein Hinweis.",
     "doCheck": "Jetzt nach Updates suchen",
@@ -307,7 +305,7 @@
   },
   "logs": {
     "title": "Fehlerprotokoll",
-    "about": "Lege fest, wie ausführlich Face Manager technische Ereignisse protokolliert. Für die normale Nutzung reicht „Nur Fehler“. Bei Problemen kann ein ausführlicherer Wert die Fehlersuche erleichtern.",
+    "about": "Wähle für den Alltag „Nur Fehler“. Mehr Details helfen bei der Fehlersuche.",
     "level": "Detailgrad",
     "ERROR": "Nur Fehler",
     "WARNING": "Warnungen",
@@ -327,35 +325,33 @@
     "saveError": "Der Detailgrad des Fehlerprotokolls konnte nicht gespeichert werden."
   },
   "grouping": {
-    "intro": "Wie vorsichtig Gesichter automatisch zu Gruppen zusammengefasst werden.",
     "precision": "Wie genau soll gruppiert werden?",
-    "about": "Genauer trennen vermeidet falsche Zuordnungen, erzeugt aber mehr kleine Gesichtsgruppen. Im Zweifel empfehlen wir die automatische Optimierung.",
+    "about": "Wenn unterschiedliche Personen in einer Gruppe landen, erhöhe die Genauigkeit. Bei zu vielen kleinen Gruppen senke sie.",
     "accuracy": "Genauigkeit",
     "slider": "Genauigkeit der Gruppierung",
     "looser": "Mehr zusammenfassen",
     "stricter": "Vorsichtiger trennen",
-    "optimize": "Automatisch optimieren",
-    "optimizing": "Optimiere…",
-    "optimizeHelp": "Passende Einstellung aus deinen bestätigten Personen und stabilen Gesichtsgruppen bestimmen",
     "reset": "Standard wiederherstellen",
     "pending": "Änderung wird gespeichert…",
     "failed": "Speichern fehlgeschlagen",
-    "saved": "Gespeichert · Änderungen werden automatisch übernommen",
-    "details": "Was wird dabei angepasst?",
-    "rules": "Face Manager stimmt mehrere Sicherheitsregeln gemeinsam ab: wie ähnlich Gesichter sein müssen, wann eine Gesichtsgruppe zu uneinheitlich ist und wann eine vorhandene Person vorgeschlagen werden darf. Unsichere Gesichter bleiben weiterhin nicht zugewiesen.",
+    "saved": "Änderungen werden automatisch gespeichert.",
+    "details": "Wie funktioniert die Gruppierung?",
+    "rules": "Face Manager prüft, wie ähnlich sich Gesichter sind und wie gut sie zur Gruppe passen. Bei Unsicherheit bleibt das Gesicht ohne Zuordnung.",
     "similarity": "Ähnlichkeit",
     "cohesion": "Einheitlichkeit der Gruppe",
     "assignment": "Zuordnung zu Personen",
     "required": "{{percent}} % erforderliche Übereinstimmung",
     "regroup": "Bestehende Gesichtsgruppen neu ordnen",
-    "when": "Die Einstellung oben gilt sofort für neue Gesichter. Bereits vorhandene Gruppen ändern sich erst bei einer neuen Sortierung.",
+    "when": "Die Einstellung gilt für neue Gesichter. Du kannst auch bestehende Gruppen neu prüfen lassen. Bestätigte Zuordnungen bleiben erhalten.",
     "start": "Gesichtsgruppen jetzt neu ordnen",
     "starting": "Wird gestartet…",
-    "why": "Dabei werden nicht zugewiesene Gesichter und die Untergruppen bestätigter Personen geprüft. Bestätigte Personen bleiben geschützt. Nach manuellen Zuordnungen läuft diese Prüfung ansonsten automatisch, sobald Face Manager gerade nichts anderes verarbeitet.",
+    "why": "Die Neuordnung prüft unzugewiesene Gesichter und Untergruppen bestätigter Personen. Nach manuellen Zuordnungen läuft diese Prüfung normalerweise im Leerlauf.",
     "confirm": "Gesichtsgruppen jetzt neu ordnen?",
     "confirmButton": "Jetzt neu ordnen",
     "duration": "Das kann bei großen Bibliotheken (mehrere zehntausend Fotos) mehrere Minuten bis Stunden dauern. Du kannst währenddessen weiterarbeiten. Bestätigte Personen bleiben geschützt.",
-    "stop": "Wenn du die Neuordnung unterbrichst, indem du Gesichter zuordnest, wird sie nicht von selbst neu gestartet."
+    "stop": "Wenn du die Neuordnung unterbrichst, indem du Gesichter zuordnest, wird sie nicht von selbst neu gestartet.",
+    "automatic": "Automatisch optimieren",
+    "adaptive": "Face Manager passt die Gruppierung und die Personenvorschläge im Leerlauf an, sobald genügend bestätigte Fotos verschiedener Personen vorliegen."
   },
   "paths": {
     "title": "Bildspeicherorte prüfen",
@@ -464,8 +460,6 @@
     "libraryChanged": "Die Bibliothek wurde erneut gewechselt. Lade die Einstellungen neu.",
     "loadFailed": "Die Einstellungen konnten nicht geladen werden.",
     "groupingSaveFailed": "Die Einstellung für die Gruppierung konnte nicht gespeichert werden.",
-    "groupingHint": "Mit „Gesichtsgruppen jetzt neu ordnen“ wendest du sie auch auf vorhandene Gesichter an.",
-    "autoTuneFailed": "Die Einstellung für die Gruppierung konnte nicht automatisch optimiert werden.",
     "noFaces": "Es sind keine Gesichter vorhanden, die neu geordnet werden könnten.",
     "regroupQueued": "Das Neu-Ordnen ist eingeplant und startet automatisch, sobald der laufende Import abgeschlossen ist.",
     "regroupStarted": "Die Gesichtsgruppen werden jetzt neu geordnet.",
@@ -510,8 +504,6 @@
     "photoCount_one": "{{count, number}} Bild",
     "photoCount_other": "{{count, number}} Bilder",
     "removed": "{{paths}} und {{photos}} entfernt.",
-    "tuned_one": "Die passende Einstellung wurde aus {{count, number}} bestätigten Person ermittelt und gespeichert.",
-    "tuned_other": "Die passende Einstellung wurde aus {{count, number}} bestätigten Personen ermittelt und gespeichert.",
     "restoredRenames_one": "Die Sicherung wurde wiederhergestellt. Unter Dateinamen findest du {{count, number}} offene Umbenennung zur manuellen Prüfung.",
     "restoredRenames_other": "Die Sicherung wurde wiederhergestellt. Unter Dateinamen findest du {{count, number}} offene Umbenennungen zur manuellen Prüfung.",
     "unreachable_one": "{{missing, number}} von {{count, number}} Speicherort waren nicht erreichbar.",

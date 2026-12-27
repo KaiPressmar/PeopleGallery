@@ -76,7 +76,7 @@ def auto_tune_cluster_distance_threshold(*, keep_manual_profile: bool = False) -
     with only a few assigned faces. With ``keep_manual_profile`` a profile a
     person chose stays unchanged and a ``ValueError`` explains why.
     """
-    from .storage import _persist_clustering_profile
+    from .storage import _persist_clustering_profile, library_settings_transaction
 
     if keep_manual_profile and clustering_profile_is_manual():
         raise ValueError("The clustering profile was chosen manually and is kept.")
@@ -107,6 +107,18 @@ def auto_tune_cluster_distance_threshold(*, keep_manual_profile: bool = False) -
     ).fetchall()
     conn.close()
 
+    result = calculate_profile(rows, stability_rows)
+    with library_settings_transaction() as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        if keep_manual_profile and clustering_profile_is_manual(writer):
+            raise ValueError("The clustering profile was chosen manually and is kept.")
+        profile = _persist_clustering_profile(result["profile"], source=AUTOMATIC_PROFILE, conn=writer)
+    result.update(threshold=profile["neighbor_threshold"], strictness=profile["strictness"], profile=profile)
+    return result
+
+
+def calculate_profile(rows, stability_rows) -> dict:
+    """Calculate a candidate without holding a database writer or publishing it."""
     by_person_cluster: dict[int, dict[int, list[np.ndarray]]] = defaultdict(lambda: defaultdict(list))
     for row in rows:
         embedding = np.frombuffer(row["embedding"], dtype=np.float32)
@@ -257,20 +269,49 @@ def auto_tune_cluster_distance_threshold(*, keep_manual_profile: bool = False) -
             )
         )
 
-    persisted_profile = _persist_clustering_profile(
-        {
-            "neighbor_threshold": tuned_threshold,
-            "cohesion_threshold": cohesion_threshold,
-            "person_anchor_threshold": anchor_threshold,
-            "ambiguity_margin": ambiguity_margin,
-            "cluster_support_ratio": 0.80,
-            "outlier_threshold": float(min(1.0, max(tuned_threshold, cohesion_threshold * 1.12))),
-        },
-        source=AUTOMATIC_PROFILE,
-    )
-    result["threshold"] = persisted_profile["neighbor_threshold"]
-    result["strictness"] = persisted_profile["strictness"]
-    result["profile"] = persisted_profile
+    result["profile"] = {
+        "neighbor_threshold": tuned_threshold,
+        "cohesion_threshold": cohesion_threshold,
+        "person_anchor_threshold": anchor_threshold,
+        "ambiguity_margin": ambiguity_margin,
+        "cluster_support_ratio": 0.80,
+        "outlier_threshold": float(min(1.0, max(tuned_threshold, cohesion_threshold * 1.12))),
+    }
     result["precision_priority"] = True
     result["stability_cluster_count"] = len(stable_unknown_radii)
     return result
+
+
+def read_clustering_settings(conn=None) -> dict:
+    """Read the mode and its thresholds together, including during idle updates."""
+    from .storage import get_cluster_distance_threshold, get_clustering_profile
+
+    with closing(get_conn()) if conn is None else nullcontext(conn) as db:
+        if conn is None:
+            db.execute("BEGIN")
+        profile = get_clustering_profile(db)
+        return {
+            "cluster_distance_threshold": get_cluster_distance_threshold(conn=db),
+            "clustering_strictness": profile["strictness"],
+            "clustering_profile": profile,
+            "clustering_automatic": not clustering_profile_is_manual(db),
+        }
+
+
+def update_clustering_settings(data, validate, conn) -> dict:
+    """Manual controls pin the profile. Switching modes alone retains its current values."""
+    from .storage import _write_app_settings, set_cluster_distance_threshold, set_clustering_strictness
+
+    threshold = validate(data["cluster_distance_threshold"]) if "cluster_distance_threshold" in data else None
+    strictness = validate(data["clustering_strictness"]) if "clustering_strictness" in data else None
+    if "clustering_automatic" in data:
+        automatic = data["clustering_automatic"]
+        if not isinstance(automatic, bool) or (automatic and (threshold is not None or strictness is not None)):
+            raise ValueError("Invalid automatic grouping setting.")
+        source = AUTOMATIC_PROFILE if automatic else MANUAL_PROFILE
+        _write_app_settings([(CLUSTERING_PROFILE_SOURCE_SETTING, source)], conn=conn)
+    if strictness is not None:
+        set_clustering_strictness(strictness, conn=conn)
+    elif threshold is not None:
+        set_cluster_distance_threshold(threshold, conn=conn)
+    return read_clustering_settings(conn)

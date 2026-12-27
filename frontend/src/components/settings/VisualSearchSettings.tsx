@@ -37,7 +37,7 @@ export default function VisualSearchSettings() {
       {status?.shared_index && <p>{t("search.sharedPause")}</p>}
       {status ? (
         <>
-          <p className="settings-card__copy">
+          <p className="settings-card__copy settings-model-status">
             {visualSearchStatusLabel(status)}
             {status.enabled &&
               status.total > 0 &&

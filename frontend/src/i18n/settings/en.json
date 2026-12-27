@@ -9,7 +9,6 @@
     "close": "Close",
     "sections": "Sections",
     "section": "Settings section",
-    "advanced": "Advanced",
     "application": "Preferences",
     "library": "Manage library",
     "diagnosis": "Search and diagnostics",
@@ -104,8 +103,6 @@
     "unavailable": "Without a clear comparison: {{count, number}}. Assignments are kept."
   },
   "appearance": {
-    "choose": "Choose appearance",
-    "description": "Choose an appearance. System follows the light or dark mode of your operating system.",
     "system": "System",
     "light": "Light",
     "dark": "Dark",
@@ -117,9 +114,7 @@
     "immediate": "Changes apply immediately and are saved automatically."
   },
   "filename": {
-    "title": "Naming rule",
-    "intro": "Choose how assigned names appear in suggested filenames.",
-    "scope": "Save a rule for future suggestions. Then choose which photos to rename in Filenames.",
+    "intro": "Choose how names appear in suggestions. Rename files separately in Filenames.",
     "chooseName": "Which name?",
     "chooseHelp": "Choose which part of each name goes in the filename. Each person keeps their full name.",
     "nameForm": "Name format in filenames",
@@ -166,6 +161,9 @@
     "doubleHyphen": "Double hyphen"
   },
   "draft": {
+    "pending": "Unsaved",
+    "saveShort": "Save",
+    "discardShort": "Discard",
     "discard": "Discard change"
   },
   "restore": {
@@ -292,8 +290,8 @@
     "unavailable_other": "{{count, number}} photos could not be indexed. Check whether the originals are accessible."
   },
   "updates": {
-    "title": "Check for updates automatically",
-    "intro": "Face Manager checks GitHub at most once an hour for new versions. No photo or personal data is sent.",
+    "installed": "Installed version {{version}}",
+    "intro": "Face Manager checks GitHub at most once an hour. Photos and personal data stay on your device.",
     "enable": "Enable hourly checks",
     "note": "A notice appears when a new version is available.",
     "doCheck": "Check for updates now",
@@ -307,7 +305,7 @@
   },
   "logs": {
     "title": "Error log",
-    "about": "Choose how much detail Face Manager logs. Errors only is enough for normal use. More detail can help diagnose a problem.",
+    "about": "Use “Errors only” for everyday use. Increase the detail level for troubleshooting.",
     "level": "Log level",
     "ERROR": "Errors only",
     "WARNING": "Warnings",
@@ -327,35 +325,33 @@
     "saveError": "Could not save the log level."
   },
   "grouping": {
-    "intro": "Choose how cautiously faces are grouped automatically.",
     "precision": "How similar must grouped faces be?",
-    "about": "Stricter grouping reduces mismatches but creates more small groups. If in doubt, use automatic tuning.",
+    "about": "Increase precision if different people end up together. Lower it if you see too many small groups.",
     "accuracy": "Precision",
     "slider": "Grouping precision",
     "looser": "Group more faces",
     "stricter": "Separate more cautiously",
-    "optimize": "Tune automatically",
-    "optimizing": "Tuning…",
-    "optimizeHelp": "Choose a setting using confirmed people and stable groups",
     "reset": "Restore default",
     "pending": "Saving change…",
     "failed": "Could not save",
-    "saved": "Saved · Changes apply automatically",
-    "details": "What changes?",
-    "rules": "Face Manager adjusts how similar faces must be, how consistent a group should be and when an existing person can be suggested. Uncertain faces remain unassigned.",
+    "saved": "Changes are saved automatically.",
+    "details": "How does grouping work?",
+    "rules": "Face Manager checks how similar faces are and how well they fit the group. Uncertain matches stay unassigned.",
     "similarity": "Similarity",
     "cohesion": "Group consistency",
     "assignment": "Person assignment",
     "required": "{{percent}}% required agreement",
     "regroup": "Regroup existing faces",
-    "when": "The setting above applies to new faces immediately. Existing groups change only when you regroup them.",
+    "when": "This setting applies to new faces. You can also review existing groups again. Confirmed assignments are preserved.",
     "start": "Regroup faces now",
     "starting": "Starting…",
-    "why": "This checks unassigned faces and subgroups of confirmed people. Confirmed identities are protected. After manual assignments, the check normally runs when Face Manager is idle.",
+    "why": "Regrouping checks unassigned faces and subgroups of confirmed people. After manual assignments, this check usually runs when Face Manager is idle.",
     "confirm": "Regroup faces now?",
     "confirmButton": "Regroup now",
     "duration": "In large libraries with tens of thousands of photos this can take minutes to hours. You can keep working. Confirmed people are protected.",
-    "stop": "If assigning faces interrupts the reorder, it does not restart automatically."
+    "stop": "If assigning faces interrupts the reorder, it does not restart automatically.",
+    "automatic": "Optimize automatically",
+    "adaptive": "When idle, Face Manager adjusts grouping and person suggestions once you’ve confirmed enough photos of different people."
   },
   "paths": {
     "title": "Check photo locations",
@@ -464,8 +460,6 @@
     "libraryChanged": "The library changed again. Reload settings.",
     "loadFailed": "Could not load settings.",
     "groupingSaveFailed": "Could not save the grouping setting.",
-    "groupingHint": "Choose “Regroup faces now” to apply it to existing faces as well.",
-    "autoTuneFailed": "Could not automatically optimize the grouping setting.",
     "noFaces": "There are no faces to regroup.",
     "regroupQueued": "Regrouping is queued and will start when the current import finishes.",
     "regroupStarted": "Regrouping faces now.",
@@ -510,8 +504,6 @@
     "photoCount_one": "{{count, number}} photo",
     "photoCount_other": "{{count, number}} photos",
     "removed": "Removed {{paths}} and {{photos}}.",
-    "tuned_one": "The grouping setting was calculated from {{count, number}} confirmed person and saved.",
-    "tuned_other": "The grouping setting was calculated from {{count, number}} confirmed people and saved.",
     "restoredRenames_one": "Backup restored. Under Filenames, review {{count, number}} pending rename.",
     "restoredRenames_other": "Backup restored. Under Filenames, review {{count, number}} pending renames.",
     "unreachable_one": "{{missing, number}} of {{count, number}} location unreachable.",

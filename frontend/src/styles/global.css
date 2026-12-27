@@ -3346,17 +3346,6 @@ button:disabled {
   accent-color: var(--neon-cyan);
 }
 
-.settings-auto-tune-button {
-  flex: 0 0 auto;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.settings-auto-tune-button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
 .settings-number-input {
   width: 100px;
   padding: 10px 12px;

@@ -1,4 +1,4 @@
-// #321-D settings order, expert marker and recluster confirmation; address-bar section edits; #320 heading focus;
+// #321-D settings order, grouping guidance and recluster confirmation; address-bar section edits; #320 heading focus;
 // #321 preselected person in the address.
 const assert = require("node:assert/strict");
 
@@ -26,12 +26,21 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     const labels = await nav.getByRole("button").allTextContents();
     assert.match(labels[0], /^Darstellung$/);
     assert.equal(labels[1], "Modelle und Suche");
-    assert.match(labels[3], /^Erkennung und Gruppierung\s*Für Fortgeschrittene$/);
+    assert.equal(labels[3], "Erkennung und Gruppierung");
     await nav
       .getByRole("button", { name: "Darstellung", exact: true })
       .and(page.locator('[aria-current="location"]'))
       .waitFor();
-    await page.locator("#settings-erkennung .settings-advanced-tag").waitFor();
+    const automatic = page.getByRole("checkbox", { name: "Automatisch optimieren" });
+    const slider = page.getByRole("slider", { name: "Genauigkeit der Gruppierung" });
+    await automatic.waitFor();
+    assert.ok(await automatic.isChecked());
+    assert.equal(await slider.count(), 0);
+    const rules = page.locator(".settings-clustering-details");
+    assert.equal(await rules.getAttribute("open"), null);
+    await rules.locator("summary").press("Enter");
+    await rules.getByText(/Bei Unsicherheit bleibt das Gesicht/).waitFor();
+    await rules.locator("summary").press("Enter");
 
     const taskSearch = page.getByRole("searchbox", { name: "Einstellungen finden" });
     const findSetting = page.getByRole("button", { name: "Einstellungen finden", exact: true });
@@ -44,6 +53,7 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       ["Dunkler Modus", "darstellung"],
       ["Sprache ändern", "settings-language"],
       ["automatic updates", "updates"],
+      ["Personenerkennung", "erkennung"],
       ["face detection", "modelle"],
     ]) {
       await taskSearch.fill(query);
@@ -156,7 +166,7 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       () => document.querySelector(".settings-navigation select")?.value === "modelle",
     );
     const switcherBefore = await switcher.boundingBox();
-    await findSetting.click();
+    await page.keyboard.press("Control+f");
     await taskSearch.and(page.locator(":focus")).waitFor();
     await taskSearch.fill("existiert nicht");
     const findDialog = page.getByRole("dialog", { name: "Einstellungen finden" });
@@ -216,12 +226,25 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     );
     await page.keyboard.press("Escape");
     await precisionText.waitFor({ state: "hidden" });
-    assert.equal(
-      await page.getByRole("slider", { name: "Genauigkeit der Gruppierung" }).count(),
-      1,
-    );
+    await automatic.press("Space");
+    await slider.waitFor();
+    await page.getByText(/Wenn unterschiedliche Personen in einer Gruppe landen/).waitFor();
+    await slider.press("Home");
+    await slider.press("ArrowRight");
+    await slider.press("Tab");
+    await page.locator('.settings-grouping-toggle input[aria-disabled="false"]').waitFor();
+    await page.reload();
+    await slider.waitFor();
+    assert.equal(Number(await slider.inputValue()), 0.01);
+    assert.equal(await automatic.isChecked(), false);
+    await automatic.press("Space");
+    await slider.waitFor({ state: "detached" });
+    await page.reload();
+    await automatic.waitFor();
+    assert.ok(await automatic.isChecked());
+    assert.equal(await slider.count(), 0);
     console.log(
-      "PASS settings: Darstellung first, expert marker, recluster confirmation, address-bar sections and grouping explanation",
+      "PASS settings: Darstellung first, grouping guidance, recluster confirmation, address-bar sections and grouping explanation",
     );
   } finally {
     await page.close();
@@ -270,9 +293,19 @@ async function settingsDrafts(browser, errors, newPage, webBase) {
       file_log_level_default: "ERROR",
       filename_person_name_form: "full",
     };
-    await page.route("**/api/settings", (route) => {
+    let finishWrite;
+    const pending = new Promise((resolve) => {
+      finishWrite = resolve;
+    });
+    const writes = [];
+    await page.route("**/api/settings", async (route) => {
       if (route.request().method() === "PUT") {
         const changes = route.request().postDataJSON();
+        // Appearance is an independent, immediate preference write.
+        if (!("ui_theme" in changes)) {
+          writes.push(changes);
+          await pending;
+        }
         if (changes.file_log_level) {
           return route.fulfill({
             status: 503,
@@ -294,13 +327,50 @@ async function settingsDrafts(browser, errors, newPage, webBase) {
     assert.equal(await unloadWarns(), false, "An immediate appearance change warns on unload");
 
     const nameForms = page.getByRole("group", { name: "Namensform im Dateinamen" });
-    await nameForms.getByRole("button", { name: /^Vorname/ }).click();
+    const first = nameForms.getByRole("button", { name: /^Vorname/ });
+    const section = page.getByRole("combobox", { name: "Einstellungsbereich" });
+    await section.selectOption("dateinamen");
+    await first.click();
+    const fileRules = page.locator("#settings-dateinamen");
+    const saveFilename = fileRules.getByRole("button", { name: "Dateinamen-Regeln speichern" });
+    const bounds = await saveFilename.boundingBox();
+    assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 844, "Draft action is in view");
+    await fileRules.getByRole("button", { name: "Änderung verwerfen" }).press("Enter");
+    await nameForms.locator('[aria-pressed="true"]:focus').waitFor();
+    assert.equal(await unloadWarns(), false);
+    await first.click();
     assert.equal(await unloadWarns(), true);
     const logLevel = page.getByRole("combobox", { name: "Detailgrad", exact: true });
     await logLevel.selectOption("DEBUG");
-    const saveFilename = page.getByRole("button", { name: "Dateinamen-Regeln speichern" });
+    assert.match(await section.getAttribute("aria-description"), /Dateinamen.*Diagnose/);
+    await page.setViewportSize({ width: 320, height: 568 });
+    const largeText = await page.addStyleTag({ content: "html { font-size: 20px !important; }" });
+    for (const id of ["erkennung", "daten", "dateinamen"]) {
+      await section.selectOption(id);
+      const heading = page.locator(`#settings-${id} h2:focus`);
+      await heading.waitFor();
+      await page.waitForFunction(() => {
+        const nav = document.querySelector(".settings-navigation");
+        return (
+          document.activeElement.getBoundingClientRect().top >=
+          nav.getBoundingClientRect().bottom - 1
+        );
+      });
+    }
+    await largeText.evaluate((node) => node.remove());
+    await page.setViewportSize({ width: 390, height: 844 });
     await saveFilename.click();
+    await fileRules.getByRole("button", { name: "Speichern…" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Speichern…" }).count(), 1);
+    finishWrite();
     await page.getByText("Einstellungen für Personennamen im Dateinamen gespeichert.").waitFor();
+    assert.equal(writes.length, 1);
+    assert.deepEqual(Object.keys(writes[0]).sort(), [
+      "filename_person_block_separator",
+      "filename_person_joiner",
+      "filename_person_name_form",
+    ]);
+    assert.equal(await section.getAttribute("aria-description"), "Ungespeichert · Diagnose");
     assert.equal(await logLevel.inputValue(), "DEBUG");
     assert.equal(await unloadWarns(), true, "Saving filename rules cleared the log draft warning");
 

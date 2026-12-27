@@ -890,6 +890,12 @@ const scenes = {
     await page.getByRole("slider", { name: "Bildgröße im Raster" }).waitFor();
     await capture(page, "photo-view");
   },
+  async "settings-grouping"(browser) {
+    const page = await newPage(browser, DESKTOP);
+    await open(page, "#/einstellungen/erkennung");
+    await page.locator(".settings-grouping-toggle").waitFor();
+    await capture(page, "settings-grouping");
+  },
   async "settings-models"(browser) {
     const page = await newPage(browser, DESKTOP);
     await open(page, "#/einstellungen/modelle");

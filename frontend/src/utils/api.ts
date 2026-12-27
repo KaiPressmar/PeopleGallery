@@ -402,6 +402,7 @@ export interface AppSettings {
   library_id?: string;
   cluster_distance_threshold: number;
   cluster_distance_threshold_default: number;
+  clustering_automatic: boolean;
   clustering_strictness: number;
   clustering_strictness_default: number;
   clustering_profile: ClusteringProfile;
@@ -448,6 +449,7 @@ export interface ImagePathCleanupScope {
 
 export interface UpdateSettingsPayload {
   cluster_distance_threshold?: number;
+  clustering_automatic?: boolean;
   clustering_strictness?: number;
   filename_person_suffix_format?: string;
   filename_person_block_separator?: string;
@@ -468,19 +470,6 @@ export interface ClusteringProfile {
   ambiguity_margin: number;
   cluster_support_ratio: number;
   outlier_threshold: number;
-}
-
-export interface ThresholdAutoTuneResult {
-  threshold: number;
-  strictness: number;
-  profile: ClusteringProfile;
-  precision_priority: boolean;
-  sample_size: number;
-  person_count: number;
-  same_person_accuracy: number;
-  different_person_accuracy: number;
-  balanced_accuracy: number;
-  cohesion_aware: boolean;
 }
 
 export type MediaType = "photo" | "video" | "animated_gif";
@@ -1120,19 +1109,6 @@ export async function startImagePathCleanup(
       method: "POST",
     },
     i18n.t("apiStartThePathCheck"),
-  );
-}
-
-export async function autoTuneClusterThreshold(
-  expectedLibraryId?: string,
-): Promise<ThresholdAutoTuneResult> {
-  return requestJson(
-    `${API_BASE}/settings/cluster-threshold/auto-tune`,
-    {
-      method: "POST",
-      headers: expectedLibraryId ? { "X-Library-ID": expectedLibraryId } : undefined,
-    },
-    i18n.t("apiOptimizeGroupingAutomatically"),
   );
 }
 

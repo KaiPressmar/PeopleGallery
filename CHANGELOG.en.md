@@ -13,6 +13,7 @@ These notes describe changes you can see in Face Manager. For technical details,
 
 ### Improved
 
+- Settings shows unsaved changes and the installed version. Face grouping and person suggestions adapt to confirmed assignments in the background. Manual settings are preserved. The filename preview and save action stay in view while editing when the window is tall enough. Ctrl+F also opens search in narrow windows.
 - Brief animations show which workspace or menu is opening. Photos stay in place as you move the pointer over them. The app respects your system’s reduced motion setting.
 - After an update, open model setup from the top bar when you need it. Your photos stay in view.
 - See more of the map at once. Select a place to see its photos or open Trips directly.

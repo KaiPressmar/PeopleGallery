@@ -47,7 +47,7 @@ export function useDesktopCommands(
       if (command === "search") {
         if (
           document.querySelector(
-            '.page-pane--active .gps-page__places-button[aria-expanded="false"]',
+            '.page-pane--active :is(.gps-page__places-button[aria-expanded="false"], .settings-navigation__search)',
           ) &&
           trigger("Control+F")
         )

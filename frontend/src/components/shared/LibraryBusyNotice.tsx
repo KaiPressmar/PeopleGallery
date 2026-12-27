@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 
 import { LIBRARY_BUSY_RETRY_EVENT, type LibraryBusyRetryDetail } from "../../utils/api";
@@ -8,6 +9,8 @@ import "./LibraryBusyNotice.css";
  * is briefly busy. Disappears as soon as the repeated change has finished.
  */
 export default function LibraryBusyNotice() {
+  const { t: copy } = useTranslation("workspace");
+
   const [retrying, setRetrying] = useState(0);
   useEffect(() => {
     const onRetry = (event: Event) => {
@@ -28,7 +31,7 @@ export default function LibraryBusyNotice() {
       {retrying > 0 && (
         <span>
           <span className="library-busy-notice__pulse" aria-hidden="true" />
-          Bibliothek ist kurz beschäftigt – wird wiederholt …
+          {copy("libraryBusyRetrying")}
         </span>
       )}
     </div>

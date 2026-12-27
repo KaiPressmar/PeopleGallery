@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
   clearVisualSearchIndex,
@@ -8,14 +9,13 @@ import {
 
 import { useVisualIndexStatus } from "../visual-search/VisualIndexStatus";
 import LoadingStatus from "../shared/LoadingStatus";
-import { VisualModelSetup } from "../setup/ModelPackageControls";
-import { useModelPackage } from "../setup/useModelPackage";
-
-const number = new Intl.NumberFormat("de-DE");
+import { useSemanticSearchStatus } from "../visual-search/useSemanticSearchStatus";
 
 export default function VisualSearchSettings() {
+  const { t, i18n } = useTranslation("settings");
+  const number = new Intl.NumberFormat(i18n.language);
   const { status, error, busy, change, refresh } = useVisualIndexStatus();
-  const model = useModelPackage("visual");
+  const semantic = useSemanticSearchStatus();
   const [actionError, setActionError] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -24,42 +24,44 @@ export default function VisualSearchSettings() {
     try {
       if (await change(action)) setConfirmClear(false);
     } catch (failure) {
-      setActionError(
-        failure instanceof Error
-          ? failure.message
-          : "Die Änderung konnte nicht gespeichert werden.",
-      );
+      setActionError(failure instanceof Error ? failure.message : t("search.saveError"));
     }
   };
 
   return (
     <section className="settings-card" aria-labelledby="settings-visual-search">
-      <h4 id="settings-visual-search" tabIndex={-1} className="settings-card__title">
-        Bildähnlichkeit
-      </h4>
-      <p className="settings-card__copy">
-        Suche mit einem Beispielbild. Nach dem Download kannst du die Bildsuche einschalten. Die
-        Fotos und die Suchdaten bleiben auf diesem Gerät.
-      </p>
-      <VisualModelSetup model={model} onInstalled={refresh} />
+      <h3 id="settings-visual-search" tabIndex={-1} className="settings-card__title">
+        {t("search.title")}
+      </h3>
+      <p className="settings-card__copy">{t("search.description")}</p>
+      {status?.shared_index && <p>{t("search.sharedPause")}</p>}
       {status ? (
         <>
-          <p className="settings-card__copy">
+          <p className="settings-card__copy settings-model-status">
             {visualSearchStatusLabel(status)}
             {status.enabled &&
               status.total > 0 &&
-              ` · ${number.format(status.indexed)} von ${number.format(status.total)} Fotos erfasst`}
+              t("search.visualIndexed", {
+                indexed: number.format(status.indexed),
+                total: number.format(status.total),
+              })}
           </p>
+          {status.enabled && status.unavailable > 0 && (
+            <p>{t("search.unavailable", { count: status.unavailable })}</p>
+          )}
           <div className="settings-actions">
             <button
               type="button"
               className="secondary-button"
-              disabled={busy || (!status.enabled && !model.installed)}
+              disabled={
+                busy ||
+                (!status.enabled && !status.model_installed && !semantic.status?.model_installed)
+              }
               onClick={() =>
                 void save(() => updateVisualSearchSettings({ enabled: !status.enabled }))
               }
             >
-              {status.enabled ? "Bildsuche deaktivieren" : "Bildsuche aktivieren"}
+              {status.enabled ? t("search.disable") : t("search.enable")}
             </button>
             {status.enabled && (
               <button
@@ -70,26 +72,27 @@ export default function VisualSearchSettings() {
                   void save(() => updateVisualSearchSettings({ paused: !status.paused }))
                 }
               >
-                {status.paused ? "Analyse fortsetzen" : "Analyse pausieren"}
+                {status.paused ? t("search.resume") : t("search.pause")}
               </button>
             )}
-            {!confirmClear && (
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy}
-                onClick={() => setConfirmClear(true)}
-              >
-                Bildindex löschen
-              </button>
+            {status.shared_index && semantic.status?.enabled ? (
+              <p>{t("search.disableFirst")}</p>
+            ) : (
+              !confirmClear && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  {t("search.clear")}
+                </button>
+              )
             )}
           </div>
           {confirmClear && (
             <>
-              <p className="settings-card__copy">
-                Die gespeicherten Bildmerkmale werden gelöscht. Du kannst die Analyse später neu
-                starten.
-              </p>
+              <p className="settings-card__copy">{t("search.clearEffect")}</p>
               <div className="settings-actions">
                 <button
                   type="button"
@@ -97,7 +100,7 @@ export default function VisualSearchSettings() {
                   disabled={busy}
                   onClick={() => void save(() => clearVisualSearchIndex())}
                 >
-                  Jetzt löschen
+                  {t("search.clearConfirm")}
                 </button>
                 <button
                   type="button"
@@ -105,14 +108,14 @@ export default function VisualSearchSettings() {
                   disabled={busy}
                   onClick={() => setConfirmClear(false)}
                 >
-                  Abbrechen
+                  {t("restore.cancel")}
                 </button>
               </div>
             </>
           )}
         </>
       ) : (
-        !error && <LoadingStatus>Bildähnlichkeit wird geladen …</LoadingStatus>
+        !error && <LoadingStatus>{t("search.loading")}</LoadingStatus>
       )}
       {actionError && (
         <p className="settings-feedback settings-feedback--error" role="alert">
@@ -124,7 +127,7 @@ export default function VisualSearchSettings() {
           {error}{" "}
           {!status && (
             <button type="button" className="secondary-button" onClick={refresh}>
-              Erneut versuchen
+              {t("setup.retry")}
             </button>
           )}
         </p>

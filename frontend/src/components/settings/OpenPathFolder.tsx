@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 
 type OpenFolderResult = { status: "opened" } | { status: "error"; message: string };
@@ -17,7 +18,7 @@ function nativeFolderApi() {
 export default function OpenPathFolder({
   path,
   isFile = false,
-  label = "Ordner öffnen",
+  label,
   disabled = false,
 }: {
   path?: string | null;
@@ -25,6 +26,7 @@ export default function OpenPathFolder({
   label?: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("settings");
   const [available, setAvailable] = useState(() => Boolean(nativeFolderApi()?.open_folder));
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<{ path: string; message: string } | null>(null);
@@ -50,7 +52,7 @@ export default function OpenPathFolder({
       const result = await desktop.open_folder(target, isFile);
       if (result.status === "error") setError({ path: target, message: result.message });
     } catch {
-      setError({ path: target, message: "Der Dateimanager konnte nicht geöffnet werden." });
+      setError({ path: target, message: t("folder.failed") });
     } finally {
       inFlight.current = false;
       setOpening(false);
@@ -66,7 +68,7 @@ export default function OpenPathFolder({
         disabled={disabled || opening}
         onClick={() => void openFolder(path)}
       >
-        {opening ? "Ordner wird geöffnet …" : label}
+        {opening ? t("folder.opening") : (label ?? t("folder.open"))}
       </button>
       {error?.path === path && (
         <span className="settings-feedback settings-feedback--error" role="alert">

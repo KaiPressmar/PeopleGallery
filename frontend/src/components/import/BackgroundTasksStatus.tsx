@@ -1,3 +1,6 @@
+import i18next from "i18next";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import React, {
   useCallback,
   useEffect,
@@ -109,8 +112,8 @@ function boundedProgress(current: number, total: number): number | null {
   return Math.max(0, Math.min(100, (current / total) * 100));
 }
 
-const activityNumber = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
-const activityList = new Intl.ListFormat("de-DE");
+const displayNumber = (value: number) =>
+  value.toLocaleString(i18next.language, { maximumFractionDigits: 1 });
 
 function pathCleanupTask(task: ImagePathCleanupStatus | null): BackgroundTaskView | null {
   if (!task || task.status === "idle") return null;
@@ -123,33 +126,40 @@ function pathCleanupTask(task: ImagePathCleanupStatus | null): BackgroundTaskVie
   if (status === "completed" && task.reason !== "manual" && !task.scope && removed === 0)
     return null;
   const counts = [
-    `${activityNumber.format(scanned)} ${scanned === 1 ? "Dateipfad" : "Dateipfade"} geprüft`,
-    unavailable > 0 ? `${activityNumber.format(unavailable)} nicht erreichbar` : "",
-    removed > 0 ? `${activityNumber.format(removed)} entfernt` : "",
+    i18next.t("tasks:pathCheckCount", {
+      total: displayNumber(scanned),
+      unit: scanned === 1 ? i18next.t("tasks:filePath") : i18next.t("tasks:filePaths"),
+    }),
+    unavailable > 0
+      ? i18next.t("tasks:unavailableCount", { total: displayNumber(unavailable) })
+      : "",
+    removed > 0 ? i18next.t("tasks:removedCount", { total: displayNumber(removed) }) : "",
   ]
     .filter(Boolean)
     .join(" · ");
   const labels = {
-    queued: "Wartet",
-    running: "In Arbeit",
-    completed: "Abgeschlossen",
-    failed: "Nicht abgeschlossen",
+    queued: i18next.t("tasks:queued"),
+    running: i18next.t("tasks:inProgress"),
+    completed: i18next.t("tasks:done"),
+    failed: i18next.t("tasks:notDone"),
   };
   return {
     id: IMAGE_PATH_CLEANUP_ACTIVITY_ID,
     sourceId: "path-cleanup",
     kind: "library",
     controlState: status === "queued" || status === "running" ? status : "terminal",
-    title: task.scope ? "Speicherorte im Ordner prüfen" : "Dateipfade prüfen",
+    title: task.scope
+      ? i18next.t("tasks:checkLocationsInFolder")
+      : i18next.t("tasks:checkFilePaths"),
     status: labels[status],
     animateUnknownProgress: scanned === 0,
     summary:
       status === "queued"
-        ? "Beginnt, sobald andere wichtige Aufgaben fertig sind."
+        ? i18next.t("tasks:startsAfterOtherImportantTasksFinishLabel")
         : status === "failed"
-          ? "Die Pfadprüfung konnte nicht abgeschlossen werden."
+          ? i18next.t("tasks:couldNotFinishCheckingFilePaths")
           : status === "running" && scanned === 0
-            ? "Dateipfade werden geprüft."
+            ? i18next.t("tasks:checkingFilePaths")
             : counts,
     tone: status === "queued" ? "waiting" : status === "running" ? "active" : status,
     progress: null,
@@ -163,11 +173,11 @@ function pathCleanupTask(task: ImagePathCleanupStatus | null): BackgroundTaskVie
             manageFolders: true,
             importSourceId: task.scope.source_id,
           }),
-          label: "Ordner und Ergebnis ansehen",
+          label: i18next.t("tasks:viewFolderAndResult"),
         }
       : {
           href: navigationHash({ page: "settings", settingsSection: "speicherorte" }),
-          label: "Pfadprüfung ansehen",
+          label: i18next.t("tasks:viewPathCheck"),
         },
   };
 }
@@ -177,10 +187,12 @@ function updateDownloadTask(task: UpdateDownloadState | null): BackgroundTaskVie
   const downloaded = task.downloaded_bytes ?? 0;
   const total = task.total_bytes ?? 0;
   const percent = boundedProgress(downloaded, total);
-  const megabytes = (bytes: number) => activityNumber.format(bytes / 1_000_000);
+  const megabytes = (bytes: number) => displayNumber(bytes / 1_000_000);
   const running = task.status === "downloading";
   const verifying = running && percent === 100;
-  const title = task.version ? `Update ${task.version}` : "Update";
+  const title = task.version
+    ? i18next.t("tasks:softwareUpdateVersion", { version: task.version })
+    : i18next.t("tasks:softwareUpdateTitle");
   return {
     id: "library:update-download",
     sourceId: "update-download",
@@ -188,23 +200,26 @@ function updateDownloadTask(task: UpdateDownloadState | null): BackgroundTaskVie
     controlState: running ? "running" : "terminal",
     title,
     status: verifying
-      ? "Wird geprüft"
+      ? i18next.t("tasks:source_running")
       : running
-        ? "Wird heruntergeladen"
+        ? i18next.t("tasks:downloading")
         : task.status === "ready"
-          ? "Bereit"
-          : "Nicht abgeschlossen",
+          ? i18next.t("tasks:ready")
+          : i18next.t("tasks:notDone"),
     summary: verifying
-      ? "Die heruntergeladene Datei wird überprüft."
+      ? i18next.t("tasks:verifyingTheDownloadedFile")
       : running && total > 0
-        ? `${megabytes(downloaded)} von ${megabytes(total)} MB geladen`
+        ? i18next.t("tasks:downloadProgress", {
+            received: megabytes(downloaded),
+            total: megabytes(total),
+          })
         : running && downloaded > 0
-          ? `${megabytes(downloaded)} MB geladen`
+          ? i18next.t("tasks:downloadedMegabytes", { megabytes: megabytes(downloaded) })
           : running
-            ? "Der Download wird vorbereitet."
+            ? i18next.t("tasks:preparingDownload")
             : task.status === "ready"
-              ? "Der Download ist geprüft und steht zur Installation bereit."
-              : "Der Download konnte nicht abgeschlossen werden.",
+              ? i18next.t("tasks:theDownloadHasBeenVerifiedAndIsReadyTo")
+              : i18next.t("tasks:couldNotFinishTheDownload"),
     tone: running ? "active" : task.status === "ready" ? "completed" : "failed",
     progress: running && !verifying ? percent : null,
     etaSeconds: null,
@@ -212,7 +227,7 @@ function updateDownloadTask(task: UpdateDownloadState | null): BackgroundTaskVie
     finishedAt: null,
     details: {
       href: navigationHash({ page: "settings", settingsSection: "updates" }),
-      label: "Update-Einstellungen öffnen",
+      label: i18next.t("tasks:openUpdateSettings"),
     },
   };
 }
@@ -240,8 +255,8 @@ function suggestionTask(
     id: SUGGESTION_ACTIVITY_ID,
     sourceId: "person-suggestions",
     kind: "library",
-    title: "Gesichtsvorschläge",
-    status: running ? "In Arbeit" : "Wartet",
+    title: i18next.t("tasks:faceSuggestions"),
+    status: running ? i18next.t("tasks:inProgress") : i18next.t("tasks:queued"),
     summary: suggestionWorkLabel(activity, work) ?? "",
     animateUnknownProgress: true,
     tone: running ? "active" : "waiting",
@@ -257,7 +272,7 @@ function suggestionTask(
       : undefined,
     details: {
       href: navigationHash({ page: "review", reviewView: "suggestions" }),
-      label: "Vorschläge ansehen",
+      label: i18next.t("tasks:viewSuggestions"),
     },
   };
 }
@@ -271,8 +286,8 @@ function assignmentReviewTask(
     id: ASSIGNMENT_REVIEW_ACTIVITY_ID,
     sourceId: "assignment-review",
     kind: "library",
-    title: "Mögliche Fehler",
-    status: running ? "In Arbeit" : "Wartet",
+    title: i18next.t("tasks:possibleMistakes"),
+    status: running ? i18next.t("tasks:inProgress") : i18next.t("tasks:queued"),
     summary: assignmentReviewActivityLabel(activity),
     tone: running ? "active" : "waiting",
     controlState: running ? "running" : "queued",
@@ -282,7 +297,7 @@ function assignmentReviewTask(
     finishedAt: null,
     details: {
       href: navigationHash({ page: "review", reviewView: "assignments" }),
-      label: "Mögliche Fehler ansehen",
+      label: i18next.t("tasks:viewPossibleMistakes"),
     },
   };
 }
@@ -304,43 +319,40 @@ function importProgress(job: ImportJob): number | null {
   return null;
 }
 
-function importSummary(job: ImportJob): string {
+function importSummary(job: ImportJob, t: TFunction<"tasks">): string {
   if (job.status === "queued") return "";
-  if (job.status === "waiting_for_source")
-    return "Der Import wird fortgesetzt, sobald der Ordner wieder erreichbar ist.";
-  if (job.status === "paused") return "Der gespeicherte Stand bleibt erhalten.";
-  if (job.status === "cancelling") return "Wird sicher beendet";
+  if (job.status === "waiting_for_source") return t("whenOnline");
+  if (job.status === "paused") return t("progressKept");
+  if (job.status === "cancelling") return t("safeStop");
   if (job.status === "completed") {
-    if (job.total_images === 0) return "Keine Dateien in unterstützten Bildformaten gefunden.";
+    if (job.total_images === 0) return t("noImageFiles");
     if (job.added_images != null && job.known_images != null) {
       return [
-        job.added_images > 0 && countWithLabel(job.added_images, "neues Foto", "neue Fotos"),
-        job.known_images > 0 && `${activityNumber.format(job.known_images)} bereits vorhanden`,
+        job.added_images > 0 && t("newPhotos", { count: job.added_images }),
+        job.known_images > 0 && t("knownPhotos", { count: job.known_images }),
       ]
         .filter(Boolean)
         .join(" · ");
     }
-    return `${countWithLabel(job.processed_images, "Bilddatei", "Bilddateien")} geprüft`;
+    return t("checkedImages", { count: job.processed_images });
   }
   if (job.status === "failed") {
-    return "Konnte nicht vollständig abgeschlossen werden";
+    return t("incomplete");
   }
-  if (job.status === "cancelled") return "Wurde vorzeitig beendet";
+  if (job.status === "cancelled") return t("endedEarly");
   switch (job.stage) {
     case "scanning":
-      return "Bilder im Ordner werden gesucht";
+      return t("scanning");
     case "hashing":
-      return "Neue und bereits bekannte Bilder werden unterschieden";
+      return t("checkingExisting");
     case "processing":
       return job.total_images > 0
-        ? `${job.processed_images} von ${job.total_images} Bilddateien geprüft`
-        : "Gesichter in den Bildern werden erkannt";
+        ? t("checkedOf", { done: job.processed_images, total: job.total_images })
+        : t("detecting");
     case "finalizing":
-      return job.photos_available && !job.review_ready
-        ? "Gesichter werden verarbeitet"
-        : "Ergebnisse werden für die Ansichten vorbereitet";
+      return job.photos_available && !job.review_ready ? t("processingFaces") : t("preparingViews");
     default:
-      return "Die Bilderkennung wird vorbereitet";
+      return t("preparingModel");
   }
 }
 
@@ -350,18 +362,26 @@ function unsupportedFormatSummary(scan: ImportJob["unsupported_format_scan"]): s
   if (formats.length === 0) return;
   const files = formats.map(([format, count]) => {
     const label = format === "webp" ? "WebP" : format.toUpperCase();
-    return countWithLabel(count, `${label}-Datei`, `${label}-Dateien`);
+    return countWithLabel(
+      count,
+      i18next.t("tasks:formatFile", { format: label }),
+      i18next.t("tasks:formatFiles", { format: label }),
+      i18next.language,
+    );
   });
-  const list = activityList.format(files);
   const scope = !scan.complete
-    ? " in den bisher geprüften Pfaden"
+    ? i18next.t("tasks:formatListScopePartial")
     : scan.scope === "retry"
-      ? " in den erneut geprüften Pfaden"
+      ? i18next.t("tasks:formatListScopeRetry")
       : "";
-  const verb = formats.length === 1 && formats[0][1] === 1 ? "wurde" : "wurden";
-  const reason =
-    formats.length === 1 ? "des nicht unterstützten Formats" : "nicht unterstützter Formate";
-  return `${list} ${verb}${scope} wegen ${reason} übersprungen.`;
+  return i18next.t("tasks:formatSkip", {
+    count: formats.reduce((total, [, count]) => total + count, 0),
+    files: new Intl.ListFormat(i18next.language).format(files),
+    scope,
+    reason: i18next.t(
+      formats.length === 1 ? "tasks:formatListReasonSingle" : "tasks:formatListReasonMultiple",
+    ),
+  });
 }
 
 function importWaitsForFaceAnalysis(job: ImportJob): boolean {
@@ -373,7 +393,7 @@ function importWaitsForFaceAnalysis(job: ImportJob): boolean {
   );
 }
 
-function importTask(job: ImportJob): BackgroundTaskView {
+function importTask(job: ImportJob, t: TFunction<"tasks">): BackgroundTaskView {
   const { status: jobStatus } = job;
   const skipped = importSkippedImages(job);
   const formatSummary = unsupportedFormatSummary(job.unsupported_format_scan);
@@ -381,7 +401,7 @@ function importTask(job: ImportJob): BackgroundTaskView {
   const waitingForFaceAnalysis = importWaitsForFaceAnalysis(job);
   const isTerminal =
     jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
-  const lastRunSummary = [importSummary(job), skipped].filter(Boolean).join(" · ");
+  const lastRunSummary = [importSummary(job, t), skipped].filter(Boolean).join(" · ");
   const isCompleted = job.status === "completed";
   const earlierAdded = job.earlier_runs_added_images ?? 0;
   const hasFacesToReview = job.processed_faces > 0 || (job.earlier_runs_processed_faces ?? 0) > 0;
@@ -389,14 +409,14 @@ function importTask(job: ImportJob): BackgroundTaskView {
   const hasRetryableWarning = Boolean(issueCount || skipped || job.last_error);
   const hasWarnings = hasRetryableWarning || Boolean(formatSummary);
   const status: Record<ImportJob["status"], string> = {
-    queued: "Wartet",
-    waiting_for_source: "Ordner nicht erreichbar",
-    running: "In Arbeit",
-    paused: "Pausiert",
-    cancelling: "Wird beendet",
-    completed: hasWarnings ? "Abgeschlossen mit Hinweisen" : "Abgeschlossen",
-    failed: "Nicht abgeschlossen",
-    cancelled: "Abgebrochen",
+    queued: t("queued"),
+    waiting_for_source: t("offlineFolder"),
+    running: "",
+    paused: t("paused"),
+    cancelling: t("ending"),
+    completed: hasWarnings ? t("warningDone") : t("done"),
+    failed: t("notDone"),
+    cancelled: t("cancelled"),
   };
   const tone: Record<ImportJob["status"], TaskTone> = {
     queued: "waiting",
@@ -413,19 +433,17 @@ function importTask(job: ImportJob): BackgroundTaskView {
     sourceId: job.id,
     kind: "import",
     controlState: waitingForFaceAnalysis ? "paused" : isTerminal ? "terminal" : jobStatus,
-    title: `Bilder aus „${folderName(job.folder_path)}“ hinzufügen`,
-    status: waitingForFaceAnalysis ? "Gesichtsanalyse ausstehend" : status[job.status],
+    title: t("importFrom", { folder: folderName(job.folder_path) }),
+    status: waitingForFaceAnalysis ? t("pendingAnalysis") : status[job.status],
     waitingForFaceAnalysis,
     summary: waitingForFaceAnalysis
-      ? "Die Fotos sind verfügbar. Richte das Gesichtsmodell ein, falls es noch fehlt, und starte anschließend die Analyse."
+      ? t("setupToAnalyze")
       : isCompleted && job.has_earlier_run
-        ? `Letzter Durchlauf · ${lastRunSummary}`
+        ? t("lastRun", { result: lastRunSummary })
         : lastRunSummary,
     unsupportedFormatSummary: formatSummary,
     earlierResult:
-      isTerminal && earlierAdded > 0
-        ? `${countWithLabel(earlierAdded, "Foto", "Fotos")} in früheren Durchläufen hinzugefügt.`
-        : undefined,
+      isTerminal && earlierAdded > 0 ? t("earlierPhotos", { count: earlierAdded }) : undefined,
     error:
       issueCount && job.status !== "failed" && job.status !== "paused"
         ? null
@@ -457,28 +475,31 @@ function importTask(job: ImportJob): BackgroundTaskView {
     details: waitingForFaceAnalysis
       ? {
           href: navigationHash({ page: "settings", settingsSection: "modelle" }),
-          label: "Modelleinstellungen öffnen",
+          label: t("openModels"),
         }
       : job.photos_available !== undefined || !isCompleted
         ? undefined
         : hasFacesToReview
           ? {
               href: navigationHash({ page: "review", reviewView: "open" }),
-              label: "Neue Gesichter prüfen",
+              label: t("checkNewFaces"),
             }
           : (job.added_images ?? 0) > 0 || earlierAdded > 0
-            ? { href: navigationHash({ page: "people" }), label: "Fotos ansehen" }
+            ? { href: navigationHash({ page: "people" }), label: t("viewPhotos") }
             : undefined,
   };
 }
 
 function readableImportError(error: string | null | undefined) {
+  // Older libraries include a localized reason followed by the user's original path.
+  const unavailable = error?.match(/^Der Bilderordner ist nicht erreichbar(\.?|: [\s\S]*)$/);
+  if (unavailable) return i18next.t("tasks:photoFolderUnavailable") + unavailable[1];
   const fileError = error?.match(/(?:^|[\\/])([^\\/:\n]+\.(?:jpe?g|png)):\s*(.*)$/i);
   if (
     fileError &&
     /cannot identify image|image file is truncated|broken data stream/i.test(fileError[2])
   ) {
-    return `„${fileError[1]}“ konnte nicht als Bild gelesen werden und wurde übersprungen.`;
+    return i18next.t("tasks:unreadableNamedFile", { filename: fileError[1] });
   }
   return error;
 }
@@ -503,17 +524,20 @@ function estimateAutoClusterEta(task: AutoClusterTask | null): number | null {
 function autoClusterProgressSummary(task: AutoClusterTask): string {
   switch (task.stage) {
     case "preparing":
-      return "Die Gruppierung wird vorbereitet";
+      return i18next.t("tasks:preparingToGroupFaces");
     case "refining":
-      return "Gesichtsgruppen werden zusammengeführt und getrennt";
+      return i18next.t("tasks:mergingAndSplittingFaceGroups");
     case "saving":
-      return "Gesichtsgruppen werden gespeichert";
+      return i18next.t("tasks:savingFaceGroups");
     case "finalizing":
-      return "Gruppen und Vorschläge werden für die Ansichten vorbereitet";
+      return i18next.t("tasks:preparingGroupsAndSuggestionsForDisplay");
     default:
       return task.total_faces > 0
-        ? `${activityNumber.format(task.processed_faces)} von ${activityNumber.format(task.total_faces)} Gesichtern geprüft`
-        : "Gesichter werden neu geordnet";
+        ? i18next.t("tasks:checkedFaceProgress", {
+            done: displayNumber(task.processed_faces),
+            total: displayNumber(task.total_faces),
+          })
+        : i18next.t("tasks:reorganizingFaces");
   }
 }
 
@@ -541,10 +565,10 @@ function autoClusterTask(task: ClusterTask): BackgroundTaskView {
     (task.cancel_reason === "shutdown" || task.cancel_reason === "superseded");
   const title =
     task.kind === "full_recluster"
-      ? "Gesichtsgruppen aktualisieren"
+      ? i18next.t("tasks:updateFaceGroups")
       : task.kind === "unassigned_recluster"
-        ? "Neue Gesichtsgruppen ordnen"
-        : "Gesichtsgruppen aufräumen";
+        ? i18next.t("tasks:organizeNewFaceGroups")
+        : i18next.t("tasks:cleanUpFaceGroups");
   const tone: TaskTone =
     task.status === "failed"
       ? "failed"
@@ -559,8 +583,8 @@ function autoClusterTask(task: ClusterTask): BackgroundTaskView {
               : "active";
   const interruptedSummary =
     task.cancel_reason === "shutdown"
-      ? "Wurde beim Beenden von Face Manager angehalten"
-      : "Durch deine Änderung unterbrochen. Starte die Neuordnung bei Bedarf in den Einstellungen neu";
+      ? i18next.t("tasks:pausedWhenFaceManagerClosed")
+      : i18next.t("tasks:interruptedByYourChangeRestartGroupingInSettingsIf");
   return {
     id: `groups:${task.id}`,
     sourceId: task.id,
@@ -573,39 +597,39 @@ function autoClusterTask(task: ClusterTask): BackgroundTaskView {
     title,
     status:
       task.status === "failed"
-        ? "Nicht abgeschlossen"
+        ? i18next.t("tasks:notDone")
         : resumes
-          ? "Wartet"
+          ? i18next.t("tasks:queued")
           : interrupted
-            ? "Unterbrochen"
+            ? i18next.t("tasks:interruptedLabel")
             : task.status === "cancelled"
-              ? "Abgebrochen"
+              ? i18next.t("tasks:cancelled")
               : task.status === "completed"
-                ? "Abgeschlossen"
+                ? i18next.t("tasks:done")
                 : task.status === "queued"
-                  ? "Wartet"
+                  ? i18next.t("tasks:queued")
                   : task.status === "paused"
-                    ? "Pausiert"
+                    ? i18next.t("tasks:paused")
                     : task.status === "cancelling"
-                      ? "Wird beendet"
-                      : "In Arbeit",
+                      ? i18next.t("tasks:ending")
+                      : i18next.t("tasks:inProgress"),
     summary:
       task.status === "failed"
-        ? "Die bisherigen Zuordnungen bleiben erhalten"
+        ? i18next.t("tasks:existingAssignmentsWillBeKept")
         : resumes
-          ? "Nach deiner Änderung geht es automatisch weiter."
+          ? i18next.t("tasks:resumesAutomaticallyAfterYourChange")
           : interrupted
             ? interruptedSummary
             : task.status === "cancelled"
-              ? "Wurde beendet und kann später fortgesetzt werden"
+              ? i18next.t("tasks:stoppedAndCanBeResumedLater")
               : task.status === "completed"
-                ? "Die Gesichtsgruppen sind wieder auf dem aktuellen Stand"
+                ? i18next.t("tasks:faceGroupsAreUpToDate")
                 : task.status === "queued"
-                  ? "Beginnt, sobald andere wichtige Aufgaben fertig sind"
+                  ? i18next.t("tasks:startsAfterOtherImportantTasksFinish")
                   : task.status === "paused"
-                    ? "Du kannst die Aufgabe jederzeit fortsetzen."
+                    ? i18next.t("tasks:youCanResumeTheTaskAtAnyTime")
                     : task.status === "cancelling"
-                      ? "Wird an einer sicheren Stelle beendet"
+                      ? i18next.t("tasks:stoppingAtASafePoint")
                       : autoClusterProgressSummary(task),
     tone,
     progress:
@@ -623,7 +647,7 @@ function autoClusterTask(task: ClusterTask): BackgroundTaskView {
       task.status === "completed"
         ? {
             href: navigationHash({ page: "review", reviewView: "open" }),
-            label: "Gesichter prüfen",
+            label: i18next.t("tasks:reviewFaces"),
           }
         : undefined,
   };
@@ -645,31 +669,34 @@ function thumbnailTask(task: ThumbnailWarmupTask): BackgroundTaskView {
           : task.status === "paused"
             ? "queued"
             : "running",
-    title: "Bildvorschauen vorbereiten",
+    title: i18next.t("tasks:prepareImagePreviews"),
     status: failed
-      ? "Nicht abgeschlossen"
+      ? i18next.t("tasks:notDone")
       : cancelled
-        ? "Abgebrochen"
+        ? i18next.t("tasks:cancelled")
         : completed
-          ? "Abgeschlossen"
+          ? i18next.t("tasks:done")
           : task.status === "paused"
             ? task.user_paused
-              ? "Pausiert"
-              : "Wartet"
-            : "In Arbeit",
+              ? i18next.t("tasks:paused")
+              : i18next.t("tasks:queued")
+            : i18next.t("tasks:inProgress"),
     summary: failed
-      ? "Vorschauen werden bei Bedarf weiterhin direkt erstellt"
+      ? i18next.t("tasks:previewsWillStillBeCreatedOnDemand")
       : cancelled
-        ? "Die Vorbereitung wurde beendet"
+        ? i18next.t("tasks:preparationStopped")
         : completed
-          ? "Alle Gesichtsansichten können schneller angezeigt werden"
+          ? i18next.t("tasks:allFacePreviewsCanNowBeDisplayedFaster")
           : task.status === "paused"
             ? task.user_paused
-              ? "Du kannst die Aufgabe jederzeit fortsetzen."
-              : "Nach den übrigen Aufgaben geht es automatisch weiter."
+              ? i18next.t("tasks:youCanResumeTheTaskAtAnyTime")
+              : i18next.t("tasks:resumesAutomaticallyWhenOtherTasksFinish")
             : task.total_faces > 0
-              ? `${task.cycle_scanned_faces} von ${task.total_faces} Vorschauen geprüft`
-              : "Bildvorschauen werden vorbereitet",
+              ? i18next.t("tasks:checkedPreviewProgress", {
+                  done: task.cycle_scanned_faces,
+                  total: task.total_faces,
+                })
+              : i18next.t("tasks:preparingImagePreviews"),
     tone: failed
       ? "failed"
       : cancelled
@@ -689,34 +716,38 @@ function thumbnailTask(task: ThumbnailWarmupTask): BackgroundTaskView {
   };
 }
 
-const activityCount = new Intl.NumberFormat("de-DE");
-
 function libraryActivityTask(activity: LibraryActivity): BackgroundTaskView {
   const running = activity.status === "running";
   const sourceScan = activity.kind === "import_source_scan";
   const faceVectors = activity.kind === "embedding-refresh";
   const tone: TaskTone = activity.status === "running" ? "active" : activity.status;
   const status = {
-    running: "In Arbeit",
-    completed: "Abgeschlossen",
-    failed: "Nicht abgeschlossen",
-    cancelled: "Unterbrochen",
+    running: i18next.t("tasks:inProgress"),
+    completed: i18next.t("tasks:done"),
+    failed: i18next.t("tasks:notDone"),
+    cancelled: i18next.t("tasks:interruptedLabel"),
   };
-  const checked = activityCount.format(activity.processed);
+  const checked = displayNumber(activity.processed);
   const summary = sourceScan
-    ? `${checked} ${activity.processed === 1 ? "Datei geprüft" : "Dateien geprüft"}`
+    ? `${checked} ${activity.processed === 1 ? i18next.t("tasks:fileChecked") : i18next.t("tasks:filesChecked")}`
     : faceVectors
       ? running
-        ? `${checked} von ${activityCount.format(activity.total)} Gesichtern aktualisiert`
-        : `${checked} ${activity.processed === 1 ? "Gesicht aktualisiert" : "Gesichter aktualisiert"}`
+        ? i18next.t("tasks:updatedFaceProgress", {
+            done: checked,
+            total: displayNumber(activity.total),
+          })
+        : `${checked} ${activity.processed === 1 ? i18next.t("tasks:faceUpdated") : i18next.t("tasks:facesUpdated")}`
       : running
-        ? `${checked} von ${activityCount.format(activity.total)} Fotos geprüft`
-        : `${checked} geprüfte Fotos`;
+        ? i18next.t("tasks:checkedPhotoProgress", {
+            done: checked,
+            total: displayNumber(activity.total),
+          })
+        : i18next.t("tasks:checkedPhotoTotal", { total: checked });
   const title = sourceScan
-    ? "Bilderordner prüfen"
+    ? i18next.t("tasks:checkPhotoFolders")
     : faceVectors
-      ? "Gesichtsmerkmale werden für das aktuelle Modell neu berechnet"
-      : "Fotostandorte und Aufnahmezeiten prüfen";
+      ? i18next.t("tasks:recalculatingFacialFeaturesForTheCurrentModel")
+      : i18next.t("tasks:checkPhotoLocationsAndCaptureTimes");
   return {
     id: `library:${activity.id}`,
     sourceId: activity.id,
@@ -726,14 +757,17 @@ function libraryActivityTask(activity: LibraryActivity): BackgroundTaskView {
     status: status[activity.status],
     tone,
     summary: activity.unavailable
-      ? `${summary} · ${activityCount.format(activity.unavailable)} Dateien nicht erreichbar`
+      ? i18next.t("tasks:filesUnavailableDetail", {
+          summary,
+          unavailable: displayNumber(activity.unavailable),
+        })
       : summary,
     error:
       activity.status !== "failed"
         ? null
         : faceVectors
-          ? "Die Neuberechnung wird später fortgesetzt."
-          : "Die Prüfung konnte nicht abgeschlossen werden.",
+          ? i18next.t("tasks:recalculationWillResumeLater")
+          : i18next.t("tasks:checkFailed"),
     progress: running ? boundedProgress(activity.processed, activity.total) : null,
     etaSeconds: null,
     elapsedSeconds: null,
@@ -745,7 +779,7 @@ function libraryActivityTask(activity: LibraryActivity): BackgroundTaskView {
             manageFolders: true,
             importSourceId: activity.id,
           }),
-          label: "Bilderordner ansehen",
+          label: i18next.t("tasks:viewPhotoFolders"),
         }
       : undefined,
   };
@@ -797,14 +831,22 @@ export function calculateOverallEta(
 }
 
 const SHARED_ACTIVITY_STATUS = {
-  off: "Nicht eingerichtet",
-  checking: "Verbindung wird geprüft",
-  read_only: "Schreibgeschützt verbunden",
-  online: "Freigabe verbunden",
-  paused: "Abgleich pausiert",
-  offline: "Ordner gerade nicht erreichbar",
-  attention: "Abgleich benötigt Aufmerksamkeit",
-};
+  off: "shareOff",
+  checking: "shareChecking",
+  read_only: "shareReadOnly",
+  online: "shareOnline",
+  paused: "sharePaused",
+  offline: "shareOffline",
+  attention: "shareAttention",
+} as const;
+
+// Keep event identity stable, but derive copy in the current UI language.
+function taskSnapshot(render: () => BackgroundTaskView) {
+  const { id, kind, finishedAt, controlState } = render();
+  return { id, kind, finishedAt, controlState, render };
+}
+
+type TaskSnapshot = ReturnType<typeof taskSnapshot>;
 
 const BackgroundTasksStatus: React.FC<{
   diagnostics?: React.ReactNode;
@@ -814,6 +856,7 @@ const BackgroundTasksStatus: React.FC<{
   sharedLibrary?: SharedLibraryState | null;
   sharedLibraryReadError?: string | null;
 }> = ({ diagnostics, sharedLibrary, sharedLibraryReadError, open, focusRequest, onOpenChange }) => {
+  const { t } = useTranslation("tasks");
   const modelActivity = useSemanticModelActivity();
   const photoIndexes = usePhotoIndexActivities(open);
   const suggestionActivity = useSuggestionActivity();
@@ -830,10 +873,10 @@ const BackgroundTasksStatus: React.FC<{
   const sourceStatusRevision = useRef(0);
   const sourceCheckRequest = useRef<AbortController | null>(null);
   const [checkingPhotoSources, setCheckingPhotoSources] = useState(false);
-  const [libraryTasks, setLibraryTasks] = useState<BackgroundTaskView[]>([]);
+  const [libraryTasks, setLibraryTasks] = useState<TaskSnapshot[]>([]);
   const [pathCleanup, setPathCleanup] = useState<ImagePathCleanupStatus | null>(null);
   const [updateDownload, setUpdateDownload] = useState<UpdateDownloadState | null>(null);
-  const [sessionHistory, setSessionHistory] = useState<BackgroundTaskView[]>([]);
+  const [sessionHistory, setSessionHistory] = useState<TaskSnapshot[]>([]);
   const [connectionError, setConnectionError] = useState(false);
   const [unseenFinished, setUnseenFinished] = useState(0);
   const [retriedImports, setRetriedImports] = useState<Set<string>>(() => new Set());
@@ -987,7 +1030,7 @@ const BackgroundTasksStatus: React.FC<{
         ["completed", "failed", "cancelled"].includes(task.status) &&
         !supersededResumes(task);
       if (terminal) {
-        const view = autoClusterTask(task);
+        const view = taskSnapshot(() => autoClusterTask(task));
         setSessionHistory((current) =>
           [view, ...current.filter((entry) => entry.id !== view.id)].slice(0, 8),
         );
@@ -1004,7 +1047,7 @@ const BackgroundTasksStatus: React.FC<{
       (next) => {
         const task = next.task;
         if (task?.cache_complete || task?.status === "failed" || task?.status === "cancelled") {
-          const view = thumbnailTask(task);
+          const view = taskSnapshot(() => thumbnailTask(task));
           setSessionHistory((current) =>
             [view, ...current.filter((entry) => entry.id !== view.id)].slice(0, 8),
           );
@@ -1033,7 +1076,7 @@ const BackgroundTasksStatus: React.FC<{
           .filter((activity) =>
             ["photo-metadata", "import_source_scan", "embedding-refresh"].includes(activity.kind),
           )
-          .map(libraryActivityTask);
+          .map((activity) => taskSnapshot(() => libraryActivityTask(activity)));
         const active = views.filter((task) => task.controlState !== "terminal");
         const finished = views.filter(
           (task) => task.controlState === "terminal" && !dismissedLibraryIds.current.has(task.id),
@@ -1132,6 +1175,7 @@ const BackgroundTasksStatus: React.FC<{
         ...modelPackages,
       ].filter((task): task is BackgroundTaskView => task !== null),
     [
+      t,
       pathCleanup,
       updateDownload,
       modelActivity,
@@ -1149,7 +1193,7 @@ const BackgroundTasksStatus: React.FC<{
     (task) => task.controlState === "terminal" && task.tone !== "attention",
   );
 
-  const importTasks = useMemo(() => queue?.jobs.map(importTask) ?? [], [queue]);
+  const importTasks = useMemo(() => queue?.jobs.map((job) => importTask(job, t)) ?? [], [queue, t]);
   const activeTasks = useMemo(() => {
     const tasks = importTasks.filter((task) => task.controlState !== "terminal");
     if (clustering && ["queued", "running", "paused", "cancelling"].includes(clustering.status)) {
@@ -1163,7 +1207,7 @@ const BackgroundTasksStatus: React.FC<{
       tasks.push(thumbnailTask(thumbnails));
     }
     return tasks.concat(
-      libraryTasks,
+      libraryTasks.map((task) => task.render()),
       localActivities.filter((task) => task.controlState !== "terminal"),
     );
   }, [clustering, importTasks, thumbnails, libraryTasks, localActivities]);
@@ -1172,7 +1216,9 @@ const BackgroundTasksStatus: React.FC<{
     if (!open) return [];
     const imported = importTasks.filter((task) => task.controlState === "terminal");
     const byId = new Map<string, BackgroundTaskView>();
-    [...imported, ...sessionHistory].forEach((entry) => byId.set(entry.id, entry));
+    [...imported, ...sessionHistory.map((task) => task.render())].forEach((entry) =>
+      byId.set(entry.id, entry),
+    );
     return [...byId.values()]
       .sort((left, right) => (right.finishedAt ?? "").localeCompare(left.finishedAt ?? ""))
       .slice(0, 8);
@@ -1181,7 +1227,7 @@ const BackgroundTasksStatus: React.FC<{
   // Waiting for the automatic restart is shown, but does not count as running work (trigger, announcements).
   const restartingTask = useMemo(
     () => (clustering && supersededResumes(clustering) ? autoClusterTask(clustering) : null),
-    [clustering],
+    [clustering, t],
   );
   const previousOrder =
     focusedRow.current && document.activeElement === focusedRow.current.element
@@ -1240,18 +1286,16 @@ const BackgroundTasksStatus: React.FC<{
     ? 0
     : (sharedLibrary?.conflict_count ?? sharedLibrary?.conflicts?.length ?? 0);
   const activityOverview = [
-    showSourceWarning ? "Speicherort prüfen" : "",
-    attentionNotes.length === 1
-      ? "1 Bestätigung nötig"
-      : attentionNotes.length > 1
-        ? attentionNotes.length + " Bestätigungen nötig"
-        : "",
+    showSourceWarning ? t("checkLocation") : "",
+    attentionNotes.length ? t("confirmationCount", { count: attentionNotes.length }) : "",
     sharedConflicts > 0
-      ? `${countWithLabel(sharedConflicts, "Fall", "Fälle")} beim Abgleich prüfen`
+      ? i18next.t("tasks:reviewSyncCount", {
+          total: countWithLabel(sharedConflicts, t("case"), t("cases"), i18next.language),
+        })
       : "",
-    runningCount ? runningCount + (runningCount === 1 ? " läuft" : " laufen") : "",
-    waitingCount ? waitingCount + (waitingCount === 1 ? " wartet" : " warten") : "",
-    pausedCount ? pausedCount + " pausiert" : "",
+    runningCount ? t("runningCount", { count: runningCount }) : "",
+    waitingCount ? t("waitingCount", { count: waitingCount }) : "",
+    pausedCount ? t("pausedCount", { count: pausedCount }) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1279,22 +1323,19 @@ const BackgroundTasksStatus: React.FC<{
   const busyCount = useRef(activeTasks.length);
   busyCount.current = activeTasks.length;
   const previousBusy = useRef(busy);
-  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<number | "complete" | null>(null);
   useEffect(() => {
     if (previousBusy.current === busy) return undefined;
     previousBusy.current = busy;
     if (busy) {
-      setLiveAnnouncement(`Hintergrundaufgaben laufen: ${busyCount.current}`);
+      setAnnouncement(busyCount.current);
       return undefined;
     }
     if (indexTaskCount || staleIndexStatus) {
-      setLiveAnnouncement("");
+      setAnnouncement(null);
       return undefined;
     }
-    const timer = window.setTimeout(
-      () => setLiveAnnouncement("Alle Hintergrundaufgaben abgeschlossen"),
-      2000,
-    );
+    const timer = window.setTimeout(() => setAnnouncement("complete"), 2000);
     return () => window.clearTimeout(timer);
   }, [busy, indexTaskCount, staleIndexStatus]);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
@@ -1323,9 +1364,7 @@ const BackgroundTasksStatus: React.FC<{
       await refreshPhotoSources(request.signal);
     } catch (error) {
       if (!request.signal.aborted)
-        setActionError(
-          error instanceof Error ? error.message : "Die Prüfung konnte nicht gestartet werden.",
-        );
+        setActionError(error instanceof Error ? error.message : t("couldNotStartTheCheck"));
     } finally {
       if (sourceCheckRequest.current === request) {
         sourceCheckRequest.current = null;
@@ -1349,15 +1388,11 @@ const BackgroundTasksStatus: React.FC<{
       setRetriedImports((current) => new Set(current).add(task.id));
       setActionNotice(
         task.retryScope === "issues"
-          ? "Ausgelassene Pfade erneut zur Prüfung eingereiht."
-          : "Ordner erneut zur Prüfung eingereiht.",
+          ? t("skippedPathsWereQueuedForAnotherCheck")
+          : t("folderQueuedForAnotherCheck"),
       );
     } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : "Der Ordner konnte nicht erneut eingereiht werden.",
-      );
+      setActionError(error instanceof Error ? error.message : t("couldNotQueueTheFolderAgain"));
     } finally {
       retryInFlight.current = false;
       setBusyTaskId(null);
@@ -1389,9 +1424,7 @@ const BackgroundTasksStatus: React.FC<{
             : cancelThumbnailWarmup());
       }
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "Die Aufgabe konnte nicht geändert werden.",
-      );
+      setActionError(error instanceof Error ? error.message : t("couldNotChangeTheTaskLabel"));
     } finally {
       setBusyTaskId(null);
     }
@@ -1457,8 +1490,7 @@ const BackgroundTasksStatus: React.FC<{
       setSessionHistory((current) =>
         current.filter(({ id }) => !requestedIds.has(id) || failedIds.has(id)),
       );
-      if (failedIds.size)
-        throw new Error("Einige Einträge konnten nicht gelöscht werden. Versuche es erneut.");
+      if (failedIds.size) throw new Error(t("someEntriesCouldNotBeDeletedTryAgain"));
     } finally {
       setBusyTaskId(null);
     }
@@ -1530,25 +1562,25 @@ const BackgroundTasksStatus: React.FC<{
   const sharedFolders = sharedLibraryFolders(sharedLibrary);
   const sharedCount = sharedFolders.length;
   const sharedStatus = sharedLibraryReadError
-    ? "Letzter bekannter Stand"
+    ? t("lastKnownStatus")
     : sharedCount === 1
       ? SHARED_ACTIVITY_STATUS[sharedFolders[0].status]
-      : `${sharedCount} gemeinsame Ordner`;
+      : i18next.t("tasks:sharedFolderCount", { total: sharedCount });
   const compactLabel = showSourceWarning
     ? onlyFoldersMissing
-      ? "Ordner nicht erreichbar"
-      : "Speicher nicht erreichbar"
+      ? t("folderOffline")
+      : t("storageOffline")
     : displayedTaskCount > 0
-      ? `${displayedTaskCount} ${displayedTaskCount === 1 ? "Aufgabe" : "Aufgaben"}`
-      : "Aktivitäten";
+      ? t("tasks", { count: displayedTaskCount })
+      : t("activities");
   const compactEta =
     displayedTaskCount > 0
       ? !runningCount && !waitingCount
-        ? "Pausiert"
-        : (formatFriendlyDuration(totalEta) ?? "Im Hintergrund")
+        ? t("paused")
+        : (formatFriendlyDuration(totalEta) ?? t("background"))
       : sharedCount
         ? sharedStatus
-        : "Bereit";
+        : t("ready");
 
   const openTaskDetails = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (
@@ -1609,9 +1641,11 @@ const BackgroundTasksStatus: React.FC<{
         aria-expanded={open}
         aria-controls="activity-center-popover"
         aria-keyshortcuts="Alt+A"
-        aria-description={unseenFinished ? `${unseenFinished} neu abgeschlossen` : undefined}
+        aria-description={unseenFinished ? t("doneNew", { count: unseenFinished }) : undefined}
         aria-label={
-          displayedTaskCount || showSourceWarning ? `Aktivitäten (${compactLabel})` : "Aktivitäten"
+          displayedTaskCount || showSourceWarning
+            ? t("activitiesWith", { status: compactLabel })
+            : t("activities")
         }
         onClick={() => {
           if (!open) focusPanelOnOpen.current = true;
@@ -1619,10 +1653,10 @@ const BackgroundTasksStatus: React.FC<{
         }}
         title={
           unseenFinished > 0
-            ? `Aktivitäten öffnen (Alt+A) · ${unseenFinished} neu abgeschlossen`
-            : compactLabel === "Aktivitäten"
-              ? "Aktivitäten öffnen (Alt+A)"
-              : `Aktivitäten öffnen (Alt+A) · ${compactLabel}`
+            ? t("activitiesDoneTip", { count: unseenFinished })
+            : !displayedTaskCount && !showSourceWarning
+              ? t("activitiesTip")
+              : t("activitiesStatusTip", { status: compactLabel })
         }
       >
         <span className="activity-center__trigger-icon" aria-hidden="true">
@@ -1632,17 +1666,21 @@ const BackgroundTasksStatus: React.FC<{
         <span className="activity-center__trigger-copy">
           <strong className="activity-center__status-label">{compactLabel}</strong>
           <strong className="activity-center__compact-label" aria-hidden="true">
-            Aktivitäten
+            {t("activities")}
           </strong>
-          <small>{showSourceWarning ? "Wiederverbindung wird geprüft" : compactEta}</small>
+          <small>{showSourceWarning ? t("reconnecting") : compactEta}</small>
         </span>
         {unseenFinished > 0 && (
-          <b aria-label={`${unseenFinished} neue Abschlüsse`}>{unseenFinished}</b>
+          <b aria-label={t("newCompletions", { count: unseenFinished })}>{unseenFinished}</b>
         )}
       </button>
 
       <span className="activity-center__live" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
+        {announcement === "complete"
+          ? t("allBackgroundTasksAreComplete")
+          : announcement !== null
+            ? t("backgroundTasksActive", { titles: announcement })
+            : null}
       </span>
 
       {open && (
@@ -1650,7 +1688,7 @@ const BackgroundTasksStatus: React.FC<{
           ref={panelRef}
           id="activity-center-popover"
           className="activity-center__popover"
-          aria-label="Aktivitäten"
+          aria-label={t("activities")}
           onFocusCapture={(event) => {
             const element = event.target as HTMLElement;
             const id = element.closest<HTMLElement>("[data-activity-task]")?.dataset.activityTask;
@@ -1661,27 +1699,23 @@ const BackgroundTasksStatus: React.FC<{
             <div>
               <h2>
                 <Icon name="activity" />
-                Aktivitäten
+                {t("activities")}
               </h2>
               <p className="activity-center__summary">
                 {activityOverview ||
-                  (!connectionError
-                    ? queue
-                      ? "Keine laufenden Aufgaben"
-                      : "Warte auf den Aufgabenstatus."
-                    : "")}
+                  (!connectionError ? (queue ? t("noActive") : t("awaitStatus")) : "")}
               </p>
             </div>
             {activeTasks.length > 1 && totalEta !== null && (
               <span className="activity-center__eta">
-                Noch ca. {formatFriendlyDuration(totalEta)}
+                {t("about")} {formatFriendlyDuration(totalEta)}
               </span>
             )}
             <button
               ref={closeRef}
               type="button"
               className="activity-center__close"
-              aria-label="Aktivitäten schließen"
+              aria-label={t("closeActivities")}
               onClick={() => {
                 onOpenChange(false);
                 triggerRef.current?.focus();
@@ -1693,7 +1727,7 @@ const BackgroundTasksStatus: React.FC<{
 
           {connectionError && (
             <p className="activity-center__connection" role="status">
-              Der Aufgabenstatus wird gerade neu verbunden.
+              {t("reconnectingStatus")}
             </p>
           )}
           {actionError && (
@@ -1715,7 +1749,7 @@ const BackgroundTasksStatus: React.FC<{
           {queuedTasks.length > 0 && (
             <>
               <ActivityDisclosure
-                label="Warteschlange"
+                label={t("queue")}
                 count={queuedTasks.length}
                 expanded={showQueue}
                 controls="activity-queue"
@@ -1737,15 +1771,13 @@ const BackgroundTasksStatus: React.FC<{
             >
               <header className="activity-center__source-heading">
                 <h3 id="activity-photo-sources">
-                  {onlyFoldersMissing
-                    ? "Bilderordner nicht erreichbar"
-                    : "Foto-Speicherorte nicht erreichbar"}
+                  {onlyFoldersMissing ? t("sourceOffline") : t("photoStorageOffline")}
                 </h3>
                 <button
                   type="button"
                   className="activity-center__close activity-center__hide-warning"
-                  aria-label="Warnung ausblenden"
-                  title="Warnung ausblenden"
+                  aria-label={t("hideWarning")}
+                  title={t("hideWarning")}
                   onClick={() => {
                     closeRef.current?.focus();
                     setPhotoSourceView((current) => ({
@@ -1766,22 +1798,29 @@ const BackgroundTasksStatus: React.FC<{
                     <strong>{source.path}</strong>
                     {source.folders.length > 1 && (
                       <small>
-                        {countWithLabel(source.folders.length, "Bilderordner", "Bilderordner")}
+                        {countWithLabel(
+                          source.folders.length,
+                          t("photoFolders"),
+                          t("photoFolders"),
+                          i18next.language,
+                        )}
                       </small>
                     )}
                     {source.folders.length === 1 && source.folders[0] !== source.path && (
                       <p>{source.folders[0]}</p>
                     )}
                     {source.reasons?.map((reason) => (
-                      <p key={reason}>{reason}</p>
+                      <p key={reason}>{readableImportError(reason)}</p>
                     ))}
                     {offlineSourceLinks[index] && (
                       <a
                         href={offlineSourceLinks[index]}
                         onClick={openTaskDetails}
-                        aria-label={`Bilderordner ansehen: ${source.folders[0]}`}
+                        aria-label={i18next.t("tasks:viewNamedFolder", {
+                          folder: source.folders[0],
+                        })}
                       >
-                        Bilderordner ansehen
+                        {t("viewPhotoFolders")}
                       </a>
                     )}
                   </li>
@@ -1791,23 +1830,23 @@ const BackgroundTasksStatus: React.FC<{
                 <button
                   type="button"
                   className="primary-button"
-                  aria-label={photoSourcesRechecking ? "Wird geprüft …" : "Jetzt erneut prüfen"}
+                  aria-label={photoSourcesRechecking ? t("checking") : t("retryCheckNow")}
                   disabled={photoSourcesRechecking}
                   onClick={() => void checkPhotoSources()}
                 >
-                  {photoSourcesRechecking ? "Wird geprüft …" : "Erneut prüfen"}
+                  {photoSourcesRechecking ? t("checking") : t("checkAgain")}
                 </button>
                 {offlineSourceLinks.some((link) => !link) && (
                   <a href="#/bilder/ordner" onClick={openTaskDetails}>
-                    Ordner verwalten
+                    {t("manageFoldersShort")}
                   </a>
                 )}
               </div>
             </section>
           )}
           {attentionNotes.length > 0 && (
-            <section className="activity-center__section" aria-label="Handlung nötig">
-              <h3 className="activity-center__section-title">Handlung nötig</h3>
+            <section className="activity-center__section" aria-label={t("needsAction")}>
+              <h3 className="activity-center__section-title">{t("needsAction")}</h3>
               {attentionNotes.map((task) => (
                 <ActivityTaskRow key={task.id} task={task} onOpenDetails={openTaskDetails} />
               ))}
@@ -1817,8 +1856,8 @@ const BackgroundTasksStatus: React.FC<{
           <PhotoIndexActivity indexes={photoIndexes} />
 
           {passiveNotes.length > 0 && (
-            <section className="activity-center__section" aria-label="Wartung und Updates">
-              <div className="activity-center__section-title">Wartung und Updates</div>
+            <section className="activity-center__section" aria-label={t("maintenance")}>
+              <div className="activity-center__section-title">{t("maintenance")}</div>
               <div className="activity-center__tasks">
                 {passiveNotes.map((task) => (
                   <ActivityTaskRow key={task.id} task={task} onOpenDetails={openTaskDetails} />
@@ -1830,12 +1869,10 @@ const BackgroundTasksStatus: React.FC<{
           {sharedCount > 0 && (
             <div
               className="activity-center__section activity-center__section--shared"
-              aria-label="Gemeinsame Ordner"
+              aria-label={t("shared")}
             >
-              <div className="activity-center__section-title">Gemeinsame Ordner</div>
-              {sharedLibraryReadError && (
-                <p role="status">Der aktuelle Stand konnte nicht geladen werden.</p>
-              )}
+              <div className="activity-center__section-title">{t("shared")}</div>
+              {sharedLibraryReadError && <p role="status">{t("couldNotLoadTheCurrentStatus")}</p>}
               {sharedFolders.map((folder) => {
                 const folderId = folder.folder_id;
                 const folderNameLabel = folderName(folder.source_path ?? "");
@@ -1850,18 +1887,20 @@ const BackgroundTasksStatus: React.FC<{
                     <strong>{folderNameLabel}</strong>
                     {sharedCount > 1 && <small>{folder.source_path}</small>}
                     {!sharedLibraryReadError && folder.assist_paused && !folder.paused && (
-                      <small>Eigene Rechenhilfe pausiert</small>
+                      <small>{t("localProcessingAssistancePaused")}</small>
                     )}
                     <span>
                       {sharedLibraryReadError
-                        ? "Letzter bekannter Stand"
-                        : SHARED_ACTIVITY_STATUS[folder.status]}
+                        ? t("lastKnownStatus")
+                        : t(SHARED_ACTIVITY_STATUS[folder.status])}
                     </span>
                     {Boolean(folder.peer_names?.length) && (
-                      <small>Bekannte Geräte: {folder.peer_names?.join(", ")}</small>
+                      <small>
+                        {t("knownDevices")} {folder.peer_names?.join(", ")}
+                      </small>
                     )}
                     {!sharedLibraryReadError && folder.resolution_pending && (
-                      <small>Entscheidung zur Prüfung vorgemerkt</small>
+                      <small>{t("decisionQueuedForReview")}</small>
                     )}
                     {canOpenFolder && (
                       <a
@@ -1870,22 +1909,29 @@ const BackgroundTasksStatus: React.FC<{
                           reviewView: "shared",
                           sharedFolderId: folderId,
                         })}
-                        aria-label={`Fälle für „${folderNameLabel}“ prüfen`}
+                        aria-label={i18next.t("tasks:reviewFolderCases", {
+                          folder: folderNameLabel,
+                        })}
                         onClick={openTaskDetails}
                       >
-                        {countWithLabel(conflicts, "Fall prüfen", "Fälle prüfen")}
+                        {countWithLabel(
+                          conflicts,
+                          t("reviewCase"),
+                          t("reviewCases"),
+                          i18next.language,
+                        )}
                       </a>
                     )}
                     {!canOpenFolder && !sharedLibraryReadError && conflicts > 0 && (
-                      <small>{conflicts} zu prüfen</small>
+                      <small>{t("remainingToReview", { total: conflicts })}</small>
                     )}
                   </div>
                 );
               })}
               <a href="#/gesichter-pruefen/abgleich" onClick={openTaskDetails}>
                 {sharedConflicts > 0
-                  ? `${sharedConflicts} beim Abgleich prüfen`
-                  : "Abgleich ansehen"}
+                  ? i18next.t("tasks:reviewSyncCount", { total: sharedConflicts })
+                  : t("viewSync")}
               </a>
             </div>
           )}
@@ -1895,14 +1941,14 @@ const BackgroundTasksStatus: React.FC<{
               <div className="activity-center__history-heading">
                 {recentTasks.length > 0 ? (
                   <ActivityDisclosure
-                    label="Zuletzt beendet"
+                    label={t("recent")}
                     count={recentTasks.length}
                     expanded={showHistory}
                     controls="activity-history"
                     onToggle={() => setExpandedHistory(!showHistory)}
                   />
                 ) : (
-                  <span>Historie</span>
+                  <span>{t("history")}</span>
                 )}
                 {(showHistory || !recentTasks.length) && (
                   <div className="activity-center__section-title">
@@ -1911,8 +1957,8 @@ const BackgroundTasksStatus: React.FC<{
                       className="task-icon-button task-icon-button--danger"
                       disabled={busyTaskId !== null}
                       onClick={() => setHistoryConfirmation("all")}
-                      aria-label="Gesamte Aktivitäten-Historie löschen"
-                      title="Gesamte Historie löschen"
+                      aria-label={t("clearAll")}
+                      title={t("clearAllTitle")}
                     >
                       <TaskActionIcon name="delete" />
                     </button>
@@ -1933,7 +1979,7 @@ const BackgroundTasksStatus: React.FC<{
                   setPhotoSourceView((current) => ({ ...current, hiddenPaths: new Set() }));
                 }}
               >
-                Speicherwarnungen wieder anzeigen
+                {t("showWarnings")}
               </button>
             </div>
           )}
@@ -1942,12 +1988,8 @@ const BackgroundTasksStatus: React.FC<{
       )}
       {open && historyConfirmation && (
         <ConfirmActionDialog
-          title={
-            historyConfirmation === "all"
-              ? "Aktivitäten-Historie löschen?"
-              : "Eintrag aus der Historie löschen?"
-          }
-          confirmLabel={historyConfirmation === "all" ? "Historie löschen" : "Eintrag löschen"}
+          title={historyConfirmation === "all" ? t("deleteHistoryQ") : t("deleteEntryQ")}
+          confirmLabel={historyConfirmation === "all" ? t("deleteHistory") : t("deleteEntry")}
           onClose={() => setHistoryConfirmation(null)}
           onConfirm={async () => {
             if (historyConfirmation === "all") await clearHistory();
@@ -1956,16 +1998,12 @@ const BackgroundTasksStatus: React.FC<{
           }}
           returnFocusRef={closeRef}
           errorMessage={
-            historyConfirmation === "all"
-              ? "Die Historie konnte nicht gelöscht werden."
-              : "Der Eintrag konnte nicht gelöscht werden."
+            historyConfirmation === "all" ? t("deleteHistoryError") : t("deleteEntryError")
           }
         >
-          {historyConfirmation === "all" ? (
-            "Alle abgeschlossenen Aufgaben werden dauerhaft aus der Historie gelöscht."
-          ) : (
-            <>„{historyConfirmation.title}“ wird dauerhaft aus der Historie gelöscht.</>
-          )}
+          {historyConfirmation === "all"
+            ? t("deleteAllHistory")
+            : t("historyDeleteNamed", { title: historyConfirmation.title })}
         </ConfirmActionDialog>
       )}
     </div>

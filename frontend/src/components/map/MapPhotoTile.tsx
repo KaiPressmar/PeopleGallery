@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useId, useState, type MouseEventHandler } from "react";
 import { imageThumbnailUrl, type MapImage } from "../../utils/api";
 import FavoriteToggle from "../shared/FavoriteToggle";
@@ -15,9 +16,10 @@ export default function MapPhotoTile({
   onOpen: MouseEventHandler<HTMLButtonElement>;
   selection?: { checked: boolean; toggle: () => void };
 }) {
+  const { t } = useTranslation("map");
   const note = useId();
   const previewNote = `${note}-preview`;
-  const filename = image.filename || "Foto";
+  const filename = image.filename || t("photoLabel");
   const source = imageThumbnailUrl(image);
   const [failedSource, setFailedSource] = useState("");
   const broken = failedSource === source;
@@ -29,7 +31,7 @@ export default function MapPhotoTile({
       <span className="gps-page__photo-image">
         {broken ? (
           <span id={previewNote} className="gps-page__photo-preview-error">
-            Vorschau nicht verfügbar
+            {t("previewUnavailable")}
           </span>
         ) : (
           <img
@@ -46,7 +48,7 @@ export default function MapPhotoTile({
       </span>
       {inferred !== undefined && (
         <small id={note} className="gps-page__photo-source">
-          {inferred ? "Nach Aufnahmezeit zugeordnet" : "Mit gespeichertem Standort"}
+          {inferred ? t("inferredLocation") : t("savedLocation")}
         </small>
       )}
     </>
@@ -59,7 +61,7 @@ export default function MapPhotoTile({
           <input
             type="checkbox"
             checked={selection.checked}
-            aria-label={`${filename} auswählen`}
+            aria-label={t("selectImage", { filename })}
             aria-describedby={descriptions || undefined}
             onChange={selection.toggle}
           />
@@ -70,7 +72,7 @@ export default function MapPhotoTile({
             type="button"
             className="gps-page__photo"
             data-gallery-index={position}
-            aria-label={`${filename} öffnen`}
+            aria-label={t("openImage", { filename })}
             aria-describedby={descriptions || undefined}
             onClick={onOpen}
           >

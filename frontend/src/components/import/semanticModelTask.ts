@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { navigationHash } from "../../utils/navigation";
 import type { useSemanticModelActivity } from "../visual-search/useSemanticSearchStatus";
 import { semanticModelProgress } from "../visual-search/semanticModelProgress";
@@ -15,14 +16,18 @@ export function semanticModelTask(
     sourceId: "semantic-model",
     kind: "library",
     controlState: running ? "running" : "terminal",
-    title: "Suchmodell für Inhaltssuche",
-    status: running ? "In Arbeit" : failed ? "Nicht abgeschlossen" : "Installiert",
+    title: i18next.t("tasks:searchModelForImageSimilarityAndContentSearch"),
+    status: running
+      ? i18next.t("tasks:inProgress")
+      : failed
+        ? i18next.t("tasks:notDone")
+        : i18next.t("tasks:installed"),
     animateUnknownProgress: true,
     summary:
       progress?.text ??
       (failed
-        ? "Du kannst die Installation in den Einstellungen erneut starten."
-        : "Das Suchmodell ist installiert."),
+        ? i18next.t("tasks:youCanRestartInstallationInSettings")
+        : i18next.t("tasks:theSearchModelIsInstalled")),
     error: failed ? activity.error : undefined,
     tone: running ? "active" : failed ? "failed" : "completed",
     progress: progress?.percent ?? null,
@@ -30,8 +35,8 @@ export function semanticModelTask(
     elapsedSeconds: null,
     finishedAt: null,
     details: {
-      href: navigationHash({ page: "settings", settingsSection: "inhaltssuche" }),
-      label: "Inhaltssuche in den Einstellungen ansehen",
+      href: navigationHash({ page: "settings", settingsSection: "modelle" }),
+      label: i18next.t("tasks:openModelsAndSearch"),
     },
   };
 }

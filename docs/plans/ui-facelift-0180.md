@@ -1,40 +1,42 @@
-# Face Manager · Facelift 0.18.0
+<a id="face-manager--facelift-0180"></a>
 
-Die Designprüfung beginnt bei drei häufigen Aufgaben. Ein Foto oder eine Reise wiederfinden, eine Zuordnung bearbeiten und zu einer früheren Ansicht zurückkehren. Frühere Tests auf 0.17.1 zeigten eine weit unten beginnende Karte, schlecht sichtbare Beschriftungen und unterschiedliche Regeln für Dialoge, Filter und Seitenwechsel. Die unabhängige Nachprüfung hat die konkreten Fälle in Navigation, Bildauswahl und Datenänderungen geprüft.
+# Face Manager · 0.18.0 facelift
 
-## Gestaltung und Orientierung
+Historical design and acceptance notes for the 0.18.0 navigation changes. The three reference tasks were finding a photo or trip, editing an assignment and returning to the originating view.
 
-- Die Seitenleiste gibt immer einen Einstieg zu Bilder, Personen, Karte, Dateinamen und Einstellungen. Bei engen Fenstern enthält „Mehr“ die beiden Werkzeuge. Die Arbeitsfläche bekommt mehr Breite. Aktive Bereiche und der Tastaturfokus sind klar unterscheidbar. [Apple zu Seitenleisten und Werkzeugelementen](https://developer.apple.com/design/human-interface-guidelines/sidebars) · [Microsoft Fluent 2 Layout](https://fluent2.microsoft.design/layout)
-- Farben und Typografie folgen den vorhandenen Hell- und Dunkel-Themen. Sekundäre Texte erhalten mehr Kontrast. Kurze, beschriftete Hauptaktionen stehen nahe bei der jeweiligen Aufgabe. Technische Angaben und seltener verwendete Darstellungsoptionen sind aufklappbar. Bei reduzierter Bewegung erscheint der neue Bereich ohne Seitenanimation. [Fluent 2 Typografie](https://fluent2.microsoft.design/typography) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
-- Der Textfarbwert für sekundäre Beschriftungen erreicht auf der hellen Grundfläche 5,14:1, auf Weiß 5,82:1 und auf dem dunklen Panel 6,94:1. Helle und dunkle Oberfläche sind im Foto- und Kartenablauf geprüft.
-- Die Fotokarte beginnt mit den beiden Aufgaben „Standorte“ und „Verlauf“. Zeit und Bereich bleiben leicht erreichbar. Herkunft und Stand der Ergebnisse bekommen dieselben sichtbaren Hinweise in Karte und Galerie. Die Druckvorschau zeigt auch bei schmalen Fenstern früh das Ergebnis. Beim Neuberechnen bleiben Seitenwahl und letzter Stand verständlich. Die Trennung von Fotos, Filtern und Detailansicht lässt sich auch in anderen Fotoanwendungen beobachten. [Adobe Lightroom Classic](https://helpx.adobe.com/lightroom-classic/desktop/viewing-photos/view-photos.html) · [Nielsen Norman Group](https://www.nngroup.com/articles/progressive-disclosure/)
-- „Schnellwechsel“ ist der zusätzliche kurze Weg. Er zeigt bekannte Bereiche, findet verwandte Begriffe wie „Reisealbum“ und „Sicherung“ und lässt sich per Maus oder Strg+K öffnen. Alle Ziele folgen der normalen App-Navigation. Die Suche greift auf die Bezeichnungen der Bereiche zu. [Microsoft PowerToys Command Palette](https://learn.microsoft.com/en-us/windows/powertoys/command-palette/overview)
-- Bei einem ersten Start hat „Bilderordner auswählen“ Vorrang. Einführung und Versionshinweise bleiben über die App erreichbar. In den Einstellungen steht eine Rückmeldung direkt bei der Aktion. Im Fenster „Aktivitäten“ sind Fortschritt, Pausieren, Fortsetzen und Abbrechen beschriftet. [Fluent 2 Einstieg](https://fluent2.microsoft.design/onboarding) · [W3C zu älteren Nutzerinnen und Nutzern](https://www.w3.org/WAI/older-users/)
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/ui-facelift-0180.md)
 
-## Vier verschiedene Wege
+<a id="gestaltung-und-orientierung"></a>
 
-| Befehl                                                       | Wirkung                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zurück und Vorwärts                                          | Kehren zu einer konkreten früheren Ansicht zurück. Zwei Ansichten derselben Adresse können getrennte Filter, Auswahl und Scrollposition haben. Die App prüft bei einem Bibliothekswechsel alte Auswahlen.                                                       |
-| Bereich über die Seitenleiste oder den Schnellwechsel öffnen | Nimmt die zuletzt benutzte Ansicht des Bereichs wieder auf. Ein direkter Verweis aus einem Foto oder Album öffnet seinen ausdrücklich gewählten Zusammenhang.                                                                                                   |
-| Zur Ausgangsansicht                                          | Öffnet Bilder, Personen, Karte, Dateinamen oder Einstellungen mit den jeweiligen Standardansichten. Der vorherige Stand ist über Zurück erreichbar. Gerätepräferenzen wie Theme und Kartenstil gelten weiter.                                                   |
-| Rückgängig und Wiederholen                                   | Kehren eine aufgezeichnete lokale Namenszuordnung oder Archivaktion an exakt den betroffenen Gesichtern um und wenden sie erneut an. Eine neue Aktion beendet die vorherige Wiederholung. Eine inzwischen bearbeitete Zuordnung löst einen Konflikthinweis aus. |
+## Orientation and visual hierarchy
 
-Die erste Zurück-Aktion bei einem offenen Dialog behandelt die oberste Ebene. Vorwärts löst keine alte Bestätigung erneut aus. Geänderte Entwürfe bekommen beim Schließen einen eigenen Rückweg. Die App verwendet die vorhandenen Hash-Routen, Fokusregeln und Browser-Historie. Bedienelemente zum Zurücksetzen von Filtern, zum Aufheben einer Auswahl und zum Wechsel der Karte bleiben am passenden Ort. [Microsoft Windows-Navigation](https://learn.microsoft.com/en-us/windows/apps/develop/ui/navigation/navigation-history-and-backwards-navigation) · [W3C-Dialogmuster](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+Keep Photos, People, Map, Filenames and Settings available from the shell; group infrequent destinations under More when compact. Use neutral media surfaces and meaningful contrast. Historical measurements gave secondary text 5.14:1 on the light canvas, 5.82:1 on white and 6.94:1 on the dark panel. Places and timeline answer different map questions. Quick switch provides an additional keyboard path, not a second routing system. On first run, selecting photo folders takes priority over release notices. Name progress and pause/resume/cancel actions in Activities.
 
-Die Historie gespeicherter Zuordnungen ist auf die lokale Bibliothek begrenzt. Der neue Personenname bleibt wiederverwendbar. Schreibender Geräteabgleich, Umbenennen von Originaldateien und vollständige Bibliothekswiederherstellung haben eigene Sicherungs- und Konfliktregeln.
+<details>
+<summary>References and examples</summary>
 
-## Abnahme
+[developer.apple.com · sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars) · [Microsoft Fluent 2 Layout](https://fluent2.microsoft.design/layout) · [Fluent 2 Typografie](https://fluent2.microsoft.design/typography) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [Adobe Lightroom Classic](https://helpx.adobe.com/lightroom-classic/desktop/viewing-photos/view-photos.html) · [Nielsen Norman Group](https://www.nngroup.com/articles/progressive-disclosure/) · [learn.microsoft.com · overview](https://learn.microsoft.com/en-us/windows/powertoys/command-palette/overview) · [Fluent 2 Einstieg](https://fluent2.microsoft.design/onboarding) · [w3.org · older users](https://www.w3.org/WAI/older-users/)
 
-- Bilder mit Album- und Personenfilter öffnen, nach unten scrollen, den Bereich wechseln und mit Zurück, Vorwärts und Seitenleiste vergleichen. Zwei Ansichten mit gleicher Adresse getrennt speichern.
-- Reisealbum aus Bilder zur Karte öffnen. Danach Filter oder Ausschnitt zurücksetzen, den vorherigen Stand wieder öffnen und die URL nach Neuladen prüfen.
-- Hilfe, Galerie, Importdialog, Dateinamenvorschau und Fotobuchentwurf über Zurück und Escape schließen. Für A → B → C nach Rückkehr zu B die Hilfe öffnen, schließen und C per Vorwärts wiederfinden.
-- Während eines Filterwechsels eine verspätete Antwort auslösen. Prüfen, dass keine Auswahl mit den alten Fotos gespeichert wird. Ein aussortiertes Gesicht aus der Galerie öffnet die richtige Kategorie.
-- Namenszuordnung und Aussortieren rückgängig machen und wiederholen. Änderungen im zweiten Fenster, Hintergrundgruppierung, eine neue Aktion und den Wechsel der Bibliothek prüfen.
-- Auf Windows- und Ubuntu-PCs ein großes Desktopfenster und ein kleineres Laptopfenster in beiden Farbmodi prüfen. Die Abnahme umfasst Maus, Tastatur, vergrößerte Schrift und langsames Laden. Sehr schmale Ansichten dienen als zusätzliche Prüfung für geteilte Fenster und hohe Bildschirmskalierung.
+</details>
 
-## Weitere sinnvolle Ideen
+<a id="vier-verschiedene-wege"></a>
 
-Gespeicherte Ansichten für häufige Filter, ein gruppierter Kartenüberblick für dichte Reisen und Tagesseiten im Fotobuch sind mögliche nächste Ausbauten. Ein Prototyp auf denselben Testdaten soll vorab zeigen, ob er weniger Schritte oder sichtbar bessere Orientierung bietet.
+## Four different navigation and editing actions
 
-[Überarbeitete Karte](../screenshots/navigation-0180.webp) · [Schnellwechsel](../screenshots/quick-switch-0180.webp) · [Fotobuchvorschau](../screenshots/photobook-0180.webp)
+Back/Forward restore concrete visits, including different states of the same URL. In this design, opening a workspace resumed its last view; “return to start” restored its defaults without resetting device preferences. Direct links honor their explicit source. Undo/redo instead reverse recorded local edits on the exact faces, detect later conflicts and end a redo chain after a new change. Browser history never repeats a confirmation. Close the topmost dialog first, preserve dirty drafts safely and keep filter reset local. Sync, file renaming and full restore retain their own safeguards. Consult the current README for present-day sidebar behavior.
+
+References: [Microsoft Windows-Navigation](https://learn.microsoft.com/en-us/windows/apps/develop/ui/navigation/navigation-history-and-backwards-navigation) · [w3.org · dialog modal](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+
+<a id="abnahme"></a>
+
+## Acceptance
+
+Exercise the same route with different filters and anchors; open an album on the map, reset scope and navigate back; close nested dialogs with Back and Escape without losing a valid forward entry. Delay queries across filter/library changes to check stale selection. Undo and redo assignments and archive actions after background work and edits in another window. Test both supported desktop platforms, themes, large text, keyboard and slow loading.
+
+<a id="weitere-sinnvolle-ideen"></a>
+
+## Potential follow-up ideas
+
+Saved searches, grouped map overviews and daily book pages were candidates for later work, not release claims. Compare a prototype with the same fixture before adopting an extra destination or step.
+
+References: [navigation 0180](../screenshots/navigation-0180.webp) · [quick switch 0180](../screenshots/quick-switch-0180.webp) · [photobook 0180](../screenshots/photobook-0180.webp).

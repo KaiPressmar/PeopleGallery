@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import SearchField from "../shared/SearchField";
 import LoadingStatus from "../shared/LoadingStatus";
 import { useContext, useEffect, useId, useRef, useState } from "react";
@@ -31,6 +33,8 @@ export default function SemanticSearchDialog({
   omitted?: readonly string[];
   onClose: () => void;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
   const navigation = useContext(VisualSearchNavigationContext);
   const control = useSemanticSearchStatus();
   const dialog = useRef<HTMLElement>(null);
@@ -100,7 +104,7 @@ export default function SemanticSearchDialog({
       if (!controller.signal.aborted) setResult(next);
     } catch (failure) {
       if (!controller.signal.aborted)
-        setError(failure instanceof Error ? failure.message : "Die Suche ist fehlgeschlagen.");
+        setError(failure instanceof Error ? failure.message : copy("searchFailed"));
     } finally {
       if (request.current === controller) {
         request.current = undefined;
@@ -119,7 +123,7 @@ export default function SemanticSearchDialog({
         className="visual-search-dialog"
       >
         <header className="visual-search-dialog__header">
-          <h2 id={title}>Fotos nach Inhalt suchen</h2>
+          <h2 id={title}>{copy("searchPhotosByContent")}</h2>
           <button
             ref={closeButton}
             type="button"
@@ -127,7 +131,7 @@ export default function SemanticSearchDialog({
             data-initial-focus={!canSearch || undefined}
             onClick={onClose}
           >
-            Schließen
+            {copy("close")}
           </button>
         </header>
         {!control.status?.enabled && <SemanticSearchControls state={control} onLeave={onClose} />}
@@ -140,13 +144,13 @@ export default function SemanticSearchDialog({
             }}
           >
             <div className="semantic-search-form__description">
-              <span>Fotoinhalt beschreiben</span>
+              <span>{copy("describeThePhoto")}</span>
               <SearchField
                 inputRef={searchField}
-                label="Fotoinhalt beschreiben"
+                label={copy("describeThePhoto")}
                 maxLength={240}
                 value={text}
-                placeholder="Hund am Strand"
+                placeholder={copy("dogOnABeach")}
                 initialFocus={canSearch}
                 disabled={searching}
                 onChange={(value) => {
@@ -172,37 +176,34 @@ export default function SemanticSearchDialog({
               className="primary-button"
               disabled={!canSearch || !scopeChoice || searching || !text.trim()}
             >
-              Nach Inhalt suchen
+              {copy("searchByContent")}
             </button>
             {!canSearch && (
-              <p role="status">
-                {preparationHint ??
-                  "Sobald erste Fotos vorbereitet sind, kannst du sie durchsuchen."}
-              </p>
+              <p role="status">{preparationHint ?? copy("startSearchingAsSoonAsTheFirst")}</p>
             )}
           </form>
         )}
-        {searching && <LoadingStatus>Fotos werden gesucht …</LoadingStatus>}
+        {searching && <LoadingStatus>{copy("searchingPhotos")}</LoadingStatus>}
         {error && <p role="alert">{error}</p>}
         {canSearch && result && (
           <section className="visual-search-dialog__matches">
             <h3 ref={matchesHeading} tabIndex={-1}>
-              Treffer
+              {copy("results")}
             </h3>
             <p role="status">
               {hasMore
                 ? revealedCountLabel(visible.length, result.items.length)
                 : result.items.length
-                  ? countWithLabel(result.items.length, "Treffer", "Treffer")
-                  : "Keine Treffer im gewählten Bereich."}
+                  ? countWithLabel(result.items.length, copy("results"), copy("results"))
+                  : copy("noMatchesInThisScope")}
             </p>
             {(partialResult || (result.truncated && !hasMore)) && (
               <p>
-                {partialResult && "Durchsucht wurden die bereits vorbereiteten Fotos."}
+                {partialResult && copy("onlyPhotosPreparedSoFarWereSearched")}
                 {partialResult && result.truncated && !hasMore && " "}
                 {result.truncated &&
                   !hasMore &&
-                  `Angezeigt werden die ${MAX_SEARCH_MATCHES} passendsten Fotos. Mit einem genaueren Suchbegriff oder einem kleineren Zeitraum findest du gezielter.`}
+                  copy("showingTheTopValuePhotosRefineYour", { value: MAX_SEARCH_MATCHES })}
               </p>
             )}
             <ol className="visual-search-dialog__matches-grid">
@@ -219,13 +220,13 @@ export default function SemanticSearchDialog({
                     }}
                   >
                     <img src={imageThumbnailUrl(item)} alt="" loading="lazy" decoding="async" />
-                    <span>{item.filename || `Foto ${item.id}`}</span>
+                    <span>{item.filename || copy("photoValue", { value: item.id })}</span>
                   </button>
                   <span className="visual-search-dialog__match-favorite">
                     <FavoriteToggle
                       imageId={item.id}
                       loaded={item.is_favorite}
-                      filename={item.filename || `Foto ${item.id}`}
+                      filename={item.filename || copy("photoValue", { value: item.id })}
                       variant="badge"
                     />
                   </span>
@@ -234,7 +235,7 @@ export default function SemanticSearchDialog({
             </ol>
             {hasMore && (
               <button type="button" className="secondary-button" onClick={() => showMore()}>
-                Weitere Treffer anzeigen
+                {copy("showMoreResults")}
               </button>
             )}
             {navigation && result.items.length > 0 && (
@@ -251,15 +252,21 @@ export default function SemanticSearchDialog({
                 }}
               >
                 {result.items.length === 1
-                  ? "1 Treffer in Bilder öffnen"
-                  : `Alle ${countWithLabel(result.items.length, "Treffer", "Treffer")} in Bilder öffnen`}
+                  ? copy("open1ResultInPhotos")
+                  : copy("openAllValueInPhotos", {
+                      value: countWithLabel(
+                        result.items.length,
+                        locale.t("workspace:results"),
+                        locale.t("workspace:results"),
+                      ),
+                    })}
               </button>
             )}
           </section>
         )}
         {control.status?.enabled && (
           <details className="visual-search-dialog__settings">
-            <summary>Inhaltssuche verwalten</summary>
+            <summary>{copy("manageContentSearch")}</summary>
             <SemanticSearchControls state={control} onLeave={onClose} />
           </details>
         )}

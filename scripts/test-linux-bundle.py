@@ -33,7 +33,7 @@ class LinuxBundleTest(unittest.TestCase):
         for name, filename in bundle.REQUIRED_THIRD_PARTY_LICENSES:
             self.write(f"{bundle.THIRD_PARTY_DIR}/{name}-1.0/{filename}", "license")
         self.write(
-            bundle.DESKTOP_FILE, "[Desktop Entry]\nName=Face Manager\nIcon=face-manager\nStartupWMClass=face-manager\n"
+            bundle.DESKTOP_FILE, "[Desktop Entry]\nName=PeopleGallery\nIcon=face-manager\nStartupWMClass=face-manager\n"
         )
         shutil.copyfile(bundle.DESKTOP_ICON_SOURCE, self.package / bundle.DESKTOP_ICON)
         changelog = patch.object(
@@ -52,7 +52,9 @@ class LinuxBundleTest(unittest.TestCase):
         self.write(f"{bundle.PREFIX}/VERSION", "1.2.3\n")
         self.write_target(bundle.TARGETS["26.04"])
         (self.package / "DEBIAN").chmod(0o755)
-        (self.package / "usr/bin/face-manager").chmod(0o755)
+        for name, (source, mode) in bundle.NETWORK_FILES.items():
+            shutil.copyfile(PROJECT_ROOT / "packaging/linux" / source, self.package / name)
+            (self.package / name).chmod(mode)
         self.encoder_dir = self.package / bundle.PREFIX / ENCODER_DIR
         self.encoder_dir.mkdir(parents=True, exist_ok=True)
         for filename in ("mobilenet.onnx", "mobilenet.json", "LICENSE"):
@@ -82,7 +84,7 @@ class LinuxBundleTest(unittest.TestCase):
         self.write(
             "DEBIAN/control",
             "Package: face-manager\nVersion: 1.2.3\nArchitecture: amd64\n"
-            "Maintainer: Test <test@example.com>\nDescription: Face Manager package inspection fixture\n"
+            "Maintainer: Test <test@example.com>\nDescription: PeopleGallery package inspection fixture\n"
             f"Depends: {', '.join(target.runtime_dependencies)}\n",
         )
 
@@ -92,6 +94,17 @@ class LinuxBundleTest(unittest.TestCase):
         )
         self.assertEqual(build.returncode, 0, build.stderr)
         bundle.check(self.artifact, "1.2.3")
+
+    def test_package_rejects_writable_firewall_helper(self):
+        (self.package / "usr/lib/face-manager/lan-firewall").chmod(0o775)
+        with self.assertRaisesRegex(SystemExit, "Unsafe packaged network helper"):
+            self.check_package()
+
+    def test_package_rejects_altered_polkit_authorization(self):
+        policy = self.package / "usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy"
+        policy.write_text(policy.read_text().replace("auth_admin", "yes"))
+        with self.assertRaisesRegex(SystemExit, "Unsafe packaged network helper"):
+            self.check_package()
 
     def test_package_accepts_the_visual_encoder_graph_and_recipe(self):
         self.check_package()
@@ -166,7 +179,7 @@ class LinuxBundleTest(unittest.TestCase):
 
     def test_package_rejects_a_modified_desktop_icon(self):
         self.write(bundle.DESKTOP_ICON, '<svg viewBox="0 0 1 1"/>')
-        with self.assertRaisesRegex(SystemExit, "official Face Manager icon"):
+        with self.assertRaisesRegex(SystemExit, "official PeopleGallery icon"):
             self.check_package()
 
     def test_package_requires_third_party_license_texts(self):

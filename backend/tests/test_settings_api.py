@@ -90,7 +90,7 @@ class SettingsApiTest(unittest.TestCase):
     @patch("backend.app.get_file_log_level", return_value="WARNING")
     @patch("backend.app.get_filename_person_block_separator", return_value=" - ")
     @patch("backend.app.get_filename_person_joiner", return_value=", ")
-    @patch("backend.app.get_cluster_distance_threshold", return_value=0.42)
+    @patch("backend.services.storage.get_cluster_distance_threshold", return_value=0.42)
     def test_get_settings_returns_threshold_and_database_path(
         self,
         get_threshold,
@@ -101,7 +101,7 @@ class SettingsApiTest(unittest.TestCase):
     ):
         result = app.api_get_settings()
 
-        get_threshold.assert_called_once_with()
+        get_threshold.assert_called_once_with(conn=ANY)
         get_joiner.assert_called_once_with()
         get_block_separator.assert_called_once_with()
         get_file_log_level.assert_called_once_with()
@@ -123,7 +123,7 @@ class SettingsApiTest(unittest.TestCase):
         self.assertEqual(result["error_log_path"], "/tmp/face-manager/logs/error.log")
 
     @patch("backend.app.schedule_full_recluster")
-    @patch("backend.app.set_cluster_distance_threshold", return_value=0.61)
+    @patch("backend.services.storage.set_cluster_distance_threshold", wraps=storage.set_cluster_distance_threshold)
     def test_update_settings_persists_threshold_without_scheduling_recluster(
         self,
         set_threshold,
@@ -136,13 +136,13 @@ class SettingsApiTest(unittest.TestCase):
         self.assertEqual(result["cluster_distance_threshold"], 0.61)
 
     @patch("backend.app.schedule_full_recluster")
-    @patch("backend.app.set_cluster_distance_threshold", return_value=0.50)
+    @patch("backend.services.storage.set_cluster_distance_threshold", return_value=0.50)
     def test_update_settings_skips_recluster_when_threshold_is_unchanged(
         self,
         set_threshold,
         schedule_full_recluster,
     ):
-        with patch("backend.app.get_cluster_distance_threshold", return_value=0.5):
+        with patch("backend.services.storage.get_cluster_distance_threshold", return_value=0.5):
             result = app.api_update_settings({"cluster_distance_threshold": 0.5})
 
         set_threshold.assert_called_once_with(0.5, conn=ANY)
@@ -176,7 +176,7 @@ class SettingsApiTest(unittest.TestCase):
     @patch("backend.app.set_filename_person_joiner", return_value=" / ")
     @patch("backend.app.get_filename_person_block_separator", return_value=" ")
     @patch("backend.app.get_filename_person_joiner", return_value=", ")
-    @patch("backend.app.get_cluster_distance_threshold", return_value=0.5)
+    @patch("backend.services.storage.get_cluster_distance_threshold", return_value=0.5)
     def test_update_settings_persists_filename_person_rules(
         self,
         get_threshold,
@@ -192,7 +192,7 @@ class SettingsApiTest(unittest.TestCase):
             }
         )
 
-        get_threshold.assert_called_once_with()
+        get_threshold.assert_called_once_with(conn=ANY)
         get_joiner.assert_called_once_with()
         get_block_separator.assert_called_once_with()
         set_joiner.assert_called_once_with(" / ", conn=ANY)
@@ -529,3 +529,20 @@ class SettingsAtomicityTest(unittest.TestCase):
         result = app.api_update_settings({"cluster_distance_threshold": 0.5, "clustering_strictness": 0.4})
         self.assertAlmostEqual(result["cluster_distance_threshold"], 0.6)
         self.assertAlmostEqual(float(self.values()["cluster_distance_threshold"]), 0.6)
+
+    def test_automatic_mode_needs_no_examples_and_manual_edits_override_it(self):
+        manual = app.api_update_settings({"clustering_strictness": 0.65})
+        self.assertFalse(manual["clustering_automatic"])
+        automatic = app.api_update_settings({"clustering_automatic": True})
+        self.assertTrue(automatic["clustering_automatic"])
+        self.assertEqual(automatic["clustering_profile"], manual["clustering_profile"])
+        freeze = app.api_update_settings({"clustering_automatic": False})
+        self.assertFalse(freeze["clustering_automatic"])
+        self.assertEqual(automatic["clustering_profile"], freeze["clustering_profile"])
+
+    def test_conflicting_or_invalid_mode_is_rejected_atomically(self):
+        for data in ({"clustering_automatic": 1}, {"clustering_automatic": True, "clustering_strictness": 0.55}):
+            with self.assertRaises(HTTPException) as raised:
+                app.api_update_settings(data)
+            self.assertEqual(raised.exception.status_code, 400)
+            self.assertEqual(self.values(), {})

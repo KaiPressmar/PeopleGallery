@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   createContext,
   useCallback,
@@ -13,7 +14,12 @@ import {
 } from "../../utils/events";
 import { fetchVisualSearchStatus, type VisualSearchStatus } from "./visualSearchApi";
 
+import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
+
 function useVisualIndex() {
+  const { t: copy } = useTranslation("workspace");
+
+  const { status: semantic, retry: retrySemantic } = useSemanticSearchStatus(false);
   const identity = useRef(getVerifiedWorkspaceLibraryId());
   const request = useRef<AbortController>();
   const mutation = useRef(false);
@@ -66,9 +72,7 @@ function useVisualIndex() {
       } catch (failure) {
         if (controller.signal.aborted) return;
         setError(
-          failure instanceof Error
-            ? failure.message
-            : "Der Stand der Bildähnlichkeit konnte nicht geladen werden.",
+          failure instanceof Error ? failure.message : copy("couldntLoadImageSimilarityStatus"),
         );
         timer = window.setTimeout(() => void read(), 5000);
       }
@@ -87,6 +91,14 @@ function useVisualIndex() {
     };
   }, [busy, observed, revision, refresh]);
 
+  // A model install or a shared pause changes the other search as well.
+  useEffect(refresh, [
+    refresh,
+    semantic?.model_installed,
+    semantic?.paused,
+    semantic?.enabled,
+    semantic?.migration_required,
+  ]);
   const change = async (action: () => Promise<VisualSearchStatus>) => {
     if (mutation.current) return false;
     const startedIn = identity.current;
@@ -98,6 +110,7 @@ function useVisualIndex() {
       if (identity.current !== startedIn) return false;
       setStatus(next);
       setError("");
+      if (next.shared_index) retrySemantic();
       return true;
     } finally {
       mutation.current = false;

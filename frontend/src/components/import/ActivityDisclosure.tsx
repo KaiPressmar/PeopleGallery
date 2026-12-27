@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { Icon } from "../shared/Icon";
 
 export function ActivityDisclosure({
@@ -23,7 +24,7 @@ export function ActivityDisclosure({
     >
       <Icon name="chevron" size={16} />
       {label}
-      <span>{count.toLocaleString("de-DE")}</span>
+      <span>{count.toLocaleString(i18next.language)}</span>
     </button>
   );
 }

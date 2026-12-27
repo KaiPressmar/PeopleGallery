@@ -140,5 +140,7 @@ class MotionMediaTest(unittest.TestCase):
         self.assertEqual(save("../clip-0-01.250.png", encoded), {"status": "saved"})
         self.assertEqual(suggested, [("clip-0-01.250.png", "PNG (*.png)")])
         self.assertEqual(destination.read_bytes(), png)
+        self.assertEqual(save("", encoded), {"status": "cancelled"})
+        self.assertEqual(suggested[-1], ("PeopleGallery-Einzelbild.png", "PNG (*.png)"))
         self.assertEqual(save("another.png", encoded), {"status": "cancelled"})
         self.assertEqual(save("bad.png", "invalid")["status"], "error")

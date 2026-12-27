@@ -67,7 +67,31 @@ the idempotent baseline in `backend/db/schema.py`; never change an existing
 step. Algorithms never overwrite recorded human decisions (assignments,
 rejections, separations, confirmations).
 
+## Language
+
+Use English for repository content: code, comments, tests, skills, plans,
+developer documentation and pull requests. Preserve localized examples,
+fixtures, user data and the paired release notes required below. Migrate
+existing German documentation as it is revised, preserving linked anchors.
+Maintain one English README with English UI screenshots. Do not duplicate developer documents per locale.
+
+Design the application for **English and German**. Plan both languages for
+new and redesigned flows, including accessible names, errors and in-app help.
+Follow the [localization roadmap](docs/plans/app-design-and-layout.md#language-and-localization).
+Distinguish planned translations from behavior verified in the running app.
+
 ## User interface
+
+Prioritize task success, usability and consistency across PeopleGallery. Make
+the interface modern and visually coherent without hiding essential actions.
+Use the relevant local skills for the work at hand:
+
+- [face-manager-product-design](.agents/skills/face-manager-product-design/SKILL.md)
+  for workflows, complexity, navigation and design alternatives.
+- [face-manager-design-system](.agents/skills/face-manager-design-system/SKILL.md)
+  for interface composition, styling and component refactoring.
+- [face-manager-ui-review](.agents/skills/face-manager-ui-review/SKILL.md)
+  for the existing visual and usability review of changed interfaces.
 
 For new or changed interfaces, follow the [UI guidelines](docs/ui-guidelines.md)
 and apply them in the existing UI review.
@@ -78,8 +102,7 @@ appropriate toolbar, anchored popover, inspector, or focused dialog instead.
 ## Separate release notes from developer notes
 
 Before finishing any implementation, review the complete local diff and classify
-the pull request as **user-visible**, **internal-only**, or **mixed**. The
-`CHANGELOG.md` is displayed inside Face Manager and therefore contains only
+the pull request as **user-visible**, **internal-only**, or **mixed**. The German and English changelogs are displayed inside PeopleGallery and therefore contain only
 outcomes a person using the released application can notice.
 
 - **User-visible:** Add or refine an item under `## [Unreleased]`. This includes
@@ -97,8 +120,8 @@ outcomes a person using the released application can notice.
 
 For every changelog item:
 
-- Write concise German for end users without technical background.
-- Use only `Neu`, `Verbessert`, or `Behoben`.
+- Write matching, concise notes for non-technical users in `CHANGELOG.md` (German) and `CHANGELOG.en.md` (English). Keep bullet order and meaning aligned.
+- Use paired headings: `Neu` / `New`, `Verbessert` / `Improved`, `Behoben` / `Fixed`.
 - Describe outcomes and user value, not files, APIs, database tables, libraries,
   algorithms, implementation details, or internal refactors.
 - Combine related work into a small number of high-level bullets. Do not create
@@ -111,28 +134,53 @@ For every changelog item:
 - Do not bump `VERSION` during ordinary implementation work.
 - Do not maintain GitHub Release notes separately or generate an automatic
   commit list. The release workflow renders and synchronizes them from the
-  matching finalized `CHANGELOG.md` section.
+  matching finalized sections in both changelogs.
 
 In the pull request template, check exactly one change classification. For a
 mixed pull request choose **User-visible change**, maintain the curated
 changelog, and record the internal portion under **Developer notes**.
 
-Run `python3 scripts/changelog.py check` after editing the changelog and run
-`./scripts/check-all.sh` before handing off completed implementation work.
+Run `python3 scripts/changelog.py check` after editing the changelog. During
+development, use focused checks. For planning, documentation or skill text
+alone, check the changed text, links and skill metadata, not the application
+suite. Run `./scripts/check-all.sh` before handing off completed implementation
+work and before pushing as described in CONTRIBUTING.md. Reuse a passing run
+for the same unchanged tree and environment instead of repeating it at each step.
 
 For user-facing changes, check the README, its screenshots, and the affected
-in-app help in the same pull request. Keep examples, German instructions, and
-button labels aligned with the app. Repeat the check during release preparation.
+in-app help in the same pull request. Keep examples and localized instructions
+aligned with actual UI labels. Repeat the check during release preparation.
 
 The full development, changelog, and release process is documented in
 `CONTRIBUTING.md`.
 
 ## Skills
 
+Choose engineering skills by the decision at hand, not by directory. Combine
+them only where the work crosses boundaries. They complement the UI skills
+above and do not add release gates.
+
+- [face-manager-backend-architecture](.agents/skills/face-manager-backend-architecture/SKILL.md)
+  for FastAPI routes, service boundaries and worker lifecycles.
+- [face-manager-database](.agents/skills/face-manager-database/SKILL.md)
+  for SQLite queries, transactions, migrations and restore.
+- [face-manager-backend-review](.agents/skills/face-manager-backend-review/SKILL.md)
+  for read-only review of backend behavior and risks.
+- [face-manager-react-architecture](.agents/skills/face-manager-react-architecture/SKILL.md)
+  for component ownership, navigation and async state.
+- [face-manager-accessibility](.agents/skills/face-manager-accessibility/SKILL.md)
+  for keyboard, focus and assistive technology behavior.
+- [face-manager-frontend-testing](.agents/skills/face-manager-frontend-testing/SKILL.md)
+  for Node and Playwright regression tests, including localization.
+- [face-manager-performance](.agents/skills/face-manager-performance/SKILL.md)
+  for measured latency, memory and throughput comparisons.
+- [face-manager-ai-quality](.agents/skills/face-manager-ai-quality/SKILL.md)
+  for recognition, grouping, search relevance and model compatibility.
+
 Use the repository skills for commits, releases, and validation:
 
 - **release-commit** (`.agents/skills/release-commit/SKILL.md`) — commit and push
-  local changes: classify the diff, update the German `CHANGELOG.md` `Unreleased`
+  local changes: classify the diff, update both changelogs’ `Unreleased`
   section, write a Conventional Commit, run `./scripts/check-all.sh`, and open
   (auto-merge) a pull request into `develop`.
 - **release-cut** (`.agents/skills/release-cut/SKILL.md`) — cut the next version:
@@ -145,4 +193,4 @@ Use the repository skills for commits, releases, and validation:
 
 The vendored Caveman skills are optional. Use them when explicitly requested.
 `cavecrew` requires installed presets and `caveman-stats` requires Claude Code
-hooks. The Face Manager runbooks work independently of either installation.
+hooks. The PeopleGallery runbooks work independently of either installation.

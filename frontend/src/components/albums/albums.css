@@ -3,8 +3,8 @@
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
-.albums-page header,
-.albums-page header > div,
+.albums-page > header,
+.albums-page > header > div,
 .albums-tools {
   display: flex;
   align-items: center;
@@ -83,9 +83,18 @@
   color: var(--theme-text-secondary);
   font-size: var(--font-control);
 }
-.albums-cover:hover span {
-  outline: 2px solid var(--theme-action);
-  outline-offset: 2px;
+@media (hover: hover) {
+  .albums-cover > span {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition:
+      outline-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease);
+  }
+  .albums-cover:enabled:hover > span {
+    outline-color: var(--theme-action);
+    box-shadow: var(--shadow-card-hover);
+  }
 }
 .albums-draft {
   display: inline-flex;
@@ -112,13 +121,13 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
     gap: 16px 10px;
   }
-  .albums-page header > div {
-    width: 100%;
+  .albums-page > header > div {
+    margin-inline-start: auto;
   }
-  .albums-page header .action-button {
+  .albums-page > header .action-button {
     padding-inline: 6px;
   }
-  .albums-page header .action-button svg {
+  .albums-page > header .action-button svg {
     display: none;
   }
 }
@@ -326,6 +335,12 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
+  .album-suggestion-tools {
+    align-items: stretch;
+  }
+  .album-suggestion-tools [role="status"] {
+    align-self: center;
+  }
   .album-suggestion-tools .albums-search {
     flex-basis: 100%;
     max-inline-size: none;
@@ -341,7 +356,8 @@
     min-block-size: 44px;
   }
 }
-@media (max-height: 540px) {
+/* Let the entire dialog scroll when a fixed form footer would hide the first photos. */
+@media (max-height: 41rem), (max-width: 23rem) and (max-height: 46rem) {
   .photo-album-dialog.album-suggestion-dialog,
   .album-suggestion-form {
     grid-template-rows: auto;
@@ -353,4 +369,65 @@
 
 .albums-grid .albums-draft + .albums-draft {
   display: flex;
+}
+
+.trip-review-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.album-suggestion-photos > .album-suggestion-details {
+  margin-block: 4px 10px;
+  font-size: var(--font-meta);
+}
+.album-suggestion-grid[data-extras="true"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 16px;
+}
+.album-suggestion-grid details {
+  font-size: var(--font-control);
+  margin-top: 4px;
+}
+.album-suggestion-grid summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--theme-action);
+}
+.album-suggestion-grid details ul {
+  padding-inline-start: 1.15em;
+  color: var(--theme-text-secondary);
+}
+.album-suggestion-grid details button.action-button {
+  max-inline-size: 100%;
+  white-space: normal;
+  margin-top: 4px;
+}
+.album-suggestion-grid[data-extras="true"] li > button.action-button {
+  margin-top: 4px;
+  font-size: var(--font-control);
+}
+.trip-finder {
+  display: grid;
+  min-inline-size: 0;
+  gap: 6px;
+}
+.trip-finder > button.action-button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.photo-album-dialog.album-suggestion-dialog > header {
+  flex-wrap: nowrap;
+}
+.album-suggestion-dialog > header > h2 {
+  min-inline-size: 0;
+}
+.album-suggestion-dialog > header > button.action-button {
+  flex: none;
+}
+.album-suggestion-photos > .album-suggestion-details:empty {
+  margin: 0;
+}
+.trip-review-tools {
+  margin-bottom: 8px;
 }

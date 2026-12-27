@@ -67,7 +67,7 @@ remaining=60
 while kill -0 "$pid" 2>/dev/null; do
     if [ "$remaining" -eq 0 ]; then
         report shutdown_timeout 1
-        fail 'Face Manager wurde nicht beendet. Schließe die App und versuche das Update erneut.'
+        fail 'PeopleGallery wurde nicht beendet. Schließe die App und versuche das Update erneut.'
     fi
     /usr/bin/sleep 1
     remaining=$((remaining - 1))
@@ -77,13 +77,13 @@ if [ -L "$package" ] || ! actual=$(/usr/bin/sha256sum < "$package") ||
     report checksum_failed 1
     fail 'Das Update-Paket konnte nicht verifiziert werden.'
 fi
-printf '\nFace Manager wird aktualisiert. Bestätige die Installation hier im Terminal.\n\n'
+printf '\nPeopleGallery wird aktualisiert. Bestätige die Installation hier im Terminal.\n\n'
 if /usr/bin/sudo -- /usr/bin/apt install -- "$package"; then
     report installed 0
-    printf '\nDu kannst Face Manager jetzt wieder öffnen.\n'
+    printf '\nDu kannst PeopleGallery jetzt wieder öffnen.\n'
 else
     report apt_failed "$?"
-    fail 'Das Update wurde abgebrochen oder konnte nicht installiert werden. Öffne Face Manager für einen neuen Versuch.'
+    fail 'Das Update wurde abgebrochen oder konnte nicht installiert werden. Öffne PeopleGallery für einen neuen Versuch.'
 fi
 printf 'Drücke die Eingabetaste, um dieses Fenster zu schließen. '
 read -r unused

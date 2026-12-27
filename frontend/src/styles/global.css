@@ -81,11 +81,6 @@ button:disabled {
   }
 }
 
-/* Tactile press feedback for the shared button/card primitive. */
-.neon-card:not(:disabled):active {
-  transform: translateY(1px);
-}
-
 .app-shell {
   display: flex;
   height: calc(100vh / var(--app-view-scale, 1));
@@ -1454,7 +1449,6 @@ button:disabled {
 }
 
 .cluster-person-browser__person:hover {
-  transform: translateY(-1px);
   border-color: rgba(0, 229, 255, 0.24);
 }
 
@@ -1731,7 +1725,6 @@ button:disabled {
 
 .cluster-icon-button:hover,
 .cluster-action-button:hover {
-  transform: translateY(-1px);
   border-color: rgba(0, 229, 255, 0.32);
   background: rgba(0, 229, 255, 0.08);
 }
@@ -2108,7 +2101,6 @@ button:disabled {
 }
 
 .cluster-action-option:hover {
-  transform: translateY(-1px);
   border-color: rgba(0, 229, 255, 0.24);
 }
 
@@ -2208,15 +2200,15 @@ button:disabled {
   box-shadow: var(--shadow-card);
   cursor: pointer;
   transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
 }
 
-.face-grid-tile:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-card-hover);
+@media (hover: hover) and (pointer: fine) {
+  .face-grid-tile:not(.face-grid-tile--selected):hover {
+    border-color: var(--theme-focus);
+    box-shadow: var(--shadow-card-hover);
+  }
 }
 
 .face-grid-tile--selected {
@@ -3296,19 +3288,6 @@ button:disabled {
   line-height: 1.55;
 }
 
-.settings-clustering-details__values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.settings-clustering-details__values span {
-  padding: 5px 9px;
-  border: 1px solid var(--wash-4);
-  border-radius: 999px;
-  background: var(--wash-1);
-}
-
 .settings-clustering-recluster {
   display: flex;
   align-items: center;
@@ -3352,17 +3331,6 @@ button:disabled {
 .settings-threshold-row input[type="range"] {
   flex: 1;
   accent-color: var(--neon-cyan);
-}
-
-.settings-auto-tune-button {
-  flex: 0 0 auto;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.settings-auto-tune-button:disabled {
-  cursor: wait;
-  opacity: 0.65;
 }
 
 .settings-number-input {
@@ -3628,7 +3596,6 @@ button:disabled {
 
 .settings-theme-option:hover {
   border-color: var(--accent-border);
-  transform: translateY(-1px);
 }
 
 .settings-theme-option strong {
@@ -3889,7 +3856,6 @@ button:disabled {
   border-color: var(--accent-border);
   background: var(--surface-1);
   box-shadow: var(--shadow-card-hover);
-  transform: translateY(-1px);
 }
 
 .rename-row input[type="checkbox"] {
@@ -4187,5 +4153,16 @@ button:disabled {
   .cluster-action-button:active,
   .cluster-icon-button:active {
     transform: none;
+  }
+}
+
+/* Include progress indicators, pseudo-elements and lazy-loaded panels. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

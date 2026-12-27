@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { updateFavorites } from "../../utils/favorites";
 import { getVerifiedWorkspaceLibraryId } from "../../utils/events";
 import { countWithLabel } from "../../utils/germanFormatting";
@@ -13,7 +14,7 @@ export async function updateFavoritesChunked(imageIds: number[], favorite: boole
     return {
       confirmed: 0,
       unsent: ids,
-      error: new Error("Die Bibliothek wird noch geprüft. Versuche es gleich erneut."),
+      error: new Error(locale.t("workspace:theLibraryIsStillBeingCheckedTry")),
     };
   }
   let confirmed = 0;
@@ -39,11 +40,11 @@ export function favoriteResultMessage(
   const unconfirmed = total - result.confirmed - result.unsent.length;
   const detail = result.error instanceof Error ? ` ${result.error.message}` : "";
   const remaining = result.unsent.length
-    ? ` ${countWithLabel(result.unsent.length, "Foto noch offen", "Fotos noch offen")}.`
+    ? ` ${countWithLabel(result.unsent.length, locale.t("workspace:photoPending"), locale.t("workspace:photosPending"))}.`
     : "";
-  return `${countWithLabel(result.confirmed, "Foto bestätigt", "Fotos bestätigt")}. ${countWithLabel(
+  return `${countWithLabel(result.confirmed, locale.t("workspace:photoConfirmed"), locale.t("workspace:photosConfirmed"))}. ${countWithLabel(
     unconfirmed,
-    "Foto nicht bestätigt",
-    "Fotos nicht bestätigt",
+    locale.t("workspace:photoNotConfirmed"),
+    locale.t("workspace:photosNotConfirmed"),
   )}.${remaining}${detail}`;
 }

@@ -91,9 +91,30 @@ class SchemaVersioningTest(unittest.TestCase):
         self.assertIn("embedding_space", _columns(self.db_path, "face"))
         self.assertEqual(self.snapshots(), [])
 
+    def test_model_upgrade_marks_existing_library_and_keeps_manual_face(self):
+        with (
+            patch.object(migrations, "MIGRATIONS", tuple(step for step in migrations.MIGRATIONS if step.version <= 13)),
+            patch.object(schema, "SCHEMA_VERSION", 13),
+        ):
+            schema.init_db(scan_sources=False)
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("INSERT INTO image(id,path,directory,filename) VALUES(1,'x.jpg','.','x.jpg')")
+            conn.execute("INSERT INTO face(image_id,is_manual,bbox_x,bbox_y,bbox_w,bbox_h) VALUES(1,1,1,2,30,40)")
+        schema.init_db(scan_sources=False)
+        schema.init_db(scan_sources=False)
+        self.assertEqual(len(self.snapshots()), 1)
+        with closing(schema.get_conn()) as conn:
+            self.assertEqual(
+                conn.execute("SELECT value FROM app_settings WHERE key='model_upgrade_v14'").fetchone()[0], "1"
+            )
+            self.assertEqual(
+                tuple(conn.execute("SELECT is_manual,bbox_x,bbox_y,bbox_w,bbox_h FROM face").fetchone()),
+                (1, 1, 2, 30, 40),
+            )
+
     def test_album_categories_migrate_existing_travel_albums_and_survive_reopening(self):
         with (
-            patch.object(migrations, "MIGRATIONS", migrations.MIGRATIONS[:-1]),
+            patch.object(migrations, "MIGRATIONS", tuple(step for step in migrations.MIGRATIONS if step.version <= 12)),
             patch.object(schema, "SCHEMA_VERSION", 12),
         ):
             schema.init_db(scan_sources=False)
@@ -335,7 +356,7 @@ class RestoreVersionTest(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         body = response.json()
         self.assertEqual((body["code"], body["reason"]), ("library_recovery_required", "library_newer_than_app"))
-        self.assertIn("neueren Version von Face Manager", body["detail"])
+        self.assertIn("neueren Version von PeopleGallery", body["detail"])
         library.set_recovery_required(True)
         self.assertEqual(library.recovery_reason, "interrupted_restore")
         self.assertIn("unterbrochenen Wiederherstellung", library.recovery_message())

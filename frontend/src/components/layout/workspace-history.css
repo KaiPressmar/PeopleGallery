@@ -75,6 +75,13 @@
   position: relative;
 }
 
+.workspace-more-theme .topbar-theme__trigger {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 7px;
+  text-align: start;
+}
+
 .topbar-theme__trigger {
   display: inline-flex;
   align-items: center;
@@ -113,18 +120,6 @@
   border-radius: var(--radius-md);
   background: var(--theme-overlay);
   box-shadow: var(--shadow-card);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .topbar-theme__menu {
-    animation: theme-menu-in 140ms ease-out both;
-  }
-}
-
-@keyframes theme-menu-in {
-  from {
-    opacity: 0;
-  }
 }
 
 .topbar-theme__menu button {
@@ -207,6 +202,7 @@
 }
 
 :root[data-workspace-compact] .workspace-header > .topbar {
+  justify-content: flex-end;
   min-height: 50px;
   padding: 3px 8px 3px 4px;
 }
@@ -214,12 +210,14 @@
 :root[data-workspace-compact] .topbar__actions {
   width: auto;
   gap: 4px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 :root[data-workspace-compact] :is(.topbar__workflow, .topbar__utilities) {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 
@@ -260,6 +258,15 @@
 :root[data-workspace-tight] :is(.workspace-location__label, .activity-center__trigger-copy) {
   display: none;
 }
+:root[data-workspace-tight] .model-notice .review-action-popover > button > span {
+  display: none;
+}
+:root[data-workspace-tight] .model-notice .review-action-popover > button {
+  min-width: 44px;
+  min-height: var(--control-min-height);
+  justify-content: center;
+  padding-inline: 7px;
+}
 :root[data-workspace-tight] .activity-center__trigger {
   position: relative;
 }
@@ -276,10 +283,10 @@
 :root[data-workspace-tight] .activity-center__trigger > b {
   margin-inline-start: 0;
 }
-:root[data-workspace-icons] :is(.topbar-import-button__label, .topbar-help-label) {
+:root[data-workspace-tight] :is(.topbar-import-button__label, .topbar-help-label) {
   display: none;
 }
-:root[data-workspace-icons] .topbar-help-icon {
+:root[data-workspace-tight] .topbar-help-icon {
   display: inline;
   font-size: 1rem;
 }

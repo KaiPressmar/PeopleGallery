@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -51,8 +53,9 @@ interface Props {
   shown?: boolean;
 }
 
-const facesLabel = (count: number) => countWithLabel(count, "Gesicht", "Gesichter");
-const number = (value: number) => value.toLocaleString("de-DE");
+const facesLabel = (count: number) =>
+  countWithLabel(count, i18next.t("review:face"), i18next.t("review:faces"), i18next.language);
+const number = (value: number) => value.toLocaleString(i18next.language);
 const WIDE_GROUP_PREVIEW_FACES = 72;
 const isInteractive = (el: HTMLElement) =>
   el.matches("button, a[href], input, select, textarea, [contenteditable]");
@@ -98,6 +101,7 @@ const BatchGroup = memo(function BatchGroup({
   onUnavailable,
   onOpenFace,
 }: GroupProps) {
+  const { t } = useTranslation("review");
   const excluded = useMemo(
     () => new Set(excludedKey ? excludedKey.split(",").map(Number) : []),
     [excludedKey],
@@ -121,18 +125,25 @@ const BatchGroup = memo(function BatchGroup({
   const selectedCount = group.face_ids.filter(
     (id) => viewed.has(id) && !excluded.has(id) && !unavailable.has(id),
   ).length;
-  const title = `Gruppe ${number(index + 1)} von ${number(groupCount)}`;
+  const title = i18next.t("review:groupPosition", {
+    position: number(index + 1),
+    total: number(groupCount),
+  });
   return (
     <section
       className="person-batch-group"
       data-batch-group={index}
       data-batch-key={key}
       data-excluded={allExcluded || undefined}
-      aria-label={`${title}: ${facesLabel(group.face_ids.length)}, ${selectedCount} ausgewählt`}
+      aria-label={i18next.t("review:selectedInGroup", {
+        group: title,
+        faces: facesLabel(group.face_ids.length),
+        selected: selectedCount,
+      })}
     >
       <header className="person-batch-group__header">
         <span>
-          <strong>{group.cluster_id === null ? "Einzelne Gesichter" : title}</strong> ·{" "}
+          <strong>{group.cluster_id === null ? t("individualFaces") : title}</strong> ·{" "}
           <span className="person-batch-quantity">{facesLabel(group.face_ids.length)}</span>
         </span>
         <button
@@ -142,8 +153,7 @@ const BatchGroup = memo(function BatchGroup({
           aria-keyshortcuts="X"
           onClick={() => onToggleGroup(group)}
         >
-          {allExcluded ? "Gruppe wieder auswählen" : "Gruppe abwählen"}{" "}
-          <kbd aria-hidden="true">X</kbd>
+          {allExcluded ? t("reselectGroup") : t("deselectGroup")} <kbd aria-hidden="true">X</kbd>
         </button>
       </header>
       <div className="person-batch-group__faces">
@@ -169,7 +179,10 @@ const BatchGroup = memo(function BatchGroup({
                 data-face-index={faceIndex}
                 aria-checked={selected}
                 aria-disabled={isUnavailable || disabled || undefined}
-                aria-label={`Gesicht ${faceIndex + 1} in ${title}`}
+                aria-label={i18next.t("review:faceInGroup", {
+                  faceId: faceIndex + 1,
+                  group: title,
+                })}
                 tabIndex={focusedFace === faceIndex ? 0 : -1}
                 onFocus={() => onFocusFace(index, faceIndex)}
                 onClick={(event) => {
@@ -179,7 +192,7 @@ const BatchGroup = memo(function BatchGroup({
                 }}
               >
                 {isUnavailable ? (
-                  <span className="person-batch-face__unavailable">Vorschau nicht verfügbar</span>
+                  <span className="person-batch-face__unavailable">{t("noPreview")}</span>
                 ) : !near ? null : (
                   <img
                     src={faceCropUrl(faceId)}
@@ -200,22 +213,22 @@ const BatchGroup = memo(function BatchGroup({
                 <button
                   type="button"
                   className="person-batch-face__open"
-                  title="Originalfoto öffnen"
-                  aria-label={`Originalfoto zu Gesicht ${faceIndex + 1} öffnen`}
+                  title={t("openOriginal")}
+                  aria-label={i18next.t("review:openFaceOriginal", { faceId: faceIndex + 1 })}
                   onClick={(event) => onOpenFace(faceId, event.currentTarget)}
                 >
                   ↗
                 </button>
               )}
               {conflicting.has(faceId) && (
-                <span className="person-batch-face__conflict">Widerspruch</span>
+                <span className="person-batch-face__conflict">{t("conflict")}</span>
               )}
             </div>
           );
         })}
         {hidden > 0 && (
           <button type="button" className="person-batch-group__more" onClick={() => onExpand(key)}>
-            +{hidden} weitere anzeigen
+            +{hidden} {t("showMoreLabel")}
           </button>
         )}
       </div>
@@ -231,6 +244,7 @@ const PersonBatchCard: React.FC<{
   onOpenFace?: Props["onOpenFace"];
   wideEvidence: boolean;
 }> = ({ person, batch, busy, shown, onOpenFace, wideEvidence }) => {
+  const { t } = useTranslation("review");
   const labelOf = usePersonLabeler();
   const name = labelOf(person.person_name);
   const { data: profile } = useApiResource(
@@ -501,7 +515,7 @@ const PersonBatchCard: React.FC<{
             src={faceCropUrl(portrait)}
             width={56}
             height={56}
-            alt={`Vergleichsfoto von „${name}“`}
+            alt={i18next.t("review:comparePersonPhoto", { name })}
             onError={(event) => {
               event.currentTarget.hidden = true;
             }}
@@ -509,11 +523,11 @@ const PersonBatchCard: React.FC<{
         )}
         <div>
           <h2 id={headingId} tabIndex={-1} data-batch-heading>
-            Gehören diese Gesichter zu „{name}“?
+            {t("belongToName", { name })}
           </h2>
           <p id={hintId} className="person-batch-card__hint">
             <span className="person-batch-quantity">{facesLabel(person.face_count)}</span>
-            {" · Gesehene Gesichter sind markiert."}
+            {t("facesYouHaveViewedAreMarked")}
           </p>
         </div>
       </header>
@@ -538,7 +552,7 @@ const PersonBatchCard: React.FC<{
               tile?.scrollIntoView({ block: "center" });
             }}
           >
-            Ersten Widerspruch anzeigen
+            {t("firstConflict")}
           </button>
         </div>
       )}
@@ -569,7 +583,7 @@ const PersonBatchCard: React.FC<{
           );
         })}
         <div ref={sentinelRef} className="person-batch-card__more">
-          {person.loadingGroups && <p role="status">Weitere Gruppen werden geladen …</p>}
+          {person.loadingGroups && <p role="status">{t("loadingMoreGroups")}</p>}
           {person.groupError && (
             <div className="review-workflow-feedback">
               <span role="alert">{person.groupError}</span>
@@ -578,7 +592,7 @@ const PersonBatchCard: React.FC<{
                 className="secondary-button"
                 onClick={() => void loadMoreGroups(person.person_id)}
               >
-                Erneut laden
+                {t("retry")}
               </button>
             </div>
           )}
@@ -588,7 +602,7 @@ const PersonBatchCard: React.FC<{
               className="secondary-button"
               onClick={() => void loadMoreGroups(person.person_id)}
             >
-              Weitere Gruppen laden
+              {t("loadMoreGroups")}
             </button>
           )}
         </div>
@@ -604,8 +618,8 @@ const PersonBatchCard: React.FC<{
           onClick={acceptViewed}
         >
           {viewedSelected > 0
-            ? facesLabel(viewedSelected) + " zuordnen"
-            : "Geprüfte Gesichter zuordnen"}
+            ? t("assignCount", { count: viewedSelected })
+            : t("assignReviewedFaces")}
         </button>
         <button
           type="button"
@@ -613,10 +627,10 @@ const PersonBatchCard: React.FC<{
           disabled={dismissing}
           onClick={() => batch.skip(person.person_id)}
         >
-          Überspringen
+          {t("skip")}
         </button>
         {(unseenSelected > 0 || excludedFaces.length > 0 || unavailableCount > 0) && (
-          <ActionPopover label="Weitere Vorschlagsaktionen" triggerText="…">
+          <ActionPopover label={t("moreActions")} triggerText="…">
             {unseenSelected > 0 && (
               <button
                 type="button"
@@ -631,7 +645,7 @@ const PersonBatchCard: React.FC<{
                   })
                 }
               >
-                Alle {facesLabel(total)} der Auswahl zuordnen …
+                {t("assignEntireSelection", { faces: facesLabel(total) })}
               </button>
             )}
             {excludedFaces.length > 0 && (
@@ -648,7 +662,7 @@ const PersonBatchCard: React.FC<{
                   })
                 }
               >
-                {facesLabel(excludedFaces.length)} nicht mehr vorschlagen …
+                {t("dismissBatchSelection", { faces: facesLabel(excludedFaces.length) })}
               </button>
             )}
             {unavailableCount > 0 && (
@@ -663,22 +677,23 @@ const PersonBatchCard: React.FC<{
                   )
                 }
               >
-                Fehlende Vorschauen erneut laden
+                {t("retryPreviews")}
               </button>
             )}
           </ActionPopover>
         )}
         <p role="status" id={reasonId}>
           {saving ? (
-            "Zuordnung wird gespeichert …"
+            t("savingAssignment")
           ) : (
             <span>
               {name}
               {unseenSelected > 0 && (
                 <>
                   {" · "}
-                  <span className="person-batch-quantity">{facesLabel(unseenSelected)}</span>
-                  {" noch nicht gesehen"}
+                  <span className="person-batch-quantity">
+                    {t("notSeen", { count: unseenSelected })}
+                  </span>
                 </>
               )}
             </span>
@@ -695,7 +710,9 @@ const PersonBatchCard: React.FC<{
           >
             <DialogFrame
               title={
-                confirmation.kind === "all" ? "Ganze Auswahl zuordnen?" : "Vorschläge ablehnen?"
+                confirmation.kind === "all"
+                  ? t("assignTheEntireSelection")
+                  : t("dismissSuggestions")
               }
               className="person-batch-card__confirm"
               onClose={cancelConfirm}
@@ -704,18 +721,17 @@ const PersonBatchCard: React.FC<{
             >
               <p id={confirmTextId}>
                 {!confirmationCurrent ? (
-                  "Die Vorschläge haben sich geändert. Prüfe die Auswahl erneut."
+                  t("suggestionsHaveChangedCheckYourSelectionAgain")
                 ) : confirmation.kind === "all" ? (
                   <>
-                    {facesLabel(confirmation.count)} werden „{name}“ zugeordnet. Davon hast du{" "}
-                    {facesLabel(confirmation.unseen ?? 0)} noch nicht gesehen.
+                    {t("confirmBatchSelection", {
+                      faces: facesLabel(confirmation.count),
+                      name,
+                      unseen: facesLabel(confirmation.unseen ?? 0),
+                    })}
                   </>
                 ) : (
-                  <>
-                    {facesLabel(confirmation.count)} werden „{name}“ nicht mehr vorgeschlagen.
-                    Anders als beim Überspringen bleibt diese Entscheidung gespeichert. Du kannst
-                    sie im Personenprofil aufheben.
-                  </>
+                  <>{t("confirmBatchDismissal", { faces: facesLabel(confirmation.count), name })}</>
                 )}
               </p>
               <div>
@@ -725,7 +741,7 @@ const PersonBatchCard: React.FC<{
                   data-initial-focus
                   onClick={cancelConfirm}
                 >
-                  Abbrechen
+                  {t("cancel")}
                 </button>
                 <button
                   type="button"
@@ -734,8 +750,8 @@ const PersonBatchCard: React.FC<{
                   onClick={() => void confirm()}
                 >
                   {confirmation.kind === "all"
-                    ? "Alle " + facesLabel(confirmation.count) + " zuordnen"
-                    : facesLabel(confirmation.count) + " ablehnen"}
+                    ? t("assignAllSelectedFaces", { faces: facesLabel(confirmation.count) })
+                    : t("dismissSelectedFaces", { faces: facesLabel(confirmation.count) })}
                 </button>
               </div>
             </DialogFrame>
@@ -755,6 +771,7 @@ const PersonBatchReview: React.FC<Props> = ({
   shown = true,
   wideEvidence,
 }) => {
+  const { t } = useTranslation("review");
   const labelOf = usePersonLabeler();
   const { state, active } = batch;
   const suggestionActivity = useSuggestionActivity();
@@ -785,7 +802,7 @@ const PersonBatchReview: React.FC<Props> = ({
   if (!state.loaded && (state.loading || !state.error)) {
     return shown ? (
       <div className="review-workflow-feedback">
-        <LoadingStatus>Der Stand der Sammelvorschläge wird geladen …</LoadingStatus>
+        <LoadingStatus>{t("loadingBatchSuggestions")}</LoadingStatus>
       </div>
     ) : null;
   }
@@ -800,21 +817,19 @@ const PersonBatchReview: React.FC<Props> = ({
         <div className="review-workflow-feedback">
           <span role="alert">{state.error}</span>
           <button type="button" className="secondary-button" onClick={() => void batch.reload()}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}
       {!state.reviewable && !state.error && (
         <section className="review-inbox-empty person-batch-review__pending">
           <h2 tabIndex={-1}>
-            {state.pending
-              ? "Vorschläge sind noch nicht bereit"
-              : "Derzeit keine prüfbaren Sammelvorschläge"}
+            {state.pending ? t("suggestionsAreNotReadyYet") : t("noBatchSuggestionsReadyForReview")}
           </h2>
           {state.pending && (
             <p role="status">
-              {batchPhase ?? "Die Vorschläge stehen zur Aktualisierung an."} Du kannst inzwischen
-              einzelne Gruppen prüfen.
+              {batchPhase ?? t("suggestionsAreWaitingToBeUpdated")}{" "}
+              {t("inTheMeantimeYouCanReviewIndividualGroups")}
             </p>
           )}
           <div className="person-batch-review__empty-actions">
@@ -825,7 +840,7 @@ const PersonBatchReview: React.FC<Props> = ({
                 disabled={state.loading}
                 onClick={() => void batch.reload()}
               >
-                Status erneut prüfen
+                {t("checkStatusAgain")}
               </button>
             )}
             {state.pending && suggestionActivity && (
@@ -834,7 +849,7 @@ const PersonBatchReview: React.FC<Props> = ({
                 className="secondary-button"
                 onClick={() => showActivity(blockingImport ?? SUGGESTION_ACTIVITY_ID)}
               >
-                {blockingImport ? "Import in Aktivitäten ansehen" : "In Aktivitäten ansehen"}
+                {blockingImport ? t("viewImport") : t("inActivities")}
               </button>
             )}
           </div>
@@ -843,8 +858,8 @@ const PersonBatchReview: React.FC<Props> = ({
       {state.reviewable && state.pending && state.persons.length > 0 && (
         <div className="review-workflow-feedback">
           <span role="status">
-            {batchPhase ?? "Die Vorschläge stehen zur Aktualisierung an."} Du kannst die angezeigten
-            weiter prüfen.
+            {batchPhase ?? t("suggestionsAreWaitingToBeUpdated")}{" "}
+            {t("youCanContinueReviewingTheFacesShown")}
           </span>
           {blockingImport && (
             <button
@@ -852,7 +867,7 @@ const PersonBatchReview: React.FC<Props> = ({
               className="secondary-button"
               onClick={() => showActivity(blockingImport)}
             >
-              Import in Aktivitäten ansehen
+              {t("viewImport")}
             </button>
           )}
         </div>
@@ -860,14 +875,12 @@ const PersonBatchReview: React.FC<Props> = ({
       {state.reviewable && state.persons.length === 0 && !state.error && (
         <section className="review-inbox-empty">
           <h2 tabIndex={-1} data-batch-heading>
-            {personScoped
-              ? "Keine Sammelvorschläge für diese Person"
-              : "Keine Sammelvorschläge offen"}
+            {personScoped ? t("noBatchSuggestionsForThisPerson") : t("noOpenBatchSuggestions")}
           </h2>
           <div className="person-batch-review__empty-actions">
             {!personScoped && (
               <button type="button" className="primary-button" onClick={onOpenUnnamed}>
-                Ohne Namen öffnen
+                {t("openUnnamed")}
               </button>
             )}
           </div>
@@ -877,24 +890,36 @@ const PersonBatchReview: React.FC<Props> = ({
         <p key={id} className="review-workflow-feedback person-batch-progress" role="status">
           <span>
             {progress.phase === "waiting"
-              ? `„${labelOf(progress.personName)}“ wartet auf das Speichern …`
+              ? i18next.t("review:personWaitingToSave", { name: labelOf(progress.personName) })
               : progress.phase === "loading"
-                ? `Alle Vorschläge für „${labelOf(progress.personName)}“ werden geladen …`
+                ? i18next.t("review:loadingPersonSuggestions", {
+                    name: labelOf(progress.personName),
+                  })
                 : progress.total <= MAX_BATCH_ACCEPT_FACES
-                  ? `${facesLabel(progress.total)} ${progress.total === 1 ? "wird" : "werden"} „${labelOf(progress.personName)}“ zugeordnet …`
-                  : `${number(progress.done)} von ${number(progress.total)} Gesichtern „${labelOf(progress.personName)}“ zugeordnet …`}
+                  ? i18next.t("review:assigningFaceCount", {
+                      total: facesLabel(progress.total),
+                      unit: progress.total === 1 ? "wird" : "werden",
+                      name: labelOf(progress.personName),
+                    })
+                  : i18next.t("review:assigningFaceProgress", {
+                      assigned: number(progress.done),
+                      total: number(progress.total),
+                      name: labelOf(progress.personName),
+                    })}
           </span>
           {progress.phase === "saving" && progress.total > MAX_BATCH_ACCEPT_FACES && (
             <progress
               max={progress.total}
               value={progress.done}
-              aria-label={`Fortschritt für „${labelOf(progress.personName)}“`}
+              aria-label={i18next.t("review:progressForPerson", {
+                name: labelOf(progress.personName),
+              })}
             />
           )}
         </p>
       ))}
       {state.persons.length > 1 && !personScoped && (
-        <nav className="person-batch-queue" aria-label="Personen mit Sammelvorschlägen">
+        <nav className="person-batch-queue" aria-label={t("peopleWithBatchSuggestions")}>
           {state.persons.map((person) => (
             <button
               type="button"
@@ -911,7 +936,7 @@ const PersonBatchReview: React.FC<Props> = ({
               className="person-batch-queue__more"
               onClick={() => void batch.loadMorePersons()}
             >
-              Weitere Personen
+              {t("morePeopleLabel")}
             </button>
           )}
         </nav>

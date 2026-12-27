@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import {
   API_BASE,
   apiFetch,
@@ -23,6 +24,7 @@ export interface JourneyStop {
   image_ids: number[];
   inferred_image_ids?: number[];
   uncertain: boolean;
+  isolated?: boolean;
 }
 
 interface JourneyPoint {
@@ -71,8 +73,7 @@ export async function fetchMapYears(
   if (favoritesOnly) params.set("favorites_only", "true");
   const query = params.toString() ? `?${params}` : "";
   const response = await apiFetch(`${API_BASE}/map/years${query}`, { signal });
-  if (!response.ok)
-    throw new Error(await readApiError(response, "Aufnahmejahre konnten nicht geladen werden."));
+  if (!response.ok) throw new Error(await readApiError(response, mapCopy()("print.yearsError")));
   const { years } = (await response.json()) as { years: string[] };
   return years;
 }
@@ -115,11 +116,7 @@ export async function fetchJourney(
   if (bounds) {
     for (const [edge, value] of Object.entries(bounds)) query.set(edge, String(value));
   }
-  return requestJson(
-    `${API_BASE}/map/journey?${query}`,
-    { signal },
-    "Der Standortverlauf konnte nicht geladen werden.",
-  );
+  return requestJson(`${API_BASE}/map/journey?${query}`, { signal }, mapCopy()("timelineError"));
 }
 
 export async function fetchMapSelection(
@@ -155,6 +152,6 @@ export async function fetchMapSelection(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ selection }),
     },
-    "Die Fotos der Auswahl konnten nicht geladen werden.",
+    mapCopy()("selectionError"),
   );
 }

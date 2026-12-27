@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { useUnsavedSettings } from "./useUnsavedSettings";
 import React, { useRef, useState } from "react";
 
 import { updateSettings, type AppSettings } from "../../utils/api";
@@ -7,13 +9,14 @@ const FALLBACK_DEFAULT_MIB = 768;
 const MIN_MIB = 128;
 const MAX_MIB = 1_048_576;
 const LARGER_PRESETS = [2048, 8192, 32768];
-const formatNumber = new Intl.NumberFormat("de-DE");
 
 const PreviewCacheSettings: React.FC<{
   settings: AppSettings;
   disabled: boolean;
   onSavingChange: (saving: boolean) => void;
 }> = ({ settings, disabled, onSavingChange }) => {
+  const { t, i18n } = useTranslation("settings");
+  const formatNumber = new Intl.NumberFormat(i18n.language);
   const standard = settings.preview_cache_limit_mib_default ?? FALLBACK_DEFAULT_MIB;
   const presets = [...new Set([standard, ...LARGER_PRESETS])];
   const initialLimit =
@@ -36,8 +39,12 @@ const PreviewCacheSettings: React.FC<{
   const limit = unlimited ? null : Number(custom ? customSize : choice);
   const invalid =
     limit !== null && (!Number.isInteger(limit) || limit < MIN_MIB || limit > MAX_MIB);
+  useUnsavedSettings(limit !== savedLimit);
   const canSave = !invalid && (needsRepair || limit !== savedLimit);
-  const validationMessage = `Gib eine ganze Zahl zwischen ${formatNumber.format(MIN_MIB)} und ${formatNumber.format(MAX_MIB)} MiB ein.`;
+  const validationMessage = t("cache.range", {
+    min: formatNumber.format(MIN_MIB),
+    max: formatNumber.format(MAX_MIB),
+  });
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,19 +54,16 @@ const PreviewCacheSettings: React.FC<{
     onSavingChange(true);
     setFeedback(null);
     try {
-      const next = await updateSettings({ preview_cache_limit_mib: limit });
+      const next = await updateSettings({ preview_cache_limit_mib: limit }, settings.library_id);
       if (next.preview_cache_limit_error || next.preview_cache_limit_mib !== limit) {
-        throw new Error("Die gespeicherte Cache-Größe konnte nicht bestätigt werden.");
+        throw new Error(t("cache.unconfirmed"));
       }
       setSavedLimit(next.preview_cache_limit_mib);
       setNeedsRepair(false);
-      setFeedback({ text: "Die Cache-Einstellung wurde gespeichert." });
+      setFeedback({ text: t("cache.saved") });
     } catch (error) {
       setFeedback({
-        text:
-          error instanceof Error
-            ? error.message
-            : "Die Cache-Einstellung konnte nicht gespeichert werden.",
+        text: error instanceof Error ? error.message : t("cache.failed"),
         error: true,
       });
     } finally {
@@ -75,16 +79,12 @@ const PreviewCacheSettings: React.FC<{
       aria-labelledby="preview-cache-heading"
     >
       <h4 id="preview-cache-heading" className="settings-card__title">
-        Vorschau-Cache
+        {t("cache.title")}
       </h4>
-      <p className="settings-card__copy">
-        Face Manager speichert Foto- und Gesichtsvorschauen lokal. Die Einstellung betrifft nur
-        diese Vorschauen auf diesem Gerät und gilt unabhängig von Bibliothekssicherungen.
-      </p>
+      <p className="settings-card__copy">{t("cache.scope")}</p>
       {needsRepair && (
         <p className="settings-feedback settings-feedback--error" role="alert">
-          Die gespeicherte Cache-Einstellung konnte nicht gelesen werden. Die automatische
-          Bereinigung ist pausiert. Speichere deine gewählte Einstellung erneut.
+          {t("cache.unreadable")}
         </p>
       )}
       <form
@@ -93,7 +93,7 @@ const PreviewCacheSettings: React.FC<{
         noValidate
       >
         <label className="settings-field">
-          <span>Cache-Größe</span>
+          <span>{t("cache.size")}</span>
           <select
             className="app-select settings-select-input"
             value={choice}
@@ -107,17 +107,17 @@ const PreviewCacheSettings: React.FC<{
             {presets.map((preset) => (
               <option key={preset} value={preset}>
                 {preset === standard
-                  ? `Standard (${formatNumber.format(preset)} MiB)`
+                  ? t("cache.default", { size: formatNumber.format(preset) })
                   : `${formatNumber.format(preset / 1024)} GiB`}
               </option>
             ))}
-            <option value="custom">Eigene Größe</option>
-            <option value="unlimited">Ohne Grenze</option>
+            <option value="custom">{t("cache.custom")}</option>
+            <option value="unlimited">{t("cache.unlimited")}</option>
           </select>
         </label>
         {custom && (
           <label className="settings-field">
-            <span>Eigene Größe in MiB</span>
+            <span>{t("cache.customSize")}</span>
             <input
               className="settings-number-input"
               type="number"
@@ -146,9 +146,7 @@ const PreviewCacheSettings: React.FC<{
           </p>
         )}
         <p id="preview-cache-policy" className="settings-card__copy">
-          {unlimited
-            ? "Vorschauen werden weder nach Alter noch nach Größe automatisch entfernt. Der Cache kann auf diesem Gerät weiter wachsen."
-            : "Bei einer Begrenzung entfernt Face Manager Vorschauen nach 90 Tagen ohne Nutzung, auch wenn noch Platz ist. Wird die Größe überschritten, räumt die App zuerst die am längsten ungenutzten Vorschauen auf."}
+          {unlimited ? t("cache.unlimitedHelp") : t("cache.limitHelp")}
         </p>
         <div className="settings-actions">
           <button
@@ -156,15 +154,15 @@ const PreviewCacheSettings: React.FC<{
             className="primary-button"
             disabled={!canSave || saving || disabled}
           >
-            Cache-Einstellung speichern
+            {t("cache.save")}
           </button>
         </div>
         {canSave && !saving && !feedback && (
-          <p className="settings-card__copy">Die gewählte Größe gilt nach dem Speichern.</p>
+          <p className="settings-card__copy">{t("cache.pending")}</p>
         )}
         {saving && (
           <p className="settings-feedback" role="status">
-            Cache-Einstellung wird gespeichert …
+            {t("cache.saving")}
           </p>
         )}
         {feedback && (

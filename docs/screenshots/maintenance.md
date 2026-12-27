@@ -1,6 +1,6 @@
 # Capture and verify README screenshots
 
-Refresh the pictures when a pull request changes a view or workflow shown in
+Keep a single English README and one set of English UI screenshots. Verify German in the app, not in a second documentation set. Refresh the pictures when a pull request changes a view or workflow shown in
 the README. During release preparation, check the whole tour against the release
 candidate and refresh any affected pictures that were missed.
 
@@ -54,8 +54,10 @@ README_SCREENSHOTS_ONLY=people-review,photo-map ./scripts/readme-screenshots.sh
 | `README_SCREENSHOT_WORK`                                    | `/tmp/face-manager-demo` | Work folder; it must not exist yet. Photo paths in some pictures show it.                                                                                        |
 | `README_SCREENSHOT_KEEP`                                    | unset                    | Set to `1` to keep the work folder.                                                                                                                              |
 
-The fixture stores synthetic face embeddings, so the app computes suggestions,
-Pro Person batches, outliers, and assignment review itself at startup. The
+The documentation build uses the real language picker to switch the prepared scene to English before capture, then restores the selector language. The capture bridge is excluded from normal builds. Keep filenames stable and write alt text in English.
+
+The fixture stores synthetic SFace embeddings, so the app computes suggestions,
+per-person batches, outliers, and assignment review itself at startup. The
 September 2025 trip in the example photos starts and ends near places in the
 map's place index, so the trip suggestion is named „Grand Canyon Village –
 Moab“. Scenes that assign faces (`people-unnamed`, `people-history`) run last.
@@ -79,12 +81,12 @@ private IPv4 interface (set `FACE_MANAGER_LAN_BIND` if there are several); witho
 Chromium is started with `--no-proxy-server` for it. Headless Chromium sends no recognisable browser name, so the
 devices are renamed to „Safari auf iPhone“ and „Safari auf iPad“ through the dialog's „Umbenennen“.
 
-`people-shared-review` is the only picture that uses mocked responses: it needs a second computer that wrote a different
+`people-shared-review` uses a fixture response: it needs a second computer that wrote a different
 decision into the sync folder, so the scene answers `GET /api/shared-library` and the evidence request of one case with
 server-shaped data (a conflict between „Eileen Collins“ and an unknown person; face crops from the example library).
 
 The `updates` scene answers the release check in the browser with a fixed next
-version, so it never contacts GitHub. The script captures a production build,
+version and paired release notes. The video scene uses a local OpenCV clip made from the public portraits. The script captures a production build,
 as users see the app. Open each result and check it before committing.
 
 Set `README_SCREENSHOT_LIGHT_OUT` to an absolute directory to check the same scenes as PNGs with a light system theme. For example, use it with the map and photo book scenes. The demo library keeps online map details off for reproducible captures.
@@ -101,7 +103,7 @@ from pathlib import Path
 import re
 
 readme = Path("README.md").read_text(encoding="utf-8")
-paths = re.findall(r"!\[[^\]]*\]\((docs/screenshots/[^)]+)\)", readme)
+paths = re.findall(r"\]\((docs/screenshots/[^)]+\.webp)\)", readme)
 assert paths, "No README screenshot links found"
 for name in paths:
     path = Path(name)

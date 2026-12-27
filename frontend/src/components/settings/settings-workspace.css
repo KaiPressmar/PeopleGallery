@@ -1,0 +1,312 @@
+/* The selected theme remains identifiable without relying on the accent color. */
+.settings-page .settings-theme-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-page .settings-theme-option {
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+}
+.settings-page .settings-theme-option > strong {
+  overflow-wrap: anywhere;
+}
+.settings-page .settings-theme-option > span[id] {
+  font-size: var(--font-meta);
+  line-height: 1.4;
+}
+.settings-theme-option .theme-sample {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 34px;
+  padding-inline: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--theme-border);
+  background: linear-gradient(110deg, #f7f8fa 49%, #23292e 50%);
+}
+.theme-sample[data-mode="dark"] {
+  background: #23292e;
+}
+.theme-sample[data-mode="light"] {
+  background: #f7f8fa;
+}
+.theme-sample svg {
+  background: var(--theme-action);
+  color: var(--theme-on-action);
+  padding: 2px;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+}
+#settings-darstellung .settings-accent {
+  margin: 0;
+}
+#settings-darstellung .holiday-settings {
+  margin: 4px 0 0;
+  background: var(--theme-panel);
+  border-radius: var(--radius-md);
+}
+#settings-darstellung .settings-language {
+  margin: 0;
+}
+#settings-darstellung .settings-card,
+#settings-dateinamen .settings-card {
+  padding-block-start: 10px;
+}
+.settings-version,
+.settings-page .filename-defaults {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.settings-version {
+  padding: 14px;
+  background: var(--theme-group);
+  border-radius: var(--radius-md);
+}
+.settings-version > div {
+  display: grid;
+  gap: 3px;
+}
+.settings-version span,
+.filename-defaults small {
+  color: var(--theme-text-secondary);
+  font-size: var(--font-control);
+}
+.settings-version button,
+#settings-daten h3:has(> svg) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#settings-daten h3 > svg {
+  color: var(--theme-text-secondary);
+  flex: none;
+}
+#settings-daten .settings-maintenance-overview dl {
+  padding: 14px;
+  background: var(--theme-panel);
+  border-radius: var(--radius-md);
+}
+#settings-erkennung .settings-clustering-scale {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  color: var(--theme-text-secondary);
+  font-size: var(--font-meta);
+}
+.settings-clustering-scale span:last-child {
+  text-align: end;
+}
+.settings-clustering-control output {
+  font-variant-numeric: tabular-nums;
+}
+.filename-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  background: var(--theme-panel);
+  padding: 12px;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.filename-decision .filename-format-result {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: 4px;
+}
+.filename-decision .settings-actions {
+  margin: 0;
+  gap: 6px;
+}
+.filename-decision .settings-feedback {
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.filename-decision .settings-save-state {
+  color: var(--theme-selected-text);
+  font-size: var(--font-meta);
+}
+.filename-decision[data-dirty] {
+  border-color: var(--theme-action);
+  background: var(--theme-selected);
+}
+.draft-small {
+  display: none;
+}
+
+/* The bar stays in its own form. Very short windows need the full scroll area. */
+@media (min-height: 540px) {
+  .filename-decision[data-dirty],
+  .filename-decision:has([role="status"], [role="alert"]) {
+    position: sticky;
+    inset-block-end: 6px;
+    box-shadow: var(--shadow-card);
+    max-height: 32dvh;
+    overflow: auto;
+  }
+  #settings-dateinamen :is(input, button) {
+    scroll-margin-block-end: 34dvh;
+  }
+}
+@media (max-width: 1150px) {
+  .draft-wide {
+    display: none;
+  }
+  .draft-small {
+    display: inline;
+  }
+  .settings-page .filename-decision {
+    padding: 9px;
+    gap: 6px;
+  }
+  .filename-decision .settings-actions {
+    flex: 1 1 auto;
+  }
+  .filename-decision .settings-actions button {
+    flex: 1;
+  }
+}
+@media (max-width: 38rem) {
+  .settings-page .settings-theme-option {
+    text-align: center;
+    padding: 7px;
+  }
+  .settings-page .settings-theme-option > span[id] {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .settings-theme-option .theme-sample {
+    height: 28px;
+    padding-inline: 4px;
+  }
+  .settings-page .settings-theme-options {
+    gap: 5px;
+  }
+  .settings-page .settings-group__header {
+    padding-block-end: 8px;
+  }
+  .settings-page .settings-group .settings-card:not([role="dialog"]) {
+    padding-block: 14px;
+  }
+  .filename-decision .settings-actions button {
+    padding-inline: 7px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .filename-decision {
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease);
+  }
+  .settings-page :is(.settings-feedback, .theme-sample svg) {
+    animation: surface-in var(--dur-fast) var(--ease);
+  }
+}
+
+@media (max-width: 900px) {
+  #settings-dateinamen :is(input, button) {
+    scroll-margin-block-start: calc(var(--settings-nav-offset, 76px) + 8px);
+  }
+  /* The compact picker already names the unsaved draft. */
+  .filename-decision .settings-save-state--pending {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
+/* Keep the essential choice and the explanation together. */
+.settings-page .settings-group__header h2,
+.settings-page .settings-card__title,
+.settings-page .filename-rule-card__header h3 {
+  text-wrap: balance;
+  line-height: 1.25;
+}
+.settings-page
+  :is(
+    .settings-group__header p,
+    .settings-card__copy,
+    .filename-rule-card__header p,
+    .settings-clustering-recluster p
+  ) {
+  max-inline-size: 64ch;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.settings-page .settings-card__title-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+  align-items: start;
+}
+.settings-page .settings-clustering-details {
+  font-size: var(--font-control);
+  line-height: 1.5;
+}
+.settings-page .settings-clustering-recluster {
+  border-color: var(--theme-border);
+}
+.settings-page .settings-clustering-recluster p,
+.settings-page .filename-rule-card__header p,
+.settings-page .settings-clustering-control .settings-save-state {
+  font-size: var(--font-control);
+}
+.settings-page .settings-clustering-control .settings-save-state:not(.settings-save-state--error) {
+  color: var(--theme-text-secondary);
+}
+.settings-page .settings-clustering-control {
+  border-radius: var(--radius-md);
+  border-inline-start: 0;
+}
+.settings-page .settings-group__header {
+  padding-block-end: 10px;
+}
+.settings-page .settings-group .filename-rule-card--name {
+  border-block-start: 0;
+  padding-block-start: 0;
+  margin: 0;
+}
+.settings-page .settings-group .filename-rule-card {
+  gap: 10px;
+}
+.settings-page .settings-version button {
+  background: var(--theme-panel);
+}
+.settings-page .settings-version button:enabled:hover {
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}
+@media (max-height: 480px) and (max-width: 900px) {
+  .settings-page .settings-group__header {
+    padding-block-end: 6px;
+  }
+  .settings-page .settings-group .settings-card:not([role="dialog"]) {
+    padding-block: 10px;
+    gap: 8px;
+  }
+}
+.settings-page .settings-grouping-toggle small {
+  line-height: 1.5;
+  font-size: var(--font-control);
+  max-inline-size: 64ch;
+  text-wrap: pretty;
+}
+.settings-page .settings-grouping-toggle:has(input[aria-disabled="true"]) {
+  cursor: wait;
+}

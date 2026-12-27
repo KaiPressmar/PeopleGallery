@@ -52,7 +52,7 @@ python="$work_dir/build-env/bin/python"
 HNSWLIB_NO_NATIVE=1 "$python" -m pip install --disable-pip-version-check --timeout 60 --no-cache-dir --no-compile --target "$vendor" \
     -r "$project_root/backend/requirements.txt" -r "$packaging_dir/requirements.txt"
 # Console scripts point to the temporary build venv. The ONNX libraries also
-# ship their own test and example models, which Face Manager does not use.
+# ship their own test and example models, which PeopleGallery does not use.
 rm -rf -- "$vendor/bin" "$vendor/onnx/backend/test/data" "$vendor/onnxruntime/datasets"
 find "$vendor" -name '*.onnx' -type f -delete
 
@@ -62,7 +62,7 @@ find "$vendor" -name '*.onnx' -type f -delete
     find backend/{api,db,models,services} -name '*.py' -type f -exec cp --parents -t "$app_dir" {} +
     cp --parents backend/models/visual-assets/{mobilenet.onnx,mobilenet.json,LICENSE} "$app_dir"
 )
-install -m 0644 "$project_root/"{VERSION,CHANGELOG.md} "$app_dir/"
+install -m 0644 "$project_root/"{VERSION,CHANGELOG.md,CHANGELOG.en.md} "$app_dir/"
 install -m 0644 "$packaging_dir/launch.py" "$app_dir/launch.py"
 printf 'linux\n' > "$app_dir/BUILD_VARIANT"
 doc_dir="$staging/usr/share/doc/face-manager"
@@ -71,6 +71,9 @@ install -Dm 0644 "$project_root/LICENSE" "$doc_dir/copyright"
 install -Dm 0644 "$project_root/THIRD_PARTY_NOTICES.md" "$doc_dir/THIRD_PARTY_NOTICES.md"
 "$system_python" "$packaging_dir/bundle.py" licenses "$vendor" "$doc_dir/third-party"
 install -Dm 0755 "$packaging_dir/face-manager" "$staging/usr/bin/face-manager"
+install -Dm 0755 "$packaging_dir/lan_firewall.py" "$staging/usr/lib/face-manager/lan-firewall"
+install -Dm 0644 "$packaging_dir/io.github.kaipressmar.facemanager.policy" \
+    "$staging/usr/share/polkit-1/actions/io.github.kaipressmar.facemanager.policy"
 install -Dm 0644 "$packaging_dir/face-manager.desktop" "$staging/usr/share/applications/face-manager.desktop"
 install -Dm 0644 "$project_root/packaging/windows/assets/face-manager-icon.svg" \
     "$staging/usr/share/icons/hicolor/scalable/apps/face-manager.svg"
@@ -90,14 +93,14 @@ Version: $version
 Architecture: amd64
 Section: graphics
 Priority: optional
-Maintainer: Face Manager maintainers <KaiPressmar@users.noreply.github.com>
+Maintainer: PeopleGallery maintainers <KaiPressmar@users.noreply.github.com>
 Installed-Size: $installed_size
 Depends: $depends
-Recommends: xwayland
-Homepage: https://github.com/KaiPressmar/face-manager
-Description: Face Manager organizes local photos by people and places
+Recommends: xwayland, pkexec, iptables, iproute2, network-manager
+Homepage: https://github.com/KaiPressmar/PeopleGallery
+Description: PeopleGallery organizes local photos and finds pictures of people
  Browse photos by person or place, compare similar photos, and organize
- images into albums. Face Manager can show photo locations and create maps
+ images into albums. PeopleGallery can show photo locations and create maps
  for photo books. Your photos stay on your computer.
 EOF
 

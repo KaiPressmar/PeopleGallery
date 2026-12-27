@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import SearchField from "./SearchField";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -57,7 +59,7 @@ async function requestFilters<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);
     throw new Error(
-      typeof body?.detail === "string" ? body.detail : "Die Filteranfrage ist fehlgeschlagen.",
+      typeof body?.detail === "string" ? body.detail : locale.t("workspace:filterRequestFailed"),
     );
   }
   return await response.json();
@@ -72,6 +74,10 @@ function FilterDialog<T>({
   onApply,
   onClose,
 }: FilterDialogProps<T>) {
+  const { t: copy } = useTranslation("workspace");
+
+  const { t } = useTranslation("media");
+
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string>();
   const [notice, setNotice] = useState("");
@@ -123,9 +129,7 @@ function FilterDialog<T>({
     } catch (error) {
       if (change.action === "delete") throw error;
       if (!request.signal.aborted)
-        setFailure(
-          error instanceof Error ? error.message : "Der Filter konnte nicht gespeichert werden.",
-        );
+        setFailure(error instanceof Error ? error.message : copy("couldntSaveTheFilter"));
       return false;
     } finally {
       activeRequest.current = undefined;
@@ -146,7 +150,7 @@ function FilterDialog<T>({
       if (!(await mutate({ action: "create", id, name: trimmed, filter: value }))) return;
     }
     setQuery("");
-    setNotice(editing ? "Filter umbenannt." : "Filter zur Liste hinzugefügt.");
+    setNotice(editing ? copy("filterRenamed") : copy("filterAddedToTheList"));
     setEditing(undefined);
     setName("");
   };
@@ -166,31 +170,29 @@ function FilterDialog<T>({
         aria-labelledby={titleId}
       >
         <header className="saved-filters__heading">
-          <h2 id={titleId}>Gespeicherte Filter</h2>
+          <h2 id={titleId}>{t("savedFilters")}</h2>
           <button
             type="button"
             ref={closeButton}
             className="modal-close-button"
-            aria-label="Gespeicherte Filter schließen"
+            aria-label={t("closeSaved")}
             disabled={saving}
             onClick={onClose}
           >
             ×
           </button>
         </header>
-        {!entries && !failure && <p role="status">Gespeicherte Filter werden geladen …</p>}
+        {!entries && !failure && <p role="status">{t("loadingFilters")}</p>}
         {entries && (entries.length > 5 || query) && (
           <SearchField
-            label="Gespeicherte Filter suchen"
+            label={t("findFilters")}
             value={query}
             onChange={setQuery}
             disabled={saving}
           />
         )}
-        {entries && !entries.length && <p>Noch keine Filter gespeichert.</p>}
-        {matches && query.trim() && !matches.length && (
-          <p role="status">Kein passender Filter gefunden.</p>
-        )}
+        {entries && !entries.length && <p>{t("noSaved")}</p>}
+        {matches && query.trim() && !matches.length && <p role="status">{t("noMatch")}</p>}
         {matches && matches.length > 0 && (
           <ul className="saved-filters__list">
             {matches.map((entry) => (
@@ -211,7 +213,7 @@ function FilterDialog<T>({
                 <button
                   type="button"
                   className="secondary-button"
-                  aria-label={`„${entry.name}“ umbenennen`}
+                  aria-label={copy("renameFilter", { name: entry.name })}
                   disabled={saving}
                   onClick={() => {
                     setEditing(entry.id);
@@ -220,16 +222,16 @@ function FilterDialog<T>({
                     requestAnimationFrame(() => nameInput.current?.focus());
                   }}
                 >
-                  Umbenennen
+                  {t("rename")}
                 </button>
                 <button
                   type="button"
                   className="secondary-button"
-                  aria-label={`„${entry.name}“ löschen`}
+                  aria-label={copy("deleteValue", { value: entry.name })}
                   disabled={saving}
                   onClick={() => setRemoving(entry)}
                 >
-                  Löschen …
+                  {t("deletePrompt")}
                 </button>
               </li>
             ))}
@@ -237,31 +239,26 @@ function FilterDialog<T>({
         )}
         {removing && (
           <ConfirmActionDialog
-            title="Gespeicherten Filter löschen?"
-            confirmLabel="Filter löschen"
+            title={t("deleteSaved")}
+            confirmLabel={t("deleteFilter")}
             returnFocusRef={closeButton}
             onClose={() => setRemoving(undefined)}
             onConfirm={async () => {
               if (!(await mutate({ action: "delete", id: removing.id })))
-                throw new Error("Die Bibliothek hat sich geändert. Öffne die Filter erneut.");
+                throw new Error(copy("theLibraryChangedReopenFilters"));
               if (editing === removing.id) {
                 setEditing(undefined);
                 setName("");
               }
-              setNotice("Filter gelöscht.");
+              setNotice(t("deleted"));
             }}
           >
-            <p>
-              „{removing.name}“ aus den gespeicherten Filtern entfernen? Deine Fotos und die
-              aktuelle Ansicht bleiben erhalten.
-            </p>
+            <p>{copy("removeFilter", { name: removing.name })}</p>
           </ConfirmActionDialog>
         )}
         {(editing || canCreate) && (
           <form className="saved-filters__form" onSubmit={submit}>
-            <label htmlFor={nameId}>
-              {editing ? "Neuer Name" : "Name für den aktuellen Filter"}
-            </label>
+            <label htmlFor={nameId}>{editing ? t("newName") : t("filterName")}</label>
             <input
               ref={nameInput}
               id={nameId}
@@ -274,7 +271,7 @@ function FilterDialog<T>({
               }}
             />
             <button type="submit" className="primary-button" disabled={saving || !name.trim()}>
-              {editing ? "Namen speichern" : "Aktuellen Filter speichern"}
+              {editing ? t("saveName") : t("saveCurrent")}
             </button>
             {editing && (
               <button
@@ -286,14 +283,12 @@ function FilterDialog<T>({
                   setName("");
                 }}
               >
-                Abbrechen
+                {t("cancel")}
               </button>
             )}
           </form>
         )}
-        {entries && !canCreate && canSave && (
-          <p>Die Höchstzahl gespeicherter Filter ist erreicht.</p>
-        )}
+        {entries && !canCreate && canSave && <p>{copy("youveReachedTheLimitForSavedFilters")}</p>}
         {!canSave && <p>{unavailableReason}</p>}
         {notice && <p role="status">{notice}</p>}
         {failure && <p role="alert">{failure}</p>}
@@ -306,7 +301,7 @@ function FilterDialog<T>({
               setRetry((current) => current + 1);
             }}
           >
-            Erneut versuchen
+            {t("tryAgain")}
           </button>
         )}
       </section>
@@ -315,6 +310,8 @@ function FilterDialog<T>({
 }
 
 function FilterButton<T>(props: FilterProps<T> & FilterAvailability & { kind: FilterKind }) {
+  const { t } = useTranslation("media");
+
   const libraryId = useSyncExternalStore(
     subscribeToVerifiedLibraryIdentity,
     getVerifiedWorkspaceLibraryId,
@@ -326,11 +323,11 @@ function FilterButton<T>(props: FilterProps<T> & FilterAvailability & { kind: Fi
         type="button"
         className="secondary-button saved-filters-trigger"
         aria-haspopup="dialog"
-        aria-label={props.compact ? "Gespeicherte Filter" : undefined}
+        aria-label={props.compact ? t("savedFilters") : undefined}
         disabled={!libraryId}
         onClick={() => setOpenForLibrary(libraryId)}
       >
-        {props.compact ? "Filter" : "Gespeicherte Filter"}
+        {props.compact ? t("filter") : t("savedFilters")}
       </button>
       {libraryId &&
         libraryId === openForLibrary &&
@@ -356,6 +353,8 @@ function isOptionalIsoDay(day: string | undefined) {
 }
 
 export function SavedPhotoFilters({ value, canSave = true, onApply }: FilterProps<PhotoFilter>) {
+  const { t: copy } = useTranslation("workspace");
+
   const fits =
     value.search.length <= 1024 &&
     [value.folders, value.persons, value.statuses].every(
@@ -377,10 +376,10 @@ export function SavedPhotoFilters({ value, canSave = true, onApply }: FilterProp
     value.favoritesOnly,
   );
   const reason = !canSave
-    ? "In Alben und Sonderauswahlen kannst du gespeicherte Filter öffnen. Zum Speichern öffne zuerst die Bilderübersicht."
+    ? copy("youCanUseSavedFiltersInAlbums")
     : !hasConditions
-      ? "Wähle zuerst Suche, Ordner, Personen, Status oder Zeitraum, um einen Filter zu speichern."
-      : "Verkleinere die aktuelle Filterauswahl, um sie zu speichern.";
+      ? copy("chooseASearchFolderPersonStatusOr")
+      : copy("selectFewerFiltersToSaveThisSelection");
   return (
     <FilterButton
       kind="photos"
@@ -398,9 +397,11 @@ export function SavedReviewFilters({
   onApply,
   compact,
 }: FilterProps<ReviewFilter>) {
+  const { t: copy } = useTranslation("workspace");
+
   const reason = canSave
-    ? "Kürze den Suchbegriff, um diesen Filter zu speichern."
-    : "Öffne die allgemeine Gesichtsprüfung, um einen Filter zu speichern.";
+    ? copy("shortenYourSearchToSaveThisFilter")
+    : copy("openTheMainFaceReviewToSave");
   return (
     <FilterButton
       kind="review"

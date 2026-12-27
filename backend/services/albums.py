@@ -198,11 +198,17 @@ def create_album(
     layout_draft: dict | None = None,
     kind: AlbumKind | None = None,
     suggestion_id: str | None = None,
+    review_revision: int | None = None,
     require_visible: bool = False,
 ) -> dict:
     album_id, timestamp = uuid4().hex, _now()
     with _album_write() as conn:
         if suggestion_id is not None:
+            review = conn.execute(
+                "SELECT revision, rejected FROM trip_review WHERE suggestion_id=?", (suggestion_id,)
+            ).fetchone()
+            if (review and review[1]) or (review[0] if review else 0) != (review_revision or 0):
+                raise AlbumPhotosMissingError("Die Auswahl wurde geändert. Lade den Vorschlag erneut.")
             saved = conn.execute("SELECT id FROM album WHERE suggestion_id = ?", (suggestion_id,)).fetchone()
             if saved is not None:
                 return _get_album(conn, saved["id"])

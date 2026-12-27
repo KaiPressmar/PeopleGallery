@@ -213,8 +213,20 @@
   cursor: pointer;
 }
 
-.person-directory__tile:hover {
-  background: var(--theme-group);
+@media (hover: hover) {
+  .person-directory__tile {
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .person-directory__tile:enabled:hover {
+    background: var(--theme-group);
+  }
+  .person-directory__tile > .person-directory__preview {
+    outline: 2px solid transparent;
+    transition: outline-color var(--dur-fast) var(--ease);
+  }
+  .person-directory__tile:enabled:hover > .person-directory__preview {
+    outline-color: var(--theme-action);
+  }
 }
 
 .person-directory
@@ -331,7 +343,7 @@
 
 .person-directory__favorite.favorite-toggle--overlay:not(.favorite-toggle--active) {
   opacity: 0;
-  transition: opacity 0.18s ease;
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .person-directory__grid--photos > li:hover .person-directory__favorite,
@@ -516,10 +528,6 @@
 }
 
 @media (max-width: 470px) {
-  .person-directory__link-verb {
-    display: none;
-  }
-
   .person-directory__photo-tools {
     gap: 4px;
   }

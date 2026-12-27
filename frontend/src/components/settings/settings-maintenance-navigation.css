@@ -168,10 +168,6 @@
   border-radius: var(--radius-control);
 }
 
-.settings-page .settings-clustering-details__values > span {
-  border-radius: var(--radius-sm);
-}
-
 .settings-page :is(.settings-meta, .settings-clustering-details) > summary {
   width: fit-content;
   min-block-size: 36px;
@@ -206,11 +202,21 @@
   border-radius: var(--radius-control);
   background: var(--theme-group);
   box-shadow: none;
+  transform: none;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
 }
 
-.settings-page :is(.settings-format-preset, .settings-theme-option, .settings-toggle-row):hover {
-  background: var(--theme-selected);
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .settings-page
+    :is(.settings-format-preset, .settings-theme-option, .settings-toggle-row):hover:not(
+      :disabled,
+      :has(:disabled),
+      [aria-disabled="true"]
+    ) {
+    background: var(--theme-selected);
+  }
 }
 
 .settings-page
@@ -254,7 +260,7 @@
   padding-block-end: 20px;
 }
 
-.settings-tasks h3 {
+.settings-tasks :is(h2, h3) {
   margin: 0 0 4px;
   color: var(--theme-text-secondary);
   font-size: var(--font-control);
@@ -278,16 +284,62 @@
   font-size: var(--font-control);
 }
 
-.settings-tasks .settings-nav__link:hover {
-  background: var(--theme-selected);
-  color: var(--theme-selected-text);
+@media (hover: hover) and (pointer: fine) {
+  .settings-tasks .settings-nav__link:where(:enabled):hover {
+    background: var(--theme-selected);
+    color: var(--theme-selected-text);
+  }
+  .settings-nav__link:enabled:hover > svg {
+    color: currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-nav__link > svg {
+      transition:
+        color var(--dur-fast) var(--ease),
+        translate var(--dur-fast) var(--ease);
+    }
+    .settings-tasks .settings-nav__link:enabled:hover > svg:last-child {
+      translate: 2px;
+    }
+  }
 }
 
-.settings-tasks svg {
+.settings-navigation .settings-nav__link,
+.settings-task-results .settings-nav__link,
+.settings-maintenance-nav .settings-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.35;
+}
+/* The dot and its accessible description leave the destination name intact. */
+.settings-nav__link[aria-description]::after {
+  content: "";
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  border: 1px solid currentColor;
+}
+
+.settings-nav__link > span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.settings-index__matches {
+  display: grid;
+  gap: 16px;
+}
+.settings-nav__link > svg {
   flex: none;
   color: var(--theme-text-secondary);
 }
 
+.settings-nav__link[aria-current] > svg {
+  color: currentColor;
+}
 .settings-task-results {
   display: grid;
   gap: 16px;
@@ -309,7 +361,7 @@
   font-size: var(--font-section);
 }
 
-#settings-daten :is(h3, h4)[id] {
+:is(#settings-daten, #settings-modelle) :is(h3, h4)[id] {
   scroll-margin-block-start: 16px;
 }
 
@@ -355,13 +407,63 @@
     font-weight: 650;
   }
 
-  .settings-page .settings-compact-navigation .app-select {
+  /* Keep the native picker for keyboard and touch. Its display value can
+     wrap separately because a closed native select truncates long labels. */
+  .settings-compact-navigation__picker {
+    position: relative;
+    min-inline-size: 0;
+  }
+  .settings-compact-navigation__picker > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
     min-block-size: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--theme-control-border);
+    border-radius: var(--radius-control);
+    background: var(--theme-group);
+    color: var(--theme-text);
+    font-size: var(--font-control);
+    overflow-wrap: anywhere;
+  }
+  .settings-compact-navigation__picker svg {
+    flex: none;
+  }
+  .settings-page .settings-compact-navigation .app-select {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .settings-compact-navigation__picker:focus-within {
+    outline: 2px solid var(--theme-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
   }
 
   .settings-page .settings-group,
-  #settings-daten :is(h3, h4)[id] {
-    scroll-margin-block-start: calc(76px + 1.5rem);
+  :is(#settings-daten, #settings-modelle) :is(h3, h4)[id] {
+    scroll-margin-block-start: calc(var(--settings-nav-offset, 76px) + 10px);
+  }
+}
+
+@media (max-width: 900px) and (max-height: 480px) {
+  .settings-compact-navigation__caption:not([data-pending]) {
+    display: none;
+  }
+  .settings-page .settings-navigation {
+    padding-block-end: 4px;
+  }
+  .settings-page :is(.settings-group, .settings-language, #model-download-policy),
+  :is(#settings-daten, #settings-modelle) :is(h3, h4)[id] {
+    scroll-margin-block-start: calc(var(--settings-nav-offset, 52px) + 6px);
+  }
+  .settings-task-search {
+    gap: 6px;
+    padding: 10px 12px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
 }
 
@@ -399,8 +501,14 @@
   .settings-maintenance-compact {
     display: none;
   }
+  .settings-page .settings-index .settings-nav__link:not([aria-current]):hover {
+    background: var(--theme-group);
+    color: var(--theme-text);
+  }
   .settings-index {
     display: grid;
+    padding-inline-end: 12px;
+    border-inline-end: 1px solid var(--theme-border);
     grid-template-rows: auto minmax(0, 1fr);
     gap: 12px;
     min-width: 0;
@@ -421,7 +529,7 @@
     background: transparent;
     padding: 0;
   }
-  .settings-index .settings-tasks h3 {
+  .settings-index .settings-tasks :is(h2, h3) {
     padding-inline: 10px;
     font-size: var(--font-meta);
   }
@@ -430,11 +538,13 @@
     font-weight: 500;
     line-height: 1.35;
   }
-  .settings-index .settings-tasks svg {
+  .settings-index .settings-tasks svg:last-child {
     display: none;
   }
-  .settings-index .settings-tasks .settings-nav__link:hover {
-    background: var(--theme-group);
+  @media (hover: hover) and (pointer: fine) {
+    .settings-index .settings-tasks .settings-nav__link:enabled:hover:not([aria-current]) {
+      background: var(--theme-group);
+    }
   }
   .settings-index .settings-nav__link {
     overflow-wrap: anywhere;
@@ -444,4 +554,35 @@
   .settings-index {
     display: none;
   }
+}
+
+.settings-page .settings-tasks .settings-nav__link[aria-current="location"] {
+  box-shadow: inset 3px 0 var(--theme-action);
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}
+
+.settings-language,
+#model-download-policy {
+  scroll-margin-block-start: 1rem;
+}
+
+@media (max-width: 900px) {
+  .settings-language,
+  #model-download-policy {
+    scroll-margin-block-start: calc(var(--settings-nav-offset, 76px) + 10px);
+  }
+}
+
+.settings-recovery {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block-start: 10px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--theme-border);
+}
+
+.settings-recovery :is(h4, p) {
+  margin: 0;
 }

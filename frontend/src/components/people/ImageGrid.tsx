@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import React, {
   useCallback,
   useEffect,
@@ -37,6 +39,7 @@ import {
   photoWindowBand,
   PHOTO_WINDOW_BAND,
   positionPhotos,
+  groupFormats,
   type CachedPreview,
 } from "./photoGridLayout";
 import "./ImageGrid.css";
@@ -156,6 +159,9 @@ const ImageCard = React.memo(function ImageCard({
   previews: Map<string, CachedPreview>;
   onPreviewRatioChanged: () => void;
 }) {
+  const { t: copy } = useTranslation("workspace");
+
+  const { t } = useTranslation("media");
   // Cards unmount when they leave the window or change columns on resize. Retain their
   // preview state across those remounts, but render thumbnail load/retry updates in each card.
   const [{ preview, retry, failureEpoch }, setCachedPreview] = useState<CachedPreview>(
@@ -226,7 +232,7 @@ const ImageCard = React.memo(function ImageCard({
       style={{ aspectRatio }}
     >
       {preview === "error" ? (
-        <span className="image-gallery-card__error">Vorschau nicht verfügbar</span>
+        <span className="image-gallery-card__error">{t("previewUnavailable")}</span>
       ) : (
         <img
           key={previewSrc}
@@ -241,7 +247,7 @@ const ImageCard = React.memo(function ImageCard({
           onError={() => {
             updatePreview({ retry, preview: "error", failureEpoch: requestEpoch });
           }}
-          alt={interactionsDisabled ? img.filename || "Foto" : ""}
+          alt={interactionsDisabled ? img.filename || t("photo") : ""}
         />
       )}
 
@@ -250,10 +256,10 @@ const ImageCard = React.memo(function ImageCard({
         className="image-gallery-card__open"
         aria-label={
           selecting
-            ? `${img.filename || "Bild"} auswählen`
+            ? t("selectImage", { name: img.filename || t("image") })
             : isVideo
-              ? `${img.filename || "Video"} abspielen`
-              : `${img.filename || "Bild"} in Galerie öffnen`
+              ? t("playVideo", { name: img.filename || t("video") })
+              : t("openImage", { name: img.filename || t("image") })
         }
         aria-describedby={showPendingAnalysis ? pendingAnalysisId : undefined}
         aria-pressed={selecting ? selected : undefined}
@@ -279,8 +285,8 @@ const ImageCard = React.memo(function ImageCard({
         <button
           type="button"
           className="image-gallery-card__preview"
-          aria-label={`${img.filename || "Bild"} in Galerie öffnen`}
-          title="In Galerie öffnen"
+          aria-label={t("openImage", { name: img.filename || t("image") })}
+          title={t("openInGallery")}
           disabled={interactionsDisabled}
           onClick={() => onOpen(img.id)}
         />
@@ -290,10 +296,10 @@ const ImageCard = React.memo(function ImageCard({
           type="button"
           className="secondary-button image-gallery-card__retry"
           disabled={interactionsDisabled}
-          aria-label={`Vorschau von ${img.filename || "Bild"} erneut laden`}
+          aria-label={t("retryImage", { name: img.filename || t("image") })}
           onClick={retryPreview}
         >
-          Vorschau erneut laden
+          {t("reloadPreview")}
         </button>
       )}
 
@@ -303,23 +309,23 @@ const ImageCard = React.memo(function ImageCard({
             type="button"
             disabled={interactionsDisabled}
             tabIndex={-1}
-            title="Vollständigen Dateipfad kopieren"
-            aria-label={`Dateipfad von ${img.filename || "Bild"} kopieren`}
+            title={t("copyFullFilePath")}
+            aria-label={t("copyImagePath", { name: img.filename || t("image") })}
             onClick={(event) => void copyImagePath(event, img)}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            Pfad
+            {t("path")}
           </button>
           <button
             type="button"
             disabled={interactionsDisabled}
             tabIndex={-1}
-            title="Datei im Explorer oder Dateimanager anzeigen"
-            aria-label={`Speicherort von ${img.filename || "Bild"} öffnen`}
+            title={t("showFileInFileManager")}
+            aria-label={t("revealImage", { name: img.filename || t("image") })}
             onClick={(event) => void revealImage(event, img)}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            Ordner
+            {t("folder")}
           </button>
         </div>
       )}
@@ -329,14 +335,14 @@ const ImageCard = React.memo(function ImageCard({
           className="image-location-count"
           title={img.locations.map((location) => location.path).join("\n")}
         >
-          {img.location_count} Speicherorte
+          {img.location_count} {copy("fileLocations")}
         </span>
       )}
 
       <FavoriteToggle
         imageId={img.id}
         loaded={img.is_favorite}
-        filename={img.filename || "Bild"}
+        filename={img.filename || t("image")}
         variant={selecting ? "badge" : "overlay"}
         className="image-gallery-card__favorite"
         disabled={interactionsDisabled}
@@ -344,20 +350,20 @@ const ImageCard = React.memo(function ImageCard({
 
       {showPendingAnalysis && (
         <span id={pendingAnalysisId} className="image-gallery-card__face-analysis">
-          Gesichtsanalyse ausstehend
+          {t("faceAnalysisPending")}
         </span>
       )}
       {isVideo && !selecting && (
         <span className="image-gallery-card__duration" aria-hidden="true">
           <Icon name="play" size={14} />
-          {img.duration_ms ? formatMediaTime(img.duration_ms) : "Video"}
+          {img.duration_ms ? formatMediaTime(img.duration_ms) : copy("videoLabel")}
         </span>
       )}
 
       {preview !== "error" && !selecting && !showPendingAnalysis && !isVideo && (
         <span className="image-open-cue" aria-hidden="true">
           <span className="image-open-cue__icon">↗</span>
-          <span>Vollbild öffnen</span>
+          <span>{copy("openFullScreen")}</span>
         </span>
       )}
 
@@ -393,10 +399,12 @@ function SingleFavoriteMenuItem({
   image: FaceImage;
   onSelect: (favorite: boolean) => void;
 }) {
+  const { t } = useTranslation("media");
+
   const { favorite } = useFavorite(image.id, image.is_favorite);
   return (
     <button type="button" role="menuitem" tabIndex={-1} onClick={() => onSelect(!favorite)}>
-      {favorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"}
+      {favorite ? t("removeFromFavorites") : t("markAsFavorite")}
     </button>
   );
 }
@@ -434,6 +442,10 @@ const ImageGrid: React.FC<ImageGridProps> = ({
   onAddToAlbum,
   emptyState,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+
+  const { t, i18n } = useTranslation("media");
+
   const [editing, setEditing] = useState<{ image: FaceImage; face: FaceImage["faces"][number] }>();
   const [gallerySelection, setGallerySelection] = useState<{
     photo: FaceImage;
@@ -552,12 +564,23 @@ const ImageGrid: React.FC<ImageGridProps> = ({
   const [previewRevision, updatePreviewRevision] = useState(0);
   const onPreviewRatioChanged = useCallback(() => updatePreviewRevision((value) => value + 1), []);
   // Every size uses the positioned grid: the DOM follows the list order, which is also the tab order.
+  const formats = useMemo(
+    () => groupFormats(i18n.language, t("noFolder"), t("noDate")),
+    [i18n.language, t],
+  );
   const positioned = useMemo(
     () =>
       viewport.width > 0
-        ? positionPhotos(images, viewport.width, viewport.columns, previews.current, grouping)
+        ? positionPhotos(
+            images,
+            viewport.width,
+            viewport.columns,
+            previews.current,
+            grouping,
+            formats,
+          )
         : null,
-    [images, grouping, previewRevision, viewport.columns, viewport.width],
+    [images, grouping, formats, previewRevision, viewport.columns, viewport.width],
   );
   const windowPhotos = useMemo(() => {
     if (!positioned) return [];
@@ -803,11 +826,9 @@ const ImageGrid: React.FC<ImageGridProps> = ({
       event.stopPropagation();
       try {
         await copyTextToClipboard(image.image_path);
-        showFileActionMessage("Dateipfad kopiert");
+        showFileActionMessage(t("filePathCopied"));
       } catch (error) {
-        showFileActionMessage(
-          error instanceof Error ? error.message : "Dateipfad konnte nicht kopiert werden",
-        );
+        showFileActionMessage(error instanceof Error ? error.message : t("couldNotCopyFilePath"));
       }
     },
     [showFileActionMessage],
@@ -819,10 +840,10 @@ const ImageGrid: React.FC<ImageGridProps> = ({
       event.stopPropagation();
       try {
         await openImageLocation(image.id, image.image_path);
-        showFileActionMessage("Dateispeicherort geöffnet");
+        showFileActionMessage(t("fileLocationOpened"));
       } catch (error) {
         showFileActionMessage(
-          error instanceof Error ? error.message : "Dateispeicherort konnte nicht geöffnet werden",
+          error instanceof Error ? error.message : t("couldNotOpenFileLocation"),
         );
       }
     },
@@ -842,16 +863,12 @@ const ImageGrid: React.FC<ImageGridProps> = ({
         showFileActionMessage(
           count === 1
             ? favorite
-              ? "Als Favorit markiert"
-              : "Aus Favoriten entfernt"
-            : `${count.toLocaleString("de-DE")} Fotos ${favorite ? "zu Favoriten hinzugefügt" : "aus Favoriten entfernt"}`,
+              ? t("markedAsFavorite")
+              : t("removedFromFavorites")
+            : `${count.toLocaleString(i18n.language)} ${t("photosLabel")} ${favorite ? copy("addedToFavorites") : copy("removedFromFavorites")}`,
         );
       } catch (error) {
-        showFileActionMessage(
-          error instanceof Error
-            ? error.message
-            : "Die Favoriten konnten nicht gespeichert werden.",
-        );
+        showFileActionMessage(error instanceof Error ? error.message : t("couldNotSaveFavorites"));
       }
     },
     [showFileActionMessage],
@@ -879,9 +896,9 @@ const ImageGrid: React.FC<ImageGridProps> = ({
     return (
       <div className="empty-image-state">
         <span className="folder-icon" aria-hidden="true" />
-        <h3>{emptyState?.title ?? "Keine Bilder in dieser Auswahl"}</h3>
+        <h3>{emptyState?.title ?? t("noPhotosInThisSelection")}</h3>
         {(!emptyState || emptyState.text) && (
-          <p>{emptyState?.text ?? "Ändere die aktiven Filter, um andere Bilder zu sehen."}</p>
+          <p>{emptyState?.text ?? t("changeTheActiveFiltersToSee")}</p>
         )}
       </div>
     );
@@ -998,7 +1015,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
             ref={photoMenuRef}
             className="photo-context-menu"
             role="menu"
-            aria-label="Fotoaktionen"
+            aria-label={t("photoActions")}
             style={{ left: photoMenu.x, top: photoMenu.y }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) dismissPhotoMenu();
@@ -1040,7 +1057,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                 openGallery(menuImage.id);
               }}
             >
-              In Galerie öffnen
+              {t("openInGallery")}
             </button>
             <button
               type="button"
@@ -1053,8 +1070,10 @@ const ImageGrid: React.FC<ImageGridProps> = ({
               }}
             >
               {menuSelection && menuSelection.size > 1
-                ? `${menuSelection.size.toLocaleString("de-DE")} Fotos zum Album hinzufügen`
-                : "Zum Album hinzufügen"}
+                ? copy("addValuePhotosToAlbum", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })
+                : t("addToAlbum")}
             </button>
             <button
               type="button"
@@ -1065,7 +1084,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                 void revealImage(event, menuImage);
               }}
             >
-              Im Ordner anzeigen
+              {t("showInFolder")}
             </button>
             {menuSelection && menuSelection.size > 1 ? (
               <>
@@ -1078,7 +1097,11 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                     dismissPhotoMenu(true);
                     void changeFavorites([...menuSelection], true);
                   }}
-                >{`Auswahl zu Favoriten hinzufügen (${menuSelection.size.toLocaleString("de-DE")})`}</button>
+                >
+                  {copy("addSelectionToFavoritesValue", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })}
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -1088,7 +1111,11 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                     dismissPhotoMenu(true);
                     void changeFavorites([...menuSelection], false);
                   }}
-                >{`Auswahl aus Favoriten entfernen (${menuSelection.size.toLocaleString("de-DE")})`}</button>
+                >
+                  {copy("removeSelectionFromFavoritesValue", {
+                    value: menuSelection.size.toLocaleString(locale.language),
+                  })}
+                </button>
               </>
             ) : (
               <SingleFavoriteMenuItem
@@ -1111,8 +1138,8 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                 }}
               >
                 {menuSelection && menuSelection.size > 1
-                  ? `${menuSelection.size.toLocaleString("de-DE")} Fotos aus Album entfernen`
-                  : "Aus Album entfernen"}
+                  ? copy("removeSelection", { count: menuSelection.size })
+                  : t("removeFromAlbum")}
               </button>
             )}
             <button
@@ -1124,7 +1151,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
                 void copyImagePath(event, menuImage);
               }}
             >
-              Dateipfad kopieren
+              {t("copyFilePath")}
             </button>
           </div>
         )}
@@ -1146,7 +1173,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
               if (!isLoadingMore && !interactionsDisabled) onLoadMore();
             }}
           >
-            {isLoadingMore ? "Weitere Bilder werden geladen …" : "Weitere Bilder laden"}
+            {isLoadingMore ? t("loadingMorePhotos") : t("loadMorePhotos")}
           </button>
         </div>
       )}

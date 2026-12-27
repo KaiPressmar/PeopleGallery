@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import {
   API_BASE,
   apiFetch,
@@ -21,12 +22,10 @@ export interface SavedManualFace {
 export async function fetchManualFacePreview(imageId: number, signal: AbortSignal) {
   const response = await apiFetch(`${API_BASE}/images/${imageId}/manual-face-preview`, { signal });
   if (!response.ok) {
-    throw new Error(
-      await readApiError(response, "Das Foto konnte nicht sicher zum Markieren geladen werden."),
-    );
+    throw new Error(await readApiError(response, i18next.t("review:loadMarkPhotoFailed")));
   }
   const token = response.headers.get("X-Face-Preview");
-  if (!token) throw new Error("Die Bildvorschau konnte nicht bestätigt werden. Lade sie erneut.");
+  if (!token) throw new Error(i18next.t("review:confirmPreviewFailed"));
   return {
     blob: await response.blob(),
     token,
@@ -52,9 +51,7 @@ export async function saveManualFace(
     }),
   });
   if (!response.ok) {
-    throw new Error(
-      await readApiError(response, "Die Markierung konnte nicht gespeichert werden."),
-    );
+    throw new Error(await readApiError(response, i18next.t("review:saveMarkFailed")));
   }
   invalidatePersonsCache();
   return response.json();
@@ -70,7 +67,7 @@ export async function fetchManualFaceSuggestions(
     headers: { "X-Face-Preview": previewToken },
   });
   if (!response.ok) {
-    throw new Error(await readApiError(response, "Es konnten keine Vorschläge geladen werden."));
+    throw new Error(await readApiError(response, i18next.t("review:loadFaceSuggestionsFailed")));
   }
   const { items } = await response.json();
   return Array.isArray(items) ? items : [];
@@ -101,7 +98,7 @@ export async function saveFaceCorrection(
     }),
   });
   if (!response.ok) {
-    throw new Error(await readApiError(response, "Der Rahmen konnte nicht gespeichert werden."));
+    throw new Error(await readApiError(response, i18next.t("review:saveBoxFailed")));
   }
   invalidateFaceCrop(correction.id);
 }

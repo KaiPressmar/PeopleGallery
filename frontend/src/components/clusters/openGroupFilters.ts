@@ -1,22 +1,23 @@
+import i18next from "i18next";
 /** Size sorting and filtering for the „Ohne Namen“ list. Pure, so it can be tested. */
 import { formatCount } from "../../utils/germanFormatting";
 
 export type OpenGroupSort = "default" | "largest" | "smallest";
 export type OpenGroupSize = "all" | "1" | "2-3" | "4-10" | "11+";
 
-export const OPEN_GROUP_SIZES: ReadonlyArray<{ value: OpenGroupSize; label: string }> = [
-  { value: "all", label: "Alle Größen" },
-  { value: "1", label: "1 Gesicht" },
-  { value: "2-3", label: "2–3 Gesichter" },
-  { value: "4-10", label: "4–10 Gesichter" },
-  { value: "11+", label: "11+ Gesichter" },
-];
+export const OPEN_GROUP_SIZES = [
+  { value: "all", label: "allGroupSizes" },
+  { value: "1", label: "oneGroupFace" },
+  { value: "2-3", label: "twoThreeGroupFaces" },
+  { value: "4-10", label: "fourTenGroupFaces" },
+  { value: "11+", label: "elevenGroupFaces" },
+] as const satisfies ReadonlyArray<{ value: OpenGroupSize; label: string }>;
 
-export const OPEN_GROUP_SORTS: ReadonlyArray<{ value: OpenGroupSort; label: string }> = [
-  { value: "default", label: "Standard" },
-  { value: "largest", label: "Größte zuerst" },
-  { value: "smallest", label: "Kleinste zuerst" },
-];
+export const OPEN_GROUP_SORTS = [
+  { value: "default", label: "sort_default" },
+  { value: "largest", label: "largestFirst" },
+  { value: "smallest", label: "smallestFirst" },
+] as const satisfies ReadonlyArray<{ value: OpenGroupSort; label: string }>;
 
 export function matchesGroupSize(faceCount: number, size: OpenGroupSize) {
   switch (size) {
@@ -62,9 +63,12 @@ export function groupTitle(group: { cluster_label?: string | null; face_count: n
   const label = group.cluster_label?.trim();
   if (label) return label;
   return group.face_count === 1
-    ? "Gruppe mit 1 Gesicht"
-    : `Gruppe mit ${formatCount(group.face_count)} Gesichtern`;
+    ? i18next.t("review:groupWith1Face")
+    : i18next.t("review:groupWithFaces", {
+        total: formatCount(group.face_count, i18next.language),
+      });
 }
 
 /** The internal group number, for tooltips and support. */
-export const groupNumberLabel = (clusterId: number) => `Gruppe ${clusterId}`;
+export const groupNumberLabel = (clusterId: number) =>
+  i18next.t("review:numberedGroup", { groupId: clusterId });

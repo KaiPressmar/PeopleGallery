@@ -1,5 +1,5 @@
 name: Report a bug
-description: Tell us what went wrong in Face Manager.
+description: Tell us what went wrong in PeopleGallery.
 body:
   - type: markdown
     attributes:
@@ -19,7 +19,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Face Manager version
+      label: PeopleGallery version
       description: Use the version displayed in the app or the source commit.
       placeholder: "0.13.0"
     validations:

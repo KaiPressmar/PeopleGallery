@@ -1,4 +1,4 @@
-"""Discover, download, verify, and launch Face Manager updates."""
+"""Discover, download, verify, and launch PeopleGallery updates."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlparse
 
+from ..changelog import CHANGELOG_CATEGORIES, ENGLISH_CATEGORIES
 from ..config import get_build_variant, get_project_root
 from . import update_signing
 from .events import event_hub
@@ -29,8 +30,9 @@ from .ubuntu_update import launch_ubuntu_installer, terminal_command
 
 logger = logging.getLogger("face_manager.updates")
 
-GITHUB_REPOSITORY = "KaiPressmar/face-manager"
-GITHUB_LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/releases/latest"
+# The numeric GitHub repository ID survives the rename. Never follow name redirects.
+GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repositories/1261113380/releases/latest"
+RELEASE_REPOSITORIES = ("KaiPressmar/PeopleGallery", "KaiPressmar/face-manager")
 UPDATE_CHECK_INTERVAL_SECONDS = 60 * 60
 SEMVER_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$", re.ASCII)
 SHA256_PATTERN = re.compile(r"([a-fA-F0-9]{64}) [ *](\S+)")
@@ -46,9 +48,7 @@ CACHE_PACKAGE_PATTERNS = (
 PARTIAL_SUFFIX = re.compile(r"(?:\.[a-z0-9_]{8})?\.part$")
 PARTIAL_MAX_AGE_SECONDS = 24 * 60 * 60
 INSTALLER_GRACE_SECONDS = 60 * 60
-ALLOWED_DOWNLOAD_HOSTS = {
-    "api.github.com",
-    "github.com",
+ASSET_REDIRECT_HOSTS = {
     "objects.githubusercontent.com",
     "github-releases.githubusercontent.com",
     "release-assets.githubusercontent.com",
@@ -77,7 +77,17 @@ def _release_sections(body: str) -> list[dict[str, object]]:
             sections.append(current)
         elif line.startswith("- ") and current is not None:
             current["items"].append(line[2:].strip())
-    return [section for section in sections if section["items"]]
+    populated = [section for section in sections if section["items"]]
+    titles = dict(zip(ENGLISH_CATEGORIES, CHANGELOG_CATEGORIES, strict=True))
+    originals = {section["title"]: section for section in populated}
+    result = []
+    for section in populated:
+        original = originals.get(titles.get(section["title"]))
+        if original is not None:
+            original["english"] = section
+        else:
+            result.append(section)
+    return result
 
 
 def _asset_name(version: str, variant: str) -> str | None:
@@ -105,25 +115,36 @@ def parse_latest_release(
     version_tuple = parse_semver(tag)
     version = ".".join(str(part) for part in version_tuple)
     current_tuple = parse_semver(current_version)
-    release_url = str(payload.get("html_url") or "").strip()
-    if release_url != f"https://github.com/{GITHUB_REPOSITORY}/releases/tag/{tag}":
+    release_url = payload.get("html_url")
+    for repository in RELEASE_REPOSITORIES:
+        if release_url == f"https://github.com/{repository}/releases/tag/{tag}":
+            break
+    else:
         raise UpdateError("GitHub lieferte keine vertrauenswürdige Release-Adresse.")
 
     installer_name = _asset_name(version, variant)
     raw_assets = payload.get("assets", [])
     if not isinstance(raw_assets, list):
         raise UpdateError("GitHub lieferte eine ungültige Paketliste.")
-    assets = {str(asset.get("name")): asset for asset in raw_assets if isinstance(asset, dict) and asset.get("name")}
     candidate = None
     signed = update_signing.signing_required()
     signature_name = f"{installer_name}{update_signing.SIGNATURE_SUFFIX}"
+    checksum_name = f"{installer_name}.sha256"
+    assets = {}
+    for asset in raw_assets:
+        name = asset.get("name") if isinstance(asset, dict) else None
+        if installer_name is None or name not in (installer_name, checksum_name, signature_name):
+            continue
+        expected = f"https://github.com/{repository}/releases/download/{tag}/{name}"
+        if name in assets or asset.get("browser_download_url") != expected:
+            raise UpdateError(f"Unsichere Download-Adresse für {name}.")
+        assets[name] = asset
     if (
         installer_name is not None
         and installer_name in assets
-        and f"{installer_name}.sha256" in assets
+        and checksum_name in assets
         and (not signed or signature_name in assets)
     ):
-        checksum_name = f"{installer_name}.sha256"
         installer = assets[installer_name]
         checksum = assets[checksum_name]
         candidate = {
@@ -133,11 +154,8 @@ def parse_latest_release(
             "installer_digest": str(installer.get("digest") or ""),
             "checksum_url": str(checksum.get("browser_download_url") or ""),
         }
-        _validate_asset_url(candidate["installer_url"], tag, installer_name)
-        _validate_asset_url(candidate["checksum_url"], tag, checksum_name)
         if signed:
             candidate["signature_url"] = str(assets[signature_name].get("browser_download_url") or "")
-            _validate_asset_url(candidate["signature_url"], tag, signature_name)
 
     result: dict[str, object] = {
         "current_version": current_version,
@@ -153,21 +171,21 @@ def parse_latest_release(
     return result, candidate
 
 
-def _validate_asset_url(url: str, tag: str, expected_name: str) -> None:
-    expected = f"https://github.com/{GITHUB_REPOSITORY}/releases/download/{tag}/{expected_name}"
-    if url != expected:
-        raise UpdateError(f"Unsichere Download-Adresse für {expected_name}.")
-
-
-def _validate_final_download_url(url: str) -> None:
+def _validate_final_download_url(url: str, requested_url: str) -> None:
+    if url == requested_url:
+        return
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.netloc.lower() not in ALLOWED_DOWNLOAD_HOSTS:
+    if parsed.scheme != "https" or parsed.netloc.lower() not in ASSET_REDIRECT_HOSTS:
         raise UpdateError("Der Download wurde auf einen unbekannten Server umgeleitet.")
 
 
 class _UpdateRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        _validate_final_download_url(newurl)
+        # Metadata must come directly from the selected repository. Only
+        # downloads may follow GitHub's temporary signed asset links.
+        if req.full_url.startswith("https://api.github.com/"):
+            raise UpdateError("GitHub hat die Update-Anfrage umgeleitet.")
+        _validate_final_download_url(newurl, req.full_url)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -268,6 +286,8 @@ class UpdateManager:
 
             try:
                 with self._request(GITHUB_LATEST_RELEASE_URL) as response:
+                    if response.geturl() != GITHUB_LATEST_RELEASE_URL:
+                        raise UpdateError("GitHub hat die Update-Anfrage umgeleitet.")
                     payload = json.loads(response.read().decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise UpdateError("GitHub lieferte ungültige Release-Informationen.")
@@ -296,7 +316,7 @@ class UpdateManager:
         except FileNotFoundError:
             return
         except (OSError, UpdateError):
-            logger.warning("Could not inspect Face Manager update cache", exc_info=True)
+            logger.warning("Could not inspect PeopleGallery update cache", exc_info=True)
             return
 
         now = time.time()
@@ -352,12 +372,15 @@ class UpdateManager:
 
         with self._download_lock:
             if self._download_state.get("status") == "downloading":
-                if self._download_state.get("version") != version:
+                if self._download_state.get("version") != version or self._download_state.get(
+                    "installer_url"
+                ) != candidate.get("installer_url"):
                     raise UpdateError("Eine andere Update-Version wird bereits heruntergeladen.")
                 return self._public_download_state()
             self._download_state = {
                 "status": "downloading",
                 "version": version,
+                "installer_url": candidate.get("installer_url"),
                 "installer_name": candidate["installer_name"],
                 "downloaded_bytes": 0,
                 "total_bytes": None,
@@ -372,7 +395,7 @@ class UpdateManager:
                     name="face-manager-update-download",
                 ).start()
             except Exception as exc:
-                logger.exception("Could not start Face Manager update download")
+                logger.exception("Could not start PeopleGallery update download")
                 self._set_download_error(candidate, exc)
             return self._public_download_state()
 
@@ -423,7 +446,7 @@ class UpdateManager:
             self._set_download_ready(candidate, final_path, size, expected_checksum, signature)
             self.cleanup_cache(target_directory, current_version)
         except Exception as exc:
-            logger.exception("Face Manager update download failed")
+            logger.exception("PeopleGallery update download failed")
             self._set_download_error(candidate, exc)
 
     def _download_file(self, candidate: dict[str, str], final_path: Path, expected_checksum: str) -> int:
@@ -431,7 +454,7 @@ class UpdateManager:
         digest = hashlib.sha256()
         try:
             with self._request(candidate["installer_url"], timeout=60.0) as response:
-                _validate_final_download_url(response.geturl())
+                _validate_final_download_url(response.geturl(), candidate["installer_url"])
                 total_header = response.headers.get("Content-Length")
                 total = int(total_header) if total_header else None
                 with self._download_lock:
@@ -482,6 +505,7 @@ class UpdateManager:
                 "downloaded_bytes": size,
                 "total_bytes": size,
                 "path": str(path.absolute()),
+                "installer_url": candidate.get("installer_url"),
                 "sha256": checksum,
                 "signature": signature,
             }
@@ -489,7 +513,7 @@ class UpdateManager:
 
     def _fetch_checksum(self, candidate: dict[str, str]) -> str:
         with self._request(candidate["checksum_url"]) as response:
-            _validate_final_download_url(response.geturl())
+            _validate_final_download_url(response.geturl(), candidate["checksum_url"])
             checksum_text = response.read(4097).decode("ascii", errors="strict")
         match = SHA256_PATTERN.fullmatch(checksum_text.rstrip("\r\n"))
         if len(checksum_text) > 4096 or not match or match[2] != candidate["installer_name"]:
@@ -507,7 +531,7 @@ class UpdateManager:
         if not candidate.get("signature_url"):
             raise UpdateError("Für diesen Installer fehlt die Signatur.")
         with self._request(candidate["signature_url"]) as response:
-            _validate_final_download_url(response.geturl())
+            _validate_final_download_url(response.geturl(), candidate["signature_url"])
             signature_text = response.read(4097).decode("ascii", errors="strict")
         signature = signature_text.rstrip("\r\n")
         if len(signature_text) > 4096 or not update_signing.verify_update_signature(
@@ -518,7 +542,11 @@ class UpdateManager:
 
     def _public_download_state(self) -> dict[str, object]:
         with self._download_lock:
-            return {key: value for key, value in self._download_state.items() if key not in {"path", "signature"}}
+            return {
+                key: value
+                for key, value in self._download_state.items()
+                if key not in {"path", "signature", "installer_url"}
+            }
 
     def download_state(self) -> dict[str, object]:
         return self._public_download_state()
@@ -545,6 +573,7 @@ class UpdateManager:
                 or state.get("status") != "ready"
                 or state.get("version") != version
                 or state.get("installer_name") != candidate["installer_name"]
+                or state.get("installer_url") != candidate.get("installer_url")
             ):
                 raise UpdateError("Der verifizierte Installer ist noch nicht bereit.")
             installer_path = Path(str(state["path"]))

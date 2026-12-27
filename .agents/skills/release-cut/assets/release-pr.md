@@ -1,6 +1,6 @@
 ## Summary
 
-Publish the combined, reviewed Face Manager release from develop to main.
+Publish the combined, reviewed PeopleGallery release from develop to main.
 
 ## Change Classification
 
@@ -9,7 +9,7 @@ Publish the combined, reviewed Face Manager release from develop to main.
 
 ## User Impact
 
-Users receive the improvements described in the finalized release section of `CHANGELOG.md`.
+Users receive the improvements described in the finalized release sections of both changelogs.
 
 ## Developer Notes
 

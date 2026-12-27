@@ -367,6 +367,10 @@ module.exports = async function assignmentReviewFlow(
     const profileNav = page.getByRole("navigation", { name: "Bereiche der Person" });
     const corrections = profileNav.getByRole("link", { name: "Zuordnungen prüfen", exact: true });
     const reviewTools = profileNav.getByRole("button", { name: "Weitere Prüfungen", exact: true });
+    const activeReviewTool = profileNav.getByRole("button", {
+      name: "Mögliche Fehler",
+      exact: true,
+    });
     const openFindings = async () => {
       await corrections.click();
       await reviewTools.click();
@@ -379,7 +383,7 @@ module.exports = async function assignmentReviewFlow(
     await openFindings();
     await page.waitForURL(`**/${review}`);
     await page.getByRole("heading", { name: "Zuordnungen prüfen" }).waitFor();
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     await photos.click();
     await page.waitForURL(`**/${profile}`);
@@ -392,7 +396,7 @@ module.exports = async function assignmentReviewFlow(
     assert.equal(await photos.getAttribute("aria-current"), "page");
     await page.goBack();
     await page.waitForURL(`**/${review}`);
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     assert.equal(await page.getByRole("button", { name: "Zur Person", exact: true }).count(), 0);
     assert.equal(
@@ -437,7 +441,7 @@ module.exports = async function assignmentReviewFlow(
     );
     await page.getByRole("button", { name: /Zu den Hinweisen/ }).press("Enter");
     await conflictOpener.and(page.locator(":focus")).waitFor();
-    const profileFaces = page.getByText("Gesichter im Profil", { exact: true });
+    const profileFaces = page.getByText("Gesichter im Profil und Referenzen", { exact: true });
     await profileFaces.click();
     const profileSelection = page.locator("details").filter({ has: profileFaces });
     await profileSelection
@@ -720,7 +724,7 @@ module.exports = async function assignmentReviewFlow(
     });
     const beforeLimits = await limitedNotice.boundingBox();
     await limits.press("Enter");
-    await page.getByText(/berücksichtigt Face Manager nur einen Teil/).waitFor();
+    await page.getByText(/berücksichtigt PeopleGallery nur einen Teil/).waitFor();
     assert.deepEqual(await limitedNotice.boundingBox(), beforeLimits);
     await page.keyboard.press("Escape");
     await limits.and(page.locator(":focus")).waitFor();
@@ -1095,7 +1099,7 @@ module.exports = async function assignmentReviewFlow(
     await page.keyboard.press("Escape");
     await historyOpener.and(page.locator(":focus")).waitFor();
     assert.equal(new URL(page.url()).hash, scopedCase);
-    await reviewTools.waitFor();
+    await activeReviewTool.waitFor();
     assert.equal(await corrections.getAttribute("aria-current"), "true");
     assert.equal(await photos.getAttribute("href"), profile);
 
@@ -1124,6 +1128,20 @@ module.exports = async function assignmentReviewFlow(
     await page.getByRole("button", { name: "Aktivitäten", exact: false }).first().click();
     await activities.waitFor();
     await reviewTask.waitFor({ state: "hidden" });
+    const writesBeforeOpening = faceWrites.length + resolutionWrites.length + archiveWrites.length;
+    await page.evaluate(() => localStorage.setItem("face-manager.language", "en"));
+    await page.goto(`${webBase}/${scopedCase}`);
+    await page.reload();
+    await detail.getByRole("heading", { name: /^Is this the same person/ }).waitFor();
+    const englishProfile = page.getByRole("navigation", { name: "Profile sections" });
+    assert.equal(
+      await englishProfile.getByRole("link", { name: "Photos" }).getAttribute("href"),
+      profile,
+    );
+    assert.equal(
+      faceWrites.length + resolutionWrites.length + archiveWrites.length,
+      writesBeforeOpening,
+    );
     console.log(
       "PASS assignment review: profile links and direct case, archive, partial scan, weak pair, neutral comparison and exact copy warnings",
     );

@@ -1,7 +1,8 @@
 {
   "id": "/",
-  "name": "Face Manager",
-  "short_name": "Face Manager",
+  "name": "PeopleGallery",
+  "short_name": "PeopleGallery",
+  "description": "Finde Fotos auf deinem PC nach Personen.",
   "lang": "de",
   "start_url": "/",
   "scope": "/",

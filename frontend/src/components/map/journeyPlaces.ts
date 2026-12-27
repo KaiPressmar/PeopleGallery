@@ -1,10 +1,11 @@
 export type JourneyPlace = readonly [latitude: number, longitude: number, name: string];
-const coordinate = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
 
 export function describeJourneyPlaces(
   stops: readonly { id: string; latitude: number; longitude: number }[],
   places?: readonly JourneyPlace[],
+  locale = "de-DE",
 ) {
+  const coordinate = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
   const names = new Map<string, number>();
   const details = stops.map((stop) => {
     const nearby = places && findNearbyPlace(places, stop.latitude, stop.longitude);

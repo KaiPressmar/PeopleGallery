@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { setFavorites, setImageFavorite } from "./api";
 import {
@@ -227,7 +228,7 @@ async function sendFavorite(imageId: number, source?: string) {
     settleDeferred(imageId);
     setFailure(
       imageId,
-      error instanceof Error ? error.message : "Der Favorit konnte nicht gespeichert werden.",
+      error instanceof Error ? error.message : i18next.t("review:saveFavoriteFailed"),
       source,
     );
     emitStore();

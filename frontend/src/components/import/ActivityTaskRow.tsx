@@ -1,6 +1,7 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import type { FC, MouseEvent } from "react";
 import type { ImportIssueKind } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import { navigationHash } from "../../utils/navigation";
 import { pathBasename } from "../../utils/pathDisplay";
 import LoadingStatus from "../shared/LoadingStatus";
@@ -9,38 +10,46 @@ import type { BackgroundTaskView } from "./activityTaskView";
 import { ActivityProgress } from "./ActivityProgress";
 import TaskActionIcon from "./TaskActionIcon";
 
-const issueLabels: Record<ImportIssueKind, string> = {
-  directory_unavailable: "Ordner nicht erreichbar",
-  image_unavailable: "Datei nicht erreichbar",
-  image_unreadable: "Datei kann nicht als Bild gelesen werden",
-  analysis_interrupted: "Analyse wurde wiederholt abgebrochen",
-  image_changed: "Datei wurde geändert",
-  image_failed: "Datei konnte nicht verarbeitet werden",
-};
+const issueLabels = {
+  directory_unavailable: "issueFolder",
+  image_unavailable: "issueFile",
+  image_unreadable: "issueImage",
+  analysis_interrupted: "issueAnalysis",
+  image_changed: "issueChanged",
+  image_failed: "issueFailed",
+} as const satisfies Record<ImportIssueKind, string>;
 
 export function formatFriendlyDuration(seconds: number | null): string | null {
   if (seconds == null || !Number.isFinite(seconds)) return null;
   const rounded = Math.max(0, Math.round(seconds));
-  if (rounded < 45) return "weniger als 1 Min.";
-  if (rounded < 3600) return `${Math.max(1, Math.ceil(rounded / 60))} Min.`;
+  if (rounded < 45) return i18next.t("tasks:lessThanMinute");
+  if (rounded < 3600)
+    return i18next.t("tasks:minutesShort", { minutes: Math.max(1, Math.ceil(rounded / 60)) });
   const hours = Math.floor(rounded / 3600);
   const minutes = Math.ceil((rounded % 3600) / 300) * 5;
-  if (minutes >= 60) return `${hours + 1} Std.`;
-  return minutes > 0 ? `${hours} Std. ${minutes} Min.` : `${hours} Std.`;
+  if (minutes >= 60) return i18next.t("tasks:hoursShort", { hours: hours + 1 });
+  return minutes > 0
+    ? i18next.t("tasks:hoursMinutes", { hours, minutes })
+    : i18next.t("tasks:hoursShort", { hours: hours });
 }
 
 function finishedLabel(timestamp: string | null): string {
-  if (!timestamp) return "Kürzlich";
+  if (!timestamp) return i18next.t("tasks:recently");
   const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "Kürzlich";
+  if (Number.isNaN(date.getTime())) return i18next.t("tasks:recently");
   const today = new Date();
   const sameDay = date.toDateString() === today.toDateString();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const time = date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  if (sameDay) return `Heute, ${time}`;
-  if (date.toDateString() === yesterday.toDateString()) return `Gestern, ${time}`;
-  return date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = date.toLocaleTimeString(i18next.language, { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return i18next.t("tasks:todayAt", { time });
+  if (date.toDateString() === yesterday.toDateString())
+    return i18next.t("tasks:yesterdayAt", { time });
+  return date.toLocaleDateString(i18next.language, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 const ActivityTaskRow: FC<{
@@ -64,6 +73,7 @@ const ActivityTaskRow: FC<{
   onDelete,
   onOpenDetails,
 }) => {
+  const { t } = useTranslation("tasks");
   const duration = formatFriendlyDuration(history ? task.elapsedSeconds : task.etaSeconds);
   const { blockingImportActivityId } = task;
   const pause =
@@ -78,10 +88,10 @@ const ActivityTaskRow: FC<{
       ? onCancel
       : undefined;
   const resumeLabel = task.waitingForFaceAnalysis
-    ? "Gesichter analysieren"
+    ? t("analyze")
     : task.controlState === "waiting_for_source"
-      ? "Jetzt erneut versuchen"
-      : "Fortsetzen";
+      ? t("retryNow")
+      : t("resume");
   const pendingFaceAnalysis = task.importResults?.pendingFaceAnalysis ?? 0;
   const canReviewProcessedFaces =
     task.kind === "import" &&
@@ -97,7 +107,7 @@ const ActivityTaskRow: FC<{
     >
       <div className="activity-task__topline">
         <strong>{task.title}</strong>
-        {task.status !== "In Arbeit" && <span>{task.status}</span>}
+        {task.status && task.status !== t("inProgress") && <span>{task.status}</span>}
       </div>
       {task.summary &&
         (task.animateUnknownProgress &&
@@ -120,28 +130,32 @@ const ActivityTaskRow: FC<{
       {task.error && <p className="import-job__error">{task.error}</p>}
       {!!task.issues?.length && (
         <details className="activity-task__issues">
-          <summary>Betroffene Pfade ansehen</summary>
+          <summary>{t("affected")}</summary>
           <ul>
             {task.issues.map((issue, index) => (
               <li key={`${issue.kind}:${issue.path}:${index}`}>
                 <strong>{pathBasename(issue.path)}</strong>
-                <span>{issueLabels[issue.kind]}</span>
+                <span>{t(issueLabels[issue.kind])}</span>
                 <small>{issue.path}</small>
               </li>
             ))}
           </ul>
           {(task.issueCount ?? 0) > task.issues.length && (
-            <p>
-              {task.issues.length} von {task.issueCount} betroffenen Pfaden werden angezeigt.
-            </p>
+            <p>{t("affectedPathWindow", { shown: task.issues.length, total: task.issueCount })}</p>
           )}
         </details>
       )}
       <div className="activity-task__actions">
         {(history || (duration && task.controlState === "running")) && (
           <div className="activity-task__meta">
-            <span>{history ? finishedLabel(task.finishedAt) : `Noch ca. ${duration}`}</span>
-            {history && duration && <span>Dauer: {duration}</span>}
+            <span>
+              {history ? finishedLabel(task.finishedAt) : i18next.t("tasks:timeLeft", { duration })}
+            </span>
+            {history && duration && (
+              <span>
+                {t("duration")} {duration}
+              </span>
+            )}
           </div>
         )}
         {task.details && (
@@ -151,14 +165,12 @@ const ActivityTaskRow: FC<{
         )}
         {blockingImportActivityId && (
           <button type="button" onClick={() => showActivity(blockingImportActivityId)}>
-            Import ansehen
+            {t("viewImport")}
           </button>
         )}
         {history && onRetry && (
           <button type="button" disabled={busy} onClick={onRetry}>
-            {task.retryScope === "issues"
-              ? "Ausgelassene Pfade erneut prüfen"
-              : "Ordner erneut prüfen"}
+            {task.retryScope === "issues" ? t("rerunIssues") : t("rerunFolder")}
           </button>
         )}
         {!history &&
@@ -169,7 +181,14 @@ const ActivityTaskRow: FC<{
               className="activity-task__action activity-task__action--resume"
               disabled={busy}
               onClick={onResume}
-              aria-label={`${task.title} ${resumeLabel.toLocaleLowerCase("de-DE")}`}
+              aria-label={t(
+                task.waitingForFaceAnalysis
+                  ? "analyzeName"
+                  : task.controlState === "waiting_for_source"
+                    ? "retryName"
+                    : "resumeName",
+                { name: task.title },
+              )}
             >
               <TaskActionIcon name="resume" />
               {resumeLabel}
@@ -183,10 +202,10 @@ const ActivityTaskRow: FC<{
                 className="activity-task__action"
                 disabled={busy}
                 onClick={pause}
-                aria-label={`${task.title} pausieren`}
+                aria-label={t("pauseName", { name: task.title })}
               >
                 <TaskActionIcon name="pause" />
-                Pausieren
+                {t("pause")}
               </button>
             )}
             {cancel && (
@@ -195,11 +214,11 @@ const ActivityTaskRow: FC<{
                 className={`activity-task__action${systemTask ? "" : " activity-task__action--stop"}`}
                 disabled={busy}
                 onClick={cancel}
-                aria-label={`${task.title} ${systemTask ? "anhalten" : "abbrechen"}`}
-                title={systemTask ? "Hält diese Aufgabe der Hintergrundpflege an" : undefined}
+                aria-label={t(systemTask ? "stopName" : "cancelName", { name: task.title })}
+                title={systemTask ? t("stopTip") : undefined}
               >
                 <TaskActionIcon name="cancel" />
-                {systemTask ? "Anhalten" : "Abbrechen"}
+                {systemTask ? t("stop") : t("cancel")}
               </button>
             )}
           </div>
@@ -210,8 +229,8 @@ const ActivityTaskRow: FC<{
             className="task-icon-button task-icon-button--danger"
             disabled={busy}
             onClick={onDelete}
-            aria-label={`${task.title} aus der Historie löschen`}
-            title="Aus Historie löschen"
+            aria-label={t("deleteName", { name: task.title })}
+            title={t("deleteFromHistory")}
           >
             <TaskActionIcon name="delete" />
           </button>
@@ -223,7 +242,7 @@ const ActivityTaskRow: FC<{
             href={navigationHash({ page: "people", importJobId: task.sourceId })}
             onClick={onOpenDetails}
           >
-            Fotos ansehen
+            {t("viewPhotos")}
           </a>
           <a
             href={navigationHash({
@@ -233,7 +252,7 @@ const ActivityTaskRow: FC<{
             })}
             onClick={onOpenDetails}
           >
-            Verarbeitete Gesichter prüfen
+            {t("reviewProcessed")}
           </a>
         </div>
       ) : (
@@ -242,22 +261,18 @@ const ActivityTaskRow: FC<{
           <div className="activity-task__results">
             {task.importResults.photos > 0 && (
               <div>
-                <span>
-                  {countWithLabel(task.importResults.photos, "Foto verfügbar", "Fotos verfügbar")}
-                </span>
+                <span>{t("availablePhotos", { count: task.importResults.photos })}</span>
                 <a
                   href={navigationHash({ page: "people", importJobId: task.sourceId })}
                   onClick={onOpenDetails}
                 >
-                  Fotos ansehen
+                  {t("viewPhotos")}
                 </a>
               </div>
             )}
             {pendingFaceAnalysis > 0 && (
               <div>
-                <span>
-                  Gesichtsanalyse ausstehend: {countWithLabel(pendingFaceAnalysis, "Foto", "Fotos")}
-                </span>
+                <span>{t("pendingPhotos", { count: pendingFaceAnalysis })}</span>
               </div>
             )}
             {(canReviewProcessedFaces ||
@@ -267,15 +282,11 @@ const ActivityTaskRow: FC<{
                 <span>
                   {!task.importResults.ready
                     ? task.controlState === "running"
-                      ? "Gesichter werden verarbeitet"
-                      : "Gesichtsanalyse ausstehend"
+                      ? t("processingFaces")
+                      : t("pendingAnalysis")
                     : task.importResults.faces > 0
-                      ? countWithLabel(
-                          task.importResults.faces,
-                          "Gesicht zu prüfen",
-                          "Gesichter zu prüfen",
-                        )
-                      : "Keine Prüfung nötig"}
+                      ? t("facesToReview", { count: task.importResults.faces })
+                      : t("noReview")}
                 </span>
                 {(canReviewProcessedFaces ||
                   (task.importResults.ready && task.importResults.faces > 0)) && (
@@ -287,9 +298,7 @@ const ActivityTaskRow: FC<{
                     })}
                     onClick={onOpenDetails}
                   >
-                    {canReviewProcessedFaces
-                      ? "Verarbeitete Gesichter prüfen"
-                      : "Neue Gesichter prüfen"}
+                    {canReviewProcessedFaces ? t("reviewProcessed") : t("checkNewFaces")}
                   </a>
                 )}
               </div>

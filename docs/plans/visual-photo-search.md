@@ -1,42 +1,23 @@
-# Bildsuche anhand einer Vorlage
+<a id="bildsuche-anhand-einer-vorlage"></a>
 
-## Plan und unabhängiger Review
+# Find photos using a reference image
 
-Der Pilot verglich 14 Ausgangsfotos mit 42 Varianten. Bei Ausschnitten fand
-MobileNetV2 das richtige Ausgangsfoto in 14 von 14 Fällen auf Rang eins. Der
-Bildhash kam auf 6 von 14. Bei Kompression und Aufhellung erreichten beide
-14 von 14 pro Veränderung. Der Test eignet sich zur Wahl des ersten Features.
-Für automatische Gruppen fehlt eine Auswertung mit echten Serien, schwierigen
-Gegenbeispielen und großen Bibliotheken.
+[Original decision record and detailed evidence](https://github.com/KaiPressmar/PeopleGallery/blob/4df66ab7fb47eb665cbdc9ebd664dfa17a1e6aa1/docs/plans/visual-photo-search.md)
 
-Der unabhängige Review vor der Umsetzung prüfte Datenintegrität, Ressourcen,
-Qualität und Stellen in der Anwendung. Der umsetzungsreife Plan berücksichtigt
-folgende Änderungen.
+<a id="plan-und-unabhängiger-review"></a>
 
-| Befund                                                                                                  | Entscheidung                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Foto-IDs können nach einer Wiederherstellung wiederverwendet werden.                                    | Der Index verbindet Foto-ID, registrierten Inhalts-Hash und Modellversion. Anfragen und Schreibvorgänge prüfen zusätzlich die Generation der geöffneten Bibliothek.                                                                     |
-| Eine freie Importwarteschlange allein reicht als Leerlaufsignal nicht aus.                              | Sichtbare Bild- und Prüfungsanfragen, Import samt Abschlussarbeiten, Clustering, Gesichtsvorschläge, Vorschauen und Speicherortprüfung haben Vorrang. Ein einzelner CPU-Thread verarbeitet jeweils ein Foto.                            |
-| Ein eigener Index spart Wiederholungsarbeit und kann wachsen.                                           | Die getrennte, lokale SQLite-Datei speichert kompakte Vektoren für bis zu 50.000 Fotos. Die Suche verwendet vorhandene Einträge auch bei pausierter Analyse. Backups und gemeinsame Bibliotheken bleiben unabhängig von der Indexdatei. |
-| Eine defekte oder große Beispieldatei kann Ressourcen belegen.                                          | Die API nimmt statische JPEG-, PNG- und WebP-Bilder mit begrenzter Dateigröße und Auflösung an. Das Beispielbild wird nur für die Anfrage verarbeitet.                                                                                  |
-| Der Pilot liefert Ähnlichkeitsränge, aber keine verlässliche Aussage über die Identität einer Aufnahme. | Die Oberfläche zeigt ähnliche Fotos zum Vergleichen und blendet schwächere Treffer zunächst aus. Die Rangfolge löst keine Dateioperationen, automatischen Gruppen oder Änderungen an Personenzuordnungen aus.                           |
+## Pilot and review decisions
 
-## Einstiege und weitere Einsatzmöglichkeiten
+A pilot compared 14 originals with 42 variants. MobileNetV2 ranked the source first for 14/14 crops, compared with 6/14 using image hashes. Both found 14/14 compressed and brightened versions. This supports a manual search feature, **not** automatic grouping or identity assignment.
 
-| Stelle                    | Nutzeraufgabe                                                                                                                | Umfang                                                                                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bilder                    | Mit einem Screenshot, Ausschnitt oder vorhandenen Foto ein gesuchtes Bild wiederfinden.                                      | „Mit Bild suchen“ mit Dateiauswahl sowie Bibliotheksfotos als Vorlage über die Galerie.                                                                                          |
-| Galerie und Bilddetails   | Vom geöffneten Foto aus ähnliche Bilder finden und Vorlagen und Treffer nebeneinander ansehen.                               | Gemeinsamer Einstieg für Bibliothek, Karte, Alben und Personenprofile. Treffer lassen sich in „Bilder“ öffnen.                                                                   |
-| Album und Personenprofil  | Bei der Suche im aktuellen Album oder bei einer Person bleiben.                                                              | Der Bildvergleich bietet bei entsprechendem Einstieg den passenden Suchbereich. Der Filter wird vor der Rangfolge angewendet.                                                    |
-| Daten und Wartung         | Sehen, wie viele Fotos erfasst sind. Analyse bei Bedarf anhalten, fortsetzen, abschalten oder gespeicherte Merkmale löschen. | Kontrollen dort sowie bei der Bildsuche. Die App lädt das Modell erst beim Einschalten.                                                                                          |
-| In-App-Hilfe              | Den Einstieg finden und verstehen, wann Ergebnisse verfügbar sind.                                                           | Kontextbezogener Hinweis bei „Mit Bild suchen“. Der Fortschritt steht direkt im Suchdialog.                                                                                      |
-| Import und Aktivitäten    | Eine neu importierte Serie oder mögliche Varianten zügig durchsehen.                                                         | Prüfen, ob eine Auswertung pro Import nach der Indexierung hilft. Dafür zunächst Varianten und ähnliche Motive anhand realer Serien trennen.                                     |
-| Karte, Alben und Fotobuch | Fehlende Motive entdecken oder eine ähnlich aussehende Alternative für eine Seite finden.                                    | Der Galerieeinstieg ist unmittelbar nutzbar. Ergänzungsvorschläge in Album- und Fotobuch-Editoren anhand echter Zusammenstellungen evaluieren.                                   |
-| Gesichtsprüfung           | Verschiedene Aufnahmesituationen zum Sichtvergleich finden.                                                                  | Der Galerieeinstieg bleibt verfügbar. Die Bildähnlichkeit liefert keine Hinweise über die Identität von Personen. Änderungen am Prüfungsablauf erfordern eine eigene Evaluation. |
-| Dateinamen und Wartung    | Ersatz bei fehlenden Originalen oder Alternativen vor einer Dateiauswahl sehen.                                              | Ähnliche Fotos können manuell in „Bilder“ geprüft werden. Automatische Wiederverknüpfung oder Bereinigung bleiben an die vorhandene Identitätsprüfung gebunden.                  |
+Bind each vector to photo ID, registered content hash and model version. Guard reads and writes with library generation because IDs may be reused after restore. The initial local SQLite index capped preparation at 50,000 photos; [later scheduling work](background-work-and-photo-search.md) extended coverage. Do not include the index in backups or shared libraries. Previously prepared entries remain usable when work is paused. Import including finalization, interactive photo and review access, grouping, suggestions, visible previews and path checks take priority over speculative work.
 
-Für eine weitere Phase sind echte Serien, stark zugeschnittene oder bearbeitete
-Fotos, ähnliche Motive aus verschiedenen Sammlungen und Bibliotheken am
-Speicherlimit entscheidend. Zu messen sind Trefferqualität, Zeit bis zum
-ersten brauchbaren Treffer, Importdurchsatz und Verzögerung beim Öffnen von
-Fotos und Prüfungsansichten.
+Display actual indexed coverage, including partial results. The user can pause, resume, turn off preparation or remove the vectors. Fetch the model only when enabled. Apply album or person scope **before ranking**; visual resemblance is not proof of byte identity, a matching face or a safe relink.
+
+<a id="einstiege-und-weitere-einsatzmöglichkeiten"></a>
+
+## Entry points and further evaluation
+
+Use the gallery as the common entry point from Photos, map, albums and people. Keep reference and candidate distinguishable, show progress in the dialog and offer to open matches in Photos. Link help and maintenance controls to the same status, not another index.
+
+Potential extensions include browsing a recent import, finding an alternative album or photo-book image, and manually comparing face contexts or missing-photo candidates. None authorizes assigning identities, relinking files or cleaning up originals automatically. Evaluate real bursts, heavy crops, unrelated collections with similar motifs and storage-limited libraries. Measure retrieval quality, time to the first useful match, import throughput and latency when opening a photo or review.

@@ -162,6 +162,7 @@ class VideoImportTest(unittest.TestCase):
                     generation=lambda expected=None: expected,
                     write_lock=threading.RLock(),
                 )
+                model.embedding_space = "new-model"
                 state = SimpleNamespace(model=model, space="new-model")
                 self.assertEqual(refresh._refresh_image(state, image_id, 0), 1)
                 with closing(schema.get_conn()) as conn:

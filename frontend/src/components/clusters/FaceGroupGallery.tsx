@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { ClusterFace, FaceImage, fetchImageDetail } from "../../utils/api";
@@ -44,6 +45,7 @@ const FaceGroupGallery: React.FC<FaceGroupGalleryProps> = ({
   archiveBusy,
   archiveError,
 }) => {
+  const { t } = useTranslation("review");
   const initialIndex = Math.max(
     0,
     faces.findIndex((face) => face.id === initialFaceId),
@@ -86,11 +88,7 @@ const FaceGroupGallery: React.FC<FaceGroupGalleryProps> = ({
         setActiveImage(image);
         setActiveIndex(nextIndex);
       } catch (error) {
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Das Bild zu diesem Gesicht konnte nicht geladen werden.",
-        );
+        setLoadError(error instanceof Error ? error.message : t("couldNotLoadTheImageForThisFace"));
       } finally {
         loadingRef.current = false;
         setIsLoading(false);
@@ -125,7 +123,7 @@ const FaceGroupGallery: React.FC<FaceGroupGalleryProps> = ({
           length: faces.length,
           onChange: (index) => void changeFace(index),
           highlightedFaceId: activeFace.id,
-          itemLabel: "Gesicht",
+          itemKind: "face",
           contextLabel,
           groupLabel,
           loading: isLoading,

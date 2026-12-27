@@ -1,3 +1,4 @@
+import locale from "i18next";
 import { batchUpdateFaces, fetchImageDetail } from "../../utils/api";
 import type { ManualFaceEditorSource } from "./ManualFaceEditor";
 import type { FaceCorrection } from "../../utils/manualFaces";
@@ -21,9 +22,7 @@ async function currentFace(image: GalleryImage, face: Face) {
         current.bbox_w !== face.bbox_w ||
         current.bbox_h !== face.bbox_h))
   ) {
-    throw new Error(
-      "Das Foto oder der Gesichtsausschnitt hat sich geändert. Öffne das Foto erneut.",
-    );
+    throw new Error(locale.t("workspace:thePhotoOrCropChangedReopenThe"));
   }
   return { detail, current };
 }
@@ -35,7 +34,7 @@ export async function prepareCorrection(
 ): Promise<{ source: ManualFaceEditorSource; correction: FaceCorrection }> {
   const { current, detail } = await currentFace(image, face);
   const { image_width: width, image_height: height } = detail;
-  if (!width || !height) throw new Error("Die Bildgröße konnte nicht ermittelt werden.");
+  if (!width || !height) throw new Error(locale.t("workspace:couldntDetermineImageDimensions"));
   const rectangle = (item: Face) => ({
     x: item.bbox_x / width,
     y: item.bbox_y / height,
@@ -46,7 +45,7 @@ export async function prepareCorrection(
     correction: { id: face.id, libraryId, original: rectangle(current) },
     source: {
       imageId: image.id,
-      label: image.filename || "Foto",
+      label: image.filename || locale.t("workspace:photo"),
       contentHash: detail.content_hash,
       existing: detail.faces
         .filter((other) => other.id !== face.id && other.review_status !== "not_face")
@@ -63,8 +62,8 @@ export async function saveGalleryFace(
   target?: { name: string; id?: number },
 ): Promise<void> {
   const name = target?.name.trim();
-  if (action === "assign_person" && !name) throw new Error("Gib einen Namen ein.");
-  if (!libraryId) throw new Error("Öffne das Foto erneut, um die Bibliothek zu prüfen.");
+  if (action === "assign_person" && !name) throw new Error(locale.t("workspace:enterAName"));
+  if (!libraryId) throw new Error(locale.t("workspace:reopenThePhotoToCheckTheLibrary"));
 
   // The batch API checks the assignment at write time. Also verify that the
   // selected region still belongs to the photo shown when editing started.

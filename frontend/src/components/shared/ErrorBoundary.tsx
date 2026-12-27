@@ -1,4 +1,6 @@
+import locale from "i18next";
 import React from "react";
+import { WorkspaceLoadError } from "../layout/workspaceModules";
 
 interface Props {
   children: React.ReactNode;
@@ -18,7 +20,7 @@ class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error("Oberfläche konnte nicht dargestellt werden:", error, info);
+    console.error(locale.t("workspace:couldntDisplayInterface"), error, info);
   }
 
   private retry = () => {
@@ -27,19 +29,27 @@ class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (this.state.error) {
+      const reloadApp = this.state.error instanceof WorkspaceLoadError;
       return (
         <section className="page-error" role="alert">
           <span aria-hidden="true">!</span>
-          <h2>{this.props.title ?? "Diese Ansicht konnte nicht angezeigt werden"}</h2>
+          <h2>{this.props.title ?? locale.t("workspace:couldntDisplayThisView")}</h2>
           <p>
-            Lade diese Ansicht erneut. Falls der Fehler erneut auftritt, findest du unten die
-            technische Meldung.
+            {locale.t(
+              reloadApp
+                ? "workspace:reloadApplicationHint"
+                : "workspace:reloadThisViewIfTheProblemPersists",
+            )}
           </p>
-          <button className="neon-button" onClick={this.retry} type="button">
-            Ansicht erneut laden
+          <button
+            className="neon-button"
+            onClick={reloadApp ? () => window.location.reload() : this.retry}
+            type="button"
+          >
+            {locale.t(reloadApp ? "workspace:reloadApplication" : "workspace:reloadView")}
           </button>
           <details>
-            <summary>Technische Information</summary>
+            <summary>{locale.t("workspace:technicalDetails")}</summary>
             <code>{this.state.error.message}</code>
           </details>
         </section>

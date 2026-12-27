@@ -1,15 +1,10 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useApiResource } from "../../hooks/useApiResource";
 import { API_BASE, imageThumbnailUrl, requestJson } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import type { GeoPhotoSelection } from "../../utils/geoPhotoSelection";
-import { albumKindLabels, type AlbumSuggestion, type PhotoAlbum } from "../../utils/photoAlbums";
-import {
-  describeSuggestion,
-  isOuting,
-  suggestionKind,
-  SuggestionDialog,
-} from "../albums/AlbumSuggestions";
+import { type AlbumSuggestion, type PhotoAlbum } from "../../utils/photoAlbums";
+import { describeSuggestion, isOuting, SuggestionDialog } from "../albums/AlbumSuggestions";
 import { ActionButton } from "../shared/ActionButton";
 import DialogFrame from "../shared/DialogFrame";
 import { loadJourneyPlaces, type JourneyPlace } from "./journeyPlaces";
@@ -26,15 +21,6 @@ type Visits = {
   truncated: boolean;
 };
 
-const dateFormat = new Intl.DateTimeFormat("de-DE", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const monthFormat = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" });
-const photos = (count: number) => countWithLabel(count, "Foto", "Fotos");
-
 export default function MapVisits({
   selection,
   label,
@@ -50,6 +36,15 @@ export default function MapVisits({
   onClose: () => void;
   onOpen: (selection: GeoPhotoSelection) => void;
 }) {
+  const { t, i18n } = useTranslation("map");
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", timeZone: "UTC" });
+  const photos = (count: number) => t("photoCount", { count });
   const [year, setYear] = useState<number>();
   const [filter, setFilter] = useState("all");
   const [month, setMonth] = useState("");
@@ -67,7 +62,7 @@ export default function MapVisits({
           body: JSON.stringify({ ...selection, year }),
           signal,
         },
-        "Besuche konnten nicht geladen werden.",
+        t("visitsLoadError"),
       ),
   );
   useEffect(() => {
@@ -100,15 +95,15 @@ export default function MapVisits({
     <>
       <div className="photo-album-overlay">
         <DialogFrame
-          title="Besuche"
+          title={t("visits")}
           className="photo-album-dialog map-visits"
           onClose={onClose}
-          headerActions={<ActionButton onClick={onClose}>Schließen</ActionButton>}
+          headerActions={<ActionButton onClick={onClose}>{t("close")}</ActionButton>}
         >
           <p>{label}</p>
           <div className="map-visits__filters">
             <label>
-              Jahr
+              {t("year")}
               <select
                 value={year ?? data?.year ?? ""}
                 disabled={!data?.years.length}
@@ -124,7 +119,7 @@ export default function MapVisits({
               </select>
             </label>
             <label>
-              Monat
+              {t("month")}
               <select
                 value={month}
                 onChange={(e) => {
@@ -132,7 +127,7 @@ export default function MapVisits({
                   setLimit(24);
                 }}
               >
-                <option value="">Alle</option>
+                <option value="">{t("all")}</option>
                 {months.map((m) => (
                   <option key={m} value={m}>
                     {monthFormat.format(new Date(m + "-01"))}
@@ -141,7 +136,7 @@ export default function MapVisits({
               </select>
             </label>
             <label>
-              Ansicht
+              {t("view")}
               <select
                 value={filter}
                 onChange={(e) => {
@@ -149,38 +144,33 @@ export default function MapVisits({
                   setLimit(24);
                 }}
               >
-                <option value="all">Vorschläge</option>
-                <option value="outing">Ausflüge</option>
-                <option value="trip">Reisen</option>
-                <option value="vacation">Urlaube</option>
-                <option value="event">Ereignisse</option>
-                <option value="days">Fototage</option>
+                <option value="all">{t("suggestions")}</option>
+                <option value="outing">{t("outings")}</option>
+                <option value="trip">{t("trips")}</option>
+                <option value="vacation">{t("holidays")}</option>
+                <option value="event">{t("events")}</option>
+                <option value="days">{t("photoDays")}</option>
               </select>
             </label>
           </div>
-          {loading && <p role="status">Besuche werden ermittelt …</p>}
+          {loading && <p role="status">{t("loadingVisits")}</p>}
           {error && (
             <p role="alert">
-              {error} <ActionButton onClick={reload}>Erneut versuchen</ActionButton>
+              {error} <ActionButton onClick={reload}>{t("retry")}</ActionButton>
             </p>
           )}
           {current && !loading && !error && (
             <>
-              {current.truncated && (
-                <p role="status">Für dieses Jahr ist die Liste der Vorschläge unvollständig.</p>
-              )}
+              {current.truncated && <p role="status">{t("partialVisits")}</p>}
               {showDays ? (
                 <p>
                   {!days.length
-                    ? "Keine datierten Fotos in dieser Auswahl."
-                    : (filter === "all" ? "Keine passenden Vorschläge. " : "") +
-                      "Wähle einen Fototag, um die Karte darauf einzugrenzen."}
+                    ? t("noDatedPhotos")
+                    : (filter === "all" ? t("noMatchesPrefix") : "") + t("pickPhotoDay")}
                 </p>
               ) : (
                 <p>
-                  {suggestions.length
-                    ? "Zum Anlass können auch Fotos außerhalb deiner Auswahl gehören."
-                    : "Keine passenden Vorschläge in dieser Auswahl."}{" "}
+                  {suggestions.length ? t("visitScope") : t("noMatchingVisits")}{" "}
                   {!suggestions.length && (
                     <button
                       type="button"
@@ -189,7 +179,7 @@ export default function MapVisits({
                         setLimit(24);
                       }}
                     >
-                      Fototage anzeigen
+                      {t("showPhotoDays")}
                     </button>
                   )}
                 </p>
@@ -207,7 +197,8 @@ export default function MapVisits({
                     ))
                   : suggestions.slice(0, limit).map((s) => {
                       const album = saved.get(s.id);
-                      const title = album?.name ?? describeSuggestion(s, places).title;
+                      const title =
+                        album?.name ?? describeSuggestion(s, places, i18n.language).title;
                       const matching = month ? s.matching_months[month] : s.matching_count;
                       return (
                         <button
@@ -224,10 +215,20 @@ export default function MapVisits({
                           />
                           <span>
                             <small>
-                              {album ? "Album · " : ""}
-                              {album?.kind ? albumKindLabels[album.kind] : suggestionKind(s)} ·{" "}
-                              {dateFormat.formatRange(new Date(s.from_date), new Date(s.to_date))}
-                              {s.kind === "event" && s.start_time && " · " + s.start_time + " Uhr"}
+                              {album ? "Album · " : s.rejected ? t("albums.rejected") + " · " : ""}
+                              {t(
+                                album?.kind
+                                  ? album.kind
+                                  : isOuting(s)
+                                    ? "outing"
+                                    : s.possible_vacation
+                                      ? "possibleVacation"
+                                      : s.kind,
+                              )}{" "}
+                              · {dateFormat.formatRange(new Date(s.from_date), new Date(s.to_date))}
+                              {s.kind === "event" &&
+                                s.start_time &&
+                                " · " + t("eventTime", { time: s.start_time })}
                             </small>
                             <strong>{title}</strong>
                             <small>
@@ -235,14 +236,19 @@ export default function MapVisits({
                                 ? photos(album.photo_count)
                                 : matching === s.photo_count
                                   ? photos(s.photo_count)
-                                  : matching + " von " + photos(s.photo_count) + " in der Auswahl"}
+                                  : t("selectedInVisit", {
+                                      matched: matching,
+                                      photos: photos(s.photo_count),
+                                    })}
                             </small>
                           </span>
                         </button>
                       );
                     })}
                 {(showDays ? days : suggestions).length > limit && (
-                  <ActionButton onClick={() => setLimit((n) => n + 24)}>Mehr anzeigen</ActionButton>
+                  <ActionButton onClick={() => setLimit((n) => n + 24)}>
+                    {t("showMore")}
+                  </ActionButton>
                 )}
               </div>
             </>
@@ -256,6 +262,7 @@ export default function MapVisits({
           year={current.year}
           onClose={() => setOpening(undefined)}
           onOpenAlbum={openAlbum}
+          onReviewed={reload}
           onOpenSuggestion={(_, title, ids) =>
             onOpen({ image_ids: [...ids], album_suggestion_label: title })
           }

@@ -19,8 +19,8 @@ committed). The app verifies both files against its pinned checksums.
 The face recognition model is not needed. Each portrait photo is a cropped,
 mirrored or colour-, brightness- and sharpness-adjusted variant of one of the
 two portraits; its face box sits on the real face. Faces receive synthetic
-512-d embeddings (identity centre + group offset + noise, as
-scripts/scale-library.py builds them), stored in the canonical embedding space.
+128-dimensional SFace-space examples (identity centre + group offset + noise),
+encoded in the same 512-float storage layout as real SFace results.
 Persons, groups, archive entries and the travel album are example data. The
 app itself computes suggestions, "Pro Person", outliers and review hints from
 these embeddings after it starts.
@@ -48,7 +48,7 @@ GRACE_URL = "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.1/lib
 VISTARIUM_THUMB = "https://raw.githubusercontent.com/joshkaspar/vistarium/master/docs/thumbs/{}.webp"
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 NOW_TEXT = NOW.strftime("%Y-%m-%d %H:%M:%S")
-DIM = 512
+DIM = 128
 # Face boxes (x, y, w, h) on the original portraits.
 EILEEN_BOX = (178, 66, 86, 108)
 GRACE_BOX = (165, 138, 185, 205)
@@ -167,14 +167,13 @@ def download(url: str, target: Path) -> Path:
 
 
 def fetch_models(cache: Path) -> dict:
-    """Download the two search models the app itself offers (pinned URLs) into CACHE_DIR when missing."""
+    """Download the shared search model the app itself offers (pinned URL) into CACHE_DIR when missing."""
     sys.path.insert(0, str(ROOT))
-    from backend.models import semantic_model, visual_model
+    from backend.models import semantic_model
 
     cache.mkdir(parents=True, exist_ok=True)
     archive = download(semantic_model.SEMANTIC_ARCHIVE_URL, cache / "semantic-model.zip")
-    checkpoint = download(visual_model._CHECKPOINT_URL, cache / "visual-checkpoint.pth")
-    return {"semantic": archive, "visual": checkpoint}
+    return {"semantic": archive}
 
 
 def sources(cache: Path) -> dict:
@@ -308,14 +307,12 @@ def install_search_models(root: Path, models: Path | None) -> None:
         raise SystemExit("--models is required for this variant")
     os.environ["FACE_MANAGER_DATA_DIR"] = str(root)
     sys.path.insert(0, str(ROOT))
-    from backend.models import semantic_model, visual_model
+    from backend.models import semantic_model
 
     files = fetch_models(models.expanduser().resolve())
     with files["semantic"].open("rb") as archive:
         semantic_model.install_semantic_model(root, archive)
-    visual_model._CHECKPOINT_URL = files["visual"].as_uri()
-    visual_model.download_visual_model(root)
-    print(f"Installed the search models in {root}")
+    print(f"Installed the search model in {root}")
 
 
 def add_sync_folder(root: Path) -> None:
@@ -387,7 +384,8 @@ def main() -> int:
     sys.path.insert(0, str(ROOT))
     from backend.db import schema
     from backend.db.schema import get_file_created_at
-    from backend.models.embedding_space import CANONICAL_EMBEDDING_SPACE
+    from backend.models.embedding_space import SFACE_SPACE
+    from backend.models.opencv_face import encode_sface
     from backend.services.person_names import sync_person_name_parts
     from backend.services.photo_identity import visual_photo_hash
     from backend.services.preview_cache import get_image_geometry
@@ -583,8 +581,8 @@ def main() -> int:
                 *box,
                 g["cluster_id"],
                 g["status"],
-                vector.astype("<f4").tobytes(),
-                CANONICAL_EMBEDDING_SPACE,
+                encode_sface(vector).astype("<f4").tobytes(),
+                SFACE_SPACE,
             ),
         )
         if g["person"]:
@@ -676,6 +674,8 @@ def main() -> int:
             ("last_seen_changelog_version", (ROOT / "VERSION").read_text().strip()),
             ("automatic_update_checks", "0"),
             ("ui_theme", "system" if os.environ.get("README_SCREENSHOT_LIGHT_OUT") else "dark"),
+            # Like a restored SFace library, keep the seeded vectors comparable without installed model files.
+            ("face_profile_active", "sface"),
             ("clustering_recipe", f"{CLUSTERING_RECIPE_VERSION}:current"),
         ],
     )
@@ -683,7 +683,12 @@ def main() -> int:
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
     update_ui_preferences(
-        {"map_online_details": False, "help_introduction_seen": True, "help_introduction_v2": "completed"}
+        {
+            "map_online_details": False,
+            "help_introduction_seen": True,
+            "help_introduction_v2": "completed",
+            "model_setup_v3_dismissed": True,
+        }
     )
     manifest.update(faces=face_id, images=image_id, persons={"eileen": 1, "grace": 2})
     (root / "readme-screenshots.json").write_text(

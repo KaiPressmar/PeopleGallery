@@ -1,668 +1,743 @@
-# Face Manager
+# PeopleGallery
 
-Face Manager ordnet deine Fotos auf deinem PC oder Laptop mit Windows oder Ubuntu. Du kannst Gesichtern Namen geben, Aufnahmeorte auf der Fotokarte finden und Reisen als Album oder Fotobuchbild festhalten.
+**Find photos of the people you care about on your PC.** PeopleGallery groups faces across folders, years and trips on Windows and Ubuntu. Give someone a name, confirm the matches and open their photos in one place. Face recognition runs locally without a separate server or cloud account.
 
-[Download](#download-und-installation) · [Erste Schritte](#erste-schritte) · [Bebilderte Tour](#bebilderte-tour) · [Datenschutz](#daten-und-datenschutz) · [Lizenz](#lizenz) · [Quellcode](#aus-dem-quellcode-starten)
+Previously called **Face Manager**. [Version 0.34.0](https://github.com/KaiPressmar/face-manager/releases/tag/v0.34.0) is the first PeopleGallery release. Install PeopleGallery over your existing copy and choose **Keep current data and update the application** on Windows. The app opens the same library with your assignments and settings. The installer filenames and Ubuntu package keep their original identifiers.
 
-![Face Manager mit den Fotos des Albums Nationalparks im Westen auf der Karte, dem Rückweg zum Album und der Auswahl einzelner Fotos](docs/screenshots/photo-map.webp)
+If an older version cannot find updates after the repository move, [download the latest installer](https://github.com/KaiPressmar/PeopleGallery/releases/latest) once. Use the same user account and installation folder. Keep your existing data folder and any custom library location. Back up the library first and keep the original photos separately. PeopleGallery checks for subsequent updates automatically unless you have disabled update checks.
+
+[Download](#download-and-install) · [First steps](#first-import) · [Illustrated tour](#app-tour) · [Privacy](#data-and-privacy) · [License](#license) · [Run from source](#run-from-source)
+
+![Photos from a national park album on the map](docs/screenshots/photo-map.webp)
 
 <a id="download-and-install"></a>
 
-## Download und Installation
+<a id="download-und-installation"></a>
 
-Wähle unter **Assets** das Paket für dein System. Zu den Installationspaketen gibt es SHA-256-Prüfsummen. [Aktuelle Version herunterladen](https://github.com/KaiPressmar/face-manager/releases/latest)
+## Download and installation
 
-| System                 | Paket                                       | Installation                                    |
-| ---------------------- | ------------------------------------------- | ----------------------------------------------- |
-| Windows 11 x64         | `FaceManager-Setup-X.Y.Z.exe`               | Öffne den Installer.                            |
-| Ubuntu 22.04 LTS amd64 | `face-manager_X.Y.Z_ubuntu-22.04_amd64.deb` | Installiere die heruntergeladene Datei mit APT. |
-| Ubuntu 24.04 LTS amd64 | `face-manager_X.Y.Z_ubuntu-24.04_amd64.deb` | Installiere die heruntergeladene Datei mit APT. |
-| Ubuntu 26.04 LTS amd64 | `face-manager_X.Y.Z_amd64.deb`              | Installiere die heruntergeladene Datei mit APT. |
+[Download the latest release](https://github.com/KaiPressmar/PeopleGallery/releases/latest). Under **Assets**, choose the installer for your operating system. SHA-256 checksums are provided alongside the packages.
 
-Führe unter Ubuntu im Download-Ordner `sudo apt install` mit dem Dateinamen des passenden Pakets aus. Für ein manuelles Update schließt du zuerst Face Manager und verwendest denselben Befehl mit der neuen Datei. Nach einem Upgrade von Ubuntu installierst du das Paket für die neue Ubuntu-Version.
+| System                 | Package                                     | Installation                          |
+| ---------------------- | ------------------------------------------- | ------------------------------------- |
+| Windows 11 x64         | `FaceManager-Setup-X.Y.Z.exe`               | Open the installer.                   |
+| Ubuntu 22.04 LTS amd64 | `face-manager_X.Y.Z_ubuntu-22.04_amd64.deb` | Install the downloaded file with APT. |
+| Ubuntu 24.04 LTS amd64 | `face-manager_X.Y.Z_ubuntu-24.04_amd64.deb` | Install the downloaded file with APT. |
+| Ubuntu 26.04 LTS amd64 | `face-manager_X.Y.Z_amd64.deb`              | Install the downloaded file with APT. |
 
-Ubuntu App Center zeigt beim Öffnen einer lokalen `.deb`-Datei den Paketnamen `face-manager`, die Kurzbeschreibung und ein allgemeines Paketsymbol. Nach der Installation erscheint Face Manager mit seinem eigenen Symbol im Anwendungsmenü. [Quellcode der lokalen Paketansicht](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
+On Ubuntu, open a terminal in your downloads folder and run `sudo apt install` with the filename for your release. To update manually, close PeopleGallery and repeat the command with the new file. If you upgrade Ubuntu, install the package built for your new Ubuntu release.
+
+When you open a local `.deb`, Ubuntu App Center shows the package name `face-manager`, its short description and a generic package icon. After installation, look for the teal PeopleGallery icon with two stacked photos in the applications menu. [How App Center displays local packages](https://github.com/ubuntu/app-center/blob/203f985b128142350011a1a389b0087c257919d8/packages/app_center/lib/apps/app_title_bar.dart#L53-L64)
 
 ```bash
-# Beispiel für Ubuntu 22.04. Ersetze X.Y.Z durch die heruntergeladene Version.
+# Example for Ubuntu 22.04. Replace X.Y.Z with the downloaded version.
 sudo apt install ./face-manager_X.Y.Z_ubuntu-22.04_amd64.deb
 ```
 
-Öffne Face Manager im Anwendungsmenü. In einer leeren Bibliothek bietet dir **Modelle einrichten** die Einrichtung für Gesichtserkennung, ähnliche Fotos und Inhaltssuche an. Bereits vorhandene Modelle musst du nicht erneut installieren. Die beiden Suchmodelle sind optional und werden erst nach deiner Auswahl heruntergeladen. Du kannst den Schritt überspringen und später unter **Einstellungen → Daten und Wartung → Modelle** nachholen. Das Programm lässt sich auch ohne Internet installieren.
+Open PeopleGallery from the applications menu. On first launch, **Set up photo search** appears in **Photos**; you can choose English or German right there. Photo search finds similar images and lets you search with words (about 377 MB). **Set up photo and people search** adds face recognition (about 416 MB in total). The dialog shows the size of the files you still need. PeopleGallery verifies the download and starts processing automatically. GitHub receives your IP address and request details, but your photos are analyzed on your computer.
 
-Für den Import neuer Fotos mit Gesichtsanalyse brauchst du ein eingerichtetes Gesichtsmodell. Face Manager lädt `buffalo_l` nicht herunter. Wenn du bereits ein Modellpaket und die erforderlichen Nutzungsrechte hast, kannst du das ZIP im Dialog prüfen und installieren. Vorhandene Bibliotheken und Zuordnungen bleiben auch ohne neues Modell einsehbar.
+The first download does not authorize future downloads. To opt in, select **Automatically download missing files in future**. Change this later under **Settings → Models and search → Download missing models at startup**, or choose **Manual only**. **Set up individual features** lets you install each model separately. New or damaged packages need an internet connection; verified packages work offline. The two searches can be enabled separately but share an index, so pausing one pauses indexing for both. Face recognition uses YuNet and SFace on your CPU (about 39 MB).
 
-Fotos kannst du auch ohne Gesichtsmodell importieren. Sie sind unter **Aktivitäten → Fotos ansehen** erreichbar und bleiben als **Gesichtsanalyse ausstehend** gekennzeichnet. Nach der Einrichtung des Modells wählst du beim Import **Gesichter analysieren**. Auch nach einem Neustart wird nur die noch ausstehende Analyse dieses Imports nachgeholt.
+<a id="nach-einem-update"></a>
 
-Für das Nachholen braucht Face Manager einen registrierten Speicherort des unveränderten Fotos im verknüpften Bilderordner. Wenn der Ordner umgezogen ist, verknüpfe seinen neuen Speicherort vor dem Fortsetzen. Kopien außerhalb dieses Ordners werden nicht automatisch verwendet; solche Fotos bleiben ausstehend.
+### After an update
 
-![Modelle einrichten mit Gesichtserkennung, ähnlichen Fotos und Inhaltssuche](docs/screenshots/model-setup.webp)
+1. Face recognition now uses OpenCV, and both photo searches use SigLIP 2. The old models no longer work. If a feature you used is missing files, open **Update models** in the top bar. **Update automatically** downloads those files once; it does not change your preference for future downloads. Choose **Later** to keep browsing.
+2. PeopleGallery consolidates search data in the background. Compatible SigLIP features and image fingerprints are retained. Connect the drives holding your originals so the app can recalculate face features and any missing or unusable search data. Names, assignments and corrections stay intact. Follow progress in **Activities**.
+3. Once migration finishes, **Settings → Models and search** lets you remove obsolete packages and old search indexes managed by the app. Deletion requires separate confirmation. Your own files and backups are kept.
 
-[Modelleinrichtung im schmalen Fenster](docs/screenshots/model-setup-compact.webp)
+![Model setup after an update](docs/screenshots/model-upgrade.webp)
 
-Unter **Einstellungen → Updates → Jetzt nach Updates suchen** kannst du prüfen, ob eine neue Version verfügbar ist. Wähle **Update herunterladen** und anschließend **Update installieren**. Face Manager prüft vor der Installation die digitale Signatur des Updates. Unter Ubuntu schließt sich Face Manager und du bestätigst die Installation im Terminal. Falls dein System den Start der Installation aus der App nicht unterstützt, erreichst du das Paket über **GitHub öffnen**.
+[Update setup in a narrow window](docs/screenshots/model-upgrade-compact.webp)
 
-Beim manuellen Update unter Windows wähle **Keep current data and update the application (recommended)**, falls der Installer nachfragt. Windows SmartScreen kann beim unsignierten Installer einen Hinweis anzeigen. [Versionshinweise](CHANGELOG.md)
+You can import photos without installing a face model. Open them from **Activities → View photos**. Their face analysis remains pending until you set up the model and choose **Analyze faces** for that import. Even after a restart, only the outstanding work is processed.
+
+To finish analysis, PeopleGallery needs a registered location for the unchanged original in the linked photo folder. If the folder moved, link its new location before resuming. Copies outside that folder are not used automatically; those photos remain pending.
+
+![Choose search and face recognition features on first launch](docs/screenshots/model-setup.webp)
+
+[First launch in a narrow window](docs/screenshots/model-setup-compact.webp) · [Download settings for search and face recognition models](docs/screenshots/settings-models.webp)
+
+Check for a new release under **Settings → Updates → Check for updates now**. Choose **Download update**, then **Install update**. PeopleGallery verifies the update’s digital signature before installation. On Ubuntu, the app closes and you confirm installation in the terminal. If in-app installation is unavailable, choose **Open GitHub** to get the package.
+
+When updating manually on Windows, choose **Keep current data and update the application (recommended)** if the installer asks. Windows SmartScreen may show a warning for the unsigned installer. [Release notes in English](CHANGELOG.en.md) · [German release notes](CHANGELOG.md)
 
 <a id="first-import"></a>
 
-## Erste Schritte
+<a id="erste-schritte"></a>
 
-1. Öffne **Bilder hinzufügen** über das Plus in der Kopfleiste und wähle einen oder mehrere Bilderordner und starte mit **Ordner importieren**. Unter **Aktivitäten** siehst du den Fortschritt.
-2. Öffne **Personen → Ohne Namen**, öffne eine Gruppe und markiere die passenden Gesichter. Unter **Vorschläge** kannst du mögliche Zuordnungen prüfen.
-3. In **Bilder** findest du Fotos über das Suchfeld **Fotos suchen**. Die Suche aktualisiert sich beim Tippen. Mit der Lupe oder Enter kannst du sie sofort anwenden. Kombiniere die Suche mit Personen, Ordnern, Alben oder deinen **Favoriten**. Unter **Karte** findest du Fotos mit gespeicherten Aufnahmeorten.
+## First steps
 
-Unter **Hilfe → Rundtour starten** zeigt dir Face Manager die wichtigsten Bereiche in sieben Schritten und markiert die passenden Schaltflächen. Face Manager merkt sich, wo du warst. Eine unterbrochene Tour setzt du mit **Einführung fortsetzen** fort. Über **Tipps anzeigen** bekommst du Hinweise zur aktuellen Ansicht oder zu einem Thema deiner Wahl.
+1. Choose **Add photos** (the plus in the top bar), select one or more photo folders, then choose **Import folders**. Open **Activities** to follow progress.
+2. Open **People → Unnamed**, choose a group and select the faces that belong together. Under **Suggestions**, compare proposed names with existing assignments.
+3. In **Photos**, type in **Search photos**. Results update as you type; the magnifier or Enter applies the search immediately. Combine text with people, folders, albums or favorites. **Map** shows photos with recorded locations.
 
-Mit **Seitenleiste verkleinern** links neben den Pfeilen blendest du die Beschriftungen aus. **Seitenleiste erweitern** zeigt sie wieder an. Die Hauptnavigation öffnet die Standardansicht des gewählten Bereichs. Wähle den aktuellen Bereich erneut, um Details und Filter der Ansicht zurückzusetzen. Die Pfeile **Zurück** und **Vorwärts** in der Kopfleiste führen zu früheren Ansichten mit ihren jeweiligen Filtern und Auswahlen. In schmalen Fenstern findest du **Alben**, **Dateinamen** und **Einstellungen** unter **Mehr**.
+Open **Help** to start a seven-step tour that highlights the controls as you go. PeopleGallery remembers your place if you stop. Resume the introduction later, or choose **Show tips** to see help for the current view or a topic you select.
 
-[Hauptnavigation mit geöffnetem Mehr-Menü im schmalen Fenster](docs/screenshots/navigation-compact.webp)
+Choose **System**, **English** or **Deutsch** under **Settings → Appearance → Language**. The language is a preference for this device, not for the shared library. A paired browser has its own language selection. Names, paths and other library data are not translated.
 
-**Alt+K** öffnet **Hilfe → Tastenkürzel**. Mit **Alt+A** öffnest und schließt du die Aktivitäten, mit **Alt+B** änderst du die Breite der Seitenleiste. **Strg+Umschalt+F** öffnet die Filter in Bilder, Karte und Dateinamen. In Suchfeldern leert **Esc** zuerst die Eingabe.
+Choose **Collapse sidebar**, beside the history arrows, to hide its text labels. **Expand sidebar** brings them back. A navigation item opens that workspace’s default view; choose it again to reset details and filters. **Back** and **Forward** restore the filters and selections of earlier views. In narrow windows, **More** contains **Albums**, **Filenames** and **Settings**.
 
-**Strg+O** öffnet die Importauswahl. **Strg+F** springt zum sichtbaren Suchfeld des aktuellen Bereichs. In der Desktop-App kannst du Bilderordner auch aus dem Dateimanager in die Importauswahl ziehen. Prüfe die Liste und starte den Import, wenn die richtigen Ordner ausgewählt sind.
+[Navigation menu in a narrow window](docs/screenshots/navigation-compact.webp)
+
+Use the arrow keys to move between destinations in the sidebar. In narrow windows, use Left and Right across the navigation bar and Down to open **More**.
+
+**Alt+K** opens keyboard shortcuts in Help, **Alt+A** toggles Activities, and **Alt+B** toggles the sidebar width. **Ctrl+Shift+F** opens filters in Photos, Map and Filenames. In a search field, **Esc** clears the text first.
+
+**Ctrl+O** opens the importer. **Ctrl+F** focuses the current workspace’s visible search field. In the desktop app you can drag folders from your file manager into the importer. Review the list before starting the import.
 
 <a id="app-tour"></a>
 
-## Bebilderte Tour
+<a id="bebilderte-tour"></a>
 
-Die meisten Screenshots zeigen Face Manager im Modus **Dunkel**. Die Landschaftsaufnahmen stammen vom U.S. National Park Service. [Bildnachweise zu den Nationalparkfotos](docs/screenshots/photo-credits.md)
+## Illustrated tour
 
-Die Porträts und Reisefotos im älteren Bedienvideo wurden mit OpenAI erzeugt. [Älteres Bedienvideo mit englischen Texteinblendungen (ohne Ton)](docs/screenshots/face-manager-demo.mp4?raw=true)
+The screenshots show the English interface, mostly in dark mode. The landscape photos are from the U.S. National Park Service. [National park photo credits](docs/screenshots/photo-credits.md)
+
+The portraits and trip photos in this earlier walkthrough, recorded under the Face Manager name, were generated with OpenAI. [Watch the silent video with English captions](docs/screenshots/face-manager-demo.mp4?raw=true)
 
 <details>
-<summary>Bilder, Galerie und Import</summary>
+<summary>Photos, gallery and import</summary>
 
-Wähle unter **Bilder hinzufügen** mehrere Ordner auf einmal aus und starte mit **Ordner importieren**. Bei mehreren Ordnern steht die Anzahl im Button. Während des Imports kannst du bereits hinzugefügte Fotos öffnen und vorhandene Gesichter prüfen. In **Bilder** kannst du nach Dateinamen und Ordnerpfaden suchen. Unter **Filter** grenzt du die Auswahl nach Personen, Ordnern und Aufnahmezeitraum ein. Wenn du mehrere Personen auswählst, müssen alle auf demselben Foto vorkommen.
+Choose **Add photos** and select one or more folders. The import button shows how many you selected. While the import runs you can open newly added photos and review existing faces. In **Photos**, search filenames and folder paths, then narrow the results by person, folder or capture date. If you choose several people, all of them must appear in the same photo.
 
-Unter **Filter → Zeitraum** wählst du **Tag**, **Von–bis** oder **Monat**. Für einen Ausflug reicht **Aufgenommen am → Tag anzeigen**. Bei einem Urlaub kannst du die erste und letzte Aufnahme mit **Zeitraum anwenden** einschließen. Für einen ganzen Monat genügt **Aufnahmemonat → Monat anzeigen**.
+Under **Filters → Date range**, choose a day, range or month. Pick the capture day for a day trip, both endpoints to include the first and last days of a vacation, or a calendar month to include every day in it.
 
-Face Manager importiert JPEG (JPG, JPEG, JFIF), PNG, WebP, AVIF, GIF, TIFF (TIF, TIFF) und BMP sowie Videos in MP4, MOV, M4V und WebM. GIFs kannst du in der Galerie abspielen. Für die Gesichtserkennung in animierten Bildern und für mehrseitige TIFF-Dateien verwendet Face Manager das erste Bild. Neu unterstützte Dateien, die bei einem früheren Import übersprungen wurden, findest du über **Bilder → Ordner verwalten → Jetzt prüfen**. Mit **Neue Fotos importieren** fügst du sie hinzu.
+Import JPEG (JPG, JPEG, JFIF), PNG, WebP, AVIF, GIF, TIFF (TIF, TIFF) and BMP images, or MP4, MOV, M4V and WebM videos. GIFs play in the gallery. Face detection uses the first frame of an animated image or the first page of a multipage TIFF. For formats that an older import skipped, open **Photos → Manage folders**, check for new files and import the newly found photos.
 
-[Sucharten im Überblick](docs/screenshots/photo-search-modes.webp) · [Tagesfilter](docs/screenshots/photo-filters.webp) · [Filter im schmalen Fenster](docs/screenshots/photo-filters-compact.webp)
+[Photo search options](docs/screenshots/photo-search-modes.webp) · [Filter photos by capture date](docs/screenshots/photo-filters.webp) · [Photo filters in a narrow window](docs/screenshots/photo-filters-compact.webp)
 
-Die **Zeitleiste** springt dagegen zu einem Monat des Dateidatums, nach dem die Liste sortiert ist. Das Aufnahmedatum der Kamera kann abweichen. Über die Verlaufspfeile kehrst du zu deiner Fotoauswahl und Scrollposition zurück. In der Ubuntu-Desktop-App kannst du dafür auch die seitlichen Maustasten nutzen. Öffne ein Foto für die Vollbildgalerie. Ist eine Vorschau verfügbar, siehst du sie schon während das Original lädt. Unter **Bilddetails** findest du die Speicherorte und Dateiaktionen neben dem Foto oder bei wenig Platz darunter. In einem breiten Fenster kannst du die Breite der Bilddetails einstellen und festlegen, ob sie beim Öffnen eines Fotos angezeigt werden. Unter **Ansicht** änderst du die Sortierung und die Bildgröße im Raster.
+The **Timeline** jumps to a month using the file date by which the list is sorted; this can differ from the camera’s capture date. Back and Forward restore your selection and scroll position. In the Ubuntu desktop app, the side buttons on a mouse work too. Open a photo for the full-screen gallery. A preview appears while the original loads, if available. **Image details** shows locations and file actions beside the photo, or below it in a narrow window. In wide windows you can resize the details panel or choose whether it opens with the photo. **View** controls sorting and grid size.
 
-**Ansicht → Gruppierung nach Dateidatum** unterteilt das Raster auf Wunsch nach **Jahr**, **Monat** oder **Tag**. Fotos ohne Dateidatum stehen unter **Ohne Datum**. Bei **Ordner A–Z** oder **Ordner Z–A** kannst du stattdessen unter **Gruppierung** den **Ordner** als Überschrift einblenden. Face Manager merkt sich beide Einstellungen getrennt. Mit **Keine Gruppierung** kehrst du zum durchgehenden Raster zurück.
+In **View**, group photos by file year, month or day. Undated files appear under **No date**. When sorted by folder (A–Z or Z–A), use folder names as headings instead. PeopleGallery remembers the two grouping choices separately. Turn off grouping to return to a continuous grid.
 
-Das **Gesichtssymbol** schaltet Markierungen in der Fotoübersicht, den Galerien und beim manuellen Markieren gemeinsam ein oder aus. Am Pfeil wählst du alle oder nur zugeordnete Gesichter. Über **Ansicht → Gesichtsmarkierungen** wählst du, welche Gesichtsrahmen in den Fotos erscheinen. Face Manager merkt sich die Auswahl. Viele unbenannte Gesichter auf einem Foto fasst ein einziger Hinweis wie „12 Gesichter“ zusammen. Er öffnet das Foto in der Galerie.
+The face icon toggles face markers across the grid, galleries and manual face marking. Its arrow lets you choose all faces or assigned faces only; the same options appear under **View → Face markers**. When several unnamed faces would obscure a photo, a single count such as “12 faces” opens that photo in the gallery.
 
-Wähle ein Gesicht oder sein Porträt in den **Bilddetails**, um nur dieses Gesicht zuzuweisen oder als unbekannt zu markieren. Über **Gesichtsgruppe öffnen** bearbeitest du die Gruppe. Aus dem Raster öffnet sich die Bearbeitung im gewählten Farbschema. In der Vollbildgalerie bleibt auch die Bearbeitung dunkel.
+Select a face in a photo or its portrait in **Image details** to assign or mark just that face as unknown. **Open face group** lets you work on the whole group. Editors opened from the grid follow the app’s color scheme; gallery editors retain the gallery’s dark background.
 
-[Gesicht in der Galerie bearbeiten](docs/screenshots/face-assignment.webp) · [Gesicht im hellen Raster bearbeiten](docs/screenshots/face-assignment-light.webp)
+[Edit a face in the gallery](docs/screenshots/face-assignment.webp) · [Edit a face in the light photo grid](docs/screenshots/face-assignment-light.webp)
 
-![Ansicht mit Sortierung, Gruppierung, Bildgröße und Gesichtsmarkierungen](docs/screenshots/photo-view.webp)
+![Sorting, grouping, thumbnail size and face markers](docs/screenshots/photo-view.webp)
 
-Markiere zwei Fotos und wähle **Fotos vergleichen**. Bei einem Profilvergleich führt **Originalfotos vergleichen** direkt zu den beiden Bildern. Im Vergleich kannst du beide Originale einzeln zoomen oder **Zoom und Ausschnitt koppeln**. Im schmalen Fenster wechselst du zwischen **A** und **B**, ohne dass die Bilder nebeneinander Platz finden müssen. Das Rechtsklickmenü am Foto enthält die Aktionen für die aktuelle Auswahl. Unter **Gespeicherte Filter** kannst du wiederkehrende Foto- und Prüfsuchen benennen und erneut aufrufen.
+Select two photos and choose **Compare photos**. A profile comparison can also open the two originals directly. Zoom each photo separately or link zoom and position. Narrow windows let you switch between **A** and **B**. Right-click a photo for actions on the current selection. Save recurring photo searches and review filters under **Saved filters**.
 
-Ist ein Original nicht erreichbar, lädt der Vergleich für dieses Bild eine Vorschau. Das andere Foto bleibt nutzbar. Mit **Original erneut laden** versuchst du es für das betroffene Bild erneut.
+If an original is unavailable, the comparison loads its preview. The other photo remains usable. Retry just the affected image with **Reload original**.
 
-![Zwei Originalfotos von Grace Hopper im Vergleich mit getrenntem Zoom und optionaler Kopplung](docs/screenshots/photo-comparison.webp)
+![Compare two photos of Grace Hopper with independent or linked zoom](docs/screenshots/photo-comparison.webp)
 
-[Fotovergleich im schmalen Fenster](docs/screenshots/photo-comparison-compact.webp)
+[Photo comparison in a narrow window](docs/screenshots/photo-comparison-compact.webp)
 
-Mit **Fotos auswählen** markierst du Fotos für ein Album. Die Auswahlleiste ersetzt Suche und Filter und zeigt weiterhin den aktiven Bereich. Ein Umschalt-Klick markiert den Bereich seit dem letzten Klick. Über den Pfeil am einzelnen Foto kannst du es ansehen und danach mit deiner Auswahl weiterarbeiten. **Auswahl aufheben** leert die Markierungen. Unter **Mehr** markiert **Geladene Fotos wählen (N)** die bereits geladenen Fotos. **Alle N Treffer wählen** markiert alle Treffer der Suche oder des Filters, auch wenn sie noch nicht angezeigt werden. Bei mehr als 2.000 Treffern wählt der Button die ersten 2.000 (**Ersten 2.000 Treffer wählen**). Mit **Abbrechen** stoppst du das Laden und behältst deine bisherige Auswahl. Die Zahl N steht jeweils im Button.
+Use **Select photos** to collect photos for an album. The selection toolbar replaces search and filters but keeps the active scope visible. Shift-click selects a range. Open an individual photo with its arrow, then return to the same selection. **Clear selection** clears the marks. Under **More**, choose just the loaded photos or all matching results, including those not yet shown. If there are more than 2,000 matches, the action selects the first 2,000 and says so. Cancel loading to keep your previous selection.
 
-Markiere Lieblingsfotos mit dem **Herz** unten rechts am Foto oder in der Galerie mit **Favorit**. In der Galerie setzt oder entfernst du das Herz auch mit der Taste **F**. Für mehrere Fotos wählst du in der Fotoauswahl **Zu Favoriten** oder **Aus Favoriten**, alternativ im Rechtsklickmenü. Die Schaltfläche **Favoriten** neben **Albumfilter** zeigt nur deine Favoriten. Du kannst sie mit Suche, Personen, Ordnern, Zeitraum und Alben kombinieren und unter **Gespeicherte Filter** sichern. Auch im Personenprofil, auf der Karte und bei der Suche mit Bild oder nach Inhalt kannst du dich auf Favoriten beschränken. Favoriten gelten nur für deine eigene Bibliothek und werden nicht mit einer gemeinsamen Bibliothek abgeglichen.
+Use the heart on a tile or **Favorite** in the gallery; the **F** key also toggles a favorite in the gallery. To change several photos, select them and use the toolbar or right-click menu. **Favorites**, next to the album filter, shows only favorites and combines with text, people, folders, date ranges and albums. Save that combination as a filter. Person profiles, the map and image or content searches can also show only favorites. Favorites are local to your library and are not synced through shared folders.
 
-![Bilder mit aktivem Filter Favoriten und Herzen an den markierten Fotos](docs/screenshots/photo-favorites.webp)
+![Show favorites in the photo grid](docs/screenshots/photo-favorites.webp)
 
-[Favoritenfilter im schmalen Fenster](docs/screenshots/photo-favorites-compact.webp)
+[Favorites in a narrow window](docs/screenshots/photo-favorites-compact.webp)
 
-Beim Entfernen zeigt dir Face Manager den Umfang der Änderung. **Aus Album entfernen** löst die Verknüpfung zum geöffneten Album. **Aus Bibliothek entfernen** entfernt das Foto und seine Zuordnungen aus Face Manager. Die Originaldatei bleibt am Speicherort.
+**Remove from album** removes the photo from that album only. **Remove from library** removes the photo and its assignments from PeopleGallery. Neither action deletes the original file.
 
-![Bestätigung für das Entfernen eines ausgewählten Fotos aus einem Album](docs/screenshots/album-remove-confirmation.webp)
+![Confirm removal from an album without deleting the original photos](docs/screenshots/album-remove-confirmation.webp)
 
-Unter **Sucharten → Mit Bild suchen** kannst du zum Beispiel einen Ausschnitt aus einem Chat auswählen und ihn mit ähnlichen Fotos aus deiner Bibliothek vergleichen. In der Galerie startest du mit **Ähnliche Fotos** direkt vom geöffneten Bild aus. Die optionale Bildanalyse speichert ihre Ergebnisse auf deinem Gerät und arbeitet im Hintergrund. Du kannst bereits erfasste Fotos durchsuchen und den Index unter **Daten und Wartung** verwalten. Face Manager zeigt zuerst die 24 ähnlichsten Fotos. Mit **Weitere Treffer anzeigen** blendest du bis zu 200 Treffer ein, und **Alle … Treffer in Bilder öffnen** übernimmt sie in **Bilder**.
+Under **Search options → Search by image**, select an example such as a crop from a chat, or choose **Similar photos** in the gallery to search from the open photo. The optional index is built in the background on your device. You can already search photos that have been processed. The first 24 matches appear initially; show more to see up to 200, or open all those results in **Photos**. Manage the index under **Models and search**.
 
-Unter **Sucharten → Fotos nach Inhalt suchen** findest du Fotos anhand von Begriffen. Mit **Modell herunterladen und installieren** lädt Face Manager das einmalig benötigte Paket von GitHub. Falls der direkte Download nicht klappt, kannst du unter **Modellpaket manuell installieren** das passende ZIP separat herunterladen und anschließend auf dem Rechner ohne Internetverbindung installieren. Aktiviere danach die Inhaltssuche. Face Manager wertet deine Fotos lokal aus. Unter **Modell reparieren** kannst du das geprüfte Paket erneut installieren. Während der Vorbereitung siehst du, wie viele Fotos im Suchbereich bereits erfasst sind. Die Treffer sind nach Übereinstimmung sortiert. Mit **Weitere Treffer anzeigen** siehst du bis zu 200 passende Fotos.
+Choose **Search options → Search photos by content** to describe a subject with words. Download and install the model from GitHub once, then enable content search. You can retry an interrupted download or replace a damaged package. Analysis is local. While it runs, the app shows how many photos in your search scope are ready. Results are ranked by similarity; show more for up to 200 matches.
 
-Der **Suchbereich** zeigt Album, Personen, Aufnahmezeitraum und Favoriten, die bei der Suche berücksichtigt werden. Kann die Bild- oder Inhaltssuche einen anderen aktiven Filter nicht übernehmen, etwa den Dateinamen oder einen Kartenausschnitt, nennt sie ihn und fragt vorher, in welchem Bereich du suchen möchtest.
+**Search scope** shows the album, people, date range and favorites included in a search. If image or content search cannot use a current filter, such as a filename or map area, it identifies the filter and asks which scope to search.
 
-Beim Einrichten eines Modells zeigt **In Aktivitäten ansehen** die Übertragung und anschließend die Prüfung und Installation. Eine Prozentzahl erscheint nur, wenn der Umfang der Übertragung bekannt ist. Die Aktivität führt zurück zur jeweiligen Modellsuche oder zu **Einstellungen → Daten und Wartung → Modelle**. Du kannst innerhalb der App weiterarbeiten. Das Schließen der App kann die Übertragung unterbrechen.
+During model setup, **View in Activities** shows the download, verification and installation. A percentage appears only when the total size is known. The activity links back to the search or to **Settings → Models and search**. You can keep using the app; closing the app can interrupt the download.
 
-Unter **Aktivitäten → Fotoindizes** siehst du den Fortschritt beider Suchen, die aktuelle Phase und den Grund, falls eine Suche wartet. Du kannst den Aufbau der Indizes vorübergehend beschleunigen. Suchst du von einem noch nicht vorbereiteten Foto aus nach ähnlichen Bildern, bereitet Face Manager dieses Ausgangsfoto mit Vorrang vor.
+**Activities → Photo indexes** shows progress for both searches, the current phase and why work is waiting. You can temporarily speed up indexing. When you search from a photo that has not yet been indexed, PeopleGallery processes it first.
 
-Mit **Aktivitäten → Hintergrundoptionen → Bei Inaktivität automatisch beschleunigen** gibst du Hintergrundaufgaben nach 90 Sekunden ohne Eingabe in Face Manager mehr Rechenleistung. Bei der nächsten Eingabe plant die App neue Arbeit wieder mit dem normalen Umfang. Sie berücksichtigt dabei die verfügbaren Prozessorkerne und den freien Arbeitsspeicher.
+Under **Activities → Background options**, you can allow background work to speed up after 90 seconds without input. When you use PeopleGallery again, it schedules new work at the normal rate. Available processor cores and free memory are taken into account.
 
-![Fotobibliothek mit der Suche nach Porträt und nach Jahren gruppierten Treffern](docs/screenshots/photo-library.webp)
+![Photo search results grouped by year](docs/screenshots/photo-library.webp)
 
-![Schmale Fotobibliothek mit Fotosuche und Jahresüberschriften](docs/screenshots/photo-library-compact.webp)
+![Year headings in a narrow photo grid](docs/screenshots/photo-library-compact.webp)
 
-![Bildvergleich zwischen einem mitgebrachten Ausschnitt und dem Original in der Fotobibliothek](docs/screenshots/visual-photo-search.webp)
+![Compare an example image with a library photo](docs/screenshots/visual-photo-search.webp)
 
-[Bildvergleich im schmalen Fenster](docs/screenshots/visual-photo-search-compact.webp)
+[Image comparison in a narrow window](docs/screenshots/visual-photo-search-compact.webp)
 
-![Inhaltssuche nach Felsbögen in der Wüste mit passenden Nationalparkfotos](docs/screenshots/semantic-photo-search.webp)
+![Content search results for desert arches](docs/screenshots/semantic-photo-search.webp)
 
-[Inhaltssuche im schmalen Fenster](docs/screenshots/semantic-photo-search-compact.webp)
+[Content search in a narrow window](docs/screenshots/semantic-photo-search-compact.webp)
 
-![Importdialog mit ausgewählten Bilderordnern](docs/screenshots/import-sources.webp)
+![Select photo folders for import](docs/screenshots/import-sources.webp)
 
-### Videos abspielen und Einzelbilder sichern
+<a id="videos-abspielen-und-einzelbilder-sichern"></a>
 
-Videos erscheinen in **Bilder** neben den Fotos. Ihre Kacheln zeigen ein Wiedergabesymbol und die Länge des Clips. Über **Filter** kannst du nur Videos anzeigen. Öffne eine Kachel, spiele den Clip ab und pausiere an der gewünschten Stelle. Mit **Einzelbild kopieren** übernimmst du das Bild in die Zwischenablage. Mit **PNG speichern …** bekommst du eine Datei in der Auflösung des Videobilds. Dieselben Aktionen stehen für animierte GIFs bereit.
+### Play videos and save still frames
 
-Mit eingerichtetem Gesichtsmodell prüft Face Manager Videos lokal an ausgewählten Zeitpunkten. In der Personenprüfung öffnet ein Videotreffer den Clip an der erkannten Stelle. Kurze Auftritte können zwischen zwei geprüften Stellen liegen. Videos und ihre Gesichtszuordnungen sind in der Desktop-Bibliothek verfügbar. Die WLAN-Ansicht zeigt ein Vorschaubild, und gemeinsame Ordner übertragen Gesichtszuordnungen für Fotos.
+Videos appear alongside photos, with a play icon and clip duration. Use **Filters** to show videos only. Open a clip, pause at the frame you want, then copy that frame to the clipboard or save a PNG at the frame’s original resolution. These actions also work with animated GIFs.
 
-Die Wiedergabe in der Galerie hängt vom Codec deines Systems ab. Wenn ein Clip dort nicht abspielbar ist, kannst du verfügbare Einzelbilder weiterhin ansehen und speichern. Mit **Speicherort öffnen** gelangst du zur Originaldatei für den Videoplayer deines Systems.
+When a face model is installed, PeopleGallery analyzes selected frames locally. A video match in face review opens the clip at the matching time. A brief appearance between sampled frames may not be detected. Videos and their assignments are available in the desktop library. The paired browser shows a thumbnail; shared folders sync assignments for photos.
 
-![Pausiertes Video mit Zeitleiste, erkannten Gesichtern und den Aktionen zum Kopieren und Speichern des Einzelbilds](docs/screenshots/video-frame.webp)
+Gallery playback depends on the codecs on your system. Even if a clip cannot play, you can still view and save available frames. **Open file location** takes you to the original for use in your own video player.
 
-[Einzelbild im schmalen Fenster sichern](docs/screenshots/video-frame-compact.webp)
+![Paused video with a timeline, face markers and frame controls](docs/screenshots/video-frame.webp)
 
-![Blick durch North Window auf Turret Arch in der Vollbildgalerie mit geöffneten Bilddetails zu Aufnahmedatum, Bildgröße und Speicherort sowie den Aktionen Favorit und Ähnliche Fotos](docs/screenshots/photo-gallery.webp)
+[Save a video frame in a narrow window](docs/screenshots/video-frame-compact.webp)
 
-Unter **Bilder → Ordner verwalten** findest du deine Bilderordner auch nach dem Löschen der Importhistorie. Mit **Ordner hinzufügen** öffnest du dieselbe Auswahl wie über das Plus. Dort kannst du direkt importieren oder den Ordner **Nur merken**. In der Desktop-Anwendung zeigt **Ordner öffnen** den Speicherort im Dateimanager. Mit **Jetzt prüfen** suchst du nach neuen Fotos und Unterordnern. Anschließend kannst du **Neue Fotos importieren** wählen oder den automatischen Import für diesen Ordner aktivieren. Für Ordner, die aus einer älteren Importhistorie übernommen wurden, kannst du **Automatisch prüfen** einschalten.
+![Photo gallery with image details](docs/screenshots/photo-gallery.webp)
 
-Unter **Unterordner und Ausnahmen** wählst du einen bekannten Zweig oder gibst den relativen Pfad ein, falls der Ordner nicht erreichbar ist. **Unterordner ausschließen** verhindert die weitere Erfassung dieses Zweigs, auch bei überlappenden Importordnern. **Wieder einbeziehen** hebt die gewählte Ausnahme auf. Bereits importierte Fotos und Originaldateien bleiben erhalten. Für dauerhaft gelöschte Dateien wähle **Speicherorte im Unterordner prüfen …** oder **Speicherorte in diesem Ordner prüfen …**. Die Vorschau zeigt fehlende Speicherorte und welche Fotos ihren letzten Speicherort verlieren würden. Erst nach deiner Bestätigung werden verwaiste Bibliothekseinträge entfernt. Face Manager löscht dabei keine Originaldateien und behandelt einen nicht verbundenen Datenträger nicht als gelöschten Ordner. In den Einstellungen gibt es weiterhin eine bibliotheksweite Prüfung.
+**Photos → Manage folders** lists photo folders even after you clear import history. Add a folder to import it now or remember it for later. On desktop, open its location in the file manager. Check a folder for new photos and subfolders, then import them or enable automatic import. You can enable automatic checks for folders carried over from older import history.
 
-Mit **Aus Bibliothek ausblenden …** versteckst du bereits importierte Fotos des Zweigs in den Bibliotheksansichten. Vor dem Bestätigen siehst du, wie viele Fotos betroffen sind und wie viele über andere Speicherorte sichtbar bleiben. **In Bibliothek einblenden …** nimmt die Änderung zurück. Das ändert keine Importregel und löscht weder Dateien noch Zuordnungen.
+Under **Subfolders and exceptions**, choose a known subfolder or enter its relative path if it is offline. Excluding a branch prevents future imports from that branch, even where import folders overlap. Include it again to remove the exception. Existing photos and originals stay intact. If files have been permanently deleted, preview the location check for the folder or subfolder. It identifies missing locations and photos that would lose their last location. Confirm before removing orphaned library entries. PeopleGallery never deletes originals here and does not treat an offline drive as a deleted folder. Settings also offers a library-wide check.
 
-Wenn eine zweite oder externe Festplatte beim Start fehlt, erscheint der Speicherort unter **Aktivitäten**. Binde den Datenträger über den Dateimanager wieder ein. Face Manager prüft die Verbindung automatisch. Fehlt nur der Ordner und ist der Datenträger verbunden, lautet die Meldung **Bilderordner nicht erreichbar**. Mit **Jetzt erneut prüfen** kannst du die Prüfung sofort anstoßen. Sobald die Quelle bestätigt ist, verschwindet ihre Warnung. Die offene Galerie lädt fehlgeschlagene Vorschauen von dort erneut. Falls du den Ordner verschoben hast, verwende **Speicherort ändern** unter **Bilder → Ordner verwalten**.
+Hide a branch from the library to hide its already imported photos from library views. The preview counts affected photos and those still visible through other locations. Show the branch again to reverse the change. Neither action changes import rules, deletes files or removes assignments.
 
-Bleibt ein Datenträger absichtlich getrennt, wähle unter **Aktivitäten** die Aktion **Warnung ausblenden**. Face Manager prüft den Speicherort weiter. Mit **Speicherwarnungen wieder anzeigen** holst du die Warnung zurück.
+If a drive is missing at startup, look for its location in **Activities**. Reconnect or mount the drive using your file manager. PeopleGallery checks again automatically. If the drive is connected but the folder is missing, it reports an unreachable photo folder. You can also trigger a check immediately. Once the source is verified, the warning disappears and the open gallery retries failed previews. If the folder moved, change its location under **Photos → Manage folders**.
 
-Unter Linux merkt sich Face Manager auch erkannte Datenträger, die innerhalb eines Fotoordners eingebunden sind. Fehlt einer davon, warten die betroffenen Importe, und die Pfadbereinigung erhält die zugehörigen Bildpfade.
+If you intentionally disconnected a drive, choose **Hide warning** in Activities. Checks continue. Restore the warning with **Show storage warnings again**.
 
-Mit **Speicherort ändern** prüfst du einen verschobenen Ordner am neuen Pfad. Die Vorschau zeigt verifizierte, unklare und fehlende Fotos. Bestätige den passenden Ordner mit **Neuen Speicherort übernehmen**. Bei mehreren passenden Dateien hilft **Unklare Speicherorte prüfen**. Die gewöhnliche Ordnerprüfung ist wieder verfügbar, sobald du die Vorschau übernommen oder verworfen hast.
+On Linux, PeopleGallery also remembers recognized drives mounted inside a photo folder. If one goes offline, its imports wait and path cleanup preserves the corresponding locations.
 
-![Ordnerverwaltung mit einem gefundenen neuen Foto und den Aktionen zur Speicherortprüfung und zum Import](docs/screenshots/photo-sources.webp)
+If a folder moved, **Change location** checks the new path. Review verified, ambiguous and missing photos. Apply the new location if correct; inspect ambiguous matches if several files could fit. Regular folder checking becomes available again once you apply or discard the preview.
 
-![Ordnerverwaltung in einem schmalen Fenster](docs/screenshots/photo-sources-compact.webp)
+![Manage folders, check file locations and import new photos](docs/screenshots/photo-sources.webp)
+
+![Folder management in a narrow window](docs/screenshots/photo-sources-compact.webp)
 
 </details>
 
 <details>
-<summary>Personen und Gesichtsgruppen</summary>
+<summary>People and face groups</summary>
 
-Unter **Personen** wechselst du direkt zwischen **Alle Personen**, **Vorschläge**, **Ohne Namen**, **Mögliche Fehler** und **Aussortiert**. Bei eingerichteter Freigabe kommt **Abgleich prüfen** hinzu. Die farbige Fläche markiert den aktuellen Bereich. Mit **←** und **→** bewegst du den Fokus, mit **Enter** wechselst du den Bereich. In schmalen Fenstern öffnet der Name der aktuellen Ansicht die anderen Ziele.
+In **People**, switch between the directory, **Suggestions**, **Unnamed**, **Possible mistakes** and **Set aside**. **Review sync** appears if you have configured a shared folder. The highlighted section is current. Left and Right move focus; Enter opens a section. In narrow windows, the current section’s name opens the list of other sections.
 
-[Zwischen Personen und Prüfbereichen im schmalen Fenster wechseln](docs/screenshots/people-sections-compact.webp)
+[Choose a people or review section in a narrow window](docs/screenshots/people-sections-compact.webp)
 
-Die Zahl bei **Vorschläge** zählt Gruppen mit Namensvorschlag. Die Zahl der Vorschläge zum Aussortieren steht bei ihrer eigenen Liste. Wähle **Vorschläge** für die Namensprüfung oder **Ohne Namen** für alle offenen Gruppen. Eine Gesichtsgruppe enthält Gesichter, die Face Manager als ähnlich erkannt hat. Über **Aktivitäten → Neue Gesichter prüfen** gelangst du zu den offenen Gruppen eines Imports. Im Filter für die Quelle kannst du wieder alle offenen Gruppen anzeigen.
+**Suggestions** counts groups with a suggested name; suggestions to set a face aside have a separate count. **Unnamed** includes all open groups, including those with suggestions. A group contains faces the app considers similar. To review a particular import, use **Activities → Review new faces**; reset the source filter to see all open groups again.
 
 <details>
-<summary>Personenverzeichnis, Profil und Verwaltung</summary>
+<summary>People directory, profiles and management</summary>
 
-Suche eine Person und öffne ihr Profil. Öffne **Sortierung** und wähle direkt **Name** oder **Anzahl Gesichter**. Der Haken zeigt die aktuelle Reihenfolge. Unter **Ansicht** stellst du die Porträtgröße im Verzeichnis, die Vorschaugröße bei Vorschlägen und die Fotogröße im Profil getrennt ein. In kleinen Fenstern stehen Pfeile für die Sortierung und ein Raster für die Ansicht. Im Profil stehen zuerst die **Fotos**. Über **Zuordnungen prüfen** bearbeitest du die erkannten Gesichter dieser Person. Unter **Weitere Prüfungen** findest du **Passende Gesichter**, **Mögliche Fehler** und **Auffällige Gesichter** für genau diese Person. **Alle Personen** bringt dich zurück zur Verzeichnissuche. **In Bilder anzeigen** öffnet die Fotos der Person in der Bibliothek.
+Search for a person and open their profile. **Sort order** offers name or face count and marks the active choice. Under **View**, set portrait, suggestion preview and profile photo sizes separately. In narrow windows, arrows indicate sorting and a grid indicates view options. The profile opens with photos. Review assignments or, under **More reviews**, look for matching faces, possible mistakes and unusual faces for that person. **All people** returns to the directory search. Open the person’s photos in the library to browse them in **Photos**.
 
-[Sortierung im Personenverzeichnis](docs/screenshots/people-order.webp)
+[Sort the people directory](docs/screenshots/people-order.webp)
 
-Unter **Person verwalten** pflegst du **Vorname** (mit Zweitnamen), **Nachname** und **Spitzname**, führst die Person mit einem anderen Eintrag zusammen oder entfernst sie aus dem Verzeichnis. Vor dem Zusammenführen oder Entfernen siehst du, wohin die zugeordneten Gesichter wechseln.
+Use **Manage person** to edit given names (including middle names), surname or nickname, merge duplicate people or remove an entry. If a nickname matches several people, select the intended profile from the list with the arrow keys and press Enter. Before merging or removing someone, the app shows what will happen to their faces.
 
-Face Manager zeigt überall einen kurzen Namen: den Spitznamen, sonst den ersten Vornamen ohne Zweitnamen. Gibt es den Vornamen mehrfach, kommt nur so viel vom Nachnamen dazu, wie zur Unterscheidung nötig ist, zum Beispiel „Anna M.“ und „Anna S.“. Den vollständigen Namen siehst du im Profil, in Auswahllisten und als Hinweis beim Zeigen auf den Namen. Beim ersten Start teilt Face Manager vorhandene Namen automatisch in Vor- und Nachname auf. Konnte das nicht sicher erkannt werden, etwa bei Zweit- oder Doppelnamen ohne Bindestrich, findest du sie im Verzeichnis über **Namensteile prüfen**. Namen, die du selbst eingibst, etwa „Tante Berta“, markiert Face Manager nicht. Die Markierung gibt es nur für automatisch aufgeteilte Namen.
+Short names use the nickname or first given name. If that is ambiguous, PeopleGallery adds enough of the surname to distinguish people, for example “Anna M.” and “Anna S.”. The full name remains in the profile, pickers and tooltip. When older names are first split into given and family names, ambiguous results are flagged for review in the directory. Names you type yourself, such as “Tante Berta”, are not flagged.
 
-![Personenverzeichnis mit Porträts, Namenssuche, Filter und Einstieg in die Gesichtsprüfung](docs/screenshots/people-directory.webp)
+![People directory with names and portraits](docs/screenshots/people-directory.webp)
 
-![Personenprofil mit Fotos und dem Einstieg Zuordnungen prüfen](docs/screenshots/people-profile.webp)
+![Eileen’s profile with photos and review options](docs/screenshots/people-profile.webp)
 
-[Personenprofil im schmalen Fenster](docs/screenshots/people-profile-compact.webp)
+[Person profile in a narrow window](docs/screenshots/people-profile-compact.webp)
 
-![Person verwalten mit Vorname, Nachname, Spitzname, vollständigem Namen und der Vorschau Angezeigt als Ellie](docs/screenshots/people-management.webp)
+![Edit a name and preview how it will appear](docs/screenshots/people-management.webp)
 
 </details>
 
 <details>
-<summary>Vorschläge</summary>
+<summary>Suggestions</summary>
 
-Unter **Vorschläge** siehst du die verfügbaren Namens- und Aussortiervorschläge. Unter **Sammelprüfung nach Person** kannst du mehrere Gruppen derselben Person gemeinsam prüfen. Scrolle durch die Ausschnitte und wähle unpassende ab. Die Hauptaktion übernimmt nur ausgewählte Gesichter, deren Ausschnitte bereits sichtbar waren. Wenn du bewusst auch ungesehene Gesichter übernehmen willst, wähle die separate Aktion für die gesamte Auswahl. Vor dem Speichern zeigt Face Manager, wie viele Gesichter davon noch nicht angesehen wurden. Mit **X** wählst du die aktuelle Gruppe ab, mit **J** und **K** wechselst du die Gruppe und mit **Enter** ordnest du die geprüfte Auswahl zu. Eine Ablehnung sorgt dafür, dass ein Gesicht dieser Person nicht wieder vorgeschlagen wird. Unter **Abgelehnte Vorschläge** bei den Vorschlägen dieser Person kannst du es wieder freigeben. Überspringen lehnt nichts ab.
+**Suggestions** includes proposed names and faces to set aside. In **Batch review by person**, scroll through the crops and deselect any that do not belong. The main action applies only to selected faces you have actually seen. To include unseen crops, use the separate action for the whole selection and check the unseen count before saving. **X** deselects the current group, **J/K** move between groups and **Enter** assigns the reviewed selection. Rejecting a suggestion prevents that face from being proposed again for this person; restore it under the person’s rejected suggestions. Skipping does not reject a suggestion.
 
-Über die Personensuche und **Sortierung** findest du Vorschläge nach Vor-, Nach- oder Spitzname.
+Use person search and sorting to find suggestions by given name, surname or nickname.
 
-Öffne einen Vorschlag, um die Gesichter mit bereits bestätigten Fotos zu vergleichen. Die Ansicht zeigt, wie viele Gesichter geladen und markiert sind. Lädt ein Foto noch, kannst du mit **Geladene Gesichter auswählen** bereits die verfügbaren Gesichter prüfen und zuordnen. Weitere Gesichter bleiben unter **Ohne Namen**. Unter **Weitere Aktionen** kannst du die Gesichtsgruppe öffnen oder den Vorschlag verwerfen.
+Open a suggestion to compare its faces with confirmed photos. The counts distinguish loaded from marked faces. While images are loading, choose just the loaded faces to review and assign them immediately. Other faces remain under **Unnamed**. The additional actions let you open the group or dismiss the suggestion.
 
-Bei **Unsicherer Vorschlag** vergleichst du die Porträts und wählst die passenden Gesichter aus. Du kannst die Auswahl bestätigen oder über **Andere Person wählen** einen Namen suchen oder neu anlegen. Unsichere Hinweise sind von der Sammelbestätigung ausgenommen. Im Foto gilt **Vorschlag übernehmen** nur für das geöffnete Gesicht. Alternativ kannst du dort direkt einen anderen Namen eingeben.
+For an uncertain suggestion, compare portraits and select the faces that match. Confirm that selection, choose a different person or create a person. Batch confirmation excludes uncertain suggestions. From an original photo, accepting a suggestion affects only the open face; you can also enter another name there.
 
-Mit **Mehrere auswählen** kannst du gut belegte Gruppenvorschläge gemeinsam bestätigen. Über **Vorschläge auswählen** öffnest du die Sammelauswahl für eine Person. **Alle verfügbaren Empfehlungen markieren** wählt die angezeigten Empfehlungen aus, deren Vorschauen bereits geladen sind. Du kannst einzelne Gesichter abwählen oder **Weitere Personenvorschläge anzeigen**. Bei einem Widerspruch führt **Ersten Widerspruch anzeigen** in der Sammel- und Einzelansicht zum ersten betroffenen Ausschnitt. Sobald du den Widerspruch in der Auswahl aufgelöst hast, kannst du die übrigen Gesichter zuordnen. Hinweise zu einzelnen ähnlichen Gesichtern prüfst du im Detail. Bei der manuellen Zuordnung kannst du durch alle vorhandenen Personennamen scrollen oder die Liste durch Tippen filtern. Nach der ersten Namensvergabe führt **Weitere passende Gesichter prüfen** zurück zu den Vorschlägen. Bestätigte Vorschläge kannst du über den lokalen Änderungsverlauf rückgängig machen.
+To accept well-supported suggestions together, enter multiple selection and choose suggestions for a person. Select all available recommendations to include displayed recommendations whose previews have loaded. You can deselect faces or show more person suggestions. If there is a conflict, jump to the first conflicting crop in either individual or batch review. Resolve that selection before assigning the remainder. Review individual lookalikes in detail. For manual assignment, browse all names or narrow them by typing. After the first assignment, continue to other matching faces. You can undo confirmed suggestions in local change history.
 
-Ein laufender Import lässt gültige Vorschläge bedienbar. Nach einer Bestätigung kannst du direkt den nächsten gültigen Vorschlag prüfen. Face Manager bündelt aufeinanderfolgende Zuordnungen für die Aktualisierung der Gesichtsgruppen. Die Vorschlagsliste aktualisiert sich im Hintergrund und zeigt bei einer vorübergehenden Sperre den Grund an.
+You can act on valid suggestions while an import runs and move straight to the next valid one after confirmation. PeopleGallery batches group updates after consecutive assignments. Suggestions refresh in the background and explain temporary locks.
 
-Unter **Aktivitäten → Verarbeitete Gesichter prüfen** kannst du schon während des Imports die verfügbaren Ausschnitte ansehen, einzelne Gesichter markieren, zuordnen oder aussortieren. **Liste aktualisieren** holt weitere Gesichter, ohne sie zu markieren. Nach dem Import führt **Neue Gesichter prüfen** zur Prüfung der Gruppen.
+During an import, open processed faces in **Activities** to inspect, select, assign or set aside individual crops. Refresh the list to load more without selecting them. When the import finishes, **Review new faces** opens the groups for that import.
 
-![Vorschlagsliste mit Namenssuche und Vorschlägen für Eileen und Grace](docs/screenshots/people-review.webp)
+![Review suggestions for Eileen and Grace](docs/screenshots/people-review.webp)
 
-[Vorschlagsliste im schmalen Fenster](docs/screenshots/people-suggestions-compact.webp)
+[Suggestions in a narrow window](docs/screenshots/people-suggestions-compact.webp)
 
-![Personenbezogene Sammelprüfung mit Vorschlägen für Eileen](docs/screenshots/people-suggestion-batch.webp)
+![Review several suggestions for Eileen at once](docs/screenshots/people-suggestion-batch.webp)
 
-[Personenbezogene Sammelprüfung im schmalen Fenster](docs/screenshots/people-suggestion-batch-compact.webp)
+[Batch review in a narrow window](docs/screenshots/people-suggestion-batch-compact.webp)
 
-![Bestätigung für die gesamte Auswahl mit der Zahl noch ungesehener Gesichter](docs/screenshots/people-suggestion-batch-confirm.webp)
+![Confirm the selected suggestions](docs/screenshots/people-suggestion-batch-confirm.webp)
 
-![Detailansicht eines Personenvorschlags mit Gesichtsauswahl und Vergleichsfotos](docs/screenshots/people-suggestion-detail.webp)
-
-</details>
-
-<details>
-<summary>Ohne Namen</summary>
-
-Öffne eine Gruppe. Die Detailansicht zeigt nur ihre Gesichter. Die Pfeile neben der Position (oder **J** und **K**) wechseln innerhalb deiner aktuellen Suchtreffer, ohne etwas zu speichern. Ist eine Gruppe vollständig bearbeitet, öffnet sich die nächste passende Gruppe. In schmalen Fenstern führt **Zur Gruppenliste** zurück zur Übersicht.
-
-Ohne Auswahl wirkt **Person zuweisen** auf die ganze Gruppe. Gibt es einen passenden Vorschlag für alle Gesichter, kannst du ihn mit **Das ist …** übernehmen oder **Andere Person…** wählen. Über **Auswählen** (das Häkchen im schmalen Fenster) begrenzt du den Vorgang auf bestimmte Ausschnitte. Außerhalb des Auswahlmodus öffnet ein Klick auf den Ausschnitt das Originalfoto. Dort wirken **Person zuweisen** und **Aussortieren** nur auf das eingerahmte Gesicht, auch wenn weitere Personen auf dem Foto sind. Nach einer Zuordnung bleibt das Original offen. **Aussortieren…** bietet für die ganze Gruppe und für die Auswahl dieselben Gründe: unbekannte Person oder Fehlerkennung. Eine ganze Gruppe wird erst nach Bestätigung aussortiert.
-
-Unter **Filter** stellst du Quelle, Reihenfolge und Gruppengröße ein. In der Übersicht kannst du mit **Gruppen auswählen** ganze Gruppen gemeinsam bearbeiten. Ein Klick auf eine Zeile markiert sie dann, statt sie zu öffnen. Bei der Namenssuche übernimmt Enter einen eindeutigen vorhandenen Namen, legt aber nie eine Person an. Eine neue Person legst du mit der ausdrücklich beschrifteten Schaltfläche an. Eine rückgängig machbare Zuordnung nimmst du in der Erfolgsmeldung oder mit Strg+Z zurück.
-
-![Offene Gesichtsgruppe mit kompakten Aktionen, Gruppe und Filter links sowie großen Gesichtsausschnitten rechts](docs/screenshots/people-unnamed.webp)
-
-[Person direkt im Originalfoto zuweisen](docs/screenshots/people-original-assignment.webp)
-
-![Nach Größe sortierte und auf 4 bis 10 Gesichter gefilterte Gruppenliste mit Häkchen im schmalen Fenster](docs/screenshots/people-unnamed-list-compact.webp)
-
-![Geöffnete Gesichtsgruppe im schmalen Fenster mit den Aktionen Person zuweisen und Aussortieren](docs/screenshots/people-review-compact.webp)
-
-![Gesichtsprüfung eines Imports mit zwei markierten neuen und drei älteren Gesichtern in derselben Gruppe](docs/screenshots/people-import-review.webp)
-
-![Dieselbe Gesichtsprüfung im verkleinerten Desktopfenster mit Importname, markierten Gesichtern und direktem Einstieg zur Personenzuweisung](docs/screenshots/people-import-review-narrow.webp)
+![Inspect a suggested assignment](docs/screenshots/people-suggestion-detail.webp)
 
 </details>
 
 <details>
-<summary>Bestehende Zuordnungen korrigieren</summary>
+<summary>Unnamed</summary>
 
-Öffne im Profil **Zuordnungen prüfen** und markiere falsch zugeordnete Gesichter. Weise sie einer anderen Person zu oder lege sie erneut zur Prüfung vor. Bibliotheksweite Hinweise findest du unter **Personen → Mögliche Fehler**.
+Open an unnamed group to see just its faces. Use the arrows or **J/K** to move through the current results without saving. When a group is fully reviewed, the next matching group opens. In a narrow window, return to the group list to see the overview.
 
-Unter **Weitere Prüfungen → Auffällige Gesichter** stehen Gruppen und Gesichter, die möglicherweise nicht zur Person passen. **Gesichter ansehen** öffnet die Ausschnitte einer Gruppe für die gezielte Prüfung. Markiere betroffene Gesichter, um sie einer anderen Person zuzuweisen, unter „Ohne Namen“ abzulegen oder als Fehlerkennung auszusortieren. Wenn Face Manager noch kein bestätigtes Gesicht hat, zeigt **Als typisch verwendet** die aktuellen Vergleichsgesichter. Eigene Zuordnungen bleiben als **Manuell** oder **Bestätigt** erkennbar. Sie sind nicht vorausgewählt und erfordern vor einer Änderung eine Bestätigung.
+Assigning a person without making a selection affects the entire group. If one suggestion covers all faces, accept it or choose another person. To restrict the action, enter selection mode and mark individual crops. Outside selection mode, click a crop to open its original. There, assigning or setting aside affects only the framed face, and the original stays open after assignment. For either a selection or the whole group, faces can be set aside as an unknown person or a false detection. Setting aside a whole group requires confirmation.
 
-![Auffällige Gesichter im Personenprofil mit einer Gruppe zur näheren Prüfung](docs/screenshots/people-outliers.webp)
+Under **Filters**, choose a source, ordering and group size. Select groups in the overview to act on several together; clicking a row in selection mode marks it rather than opening it. In name search, Enter accepts a single matching existing name but never creates a person. Use the explicit create button for a new person. Undo an eligible assignment in the success message or with **Ctrl+Z**.
 
-[Auffällige Gesichter im schmalen Fenster](docs/screenshots/people-outliers-compact.webp)
+![Review an unnamed face group](docs/screenshots/people-unnamed.webp)
 
-Unter **Personen → Mögliche Fehler** siehst du mögliche Widersprüche, die Face Manager in ruhigen Momenten lokal prüft. Dazu gehören zwei getrennte Gesichtsausschnitte derselben Person auf einem Foto, ungewöhnliche Ähnlichkeiten oder Abweichungen. Hinweise aus Sicherungen stehen unter **Prüfoptionen → Frühere Aussortierung**. Wähle in **Person suchen** einen Namen aus, um alle möglichen Fehler dieser Person zu öffnen. Die Gesamtliste kannst du unter **Sortierung** nach Person ordnen. Unter **Gesichter im Profil** kannst du eindeutige Aufnahmen als Referenz bestätigen oder Gesichter aus mehreren Gruppen gemeinsam korrigieren. Öffne das jeweilige Foto für den Zusammenhang, markiere die betroffenen Gesichter und entscheide über das Ziel. **Zu „Ohne Namen“ verschieben** hält sie für die spätere Benennung sichtbar. **Als unbekannt aussortieren** verschiebt sie ins Archiv.
+[Assign a face while checking the original photo](docs/screenshots/people-original-assignment.webp)
 
-Referenzen mit Brille, aus verschiedenen Blickwinkeln oder aus unterschiedlichen Jahren helfen, das Profil bei späteren Prüfungen einzuordnen.
+![Unnamed groups in a narrow window](docs/screenshots/people-unnamed-list-compact.webp)
 
-Die Zahl bei **Mögliche Fehler** zählt die offenen Hinweise der abgeschlossenen Prüfung. Ein Strich bedeutet, dass noch keine verlässliche Gesamtzahl vorliegt. **Vergleichsgrenzen** erklärt bei Bedarf, warum nur ein Teil geprüft werden konnte. **Aussortiert** zählt die abgelegten Gesichter.
+![Assign or set aside faces in a narrow window](docs/screenshots/people-review-compact.webp)
 
-[Übersicht der Prüfhinweise ansehen](docs/screenshots/people-findings.webp)
+![Review two new faces alongside three earlier ones](docs/screenshots/people-import-review.webp)
 
-Die Übersicht zeigt, wenn weitere Prüfbereiche ausstehen oder nur ein Teil des Vergleichs möglich war. Die Ausschnitte öffnen die Originalfotos. Wenn du von einem Foto aus prüfst, bleiben die Vergleichsgesichter sichtbar. Auswählbar ist das Gesicht, über das du den Hinweis geöffnet hast. **Zuordnung als Referenz bestätigen** speichert die ausgewählte Zuordnung als Beleg für spätere Prüfungen. **Hinweis ausblenden** blendet die Karte aus. Nach einer Korrektur oder Bestätigung findest du **Rückgängig** direkt bei der Rückmeldung.
-
-![Prüfansicht mit möglichen Fehlern und markierten Gesichtern im Personenprofil](docs/screenshots/people-assignment-review.webp)
-
-Mit **Prüfoptionen → Profilaufnahmen vergleichen** kannst du unterschiedliche Teilgruppen desselben Personenprofils gegenüberstellen. Die Ansicht zeigt die Zahl der Gesichter und Beispielausschnitte zu beiden Teilgruppen. Öffne die Originalfotos, um Blickwinkel, Alter oder Aufnahmesituation zu vergleichen. Mit **Gesichter auswählen** markierst du einzelne Gesichter aus beiden Teilgruppen zur Bestätigung oder Korrektur, wenn der Änderungsverlauf verfügbar ist. Vom Personenprofil kehrst du mit Zurück zum geöffneten Vergleich zurück.
-
-![Zwei Teilgruppen desselben Personenprofils mit gleichwertigen Bildvorschauen und Gruppengrößen](docs/screenshots/people-profile-comparison.webp)
-
-[Profilvergleich im schmalen Fenster](docs/screenshots/people-profile-comparison-compact.webp)
-
-Mit **Prüfoptionen → Unbenannte Gruppen prüfen** kannst du Zweiergruppen mit wenig Vergleichsmaterial und getrennte Ausschnitte desselben Fotos oder einer exakten Kopie einblenden. Öffne die Originalfotos. Bei einem Hinweis auf wenig Vergleichsmaterial kannst du beide Gesichter auswählen und die Gruppe bestätigen oder in zwei Einzelgesichter trennen. Beide Entscheidungen lassen sich rückgängig machen. **Hinweis ausblenden** ist auch ohne Auswahl möglich.
-
-![Schmale Prüfungsansicht für eine unbenannte Zweiergruppe mit zwei ausgewählten Gesichtsausschnitten](docs/screenshots/people-weak-pair-review.webp)
-
-Direkt im Foto findest du in den **Bilddetails** neben der Person **Zuordnung prüfen**. Unter **Frühere Aussortierung** kannst du eine ältere Sicherung zum Vergleich hinzufügen. Wenn die Bibliothek den lokalen Änderungsverlauf unterstützt, kannst du bestätigte Gesichtskorrekturen rückgängig machen.
-
-![Personenansicht zum Prüfen und Korrigieren vorhandener Zuordnungen](docs/screenshots/people-corrections.webp)
-
-![Korrekturübersicht mit der Suche nach Personen, den Gesichtsgruppen von Eileen und den Gesichtern der geöffneten Gruppe](docs/screenshots/people-correction-overview.webp)
+![Newly imported faces in a narrow desktop window](docs/screenshots/people-import-review-narrow.webp)
 
 </details>
 
 <details>
-<summary>Aussortiert</summary>
+<summary>Correct existing assignments</summary>
 
-Wähle zuerst **Unbekannte Personen** für aussortierte Gesichter oder **Fehlerkennungen** für falsche Gesichtsausschnitte. Rechts neben den Kategorien stehen die jeweiligen Gesamtzahlen. Die Gruppen darunter erkennst du am Vorschaubild; dort kannst du auch nach einer Gruppe suchen. Mit **Erneut prüfen** legst du ausgewählte Treffer wieder unter **Ohne Namen** vor.
+In the profile, open **Review assignments** and mark wrongly assigned faces. Move them to another person or return them for review. **People → Possible mistakes** shows findings across the entire library.
 
-![Übersicht der Kategorien unter Aussortiert](docs/screenshots/people-archive.webp)
+Under **More reviews → Unusual faces**, inspect faces or groups that may not belong to the person. Open a group’s crops, then select just the faces you want to reassign, leave unnamed, or set aside as false detections. If there is no confirmed reference yet, the app identifies the examples currently used for comparison. Manual and confirmed assignments are labeled, not preselected, and require confirmation before changing.
 
-![Kategorie Unbekannte Personen mit aussortierten Gesichtern](docs/screenshots/people-archive-unknown.webp)
+![Review faces that look different from the rest of the profile](docs/screenshots/people-outliers.webp)
 
-![Archivkategorie für Fehlerkennungen](docs/screenshots/people-archive-not-face.webp)
+[Review possible mismatches in a narrow window](docs/screenshots/people-outliers-compact.webp)
 
-</details>
+Under **People → Possible mistakes**, PeopleGallery checks locally during idle time for cases such as two separate crops of the same person in one photo, unexpected similarities or outliers. Backup evidence is listed under previous archive status in review options. Search for a person to see all of their findings, or sort the whole list by person. In the profile review, confirm clear reference photos or correct faces from several groups together. Open the originals for context and select the affected faces. Moving them to **Unnamed** keeps them visible for later naming; setting them aside as unknown moves them to the archive.
 
-<details>
-<summary>Abgleich prüfen</summary>
+Confirm reference photos from different ages and angles, or with and without glasses, to make later comparisons easier.
 
-Wenn du einen gemeinsamen Ordner eingerichtet hast, kannst du hier abweichende Zuordnungen prüfen. Vergleiche die Bildausschnitte und wähle bei einer beschreibbaren Freigabe **Entscheidung dieses Geräts übernehmen** oder **Entscheidung der Freigabe übernehmen**. Mit **Zur Fallliste** lässt du den Fall offen.
+**Possible mistakes** counts outstanding findings from completed checks. A dash means the total is not yet known. **Comparison limits** explains incomplete results. The set-aside count refers to faces, not groups.
 
-![Fall aus einem gemeinsamen Ordner mit zwei nebeneinander angezeigten Entscheidungen und Bildausschnitten](docs/screenshots/people-shared-review.webp)
+[Overview of possible assignment mistakes](docs/screenshots/people-findings.webp)
 
-</details>
+The overview indicates unfinished checks and partial comparisons. Open a crop to inspect its original. When you start from a photo, comparison faces stay visible and the face you came from is selectable. Confirm an assignment as a reference to use it in later checks. Hiding a finding dismisses its card. Eligible corrections and confirmations show **Undo** in the feedback.
 
-<details>
-<summary>Änderungsverlauf und Gesichter manuell markieren</summary>
+![Review highlighted faces in a profile](docs/screenshots/people-assignment-review.webp)
 
-Im **Änderungsverlauf** siehst du kürzlich ausgeführte Aktionen, darunter auch angenommene Sammelvorschläge. Zu jeder Änderung siehst du Vorschaubilder der betroffenen Gesichter und, wenn bekannt, die Person, aus der sie kamen. **Mehr anzeigen** lädt ältere Einträge nach, bis zu 50. Mit **Rückgängig** und **Wiederholen** kannst du unterstützte Änderungen wie das Umbenennen und Zusammenführen von Personen zurücknehmen und erneut ausführen. Das geht, solange die betroffenen Personen und ihre Gesichter seitdem unverändert sind. Im schmalen Fenster findest du beide Aktionen im Dialog unter **Verlauf**.
+Use **Review options** to compare subgroups from the same person’s profile. Both sides show face counts and examples. Open originals to compare age, angle or context. When history is available, select individual faces from either subgroup to confirm or correct them. Back from the person’s profile returns to the open comparison.
 
-![Änderungsverlauf mit Gesichtsvorschauen und der Angabe, aus welcher Person die Gesichter kamen](docs/screenshots/people-history.webp)
+![Compare two groups within the same profile](docs/screenshots/people-profile-comparison.webp)
 
-[Änderungsverlauf mit Gesichtsvorschauen im schmalen Fenster](docs/screenshots/people-history-compact.webp)
+[Group comparison in a narrow window](docs/screenshots/people-profile-comparison-compact.webp)
 
-Sitzt eine Markierung falsch, wähle das Gesicht im Foto oder in den **Bilddetails** und dann **Rahmen bearbeiten**. Ziehe die Mitte zum Verschieben oder eine Ecke zum Vergrößern und Verkleinern. Mit den Pfeiltasten verschiebst du den Rahmen, mit Umschalt und Pfeiltasten änderst du die Größe. Über **Zurücksetzen** kannst du vor dem Speichern neu beginnen.
+Review unnamed groups to examine pairs with little supporting evidence or separate crops from the same original or an exact copy. Inspect the originals. For a low-evidence pair, select both faces and confirm the group or split it into two single faces. Either decision can be undone. Hiding a finding does not require selecting faces.
 
-**Rahmen speichern** behält die Zuordnung zur Person und zur Gruppe bei. Das Originalfoto bleibt unverändert. Der manuell korrigierte Ausschnitt bleibt beim erneuten Import erhalten. Da die bisherigen Erkennungsmerkmale zum alten Ausschnitt gehören, wird das Gesicht für automatische Ähnlichkeitsvergleiche nicht mehr verwendet.
+![Review two selected faces in an unnamed group](docs/screenshots/people-weak-pair-review.webp)
 
-![Gesichtsrahmen mit vier Griffen zum Anpassen des Ausschnitts](docs/screenshots/face-correction.webp)
+In **Image details**, open assignment review beside the person’s name. Add an older backup to check previous archive status. If the library supports local history, you can undo confirmed face corrections.
 
-Fehlt ein Gesicht, öffne das Foto und wähle **Gesicht markieren**. Ziehe einen Rahmen auf oder wähle **Zwei Ecken antippen**. Wähle danach die passende Person.
+![Correct a face assignment](docs/screenshots/people-corrections.webp)
 
-![Ein manuell gesetzter Rahmen um das Gesicht von Eileen Collins](docs/screenshots/manual-face-marking.webp)
-
-</details>
-
-Die Beispielporträts stammen von der NASA und der U.S. Navy. [NASA-Porträt in scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · [Grace Hopper in den Matplotlib-Beispieldaten](https://github.com/matplotlib/matplotlib/blob/main/lib/matplotlib/mpl-data/sample_data/grace_hopper.jpg)
+![Overview of available corrections](docs/screenshots/people-correction-overview.webp)
 
 </details>
 
 <details>
-<summary>Dateinamen</summary>
+<summary>Set aside</summary>
 
-Unter **Einstellungen → Dateinamen** legst du fest, welcher Name in die Dateinamen kommt: **Vollständiger Name**, **Vorname** oder **Spitzname, sonst Vorname**. So kannst du vollständige Namen pflegen und trotzdem kurze Dateinamen wie „IMG_1234 Anna, Tom.jpg“ erhalten. Sind zwei Personen mit gleichem Vornamen auf einem Foto, ergänzt Face Manager den Anfang des Nachnamens. Wechselst du die Namensform, ersetzt die nächste Umbenennung den früher angehängten Namensblock, statt einen zweiten anzuhängen. Das gilt auch für Dateien, die eine ältere Version benannt hat, etwa mit einem einzelnen Vornamen, einem abgekürzten Namen, „und“ zwischen den Namen oder einem Unterstrich als Trennzeichen. In der Vorschau siehst du, wie Face Manager ältere Dateinamen einordnet. Prüfe sie besonders bei früheren Namen oder eigenen Trennzeichen.
+Choose unknown people or false detections first. Each category shows its own total. Search the groups below or identify one by its preview. Reopen selected faces for review to move them back to **Unnamed**.
 
-![Einstellungen für Dateinamen mit der Auswahl Welcher Name und der Vorschau Sommerurlaub Anna, Tom](docs/screenshots/settings-filenames.webp)
+![Browse faces set aside for later](docs/screenshots/people-archive.webp)
 
-[Namensform für Dateinamen im schmalen Fenster](docs/screenshots/settings-filenames-compact.webp)
+![Faces marked as unknown](docs/screenshots/people-archive-unknown.webp)
 
-Unter **Dateinamen** markierst du Dateien über das Kontrollkästchen oder den Dateinamen. **Auswahl → Diese Seite auswählen** ergänzt die Markierungen der aktuellen Seite. **Umbenennung prüfen** zeigt den aktuellen und den vorgesehenen Namen und trennt blockierte Dateien von bereits passenden Namen. Die letzte Schaltfläche nennt nur die Dateien, die umbenannt werden. Deine Markierungen bleiben erhalten, wenn du die Treffer anders sortierst oder die Seitengröße änderst. Beim Wechsel zu anderen Filtern meldet Face Manager, wenn es die Auswahl zurücksetzt.
-Nach einem Abbruch prüft Face Manager offene Umbenennungen. Unter **Unterbrochene Umbenennungen** kannst du die betroffenen Pfade kopieren und die Prüfung erneut starten.
-Unter **Umbenennungen aus einer Sicherung** findest du Pfade aus fremden Bibliothekssicherungen zur manuellen Prüfung. Du kannst die Bibliothek währenddessen weiterverwenden.
-
-Falls Face Manager den Status unterbrochener Umbenennungen nicht laden kann, versuche es mit **Status erneut laden**.
-
-![Dateiliste mit der Namensform Vorname, vorgeschlagenen Namen wie Porträt-118 Grace.jpg und zwei markierten Dateien](docs/screenshots/filenames.webp)
+![Detections marked as not a face](docs/screenshots/people-archive-not-face.webp)
 
 </details>
 
 <details>
-<summary>Fotokarte, Reiseverlauf und Alben</summary>
+<summary>Review sync</summary>
 
-### Fotos eines Ortes aus einem bestimmten Jahr ansehen
+If you have configured a shared folder, compare crops here when assignments differ. With write access, you can apply this device’s decision or the shared decision. Return to the case list to leave the conflict unresolved.
 
-Öffne ein Foto mit Aufnahmeort und wähle **Auf Karte zeigen**. Wechsle neben dem Titel zu **Verlauf**. **Reisen um den Aufnahmetag** sucht im passenden Zeitraum auch außerhalb des Aufnahmeorts. **Zurück zum Foto** bringt dich zur ursprünglichen Galerieansicht. Kommst du aus einem Album in „Bilder“, führt der Pfeil am Albumnamen zur ursprünglichen Auswahl zurück. Das × daneben entfernt lediglich den Albumfilter. In kleinen Fenstern steht der Rückweg beim Titel. Bei einem Einstieg aus der Albenübersicht führt „Zurück zu Alben“ dorthin zurück.
-
-![Vom Foto geöffnete Karte mit Aufnahmeort, Datum und den Aktionen für Verlauf, Reisen und Rückkehr zum Foto](docs/screenshots/photo-map-from-gallery.webp)
-
-Öffne **Karte → Standorte** und gib unter **Ort, Tag oder Reise** einen Aufnahmeort oder ein Datum ein. Du kannst Ort und Jahr direkt kombinieren, etwa „Moab 2025“. Im schmalen Fenster öffnet die Lupe das Feld. Unter **Tag** findest du den Kalender. Wähle **Reise**, gib etwa „Paris 2025“ ein und bestätige mit **Enter** oder **Reisen suchen**. Unter **Ort** wechselst du mit den Pfeiltasten zwischen Treffern und Jahren. Wähle ein Jahr beim gewünschten Ort, um Ort und Aufnahmejahr gemeinsam zu filtern. Unter **Zeitraum** kannst du auch alle Fotos eines Aufnahmejahrs anzeigen oder eigene Daten eingeben.
-
-![Fotoort bei Moab in der Ortssuche mit Aufnahmejahren 2025, 2024 und 2023](docs/screenshots/photo-map-place-years.webp)
-
-Die aktiven Filter stehen über der Karte. Die Trefferzahl findest du bei den Fotos rechts, im schmalen Fenster über der Karte. Unter **Standorte** folgen die Fotos dem sichtbaren Kartenausschnitt, bis du einen festen Bereich auswählst. Die Fotoliste neben der Karte lädt beim Scrollen automatisch nach. **Galerie** zeigt die Treffer, ohne die Karte zu verlassen. Über das Häkchen **Fotos auswählen** markierst du einzelne Treffer. Die drei Punkte bieten **In „Bilder“ öffnen** für die weitere Suche in allen aktuellen Kartentreffern und **Zum Album hinzufügen**.
-
-Halte **Umschalt** gedrückt und ziehe mit der linken Maustaste ein Rechteck auf. **Esc** bricht die Auswahl ab. Hat die Karte den Fokus, verschiebst du sie mit den Pfeiltasten und fixierst den sichtbaren Ausschnitt mit **Umschalt+Enter**. Auch mit **Ausschnitt fixieren** oder **Bereich zeichnen** legst du fest, welche Fotos beim Verschieben der Karte sichtbar bleiben. **Fixierung lösen** lässt die Treffer wieder dem Ausschnitt folgen. Mit **Fotoorte auf Karte zeigen** zentrierst du die Karte auf die Fotoauswahl. In kleinen Fenstern wechselt die Ansicht dabei zur Karte, wo du mit der Tastatur weiterarbeiten kannst. Wechsle neben **Fotokarte** von **Standorte** zu **Verlauf**. Ein gewählter Ort oder Bereich hat Vorrang. Hast du nur hineingezoomt, übernimmt der Verlauf den sichtbaren Ausschnitt. Bei der Weltansicht ohne Ortsfilter gilt die ganze Karte. Zeitraum, Album und Favoriten bleiben erhalten. Für einen eingegrenzten Ausschnitt kannst du **Passende Fotos ohne Standort einbeziehen**. Mit **Standorte** kehrst du zur vorherigen Ansicht zurück. Mit **Favoriten** zeigt die Karte nur deine Favoriten an. Das gilt auch für Fotoorte, den Verlauf und Fotobücher aus dieser Auswahl.
-
-![Drei Fotos aus Moab im Jahr 2025 mit Ortsfilter, Jahresfilter und dem Umschalter für den Verlauf](docs/screenshots/photo-map-place-selection.webp)
-
-### Mehrere Besuche am selben Ort unterscheiden
-
-Wähle einen Ort oder ziehe einen Bereich auf. Bei mehreren Treffern öffnet **Besuche** neben **Galerie** die passenden Fototage und Albumvorschläge. Im schmalen Fenster wechselst du zuerst zu **Fotos**. Wähle Jahr, Monat und unter **Ansicht** etwa **Ausflüge** oder **Ereignisse**. **Fototage** grenzt die Karte auf den gewählten Tag ein. Der Ortsfilter bleibt erhalten.
-
-Ein Vorschlag zeigt den ganzen Anlass. „8 von 28 Fotos in der Auswahl“ bedeutet, dass acht Bilder zu deinen Kartenfiltern passen. Die anderen zwanzig gehören zum selben Vorschlag. Prüfe die Auswahl vor dem Speichern. Bereits gespeicherte Vorschläge führen zum Album.
-
-![Besuche im Kartenausschnitt mit Jahr, Monat und einem möglichen Urlaub](docs/screenshots/photo-map-visits.webp)
-
-Unter **Alben → Vorschläge** findest du getrennte Besuche im ausgewählten Jahr über **Wiederkehrende Orte**. Mit **Offen** blendest du gespeicherte Vorschläge aus. Du kannst einen Tagesausflug als Reise speichern und über **Reise auf Karte** zum Verlauf und zum Fotobuch wechseln.
-
-### Wiederkehrende Stopps und einzelne Reisen finden
-
-**Verlauf** ordnet die Stopps nach Aufnahmezeit. Eine Markierung mit **×3** steht beispielsweise für drei Stopps am selben Kartenausschnitt. Öffne die Markierung und wähle in der Liste den gewünschten Besuch nach Datum. **Zur Stoppliste** bringt dich zurück zur Auswahl. Für kurze Wege gibt es unter **Stoppabstand** die Option **Stadt und Spaziergang**. Fotos ohne Standort, die zeitlich zu einem Stopp passen, sind gekennzeichnet und lassen sich ausblenden.
-
-![Drei Besuche bei Moab als gemeinsame Kartenmarkierung mit Aufnahmezeiten in der Stoppliste](docs/screenshots/photo-map-repeat-stops.webp)
-
-![Ausgewählter Stopp bei Moab mit drei Fotos und Zurück-Schaltfläche zur Stoppliste](docs/screenshots/photo-map-stop-photos.webp)
-
-Öffne **Reisen entdecken**, um eine Reise nach Ort und Datum auszuwählen. Bei vielen Vorschlägen helfen **Reisen suchen**, **Reisejahr** und **Reihenfolge**. Ortssuche und Reisejahr lassen sich kombinieren. Die ausgewählte Reise zeigt ihren Zeitraum, die Reihenfolge der Stopps und die Luftlinie zwischen verbundenen Stopps. Auf dem Laptop stehen die Karte und die Stoppliste nebeneinander, sobald das Fenster genug Platz bietet. In schmalen Fenstern wechselst du über **Karte** und **Stopps** zwischen beiden Ansichten. **Zurück zu den Reisen** öffnet wieder die Vorschläge. Du kannst einen Reisetag wählen und bei Bedarf An- oder Rückreise einbeziehen. **Route einpassen** bringt alle Stopps wieder ins Blickfeld. Über **Reisealbum erstellen** speicherst du die Auswahl und kannst anschließend das Album oder sein Fotobuch öffnen. Du findest das Reisealbum später unter **Alben → Reisealben** oder unter **Album** in der Karte. Mit **Zum Album hinzufügen** sammelst du weitere Fotos aus Galerie oder Karte.
-
-![Ausgewählte Reise mit Zeitraum, Route und chronologischen Stopps](docs/screenshots/photo-map-selected-journey.webp)
-
-![Reise vom Grand Canyon nach Moab im Laptopfenster mit Karte und Stoppliste nebeneinander](docs/screenshots/photo-map-selected-journey-laptop.webp)
-
-![Ausgewählte Reise in einem schmalen Fenster mit Reiseübersicht und Stoppfolge](docs/screenshots/photo-map-selected-journey-compact.webp)
-
-![Reisealbum „Nationalparks im Westen“ in Bilder mit der Schaltfläche „Auf Karte zeigen“](docs/screenshots/travel-album.webp)
-
-### Alben wiederfinden und erstellen
-
-Öffne **Alben** in der Seitenleiste oder im kleinen Fenster unter **Mehr → Alben**. Kombiniere Teile des Titels oder Reisenamens mit dem Start- oder Endjahr der Reise. Über **Alben verwalten** änderst oder löschst du Alben. Wähle bei Bedarf **Reisealben** oder **Fotobuchentwürfe**. Das Titelbild öffnet die Fotos des Albums. **Reise auf Karte** zeigt die Stopps eines Reisealbums. **Entwurf öffnen** führt direkt zur Gestaltung. Über den Zurück-Pfeil kommst du zur gefilterten Übersicht zurück. Wenn du bereits in **Bilder** suchst, grenzt **Albumfilter** die aktuelle Suche ein. Bei wenig Platz öffnet **Alle Alben** die Auswahl der Sammlungen.
-
-![Albumübersicht mit Titelsuche, Reisealben und Fotobuchentwürfen](docs/screenshots/albums.webp)
-
-![Albumübersicht im schmalen Fenster](docs/screenshots/albums-compact.webp)
-
-Öffne **Alben → Vorschläge**, um Ereignisse, Reisen und mögliche Urlaube nach Typ und Jahr einzugrenzen. Wähle einen Vorschlag, prüfe die vorausgewählten Fotos und füge bei Bedarf weitere mögliche Treffer hinzu. Ein kurzer Abschnitt ohne GPS kann zur Reise gehören, wenn die Standortaufnahmen davor und danach zusammenpassen. Vorhandene Bildähnlichkeit und bestätigte Personen helfen, weitere passende Fotos anzubieten. Wähle Titel und Kategorie und speichere anschließend das Album mit der angezeigten Fotoanzahl.
-
-![Albumvorschläge mit Filtern für Ereignisse, Reisen, Urlaube und Aufnahmejahr](docs/screenshots/album-suggestions.webp)
-
-![Fotoauswahl eines Albumvorschlags im schmalen Fenster](docs/screenshots/album-suggestion-compact.webp)
-
-Mit **Auswahl in Bilder öffnen** siehst du die ausgewählte Fotogruppe im normalen Raster. Dort kannst du zum Beispiel nach einer Person filtern oder nur Favoriten anzeigen. Den Einstieg findest du auch unter **Bilder → Filter → Ereignis, Reise oder Urlaub auswählen** und in der Karte unter **Reisen entdecken**.
-
-Für ein leeres Album wählst du **Alben → Neues Album**. Gib einen Namen ein und bestätige mit **Album erstellen**. Mit **Schließen** oder **Esc** kehrst du zu derselben Stelle in der Albenliste zurück. Beim Erstellen unter **Alben** öffnen sich die enthaltenen Fotos direkt. Nach dem Hinzufügen von Bildern kannst du **Album anzeigen** in der Meldung wählen.
-
-![Dialog zum Anlegen des Albums „Meine Favoriten“ mit ausgewähltem Namensfeld](docs/screenshots/album-erstellen.webp)
-
-![Dialog zum Anlegen eines Albums in einem schmalen Fenster](docs/screenshots/album-erstellen-kompakt.webp)
-
-### Karte in einem kleinen Fenster oder mit mehr Details nutzen
-
-In kleinen Fenstern wechselst du zwischen **Karte** und **Fotos** oder **Stopps**. Der Fotostreifen unter der Karte öffnet einzelne Bilder direkt. Über das Raster daneben siehst du alle Treffer. Unter **Kartenfilter** wählst du Zeitraum, Album und Favoriten. Unter der Karte findest du Zoom, **Karte positionieren**, **Kartendarstellung** und die Bereichswahl. Das Ebenensymbol öffnet **Kartendarstellung** mit einer Vorschau für jeden Kartenstil. Beim regionalen Zoom nutzt die Standardkarte das feinere lokale Relief und zeigt nahe Orte an, wenn genug Platz bleibt. Weitere Fotoaktionen öffnest du über die drei Punkte neben dem Häkchen. Den Schalter **Verlauf** findest du auch hier neben **Standorte**. Unter **Aktionen** findest du **Reisealbum erstellen** und **Fotobuchbild gestalten**. Öffnest du die Fotos eines Stopps, siehst du nur dessen Treffer; **Zur Stoppliste** führt zur Reise zurück. Über **Fotos auswählen** markierst du einzelne Treffer, um nur diese in **Bilder** zu öffnen oder in ein Album aufzunehmen.
-
-![Fotokarte im schmalen Fenster mit Kartenansicht, Fotoansicht und Kartenfilter](docs/screenshots/photo-map-compact.webp)
-
-![Fotoansicht der Kompaktkarte mit Aufnahmen aus dem Kartenausschnitt](docs/screenshots/photo-map-compact-photos.webp)
-
-Unter **Karte positionieren** kannst du ein Land auf der Karte anzeigen. In einem kleinen Fenster findest du dort auch **Kartenausschnitt**. Die Positionswahl lässt einen fest gewählten Filterbereich bestehen.
-
-Die Markierungen zeigen eine Fotovorschau und die Anzahl der Bilder. Bei vielen Markierungen siehst du zunächst nur Zahlen. Unter **Kartendarstellung** kannst du **Fotovorschauen anzeigen** ausschalten.
-
-Die Offline-Übersicht gibt es unter **Kartendarstellung** in den Stilen **Standard**, **Landschaft** und **Satellit**. **Kartendetails online** ist standardmäßig aktiv. Beim Zoomen lädt die App Straßen, Gebäude und feinere Gelände- oder Satellitenbilder. Die Anbieter erhalten den angefragten Bereich und deine IP-Adresse. Schalte die Option im Ebenenmenü aus, um ausschließlich die lokalen Karten zu nutzen. Diese Wahl bleibt gespeichert. Zoome mit **+**, per Doppelklick, mit **Strg und Mausrad** über der Karte oder auf dem Touchscreen mit zwei Fingern. Außerhalb der Karte ändert **Strg und Mausrad** die Ansichtsgröße. **Strg+0** setzt die Ansichtsgröße zurück. Die Satellitendetails haben eine Auflösung von etwa zehn Metern pro Pixel. Die Straßenkarte zeigt je nach Maßstab zuerst Hauptstraßen, danach kleinere Straßen und beim Heranzoomen auch Wege, Straßennamen und Gebäudekonturen.
-
-![Offline-Satellitenansicht mit Ländernamen, Fotostandorten und NASA-Quellenangabe](docs/screenshots/satellite.webp)
+![Resolve conflicting face assignments from two devices](docs/screenshots/people-shared-review.webp)
 
 </details>
 
 <details>
-<summary>Fotobuchbild gestalten</summary>
+<summary>Change history and manual face marking</summary>
 
-### Format und Layout wählen
+**Change history** lists recent changes, including batch confirmations, with previews and the previous person when known. Load more to see up to 50 entries. Supported actions, such as renaming or merging people, can be undone and redone while the affected people and faces remain unchanged. In a narrow window, these actions are under **History** in the dialog.
 
-Wähle in **Karte** die gewünschten Fotos oder eine Reise und klicke über der Karte auf **Fotobuchbild gestalten**. Bei wenig Platz findest du die Funktion unter **Aktionen**. In schmalen Fenstern wechselst du zwischen **Vorschau** und **Gestaltung**. Stelle unter **Format** die Maße deiner Fotobuchseite ein. Es gibt Fotobuchformate mit 28 × 21 cm und 21 × 28 cm, A4, zwei Quadratformate und **Eigene Größe** für Maße in Millimetern oder Pixeln. Wähle die Größe der Fläche, auf der das Bild im Buch stehen soll. Die Vorschau zeigt die Druckgröße, Auflösung und Pixelmaße.
+![Change history with face previews and previous assignments](docs/screenshots/people-history.webp)
 
-Über **100 %** prüfst du die Details der Druckvorschau in Originalgröße. Scrolle zu den Ortsnamen und kontrolliere, ob die Route gut erkennbar ist. Mit **Einpassen** oder **Esc** siehst du wieder die ganze Seite. **Zum Ausschnitt** führt direkt zur Einstellung des Bildausschnitts. Der Vorschauzoom verändert die gespeicherte Datei nicht.
+[Change history in a narrow window](docs/screenshots/people-history-compact.webp)
 
-Neue Entwürfe starten als einseitige Landschaftskarte mit **Sand & Salbei** in **28 × 21 cm bei 300 dpi**. Ein Nordpfeil und der Maßstab helfen bei der Orientierung. Gestrichelte Linien verbinden die Aufnahmeorte in zeitlicher Reihenfolge. Die tatsächlich gefahrene Strecke kann davon abweichen.
+If a face box is misplaced, select the face in the image or its details and edit the box. Drag its center to move it or a corner to resize it. Arrow keys move the box; Shift with an arrow key resizes it. Reset to start over before saving.
 
-**Doppelseite (56 × 21 cm)** speichert die Karte als ein durchgehendes Bild mit bis zu 300 dpi. Mit **Entwurf im Album speichern** kannst du sie später mit denselben Einstellungen für die **Falzzone** weiterbearbeiten. Die App meldet Markierungen im Falzbereich. Die Hilfsfläche bleibt auf die Vorschau beschränkt.
+Saving a box keeps its person and group assignments. The original does not change, and the corrected crop survives reimport. OpenCV checks the crop in the background. If exactly one suitable face is detected, it can improve future suggestions. A small or ambiguous face still retains its manual assignment.
 
-![Doppelseite mit einstellbarer Falzzone in der Druckvorschau](docs/screenshots/photobook-spread.webp)
+![Adjust a face box using the four corner handles](docs/screenshots/face-correction.webp)
 
-Unter **Layout** liefert **Karte auf einer Seite** eine einzelne Seite mit Platz für einen Titel. **Randlose Karte** füllt die gesamte Bildfläche mit der Karte. Für Reisen bietet **Karte mit Stoppliste** Platz für eine nummerierte Liste.
+To add a missing face, open the photo, choose **Mark face**, and drag a box or tap two opposite corners. Choose the person; each box should contain one face. Confirmed examples from different ages are useful for children and older photos. If only the name is wrong, correct it on the photo without redrawing the box.
 
-![Fotobuch-Editor mit Druckvorschau der Reisekarte und der Aktion PNG speichern](docs/screenshots/photobook.webp)
+![Draw a face box around Eileen Collins](docs/screenshots/manual-face-marking.webp)
 
-### Ausschnitt und Beschriftung gestalten
+</details>
 
-Wähle **Ganze Auswahl einrahmen**, um alle ausgewählten Stopps einzubeziehen. Mit **Sichtbarer Kartenausschnitt** übernimmst du den Ausschnitt aus der Karte. Unter **Ausschnitt anpassen** kannst du den Ausschnitt mit **Zoom** und den Pfeilen in der Vorschau ändern. Die Angabe unter der Vorschau zeigt, wie viele Stopps oder Fotos im Bild liegen. **Ausschnitt zurücksetzen** stellt die ursprüngliche Rahmung wieder her.
-
-![Randlose Karte mit geöffneten Zoom- und Verschiebereglern und der Anzahl sichtbarer Fotos](docs/screenshots/photobook-crop.webp)
-
-Unter **Darstellung** kannst du Kartenstil, Markierungen, Ortsnamen und Verbindungslinien einstellen. **Tinte & Papier** bietet eine zurückhaltende Farbwelt. Unter **Stopps beschriften** kannst du einen Stopp suchen, ihm einen eigenen Namen geben, seine Position über einen Ortsvorschlag oder Koordinaten korrigieren und ihn im Fotobuch ausblenden. Die Korrektur gilt für diesen Entwurf. Die Nummern entsprechen dem Reiseverlauf. Wenn ein Stopp ausgeblendet ist, entfallen seine angrenzenden Linien.
-
-![Fotobuchvorschau mit eigenem Ortsnamen, ausgeblendetem Stopp und korrigierbaren Koordinaten](docs/screenshots/photobook-stop-overrides.webp)
-
-Unter **Route gestalten** wählst du für jede Etappe **Auto**, **Motorrad**, **Zug**, **Flugzeug**, **Zu Fuß**, **Fahrrad** oder **Schiff**. Die App vergleicht Luftlinie und Aufnahmezeiten. Bei ähnlichen Geschwindigkeiten stehen mehrere Vorschläge zur Wahl. Erst deine Auswahl wird gespeichert. Bei „Karte auf einer Seite“ fasst eine Legende die Etappen pro Verkehrsmittel zusammen. Auf kurzen Abschnitten kann das Symbol aus Platzgründen entfallen. Im Layout mit Stoppliste steht die Anreise beim jeweiligen Ziel.
-
-![Verkehrsmittel je Etappe mit Motorrad und Symbolen in der Druckvorschau](docs/screenshots/photobook-transport.webp)
-
-Die **Landschaft** nutzt das feinere, mitgelieferte Relief automatisch. Unter **Darstellung** kannst du es ausschalten, Straßen und Gebäude einbetten oder für den Stil **Satellit** hochauflösende Satellitendetails laden. Der Ausschnitt und die Pixelmaße der Kartenfläche bestimmen die Detailstufe. Die Vorschau entspricht der PNG-Datei und weist auf fehlende Kacheln oder die begrenzte Auflösung der Quelle hin. Die Offline-Karte bleibt als Grundlage sichtbar, wenn Kacheln fehlen. Quellenangaben stehen im Kartenbild.
-
-![Druckvorschau mit Offline-Satellitenübersicht und der Option für hochauflösende Satellitendetails](docs/screenshots/photobook-satellite-settings.webp)
-
-![Druckvorschau mit dem lokal mitgelieferten Relief in der Landschaftskarte](docs/screenshots/photobook-print-relief.webp)
-
-### Als PNG oder ZIP speichern
-
-Am unteren Rand speicherst du das fertige Bild mit **PNG speichern** und fügst es in deinem Fotobuchprogramm ein, etwa bei CEWE oder Müller. Prüfe in dessen Vorschau Größe, Beschnitt und Falz. Wenn die Stoppliste mehrere Seiten umfasst, blättere in der Vorschau und speichere die aktuelle Seite über **Diese Seite als PNG speichern**. **Alle Seiten als ZIP speichern** bündelt die einzelnen PNG-Dateien. Unter **Entwurf im Album** sicherst du die bearbeitbare Gestaltung mit **Entwurf im Album speichern**. Beim Schließen kannst du **Entwurf speichern und schließen** wählen. Über **Fotobuchentwurf öffnen** in den Alben kannst du später mit dem gespeicherten Kartenausschnitt weiterarbeiten.
-
-![Druckvorschau im schmalen Fenster mit dauerhaft erreichbarem PNG-Export](docs/screenshots/photobook-compact.webp)
-
-![A4-Fotobuchvorschau mit Stoppliste, Seitenwahl und Bestätigung für den ZIP-Export](docs/screenshots/photobook-zip.webp)
+The sample portraits are from NASA and the U.S. Navy. [NASA portrait in scikit image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · [Grace Hopper in the Matplotlib sample data](https://github.com/matplotlib/matplotlib/blob/main/lib/matplotlib/mpl-data/sample_data/grace_hopper.jpg)
 
 </details>
 
 <details>
-<summary>Hilfe, Aktivitäten und Hardware</summary>
+<summary>Filenames</summary>
 
-Unter **Hilfe** ist unter **Hilfethema** ein Thema zur aktuellen Ansicht vorausgewählt. Wähle **Tipps anzeigen**, um die passenden Bedienelemente Schritt für Schritt zu finden. Mit **Rundtour starten** beginnst du die Tour durch die wichtigsten Bereiche. Eine begonnene Rundtour setzt du mit **Einführung fortsetzen** fort. Mit **Alle Themen** kommst du zurück zur Auswahl.
+Under **Settings → Filenames**, choose full name, first name, or nickname with first name as fallback. This keeps full names in the library while allowing filenames such as “IMG_1234 Anna, Tom.jpg”. If two people in the photo share a first name, PeopleGallery adds enough of each surname to distinguish them. Switching name formats replaces an earlier suffix rather than appending a second one. This includes older single-name, abbreviated, “und”-joined and underscore-separated formats. Check the preview and choose **Save filename rules** (**Save** in smaller windows). **Discard change** restores the saved selection. Saving filename rules leaves pending log changes untouched.
 
-![Hilfemenü einer unterbrochenen Rundtour mit der Aktion Einführung fortsetzen](docs/screenshots/help-resume.webp)
+![Filename rules and preview](docs/screenshots/settings-filenames.webp)
 
-In der Hilfe zu Reisealben öffnet **Verlauf öffnen und weiter** die richtige Kartenansicht. Mit **Reise auswählen** kannst du einen Vorschlag aus deinen Fotos wählen. Danach zeigt dir die Hilfe direkt **Reisealbum erstellen**.
+[Filename settings in a narrow window](docs/screenshots/settings-filenames-compact.webp)
 
-**Aktivitäten** zeigt laufende Aufgaben und ihren Fortschritt zuerst. Öffne die **Warteschlange**, um zu sehen, was noch aussteht. Unter **Zuletzt beendet** findest du die Ergebnisse. **Fotos ansehen** öffnet die bereits verfügbaren Bilder des jeweiligen Imports. Sobald die Gesichter prüfbereit sind, führt **Neue Gesichter prüfen** direkt zu ihnen. Hintergrundaufgaben wie das Ordnen von Gesichtsgruppen hältst du mit **Anhalten** an. Nur Importe brichst du mit **Abbrechen** ab. Ändert eine Zuordnung von dir eine mit **Jetzt neu ordnen** gestartete Gruppierung, steht dort „Pausiert wegen deiner Änderung – wird automatisch fortgesetzt“. Die automatische Neuordnung im Hintergrund läuft weiter und lässt Gesichter aus, die du gerade geändert hast. Übersprungene Bildformate wie HEIC und Kamera-RAW stehen direkt im Importergebnis. Nicht erreichbare oder beschädigte Dateien findest du unter **Betroffene Pfade ansehen**. Dort stehen auch Fotos und Videos, deren Einlesen abgestürzt ist, sowie Dateien, deren Analyse Face Manager zweimal beendet hat. Sie werden übersprungen, bis du sie erneut prüfst. Sind alle betroffenen Einträge sichtbar, kannst du sie gezielt erneut prüfen. Beim Löschen aus der Historie zeigt dir die Bestätigung, ob ein Eintrag oder die gesamte Historie betroffen ist. Pausierte Importe geben ihren Platz für andere Importe frei, sobald das aktuelle Foto sicher abgeschlossen ist. Bereits hinzugefügte Fotos und offene Prüfungen bleiben beim Fortsetzen erhalten.
+In **Filenames**, select files by checkbox or filename. Select the current page to add its rows to the selection. **Review renaming** compares current and proposed names and separates blocked files from those already correct. The final button counts only files that will change. Sorting and changing page size retain the selection; if changing filters resets it, the app tells you.
+After renaming, open **File details** and use **File status** to find errors, skipped files or renamed files. Recovery paths appear first. Browse the remaining pages without repeating the rename.
 
-Verbinde oder mounte einen fehlenden Fotospeicher und wähle bei Bedarf **Jetzt erneut prüfen**. „Aktivitäten“ zeigt die laufende Prüfung. Sobald Face Manager die Originale wieder verifizieren kann, verschwindet die Warnung. Bei der Gesichtsgruppierung erscheinen die Schritte zum Speichern und Aufbereiten der Ergebnisse nach der Prüfung der Gesichter.
+After an interruption, PeopleGallery checks pending renames. Under **Interrupted renames**, copy affected paths or retry the check.
+Renames from a different library backup list the recorded paths for manual review. You can continue using the current library while you check them.
 
-Bei Gesichtsvorschlägen unterscheidet **Aktivitäten**, ob die Berechnung noch wartet oder bereits läuft. Über **Vorschläge ansehen** öffnest du die passende Prüfung. Sicherungen, Wiederherstellungen und Sammelumbenennungen erscheinen während der Arbeit ebenfalls hier. Nach einem Fotobuch-Export kannst du zum vorhandenen gespeicherten Entwurf zurückkehren. Die Dateiauswahl bleibt im zugehörigen Dialog; bei einem Browser-Download meldet die App den Start, nicht einen bestätigten Speicherort.
+If the status of interrupted renames cannot be loaded, choose **Reload status**.
 
-Warten Vorschläge eindeutig auf einen einzelnen laufenden Import, führt **Import in Aktivitäten ansehen** zu seiner Fortschrittsanzeige. Stehen mehrere Importe an, bleibt der Hinweis allgemein. Aus einer Warnung über einen fehlenden Originalspeicher führt **Ordner ansehen** zur konkreten Quelle, wenn sie noch eindeutig zugeordnet ist.
+![Preview new filenames before applying them](docs/screenshots/filenames.webp)
 
-**Mögliche Fehler** zeigt in der Prüfansicht und in **Aktivitäten**, ob Face Manager auf die nächste Prüfung wartet oder gerade Gesichter prüft. Bereits vorhandene Hinweise bleiben zum Prüfen verfügbar.
-
-Unter **Aktivitäten** zeigt **Rechenleistung**, ob die Gesichtserkennung den Prozessor (**CPU**) oder die Grafikkarte (**GPU**) nutzt. Face Manager prüft die Gesichtsmodelldateien anhand fester Prüfsummen. Falls sie fehlen oder verändert sind, kannst du unter **Einstellungen → Daten und Wartung → Modelle** ein berechtigtes Paket installieren. Einen Wechsel zum Prozessor zeigt die App als **CPU-Ersatzbetrieb** an. Unter Ubuntu zeigt Face Manager bereits vor der ersten Analyse den Prozessor und die erkannten PCI-Grafikgeräte. Mit **Hardware prüfen** startest du eine manuelle Prüfung der Gesichtserkennung.
-
-Wenn die Fotovorbereitung unerwartet unterbrochen wird, pausiert der Import mit einem Hinweis unter **Aktivitäten**. Dort kannst du ihn über **Fortsetzen** wieder aufnehmen.
-
-![Die Hilfe markiert nach der Reiseauswahl die Schaltfläche „Reisealbum erstellen“](docs/screenshots/help.webp)
-
-![Die Hilfe pausiert im schmalen Fenster, während du einen Reisevorschlag auswählst](docs/screenshots/help-compact.webp)
-
-![Abgeschlossener Import in den Aktivitäten mit Fotozugriff und Hinweis auf ein übersprungenes Bildformat](docs/screenshots/activities.webp)
-
-![Aktivitäten mit der aktuellen Phase, dem Fortschritt und dem letzten Fortschrittszeitpunkt der beiden Fotoindizes beim Vorbereiten der Bibliothek](docs/screenshots/photo-index-activities.webp)
-
-[Fotoindizes im schmalen Fenster](docs/screenshots/photo-index-activities-compact.webp)
-
-![Aktivitäten mit der Warnung „Bilderordner nicht erreichbar“, dem Grund für den fehlenden Ordner und einem wartenden Import](docs/screenshots/photo-source-unavailable.webp)
-
-![Warnung „Bilderordner nicht erreichbar“ im kompakten Aktivitätenmenü mit den Aktionen „Jetzt erneut prüfen“ und „Warnung ausblenden“](docs/screenshots/photo-source-unavailable-compact.webp)
-
-![Hardwarestatus der Gesichtserkennung unter Aktivitäten](docs/screenshots/hardware.webp)
+[Review filenames in a narrow window](docs/screenshots/filenames-compact.webp)
 
 </details>
 
 <details>
-<summary>Einstellungen und gemeinsame Ordner</summary>
+<summary>Photo map, trips and albums</summary>
 
-Am Computer kannst du links eine Aufgabe wählen oder mit **Einstellungen finden** die Liste eingrenzen. Gibt es genau einen Treffer, öffnet die Eingabetaste das Ziel. In kleinen Fenstern öffnet die Lupe die Suche. **Daten und Wartung** gliedert sich in **Bibliothek verwalten** und **Suche und Diagnose**. Die **Einstellungen** beginnen mit **Darstellung**. Danach folgen **Dateinamen**, **Erkennung und Gruppierung**, **Updates** und **Daten und Wartung**. Selten benötigte Optionen wie **Erkennung und Gruppierung** sind mit **Für Fortgeschrittene** gekennzeichnet. Dort legst du unter **Wie genau soll gruppiert werden?** fest, ob nur sehr ähnliche Gesichter eine Gruppe bilden oder ob Face Manager großzügiger zusammenfasst; im Zweifel hilft **Automatisch optimieren**. Wenn du **Gesichtsgruppen jetzt neu ordnen** wählst, fragt Face Manager vorher nach, denn das kann bei großen Bibliotheken Minuten bis Stunden dauern. Ein Link auf einen Einstellungsbereich öffnet diesen Bereich direkt.
+<a id="fotos-eines-ortes-aus-einem-bestimmten-jahr-ansehen"></a>
 
-Wähle **Hell**, **Dunkel** oder **System** über das Farbschema-Symbol in der Kopfleiste oder unter **Einstellungen → Darstellung**. **System** übernimmt die Einstellung deines Betriebssystems. Über **Einstellungen finden** (in schmalen Fenstern die Lupe neben **Einstellungsbereich**) springst du direkt zu einer Aufgabe, etwa Sicherung oder Vorschau. Die Suche bleibt beim Wechsel zwischen Bereichen erreichbar.
+### View photos of a place in a particular year
 
-Unter **Einstellungen → Darstellung → Weihnachtslook aktivieren** schaltest du eine Lichterkette und ein Winterdorf ein. Die Flocken sammeln sich zu Schneebergen. Beim Blättern, Scrollen oder Klicken überraschen dich gelegentlich eine Sternschnuppe, eine tanzende Mütze oder ein fliegender Schlitten. Bewege die Maus über das Dorf, um den Schnee zu verwehen. Klicke dreimal ins Dorf oder drücke dort dreimal die Leertaste. Auf kleinen Bildschirmen kannst du direkt in der Vorschau spielen.
+From a photo with coordinates, choose **Show on map**. Switch to the timeline beside the title; searching for trips around the capture date also considers nearby dates beyond this location. **Back to photo** restores the original gallery. If you arrived from an album in Photos, the arrow beside its name restores the original selection; the × only clears the album filter. In narrow windows the return action is at the title. From the album directory, **Back to albums** returns there instead.
 
-Mit **Schnee pausieren** hältst du die Animationen an. Die Pause bleibt nach dem Neustart erhalten. Bei reduzierter Bewegung bleibt die Landschaft von selbst ruhig. Den Weihnachtslook schaltest du auch über das Farbschema oben rechts wieder aus. Deine Farben bleiben erhalten.
+![Show a photo’s location on the map](docs/screenshots/photo-map-from-gallery.webp)
 
-![Winterdorf mit Schneemann in der Seitenleiste und in der Vorschau](docs/screenshots/winter-village.webp)
+The map starts without an empty photo panel. Choose a photo location to see its photos, or open **Trips** directly without selecting a place.
 
-[Winterdorf im schmalen Fenster](docs/screenshots/winter-village-compact.webp)
+![Map overview with place markers](docs/screenshots/photo-map-overview.webp)
 
-Unter **Einstellungen → Darstellung** kannst du außerdem eine **Akzentfarbe** wählen. Nutze eine Vorgabe oder stelle eine eigene Wunschfarbe zusammen. In der Vorschau siehst du, wie die Anwendung sie für Schaltflächen, Auswahl und Tastaturfokus einsetzt. Face Manager passt dieselbe Wunschfarbe an das helle oder dunkle Design an.
+Open **Map → Places** and search by location, day or trip. Combine a place and year, for example “Moab 2025”. In narrow windows the magnifier opens search. Use the day calendar or choose trip search, enter “Paris 2025” and press Enter. In place search, use the arrows to move between matches and years. Choose a year beside a place to apply both filters. The date range also accepts a capture year or custom dates.
 
-![Daten und Wartung mit Aufgaben für Bibliothek, Suche und Diagnose](docs/screenshots/settings-tasks.webp)
+![Find photos taken at a place across several years](docs/screenshots/photo-map-place-years.webp)
 
-[Einstellungen nach Aufgabe finden](docs/screenshots/settings-find.webp)
+Active filters sit above the map. The result count appears beside the photos on wide screens and above the map in narrow windows. Results follow the visible area when the map comes to rest unless you have selected a fixed area. The photo list loads more as you scroll. **Gallery** opens the results without leaving the map. Use the check mark to select individual photos. The three-dot menu lets you open the map results in **Photos** for further filtering or add them to an album.
 
-Unter **Daten und Wartung → Sicherung** erstellst du eine Sicherung. In der Desktop-Anwendung wählst du den Speicherort im Dateidialog. Nach dem Speichern führt dich **Sicherungsordner öffnen** direkt dorthin. **Bibliotheksordner öffnen** zeigt den Speicherort der aktiven Bibliothek. Unter **Diagnose** findest du **Protokollordner öffnen**. Im Bibliotheksstatus steht der Zeitpunkt des letzten Sicherungsexports. Unter **Speicherorte und Vorschauen** stellst du die Größe des lokalen Vorschau-Speichers ein. **Speicherorte prüfen** zählt vorübergehend nicht erreichbare Originale. Mit **Bereinigung prüfen** siehst du vor der Bestätigung, wie viele Fotos, Gesichtszuordnungen und Albumzugehörigkeiten betroffen wären.
+Shift-drag a rectangle to select an area; **Esc** cancels. With the map focused, use the arrow keys to pan and **Shift+Enter** to fix the visible area. You can also fix the current view or draw a rectangle from the toolbar. Release the area to let results follow the map again. Show the selected photos’ locations to center the map; in narrow windows this also returns focus to the map. Switch from **Places** to the timeline to see stops in time order. It uses the chosen place or fixed area first, otherwise the visible map (the whole map at world scale). Date, album and favorites filters stay active. For a restricted area you can include matching photos without coordinates. Return to **Places** for the previous view. Favorites also restrict the timeline and photo books made from it.
 
-**Gemeinsame Ordner** lassen sich in einer Entwicklervorschau für den Abgleich von Zuordnungen über eine eingerichtete Freigabe nutzen. In der Desktop-Anwendung kannst du den Fotoordner und den Abgleichordner direkt im Dateimanager öffnen. [Stand und Einrichtung der Vorschau](docs/shared-library-design.md)
+![Photos from the selected location](docs/screenshots/photo-map-place-selection.webp)
 
-![Geöffnetes Farbschema-Menü mit ausgewähltem Modus Dunkel](docs/screenshots/appearance.webp)
+<a id="mehrere-besuche-am-selben-ort-unterscheiden"></a>
 
-[Farbschema-Menü im schmalen Fenster](docs/screenshots/appearance-compact.webp)
+### Distinguish multiple visits to the same place
 
-![Eigene goldene Akzentfarbe mit Vorschau für helle und dunkle Flächen](docs/screenshots/appearance-accent.webp)
+Choose a place or draw an area. If several photos match, **Visits** beside **Gallery** opens matching photo days and album suggestions. In a narrow window switch to **Photos** first. Choose a year and month, then a view such as outings or events. Choosing a photo day narrows the map to that date without clearing the place.
 
-![Kompakter Bibliotheksstatus mit Zeitpunkt des letzten Sicherungsexports](docs/screenshots/settings-compact.webp)
+A suggestion represents a whole event. “8 of 28 photos in the selection” means eight match the current map filters; the other 20 belong to the same suggested event. Review the selection before saving. Previously saved suggestions open the existing album.
 
-![Bereinigungsvorschau mit betroffenen Fotos, Gesichtern und Alben](docs/screenshots/cleanup-preview.webp)
+![Visits at the selected place](docs/screenshots/photo-map-visits.webp)
 
-![Einstellungen für den lokalen Vorschau-Speicher](docs/screenshots/settings.webp)
+Under **Albums → Suggestions**, use recurring places to find separate visits in a particular year. Show open suggestions to exclude ones you already saved. You can save a day trip as a trip and use its map action to continue to the timeline or photo book.
 
-![Wiederherstellungsvorschau mit Datum und Anzahl der Fotos, Personen und Alben in der Sicherung](docs/screenshots/restore.webp)
+<a id="wiederkehrende-stopps-und-einzelne-reisen-finden"></a>
 
-![Gemeinsame Ordner mit dem verbundenen Porträtordner, Lese- und Schreibzugriff und dem Abgleichordner](docs/screenshots/shared-library.webp)
+### Find recurring stops and individual trips
 
-![Benachrichtigung zu einer neuen Version mit Versionshinweisen und Download-Schaltfläche](docs/screenshots/updates.webp)
+The timeline orders stops by capture time. A **×3** marker, for example, represents three stops in the same map area. Open it and choose a visit by date. Return to the stop list to choose another. For short distances, use the city-and-walking option under stop spacing. Photos without GPS that match a stop by time are identified and can be hidden.
 
-Ist das Speichern der Bestätigung für die Versionshinweise gerade blockiert, bleibt der Hinweis verfügbar. Wähle **Erneut versuchen**, um die Bestätigung zu speichern.
+![Separate stops at the same place on a trip](docs/screenshots/photo-map-repeat-stops.webp)
 
-Unter Ubuntu versucht Face Manager bei einem fehlgeschlagenen Terminalstart das nächste unterstützte Terminal. Unter **Einstellungen → Updates** findest du das Ergebnis der letzten Installation, auch wenn das Terminal inzwischen geschlossen ist.
+![Photos from one stop](docs/screenshots/photo-map-stop-photos.webp)
+
+Open trip discovery to search by place and trip year, then choose the order of suggestions. The trip shows its date range, stop order and straight-line distances, not the route actually traveled. Wide windows show map and stops side by side; narrow windows let you switch between them. Return to trips to pick another suggestion. Choose a trip day and optionally include outward or return travel. Fit the route to bring every stop into view. Create a trip album to save the selection and then open the album or photo book. Find it again under **Albums → Trip albums** or the map’s album picker. Add further photos from the gallery or map.
+
+![Selected trip with a route and chronological stops](docs/screenshots/photo-map-selected-journey.webp)
+
+![Trip details on a laptop](docs/screenshots/photo-map-selected-journey-laptop.webp)
+
+![Trip details in a narrow window](docs/screenshots/photo-map-selected-journey-compact.webp)
+
+![Create an album from a trip](docs/screenshots/travel-album.webp)
+
+<a id="alben-wiederfinden-und-erstellen"></a>
+
+### Find and create albums
+
+Open **Albums** in the sidebar or under **More** in a narrow window. Search by part of the title or trip name and either the first or last year of the trip. Manage albums to rename or delete one. Filter to trip albums or photo book drafts. The cover opens the album’s photos, the map action opens its stops, and the draft action opens the editor. Back restores your filtered directory. When already searching in Photos, the album filter narrows the current search. On small screens open **All albums** for the collection picker.
+
+![Browse photo and trip albums](docs/screenshots/albums.webp)
+
+![Albums in a narrow window](docs/screenshots/albums-compact.webp)
+
+In **Albums → Suggestions**, filter events and trips by type and year. Open a trip to review its photos. Extra matches start unchecked. **Why this photo?** explains missing information, possible clock differences and other matching trips. Choose **Save choices** to keep your edits for later or **Undo** to take back a decision. A rejected trip can be restored. Choose an album name and category before creating it. Saving a trip never changes capture times, coordinates or face assignments.
+
+To start with photos that have no date, select up to 48 in **Photos** and choose **Add to album → Find matching trips**. Search can find copies across years. Visual search can help when its local index is available. You can also add photos to an album yourself if no trip fits.
+
+![Suggested albums based on places and dates](docs/screenshots/album-suggestions.webp)
+
+![Album suggestion in a narrow window](docs/screenshots/album-suggestion-compact.webp)
+
+**Open selection in Photos** takes the selected group into the normal grid, where you can filter by person or favorites. You can also reach the picker from Photos filters (choose an event, trip or vacation) or trip discovery on the map.
+
+For an empty album, choose **Albums → New album**, enter a name and confirm. Close or Escape returns to the same point in the album list. Creating an album from the directory opens its photos. After adding photos elsewhere, use **View album** in the confirmation.
+
+![Create an album from selected photos](docs/screenshots/album-erstellen.webp)
+
+![Create an album in a narrow window](docs/screenshots/album-erstellen-kompakt.webp)
+
+<a id="karte-in-einem-kleinen-fenster-oder-mit-mehr-details-nutzen"></a>
+
+### Use the map in a small window or show more detail
+
+In a narrow window switch between the map and **Photos** or **Stops**. The strip below the map opens individual photos; the grid shows all matches. Map filters control date, album and favorites. Zoom, positioning, appearance and area selection sit below the map. The layers button previews each style. At regional zoom, the standard map uses the finer local relief and labels nearby places where space permits. The three-dot menu beside the check mark opens further photo actions. Switch between places and the timeline beside the title. **Actions** includes trip albums and photo book design. Opening a stop’s photos shows only that stop; return to its stop list for the trip. Select individual results to open just those photos in **Photos** or add them to an album.
+
+![Map in a narrow window](docs/screenshots/photo-map-compact.webp)
+
+![Photos from the selected area in a narrow window](docs/screenshots/photo-map-compact-photos.webp)
+
+**Position map** lets you move to a country. In narrow windows it also contains the map-area options. Changing position does not change a fixed filter area.
+
+Markers show a preview and photo count. Dense groups of markers initially show counts only. You can turn off previews in **Map appearance**.
+
+**Map appearance** offers Standard, Terrain and Satellite with an offline overview. Online details are enabled by default; zooming requests streets, buildings and finer terrain or satellite imagery. Providers receive the requested area and your IP address. Disable online details in the layer menu to use only local maps; the choice persists. Zoom with +, double-click, Ctrl+mouse wheel or a two-finger pinch. Outside the map, Ctrl+wheel changes app zoom and Ctrl+0 resets it. Satellite details have a resolution of about ten meters per pixel. The street map shows main roads first, then smaller roads, paths, labels and buildings at higher zoom.
+
+![Satellite view with photo locations](docs/screenshots/satellite.webp)
 
 </details>
 
 <details>
-<summary>Face Manager auf einem anderen Gerät öffnen</summary>
+<summary>Design a photo book image</summary>
 
-Öffne **Auf anderem Gerät öffnen** in der Desktop-Kopfleiste oder in den **Bilddetails**. Starte die Freigabe, scanne den QR-Code oder kopiere den Link. Vergleiche den Code auf dem zweiten Gerät mit dem Code am Computer und wähle **Zulassen**. Face Manager muss auf dem Computer geöffnet bleiben. Verwende auf beiden Geräten das normale Heimnetz. Falls der Browser nach Zugriff aufs lokale Netzwerk fragt, erlaube ihn für die Freigabe.
+<a id="format-und-layout-wählen"></a>
 
-Auf dem zweiten Gerät kannst du Bilder, Personen und die Weltkarte ansehen und Favoriten ändern. Auch ein Link, der mit einem einzelnen Foto startet, gewährt den mobilen Zugriff auf die aktive Bibliothek. Unter **Verbundene Geräte** siehst du die gekoppelten Browser, ihre Aktivität und **Gerät trennen**. Mit **Freigabe beenden** meldest du alle Geräte ab.
+### Choose a format and layout
 
-![WLAN-Freigabe mit Einladungs-QR und einem verbundenen Browser](docs/screenshots/wlan-access.webp)
+On the map, select photos or a trip and choose the photo book design action above the map, or under **Actions** in a narrow window. Compact mode switches between preview and design controls. Under **Format**, choose a 28 × 21 cm or 21 × 28 cm photo book page, A4, a square format or a custom size in millimeters or pixels. Match the area that the image will occupy in the book. The preview shows physical dimensions, resolution and pixel size.
 
-[Geräteübersicht im schmalen Fenster](docs/screenshots/wlan-access-compact.webp) · [Weltkarte und Favoriten im Handy-Browser](docs/screenshots/wlan-mobile.webp)
+Use **100%** to inspect place labels and route details at full resolution. Fit the image or press Escape to return to the whole page. The crop shortcut jumps to crop controls; preview zoom itself does not change the exported file.
 
-Die Startseite wird von GitHub Pages über das Internet geladen. [GitHub protokolliert dabei die IP-Adresse](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). Fotos, Personennamen, Kartenorte und Änderungen werden anschließend direkt und verschlüsselt zwischen den Geräten im Heimnetz übertragen. Eine eigene Domain und Änderungen an der FRITZ!Box sind für diesen Ablauf unnötig. Verwende auf Android einen aktuellen Chrome und auf iPhone oder iPad Safari ab iOS bzw. iPadOS 26.4. Eine isolierte Gastverbindung oder die Firewall am Rechner kann den Zugriff blockieren. Nach einem Neuladen des Browser-Tabs öffnest du einen neuen Link am Rechner. [Startseite für den WLAN-Zugriff](https://kaipressmar.github.io/face-manager/) · [Technischer Plan und Abnahme](docs/plans/wlan-browser-access.md#automatisches-https-im-fritzbox-heimnetz)
+A new draft starts with one landscape page, the Sand & Sage palette and a 28 × 21 cm print at 300 dpi. A north arrow and scale help orient the reader. Dashed lines connect photo locations in time order; they do not represent the actual route traveled.
+
+A **56 × 21 cm double-page spread** exports as one continuous image at up to 300 dpi. Save the draft in its album to retain the fold-zone settings. The editor warns about markers near the fold; the fold guide appears only in the preview.
+
+![Two-page photobook spread](docs/screenshots/photobook-spread.webp)
+
+Under **Layout**, choose a single-page map with space for a title, a borderless map that fills the page, or a trip map with a numbered stop list.
+
+![Create a printable trip map](docs/screenshots/photobook.webp)
+
+<a id="ausschnitt-und-beschriftung-gestalten"></a>
+
+### Adjust the crop and captions
+
+Frame the whole selection to include every chosen stop, or start with the visible map area. Adjust the crop with the preview zoom and arrows. The text below the preview tells you how many photos or stops are in frame. Reset the crop to restore the initial framing.
+
+![Adjust the printed map area](docs/screenshots/photobook-crop.webp)
+
+Appearance controls set the map style, markers, place labels and connecting lines. Ink & Paper uses a restrained palette. In stop labeling, search for a stop, rename it, correct its position using a place suggestion or coordinates, or hide it from the book. Changes affect only this draft. Stop numbers follow the timeline; hiding a stop also hides the lines to its neighbors.
+
+![Customize stop labels and positions](docs/screenshots/photobook-stop-overrides.webp)
+
+For each leg of the route, choose car, motorcycle, train, plane, walking, bicycle or ship. Suggestions compare straight-line distance with the time between photos; several modes can fit the same observations. Only your choice is saved. The single-page map summarizes legs by transport mode in a legend; short legs may have no room for an icon. On a stop-list page, the mode appears beside the destination.
+
+![Choose a travel mode for each leg](docs/screenshots/photobook-transport.webp)
+
+Terrain uses the included detailed relief. In appearance settings you can disable it, embed roads and buildings, or request higher-resolution details for the satellite style. The crop and map pixel dimensions determine the detail level. The preview matches the PNG and indicates missing tiles or limits of the source imagery. The offline map remains visible under missing tiles, and source credits appear in the map.
+
+![Satellite imagery settings for print](docs/screenshots/photobook-satellite-settings.webp)
+
+![Shaded relief in the print preview](docs/screenshots/photobook-print-relief.webp)
+
+<a id="als-png-oder-zip-speichern"></a>
+
+### Save as PNG or ZIP
+
+Save the finished image as PNG and place it in your photo book software, such as CEWE or Müller. Check size, trim and fold in that software’s preview. If a stop list spans several pages, browse the preview and save the current page as a PNG or all pages as a ZIP of PNG files. Saving a draft in its album keeps the editable design separately. You can also save and close, then reopen the draft from Albums with its crop intact.
+
+![Photobook settings in a narrow window](docs/screenshots/photobook-compact.webp)
+
+![Save numbered pages in a ZIP file](docs/screenshots/photobook-zip.webp)
+
+</details>
+
+<details>
+<summary>Help, activities and hardware</summary>
+
+**Help** starts with a topic for the current view. Choose **Show tips** to see its controls step by step, start the tour for a broader introduction, or resume a tour you interrupted. **All topics** returns to the topic list.
+
+![Resume an interrupted tour from Help](docs/screenshots/help-resume.webp)
+
+In trip-album help, **Open timeline and continue** opens the appropriate map view. Choose a suggested trip from your photos; the guide then points directly to the action for creating a trip album.
+
+Activities lists running tasks and progress first. Open the queue for pending work and the recently finished section for results. Browse photos already available in an import, then review its new faces when ready. Pause background work; cancel only imports. If a manual assignment temporarily interrupts regrouping, its status explains the pause and automatic continuation. Background grouping skips faces you just changed. The import result names skipped formats such as HEIC and camera RAW. The affected-paths view lists unreachable or damaged files, decoder crashes and files whose analysis was stopped twice. These are skipped until reviewed; once all affected entries are visible you can retry them specifically. Before clearing history, the confirmation distinguishes one entry from the whole history. A paused import yields its slot after finishing the current photo safely. Resuming keeps existing photos and outstanding reviews.
+
+Reconnect or mount a missing photo drive, then choose **Check again now** if needed. Activities shows the check in progress. The warning clears once PeopleGallery can verify the originals. During face grouping, saving and preparing results follow the stage that checks individual faces.
+
+Activities distinguishes queued from running face suggestions and links directly to the relevant review. Backups, restores and batch renames also appear while they run. After exporting a photo book, you can return to its existing saved draft. File selection stays in the corresponding dialog; for browser downloads, the app reports that the download started, not a confirmed location.
+
+If suggestions are waiting for one specific import, open that import’s progress from Activities. When several imports are pending, the message does not single one out. A missing-original warning links to its folder only when the source can still be identified.
+
+Possible mistakes shows whether PeopleGallery is waiting or checking faces, both in review and in Activities. Existing findings stay available while the next check runs.
+
+OpenCV face recognition runs on the CPU. PeopleGallery verifies the model files against known checksums. If they are missing or have changed, download OpenCV again under **Settings → Models and search**.
+
+If photo preparation stops unexpectedly, the import pauses. Read its notice in **Activities** and choose **Resume** to continue.
+
+![Guided help highlights the action for creating a trip album](docs/screenshots/help.webp)
+
+![Guided help in a narrow window](docs/screenshots/help-compact.webp)
+
+![Active work and recent results](docs/screenshots/activities.webp)
+
+![Photo search preparation and progress in Activities](docs/screenshots/photo-index-activities.webp)
+
+[Search preparation in a narrow window](docs/screenshots/photo-index-activities-compact.webp)
+
+![Import waiting for a disconnected folder](docs/screenshots/photo-source-unavailable.webp)
+
+![Unavailable folder in a narrow window](docs/screenshots/photo-source-unavailable-compact.webp)
+
+![Hardware status and diagnostics](docs/screenshots/hardware.webp)
+
+</details>
+
+<details>
+<summary>Settings and shared folders</summary>
+
+Choose a task on the left or use **Find settings**. Try “dark mode” or “change language”. Press **Ctrl+F** to search, then use the arrow keys to browse results. Enter opens a single match. In narrow windows, the magnifier also opens the search. A dot marks sections with unsaved edits. In narrow windows their names appear above the section picker. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Face recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics.
+
+In **Face recognition and grouping**, **Optimize automatically** adapts grouping and person suggestions in the background as you confirm photos of different people. New libraries start in automatic mode. A previous manual setting stays in effect until you enable the option. Turn it off to adjust precision yourself. In manual mode, expand **How does grouping work?** for details. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library.
+
+In automatic mode, PeopleGallery samples confirmed photos across your library, including earlier years. Rejected matches can prevent similar suggestions. Capture dates, nearby places and familiar companions can help sort existing suggestions. PeopleGallery leaves confirmed assignments in place. There is nothing to configure.
+
+Open **Recognition quality** to see the last check and find people who could benefit from another confirmed photo. [See the result](docs/screenshots/recognition-quality.webp) or [view a narrow window](docs/screenshots/recognition-quality-compact.webp).
+
+![Grouping precision and controls for existing groups](docs/screenshots/settings-grouping.webp)
+
+Choose **Light**, **Dark** or **System** from the top-bar theme menu or **Settings → Appearance**. In a narrow window, open **More → App color scheme**. System follows the operating system.
+
+The optional holiday theme adds a string of lights and an interactive winter village. Snow collects on the ground, and browsing may reveal a shooting star, dancing hat or sleigh. Move the pointer across the village to blow the snow. Click three times or press Space three times on the village to build a snowman. On small screens, use the village in the preview.
+
+**Pause snow** stops animations and stays paused after a restart. Enable reduced motion in your operating system to keep the landscape still and skip animations when switching workspaces or opening menus. Turn the holiday theme off from the color scheme menu or Appearance settings; your existing colors are preserved.
+
+![Holiday theme with a snowy village](docs/screenshots/winter-village.webp)
+
+[Holiday theme in a narrow window](docs/screenshots/winter-village-compact.webp)
+
+In **Settings → Appearance**, choose an accent preset or pick a custom color. The preview shows its use on buttons, selections and keyboard focus. PeopleGallery adapts the chosen color to both light and dark themes.
+
+![Settings organized by task](docs/screenshots/settings-tasks.webp)
+
+[Search settings for model downloads](docs/screenshots/settings-find.webp)
+
+Back up your library under **Data and maintenance → Backup**. On desktop, select a destination in the file dialog; after saving, open the backup folder directly. The library folder action opens the active library’s location; diagnostics can open the log folder. Library status shows the last backup export. Locations and previews lets you set the local preview cache size. The location check counts unreachable originals. Review cleanup to see affected photos, face assignments and album memberships before confirming removal.
+
+Under **Data and maintenance → Diagnostics**, PeopleGallery shows the latest local checks. While idle it repairs incorrect file search entries and retries failed preview cleanup within your chosen limit. Library access checks cover availability and schema compatibility. Keep regular backups. Performance and recognition checks need comparable observations, so some results may stay pending. **Preview report** shows exactly what you can copy or save as text. It contains only the app version and check results. PeopleGallery sends no diagnostic data.
+
+![Local checks and report preview](docs/screenshots/local-health.webp)
+[View the compact layout](docs/screenshots/local-health-compact.webp)
+
+**Shared folders** are available as a developer preview for syncing assignments through a configured share. In the desktop app you can open the photo folder or sync folder in your file manager. [Preview status and setup](docs/shared-library-design.md)
+
+![Choose system, light or dark appearance](docs/screenshots/appearance.webp)
+
+[Appearance controls in a narrow window](docs/screenshots/appearance-compact.webp)
+
+![Preview and apply a custom accent color](docs/screenshots/appearance-accent.webp)
+
+![Settings navigation in a narrow window](docs/screenshots/settings-compact.webp)
+
+![Preview the impact of removing missing file locations](docs/screenshots/cleanup-preview.webp)
+
+![Settings overview](docs/screenshots/settings.webp)
+
+![Review a backup before restoring it](docs/screenshots/restore.webp)
+
+![Shared folder access and synchronization](docs/screenshots/shared-library.webp)
+
+![Available update with release notes and download action](docs/screenshots/updates.webp)
+
+Select the version number in the sidebar to read the complete release history in your chosen language. If PeopleGallery cannot save your acknowledgment of release notes, the notice remains available. Choose **Try again** to save the acknowledgment.
+
+On Ubuntu, if one terminal cannot be started for an update, PeopleGallery tries the next supported terminal. **Settings → Updates** shows the last installation outcome even after the terminal closes.
+
+</details>
+
+<details>
+<summary>Open PeopleGallery on another device</summary>
+
+Choose **Open on another device** in the desktop toolbar, in a photo’s details or for selected photos. A photo or selection starts with just those photos, not your whole library. Review the scope, duration and home network. Photos are read-only by default. Allow people’s names, map locations or changes to favorites separately. Filenames can contain names or places, so they appear as photo numbers unless both permissions are enabled. These choices apply to every device in this session. To change them, stop sharing and start again.
+
+Confirm only a network you trust. On supported Ubuntu installations with UFW, leave temporary access selected and approve the system prompt for this session. On Windows use a private network and allow PeopleGallery on private networks only if Windows asks. Windows may retain this decision after sharing stops. A managed computer can block incoming connections. No router port forwarding is required.
+
+Start sharing, scan the QR code within five minutes and grant local-network access in the browser if asked. Compare the codes on both devices before choosing **Allow** on the computer. Keep the computer awake, unlocked and on the same network. **Connected devices** lets you disconnect one browser; **Stop sharing** ends access for all. Revoking access cannot erase pictures already seen or saved by someone else.
+
+![Invite another device and manage connected browsers](docs/screenshots/wlan-access.webp)
+
+[Device access in a narrow window](docs/screenshots/wlan-access-compact.webp) · [Map and photos on a paired phone](docs/screenshots/wlan-mobile.webp)
+
+The browser loads the connection page from GitHub Pages over the internet; [GitHub logs the IP address](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). After pairing, photos, names, map locations and changes travel directly between your devices over an encrypted connection on your home network. You do not need a domain of your own or changes to your FRITZ!Box. Use a current Chrome on Android, or Safari on iOS/iPadOS 26.4 or later. An isolated guest network or the computer’s firewall can block access. If you reload the browser tab, open a fresh link from the computer. [Browser connection page](https://kaipressmar.github.io/PeopleGallery/) · [Technical design and acceptance](docs/plans/wlan-browser-access.md#automatisches-https-im-fritzbox-heimnetz)
 
 </details>
 
 <a id="data-and-privacy"></a>
 
-## Daten und Datenschutz
+<a id="daten-und-datenschutz"></a>
 
-Die Fotoanalyse läuft auf deinem Gerät. Namen, Zuordnungen und Merkmale erkannter Gesichter speichert Face Manager in einer lokalen Bibliothek. Die Bibliothek verweist auf deine Fotoordner. Face Manager ergänzt fehlende Fotodaten aus überprüfbaren Originalen und füllt aktivierte Fotosuchen und den Vorschau-Speicher im Hintergrund wieder auf. Wenn du einen Ordner verschiebst, verbinde ihn über **Bilder → Ordner verwalten → Speicherort ändern** mit seinem neuen Pfad.
+## Data and privacy
 
-Gesichtsmerkmale, die zur eindeutigen Identifizierung verwendet werden, können biometrische Daten im Sinne der [DSGVO (Art. 4 Nr. 14 und Art. 9)](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de) sein. Außerhalb rein persönlicher oder familiärer Tätigkeiten muss der Betreiber die Voraussetzungen für die Verarbeitung und eine Freigabe prüfen. Lokale Verarbeitung allein schafft keine Ausnahme. Veröffentliche keine Bibliotheken, Sicherungen oder identifizierbaren Screenshots in GitHub-Issues.
+Photo analysis runs on your device. PeopleGallery stores names, assignments and detected facial features in a local library that references your photo folders. It recovers missing metadata from verifiable originals and rebuilds enabled search indexes and the preview cache in the background. If you move a folder, link the new path under **Photos → Manage folders → Change location**.
 
-Bevor eine neue Version von Face Manager deine Bibliothek aktualisiert, legt sie im Datenordner unter `pre-migration-backups` eine Kopie an. Die drei neuesten Kopien bleiben erhalten. Hat eine neuere Version die Bibliothek bereits gespeichert, öffnet eine ältere Version sie nicht und lässt sie unverändert. Installiere dann die aktuelle Version.
+Facial features used to uniquely identify a person can be biometric data under [GDPR Articles 4(14) and 9](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de). Outside purely personal or household use, the operator must assess the requirements for processing or sharing this data. Local processing does not in itself create an exemption. Do not post libraries, backups or identifiable screenshots in GitHub issues.
 
-Unter **Einstellungen → Daten und Wartung** kannst du die Bibliothek sichern oder eine frühere Sicherung wiederherstellen. Die Vorschau zeigt, wie viele Fotos, Personen und Alben in der gewählten Datei stehen. Die Darstellung wird aus der Sicherung übernommen. Die Größe des Vorschau-Speichers bleibt eine Einstellung deines Geräts. Nach der Bestätigung kannst du den vorherigen Stand speichern. Offene Importe aus der Sicherung lassen sich unter **Aktivitäten** fortsetzen. Sichere deine Originalfotos separat.
+Before a new version updates your library, PeopleGallery creates a copy under `pre-migration-backups` in the data directory. It keeps the three most recent copies. An older version will not open or modify a library already saved by a newer version; install the current version instead.
 
-Wird die Bibliothek im laufenden Betrieb als beschädigt erkannt, ersetzt Face Manager sie nicht durch eine leere Bibliothek.
+Use **Settings → Data and maintenance** to back up the library or restore a previous backup. The preview shows the number of photos, people and albums in the file. Appearance settings come from the backup; the preview cache size remains a device preference. After confirmation, you can save the previous library. Resume outstanding imports from the restored backup in **Activities**. Back up your original photos separately.
 
-Fehlt die interne Rückrollkopie nach einer unterbrochenen Wiederherstellung, führt **Wiederherstellung öffnen** zur Auswahl einer externen Sicherung. Prüfe die Vorschau und bestätige anschließend die Wiederherstellung. Face Manager bewahrt die Dateien des unterbrochenen Vorgangs im Datenordner auf.
+If PeopleGallery detects a damaged library while running, it does not replace it with an empty library.
+
+If the rollback copy is missing after an interrupted restore, **Open recovery** lets you select an external backup. Check the preview and confirm the restore. PeopleGallery keeps the interrupted operation’s files in the data directory.
 
 <details>
-<summary>Wiederherstellung bei fehlender Rückrollkopie</summary>
+<summary>Recover without a rollback copy</summary>
 
-![Bestätigung einer externen Sicherung mit dem Hinweis auf lokal aufbewahrte Bibliotheksdateien](docs/screenshots/settings-recovery.webp)
+![Restore an external backup when the rollback copy is unavailable](docs/screenshots/settings-recovery.webp)
 
-![Bestätigung der externen Sicherung in der kompakten Ansicht](docs/screenshots/settings-recovery-compact.webp)
+![Library recovery in a narrow window](docs/screenshots/settings-recovery-compact.webp)
 
 </details>
 
-Unter **Aussortierte Gesichter prüfen** kannst du frühere Sicherungen vergleichen und eine eigene Sicherung derselben Bibliothek hinzufügen. Die gefundenen Hinweise erscheinen auch unter **Mögliche Fehler** bei der betroffenen Person. Die Sicherung zeigt den früheren Archivstatus. Wähle die Gesichter aus, für die er wieder gelten soll.
+Use **Review discarded faces** to compare earlier backups, or add another backup of the same library. Matches also appear among possible mistakes for the affected person. The backup shows the previous archive status; choose only the faces for which you want to restore that status.
 
-Karte, Reiseverlauf und Fotobuch-Export verwenden lokal mitgelieferte Karten- und Satellitendaten. Für **Kartendetails online** fragt Face Manager beim Zoomen standardmäßig die benötigten Kartenkacheln bei EOX und OpenFreeMap ab. Du kannst das unter **Kartendarstellung** dauerhaft ausschalten. In der Fotobuchgestaltung werden Straßen- und Satellitenkacheln nach separater Aktivierung für den Druckausschnitt geladen. Die Anbieter erhalten den gewählten Kartenbereich und die IP-Adresse der Verbindung. Fotos, Foto-IDs und Aufnahmezeiten bleiben auf dem Gerät. Die separate Freigabe der Druckdetails gilt für die laufende Fotobuchsitzung. Die optionale Update-Suche fragt GitHub nach neuen Versionen. Das Modell für ähnliche Fotos kannst du ausdrücklich von PyTorch laden, das Modellpaket für die Inhaltssuche von GitHub oder aus einer lokalen Datei. Fotos, Beispielbilder und Suchindizes bleiben auf dem Gerät. [Kartendaten und Quellen](frontend/src/components/map/world-land.LICENSE.md) · [Datenaustausch in der Vorschau für gemeinsame Ordner](docs/shared-library-design.md)
+The map, trip timeline and photo book export include local map and satellite data. With **Online map details** enabled (the default), zooming requests tiles from EOX and OpenFreeMap. You can turn this off in **Map appearance**. Street and satellite detail for photo book printing requires separate consent for that design session. Tile providers receive the requested area and your IP address, not your photos, photo IDs or capture times. Optional update checks and model downloads contact GitHub, which receives connection details such as your [IP address](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Your photos, example images and search indexes stay on your device. [Map data and sources](frontend/src/components/map/world-land.LICENSE.md) · [Data exchanged in the shared-folder preview](docs/shared-library-design.md)
 
 <a id="license"></a>
 
-## Lizenz
+<a id="lizenz"></a>
 
-Der eigene Quellcode von Face Manager steht unter der [MIT-Lizenz](LICENSE). Für Bibliotheken, Modelle, Karten und Fotos von Dritten gelten eigene Bedingungen; sie sind in den [Drittanbieterhinweisen](THIRD_PARTY_NOTICES.md) beschrieben.
+## License
 
-**Gesichtserkennung:** Face Manager liefert `buffalo_l` nicht mit und lädt es nicht herunter. Die öffentliche Freigabe der Gewichte gilt laut [InsightFace für nichtkommerzielle Forschung](https://github.com/deepinsight/insightface#license), nicht allgemein für private, gemeinnützige oder geschäftliche Fotoverwaltung. Das gilt auch beim manuellen Download. Für andere Zwecke ist eine gesonderte Freigabe vom Rechteinhaber zu klären. Weder der lokale Import noch die MIT-Lizenz von Face Manager erteilen diese Freigabe.
+PeopleGallery’s own source code is covered by the [MIT License](LICENSE). Third-party libraries, models, maps and photos have their own terms; see the [third-party notices](THIRD_PARTY_NOTICES.md).
+
+**Face recognition.** The OpenCV Zoo licenses are MIT for YuNet and Apache 2.0 for SFace. PeopleGallery neither bundles nor downloads the previously used InsightFace weights.
 
 <a id="run-from-source"></a>
 
-## Aus dem Quellcode starten
+<a id="aus-dem-quellcode-starten"></a>
 
-Für Ubuntu ab 22.04 und WSL2 richtet das Setup die Entwicklungsumgebung ein.
+## Run from source
+
+On Ubuntu 22.04 or later, or in WSL2, run the development setup:
 
 ```bash
-git clone https://github.com/KaiPressmar/face-manager.git
-cd face-manager
+git clone https://github.com/KaiPressmar/PeopleGallery.git
+cd PeopleGallery
 ./scripts/setup-dev.sh
 ```
 
-**Mit VS Code:** Öffne den Projektstamm, unter Windows im Ubuntu-WSL-Fenster (in Ubuntu aus dem Projektordner: `code .`). Installiere die empfohlenen Erweiterungen. Der Task **Setup: Development environment** führt das gleiche Setup aus. Der Task **Full Stack: Dev servers** startet Backend und Frontend bei jedem Aufruf neu. **Full Stack: Debug** räumt vor dem Debuggen ebenfalls auf. **Full Stack: Stop dev servers** beendet beide Server. Erkannt werden nur Entwicklungsserver dieses Projektordners auf den vorgesehenen Ports. Fremde Dienste bleiben aktiv. Wenn VS Code noch einen anderen Python-Interpreter aus einer früheren Sitzung verwendet, wähle unter **Python: Select Interpreter** die Umgebung `backend/.venv` dieses Checkouts aus.
+**With VS Code:** Open the repository root. On Windows, open it in Ubuntu WSL (`code .` from the project directory). Install the recommended extensions. **Setup: Development environment** runs the same setup script. **Full Stack: Dev servers** restarts the backend and frontend; **Full Stack: Debug** clears previous servers before debugging. **Full Stack: Stop dev servers** stops both. These tasks only manage servers belonging to this checkout on the expected ports. Other services are left alone. If VS Code is using an interpreter from an earlier session, choose this checkout’s `backend/.venv` under **Python: Select Interpreter**.
 
-**Ohne VS Code:** Mit `backend/.venv/bin/python scripts/dev-stack.py` startest du beide Server neu. Zum Beenden drücke Strg+C oder ergänze beim Aufruf `--stop-only`. Für getrennte Terminals starte im Projektordner `./scripts/dev-backend.sh` und in einem zweiten Terminal `npm --prefix frontend run dev`. Beide Entwicklungsserver sind standardmäßig auf diesem Rechner erreichbar. Setze `FACE_MANAGER_DEV_HOST` für Zugriffe aus einem vertrauenswürdigen Testnetz ausdrücklich auf eine passende Netzwerkadresse. [Anwendung öffnen](http://127.0.0.1:5173) · [API-Dokumentation](http://127.0.0.1:8000/docs) · [Entwicklung und Beiträge](CONTRIBUTING.md)
+**Without VS Code:** Run `backend/.venv/bin/python scripts/dev-stack.py` to restart both servers. Press Ctrl+C to stop them, or run the command again with `--stop-only`. To use separate terminals, run `./scripts/dev-backend.sh` in one and `npm --prefix frontend run dev` in the other, from the project root. Both servers are local by default. To allow access from a trusted test network, set `FACE_MANAGER_DEV_HOST` explicitly. [Open the app](http://127.0.0.1:5173) · [API documentation](http://127.0.0.1:8000/docs) · [Development and contributing](CONTRIBUTING.md)
 
 <a id="build-desktop-installers"></a>
 
 <details>
-<summary>Tests und Desktop-Installer</summary>
+<summary>Tests and desktop installers</summary>
 
-Führe `./scripts/check-all.sh` aus, um Änderungen zu prüfen. Baue Installationspakete mit `./packaging/windows/build-release.ps1` unter Windows oder `./scripts/package-linux.sh` auf der jeweiligen Ubuntu-LTS-Version (22.04, 24.04 oder 26.04). [Voraussetzungen und Release-Prozess](CONTRIBUTING.md) · [Build-Konfiguration](.github/workflows/release.yml) · [Plan für Karte, Alben und Aktivitäten](docs/plans/photo-map-and-activities.md)
+Run `./scripts/check-all.sh` to validate changes. Build a Windows installer with `./packaging/windows/build-release.ps1`, or build on the target Ubuntu LTS release (22.04, 24.04 or 26.04) with `./scripts/package-linux.sh`. [Requirements and release process](CONTRIBUTING.md) · [Build configuration](.github/workflows/release.yml) · [Map, albums and activities plan](docs/plans/photo-map-and-activities.md)
 
 </details>

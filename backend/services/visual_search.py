@@ -34,6 +34,7 @@ from .catalog_visibility import register_catalog_functions, visible_photo_sql
 from .video_decode import VIDEO_SUFFIXES, VideoReader
 from .geo_query import GeoPhotoSelection, photo_selection_sql
 from .image_listing import active_photo_people_sql
+from .legacy_search_files import previous_features
 from .person_names import normalize_person_name_key
 from .photo_identity import RegisteredPhotoChanged, file_identity, matches_file_identity, open_registered_photo
 from .photo_index_changes import read_changes, read_state
@@ -109,6 +110,13 @@ class _Ranking(NamedTuple):
     items: list[dict]
     truncated: bool
     candidates: int
+
+
+class _CachedTextResult(NamedTuple):
+    signature: tuple
+    journal: tuple[str, int, int] | None
+    ranking: _Ranking
+    coverage: dict
 
 
 class VisualSearchError(Exception):
@@ -324,6 +332,34 @@ class PhotoSearchScope:
         return "image", [], self
 
 
+def read_search_options(path: Path) -> tuple[bool, bool]:
+    try:
+        if path.stat().st_size > 1024:
+            return False, False
+        options = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(options, dict):
+            enabled = options.get("enabled") is True
+            return enabled, enabled and options.get("paused") is True
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        logger.warning("Could not read visual search settings", exc_info=True)
+    return False, False
+
+
+def save_search_options(destination: Path, options: dict[str, bool]) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent, delete=False) as file:
+            path = Path(file.name)
+            json.dump(options, file)
+        path.replace(destination)
+    finally:
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+
 class VisualSearchService:
     """Index verified library photos without changing library rows or originals."""
 
@@ -346,6 +382,7 @@ class VisualSearchService:
         on_unavailable: Callable[[str], None] | None = None,
         source_available: Callable[[str], bool] = lambda _path: True,
         warm_text_encoder: bool | None = None,
+        model_ready: Callable[[], bool] = lambda: True,
     ):
         self._data_root = Path(data_root)
         self._settings_path = self._data_root / f"{index_name}-settings.json"
@@ -355,6 +392,8 @@ class VisualSearchService:
         self._can_scan = can_scan or is_idle
         self._generation = generation
         self._model_loader = model_loader
+        self._model_ready = model_ready
+        self._reuse_previous = False
         self._known_version = encoder_version
         if vector_dimensions is not None and not 0 < vector_dimensions <= _MAX_VECTOR_SIZE:
             raise ValueError("Invalid visual encoder dimensions")
@@ -384,16 +423,16 @@ class VisualSearchService:
         self._encoder: VisualEncoder | None = None
         self._image_prepared = False
         self._text_prepared = False
-        # Load the text tower ahead of the first search. Only the description
-        # search needs it; that is the service that keeps no photo fingerprints.
+        # A shared index also has fingerprints. Its owner explicitly enables
+        # text warm-up only while description search is enabled.
         self._warm_text = (not fingerprints) if warm_text_encoder is None else warm_text_encoder
         self._vector_cache = VisualVectorCache()
         self._warm_key: tuple | None = None
         self._warming: threading.Thread | None = None
-        self._enabled, self._paused = self._load_options()
+        self._enabled, self._paused = read_search_options(self._settings_path)
         self._revision = 0
         self._text_vectors: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()
-        self._text_results: OrderedDict[tuple, tuple[tuple, list[dict], dict]] = OrderedDict()
+        self._text_results: OrderedDict[tuple, _CachedTextResult] = OrderedDict()
         self._readers = 0
         self._counts_loaded = False
         self._scan_generation: int | None = None
@@ -406,67 +445,53 @@ class VisualSearchService:
         self._state = "paused" if self._paused else "pending"
         self._indexed = self._total = self._unavailable = 0
 
-    def _load_options(self) -> tuple[bool, bool]:
-        try:
-            if self._settings_path.stat().st_size > 1024:
-                return False, False
-            options = json.loads(self._settings_path.read_text(encoding="utf-8"))
-            if isinstance(options, dict):
-                enabled = options.get("enabled") is True
-                return enabled, enabled and options.get("paused") is True
-        except FileNotFoundError:
-            pass
-        except (OSError, ValueError):
-            logger.warning("Could not read visual search settings", exc_info=True)
-        return False, False
-
     def _save_options(self, enabled: bool, paused: bool) -> None:
-        self._data_root.mkdir(parents=True, exist_ok=True)
-        path = None
-        try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self._data_root, delete=False) as file:
-                path = Path(file.name)
-                json.dump({"enabled": enabled, "paused": paused}, file)
-            path.replace(self._settings_path)
-        finally:
-            if path is not None:
-                path.unlink(missing_ok=True)
+        save_search_options(self._settings_path, {"enabled": enabled, "paused": paused})
 
     @property
     def enabled(self) -> bool:
         return self._enabled
+
+    @property
+    def has_index(self) -> bool:
+        return self._index_path.is_file()
+
+    @property
+    def paused(self) -> bool:
+        return self._paused
 
     def background_pending(self) -> bool:
         """Check admission state without opening a SQLite status snapshot."""
         with self._lock:
             return self._enabled and not self._paused and (self._wave_active or self._state in {"pending", "indexing"})
 
-    def status(self) -> dict:
-        if self._enabled:
+    def status(self, *, mode_enabled: bool = True) -> dict:
+        if self._enabled and mode_enabled:
             # Refresh exposed status on a library switch even when indexing is paused.
             generation = self._generation()
             with self._lock:
                 self._observe_generation(generation)
                 self._load_paused_counts(generation)
         with self._lock:
+            enabled = self._enabled and mode_enabled
             return {
-                "enabled": self._enabled,
-                "paused": self._paused,
-                "state": "disabled" if not self._enabled else "paused" if self._paused else self._state,
-                "indexed": self._indexed if self._enabled else 0,
-                "total": self._total if self._enabled else 0,
-                "unavailable": self._unavailable if self._enabled else 0,
-                "limit": self._total if self._enabled else 0,
-                "storage_limited": self._storage_limited if self._enabled else False,
+                "enabled": enabled,
+                "paused": enabled and self._paused,
+                "state": "disabled" if not enabled else "paused" if self._paused else self._state,
+                "indexed": self._indexed if enabled else 0,
+                "total": self._total if enabled else 0,
+                "unavailable": self._unavailable if enabled else 0,
+                "limit": self._total if enabled else 0,
+                "storage_limited": self._storage_limited if enabled else False,
                 "encoder_version": (self._encoder.version if self._encoder else self._known_version)
-                if self._enabled
+                if enabled
                 else None,
-                "phase": self._phase if self._enabled and not self._paused else None,
-                "blocked_reason": self._blocked_reason if self._enabled and not self._paused else None,
+                "phase": self._phase if enabled and not self._paused else None,
+                "blocked_reason": self._blocked_reason if enabled and not self._paused else None,
                 "waiting_seconds": int(time.monotonic() - self._waiting_since)
-                if self._enabled and not self._paused and self._blocked_reason
+                if enabled and not self._paused and self._blocked_reason
                 else None,
-                "last_commit_at": self._last_commit_at if self._enabled else None,
+                "last_commit_at": self._last_commit_at if enabled else None,
             }
 
     def _progress(self, phase: str, blocked_reason: str | None = None) -> None:
@@ -512,22 +537,30 @@ class VisualSearchService:
                 self._total = self._total_photos(conn)
         self._counts_loaded = True
 
+    def configure(self, enabled: bool, paused: bool, *, warm_text: bool, reuse_previous: bool = False) -> None:
+        """Apply runtime flags without persisting or starting a worker."""
+        with self._lock:
+            self._warm_text = warm_text
+            self._reuse_previous = reuse_previous
+            if (self._enabled, self._paused) == (enabled, paused):
+                return
+            self._enabled, self._paused = enabled, paused
+            self._state = "pending"
+            self._revision += 1
+            self._priority.clear()
+            with self._inference_condition:
+                if not enabled and not self._inferences:
+                    self._encoder = None
+                    self._image_prepared = self._text_prepared = False
+                    self._vector_cache.clear()
+                    self._warm_key = None
+                self._inference_condition.notify_all()
+
     def set_enabled(self, enabled: bool) -> dict:
         with self._lock:
             if self._enabled != enabled:
                 self._save_options(enabled, False)
-                self._enabled = enabled
-                self._paused = False
-                self._state = "pending"
-                self._revision += 1
-                self._priority.clear()
-                with self._inference_condition:
-                    if not enabled and not self._inferences:
-                        self._encoder = None
-                        self._image_prepared = self._text_prepared = False
-                        self._vector_cache.clear()
-                        self._warm_key = None
-                    self._inference_condition.notify_all()
+                self.configure(enabled, False, warm_text=self._warm_text)
         self.wake()
         return self.status()
 
@@ -535,21 +568,19 @@ class VisualSearchService:
         with self._lock:
             if self._enabled and self._paused != paused:
                 self._save_options(True, paused)
-                self._paused = paused
-                self._state = "pending"
-                self._revision += 1
-                self._priority.clear()
+                self.configure(True, paused, warm_text=self._warm_text)
         self.wake()
         return self.status()
 
-    def clear_index(self) -> dict:
+    def clear_index(self, *, persist_pause: bool = True) -> dict:
         # Refuse to remove an index in use. A photo currently being decoded
         # can finish independently, and its generation/revision check rejects it.
         with self._lock:
             if self._readers:
                 raise VisualSearchError(409, "Die Suche verwendet den Index gerade. Versuche es erneut.")
             if self._enabled:
-                self._save_options(True, True)
+                if persist_pause:
+                    self._save_options(True, True)
                 self._paused = True
             self._revision += 1
             self._priority.clear()
@@ -1167,6 +1198,21 @@ class VisualSearchService:
             return None
         return (journal[0], saved[1], journal[2])
 
+    def current_index_ready(self) -> bool:
+        """A ready count alone can predate an import or a library switch."""
+        if not self.enabled or not self.has_index or self._wave_active:
+            return False
+        request = self._request_state()
+        try:
+            if self.status()["state"] != "ready":
+                return False
+            checkpoint = self._checkpoint(request, self._encoder_version())
+            with self._lock:
+                self._check_current(*request)
+                return not self._wave_active and checkpoint is not None and checkpoint[1] == checkpoint[2]
+        except (sqlite3.Error, VisualSearchError):
+            return False
+
     def _changes_page(self, request: tuple[int, int], epoch: str, cursor: int, upper: int, version: str):
         with self._read_index(request) as conn:
             conn.execute("BEGIN")
@@ -1509,11 +1555,18 @@ class VisualSearchService:
             self._signal.clear()
         return False
 
-    def _encode_pending(self, request: tuple[int, int], image_id: int, content_hash: str):
+    def _encode_pending(self, request: tuple[int, int], image_id: int, content_hash: str, cached=None):
         self._check_current(*request)
+        if cached is not None and cached[1] is not None:
+            return cached
         with self._work_slot() as granted:
             if not granted or self._stop.is_set() or not self._is_idle():
                 return _DEFERRED
+            if cached is not None:
+                # The old text index lacks fingerprints. Complete this row before
+                # checkpointing, even when another wake interrupts the idle scan.
+                features = self._registered_features(image_id, content_hash, request)
+                return cached[0], features[1] if features else None
             try:
                 with self._inference(background=True) as encoder:
                     self._check_current(*request)
@@ -1524,7 +1577,9 @@ class VisualSearchService:
                 self._check_current(*request)
                 return _DEFERRED
 
-    def _index_batch(self, executor: ThreadPoolExecutor, pending, version: str, request: tuple[int, int]) -> bool:
+    def _index_batch(
+        self, executor: ThreadPoolExecutor, pending, version: str, request: tuple[int, int], cached=None
+    ) -> bool:
         # A scan owns the batch until every photo was either committed or the
         # request expired. Only this coordinator writes the index and its counts.
         waiting = deque(pending)
@@ -1544,7 +1599,11 @@ class VisualSearchService:
             limit = self._worker_limit()
             while waiting and len(in_flight) < limit and self._is_idle():
                 photo = waiting.popleft()
-                in_flight[executor.submit(self._encode_pending, request, photo[0], photo[1])] = photo
+                in_flight[
+                    executor.submit(
+                        self._encode_pending, request, photo[0], photo[1], cached.get(photo[0]) if cached else None
+                    )
+                ] = photo
             if not in_flight:
                 # Foreground work or another index can temporarily take every slot.
                 self._save_vectors(buffered, version, request)
@@ -1642,6 +1701,23 @@ class VisualSearchService:
         if not self._has_disk_space():
             self._progress("waiting", "storage")
             return False
+        if self._reuse_previous and pending:
+            # Commit through the ordinary generation and content guards.
+            cached = previous_features(
+                self._data_root, pending, version, _MAX_VECTOR_SIZE * _INDEX_DTYPE.itemsize, _FINGERPRINT_DTYPE.itemsize
+            )
+            valid = {
+                key: features
+                for key, features in cached.items()
+                if self._valid_vector_shape(features[0]) and self._valid_vector_values(features[0])
+            }
+            if valid:
+                reused = [row for row in pending if row[0] in valid]
+                if not self._index_batch(executor, reused, version, request, cached=valid):
+                    return False
+                pending = [row for row in pending if row[0] not in valid]
+                if not pending:
+                    return True
         # A cold tower needs a separate memory reservation. Warm encoders can
         # continue from photo slots under the scheduler's bounded read overlap.
         if not self._image_prepared and not self._prepare_background_model(request):
@@ -1705,6 +1781,8 @@ class VisualSearchService:
                     if self._is_idle():
                         with self._lock:
                             self._wave_active = True
+                        if not self._model_ready():
+                            raise VisualSearchError(503, "Installiere zuerst das Suchmodell.")
                         self._warm_text_model()
                         self._index_cycle()
                         # A wave changes the index; prime the matrix for its final state.
@@ -1831,7 +1909,9 @@ class VisualSearchService:
             )
 
         key = (self._search_signature(), version, size)
-        matrix = self._vector_cache.matrix(key, load)
+        # WAL file stamps can change before a deletion commits. Bind the
+        # matrix to the same committed library snapshot as the ranking.
+        matrix = self._vector_cache.matrix((key, read_state(conn)), load)
         self._warm_key = key
         return matrix
 
@@ -2144,6 +2224,8 @@ class VisualSearchService:
                 self._observe_dimensions(query.size)
                 fingerprint = _photo_fingerprint(pixels) if self._fingerprints else None
                 version = encoder.version
+        except SemanticModelBusy as error:
+            raise VisualSearchError(503, str(error)) from error
         except (OSError, ValueError, Image.DecompressionBombError) as error:
             raise VisualSearchError(422, "Das Beispielbild konnte nicht gelesen werden.") from error
         with self._lock:
@@ -2239,11 +2321,21 @@ class VisualSearchService:
         if signature is not None:
             with self._lock:
                 cached = self._text_results.get(result_key)
-                if cached is not None and cached[0] == signature:
-                    self._text_results.move_to_end(result_key)
+            if cached is not None and cached.signature == signature:
+                with self.library_read(*request) as conn:
+                    current = read_state(conn)
+                if cached.journal == current:
+                    with self._lock:
+                        if self._text_results.get(result_key) is cached:
+                            self._text_results.move_to_end(result_key)
                     return {
-                        **self._result([dict(item) for item in cached[1]], *request, cached[3], cached[4]),
-                        "coverage": dict(cached[2]),
+                        **self._result(
+                            [dict(item) for item in cached.ranking.items],
+                            *request,
+                            cached.ranking.truncated,
+                            cached.ranking.candidates,
+                        ),
+                        "coverage": dict(cached.coverage),
                     }
         query = self._text_vectors.get((text, version)) if version else None
         if query is not None:
@@ -2273,6 +2365,7 @@ class VisualSearchService:
         if has_index:
             with self._read_index(request) as conn:
                 conn.execute("BEGIN")
+                journal = read_state(conn)
                 ranking = self._rank(conn, query, version, limit, eligible_ids, request=request)
                 with self._ranking_budget(conn):
                     coverage = self._coverage(conn, version, eligible_ids)
@@ -2280,12 +2373,11 @@ class VisualSearchService:
                 self._remember(
                     self._text_results,
                     result_key,
-                    (
+                    _CachedTextResult(
                         signature,
-                        [dict(item) for item in ranking.items],
+                        journal,
+                        ranking._replace(items=[dict(item) for item in ranking.items]),
                         dict(coverage),
-                        ranking.truncated,
-                        ranking.candidates,
                     ),
                     16,
                 )

@@ -1,1 +1,1 @@
-"""HTTP routes and request models for the Face Manager API."""
+"""HTTP routes and request models for the PeopleGallery API."""

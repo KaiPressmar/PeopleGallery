@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Create, use, and check the Ed25519 key that signs Face Manager updates.
+"""Create, use, and check the Ed25519 key that signs PeopleGallery updates.
 
 The private key never appears in output. `sign` reads it from the
 UPDATE_SIGNING_KEY environment variable; `verify` and `configured` use the

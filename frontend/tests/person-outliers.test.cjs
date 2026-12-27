@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const {
   actionTargets,
   assignmentOrigin,
@@ -186,7 +187,7 @@ const {
   visibleGroup,
   visibleGroups,
   withoutGroupFaces,
-  GROUP_SIZE_HINT,
+  groupSizeHint,
   REVIEW_BATCH_LIMIT,
 } = load("src/utils/personOutliers.ts");
 
@@ -290,7 +291,7 @@ test("a group larger than the rest of the person gets the hint", () => {
   assert.equal(groupOutgrowsCore(group({ face_count: 3, core_face_count: 2 })), true);
   assert.equal(groupOutgrowsCore(group({ face_count: 2, core_face_count: 2 })), false);
   assert.equal(
-    GROUP_SIZE_HINT,
+    groupSizeHint(),
     "Diese Gruppe ist größer als der Rest – prüfe, welche Seite richtig ist.",
   );
 });
@@ -437,5 +438,5 @@ test("core texts are German with typographic quotes", () => {
     core.confirmDescription("Anna", 1, "core"),
     "Das ist Anna: 1 als typisch verwendetes Gesicht als Referenz bestätigen",
   );
-  assert.equal(core.OUTLIERS_PENDING_TEXT, "Die Reihenfolge wird noch berechnet …");
+  assert.equal(core.outliersPendingText(), "Die Reihenfolge wird noch berechnet …");
 });

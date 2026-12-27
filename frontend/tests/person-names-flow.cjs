@@ -97,7 +97,11 @@ async function managePerson(browser, errors, newPage, webBase) {
     await page.addInitScript(() =>
       localStorage.setItem("face-manager:help-introduction-v1", "seen"),
     );
-    await page.route("**/api/persons", (route) => route.fulfill({ json: [anna, other, tom] }));
+    await page.route("**/api/persons", (route) =>
+      route.fulfill({
+        json: [anna, { ...other, nickname: "Stern" }, { ...tom, nickname: "Stern" }],
+      }),
+    );
     // The first change is journaled, so it can be undone from the profile; the second one is not.
     const journaled = {
       id: "name-change-1",
@@ -190,6 +194,20 @@ async function managePerson(browser, errors, newPage, webBase) {
     assert.equal(await dialog.getByRole("textbox", { name: /^Nachname/ }).inputValue(), "Müller");
     await dialog.getByText("Vollständiger Name:", { exact: false }).waitFor();
 
+    await dialog.getByRole("button", { name: "Zusammenführen", exact: true }).click();
+    const target = dialog.getByRole("combobox", { name: "Zielperson suchen" });
+    const review = dialog.getByRole("button", { name: "Zusammenführung prüfen" });
+    await target.fill("Stern");
+    await dialog.getByRole("option", { name: /Stern/ }).nth(1).waitFor();
+    await target.press("Enter");
+    assert.equal(await target.inputValue(), "Stern");
+    assert.ok(await review.isDisabled(), "A shared nickname selected a merge target");
+    await target.press("ArrowDown");
+    await target.press("Enter");
+    assert.equal(await target.inputValue(), other.name);
+    assert.ok(await review.isEnabled());
+    await dialog.getByRole("button", { name: "Name ändern" }).click();
+
     // A nickname never changes the full name; the preview follows after a short pause.
     await dialog.getByRole("textbox", { name: /^Spitzname/ }).fill("Anni");
     await dialog.getByText("Anni", { exact: true }).waitFor();
@@ -245,6 +263,26 @@ async function managePerson(browser, errors, newPage, webBase) {
     );
     await second.getByRole("button", { name: "Schließen", exact: true }).click();
     await second.waitFor({ state: "detached" });
+
+    // A wrapped header and action bar must not hide the focused name in short windows.
+    await page.setViewportSize({ width: 320, height: 320 });
+    await page.addStyleTag({ content: "html { font-size: 20px !important; }" });
+    await workspace.getByRole("button", { name: "Person verwalten", exact: true }).click();
+    await dialog.getByRole("button", { name: "Zusammenführen", exact: true }).click();
+    await dialog.getByRole("button", { name: "Name ändern" }).click();
+    const firstName = dialog.getByRole("textbox", { name: /^Vorname/ });
+    await firstName.and(page.locator(":focus")).waitFor();
+    assert.ok(
+      await firstName.evaluate((input) => {
+        const { left, top, width, bottom } = input.getBoundingClientRect();
+        return [top + 2, bottom - 2].every(
+          (y) => document.elementFromPoint(left + width / 2, y) === input,
+        );
+      }),
+      "The name input is focused but clipped by the dialog",
+    );
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
     console.log(
       "PASS person names: managing a person previews the display name and saves parts and full name separately",
     );

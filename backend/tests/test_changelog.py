@@ -7,6 +7,9 @@ from unittest.mock import patch
 from backend import app as app_module
 from backend.changelog import (
     ChangelogError,
+    ENGLISH_CATEGORIES,
+    load_localized_changelog,
+    validate_pair,
     finalize_unreleased,
     find_release,
     load_changelog,
@@ -59,6 +62,26 @@ MULTI_VERSION_CHANGELOG = """# Änderungsprotokoll
 
 
 class ChangelogTest(unittest.TestCase):
+    def test_paired_release_keeps_legacy_fields_and_rejects_missing_bullets(self):
+        de = parse_changelog(SAMPLE_CHANGELOG)
+        en = parse_changelog(
+            SAMPLE_CHANGELOG.replace("### Neu", "### New")
+            .replace("### Verbessert", "### Improved")
+            .replace("### Behoben", "### Fixed")
+            .replace("Eine sichtbare Neuerung.", "A new feature.")
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "CHANGELOG.md"
+            path.write_text(render_document(finalize_unreleased(de, "1.0.0", "2026-01-01")), encoding="utf-8")
+            english = finalize_unreleased(en, "1.0.0", "2026-01-01", categories=ENGLISH_CATEGORIES)
+            path.with_name("CHANGELOG.en.md").write_text(render_document(english), encoding="utf-8")
+            section = released_versions(load_localized_changelog(path))[0]["sections"][0]
+            self.assertEqual(section["items"], ["Eine sichtbare Neuerung."])
+            self.assertEqual(section["english"], {"title": "New", "items": ["A new feature."]})
+        en["releases"][0]["sections"][0]["items"].clear()
+        with self.assertRaises(ChangelogError):
+            validate_pair(de, en)
+
     def test_finalize_moves_unreleased_items_to_version(self):
         document = parse_changelog(SAMPLE_CHANGELOG)
 
@@ -81,7 +104,7 @@ class ChangelogTest(unittest.TestCase):
 
         self.assertEqual(
             render_release_notes(release),
-            "# Face Manager v1.2.0\n\n## Neu\n\n- Eine sichtbare Neuerung.\n",
+            "# PeopleGallery v1.2.0\n\n## Neu\n\n- Eine sichtbare Neuerung.\n",
         )
 
     def test_release_requires_user_facing_entry(self):

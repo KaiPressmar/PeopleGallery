@@ -115,7 +115,7 @@ class AlbumPngExport:
             self._lock.release()
 
     def _save_output(self, filename: str, extension: str, source: BinaryIO) -> dict[str, str]:
-        destination = self._choose_destination(export_filename(filename, extension, "Face-Manager-Album"))
+        destination = self._choose_destination(export_filename(filename, extension, "PeopleGallery-Album"))
         if destination is None:
             return {"status": "cancelled"}
         if not os.path.isabs(destination):

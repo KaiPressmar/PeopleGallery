@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import ReviewPlaceholder from "./ReviewPlaceholder";
 import {
@@ -38,7 +40,6 @@ import FaceActionHistory from "./FaceActionHistory";
 import { listPersons, usePersonLabeler, usePersons } from "../../utils/personNames";
 import PersonAssignment, { type PersonOption } from "./PersonAssignment";
 import PersonCombobox from "./PersonCombobox";
-import { REVIEW_TERMS } from "../shared/reviewTerms";
 import GlossaryHint from "../shared/GlossaryHint";
 import { showActivity } from "../import/activityNavigation";
 import {
@@ -50,7 +51,7 @@ import PersonManagement from "./PersonManagement";
 import ActionPopover from "../shared/ActionPopover";
 import { PersonListTools } from "./PersonGridAppearance";
 import { PERSON_SORTS, type PersonSort } from "./ReviewPersonSort";
-import { assignmentReviewKinds, caseQuestion, caseTitle } from "./assignmentReviewLabels";
+import { caseQuestionKey, caseTitleKey } from "./assignmentReviewLabels";
 import "./review-workflow.css";
 import "./assignment-review.css";
 
@@ -100,59 +101,58 @@ const REFERENCE_SELECTION_LIMIT = 32;
 const AUTO_SCAN_STEPS = 8;
 const AUTO_SCAN_MS = 3000;
 
-const origins: Record<AssignmentReviewFace["assignment_origin"], string> = {
-  unknown: "Herkunft der Zuordnung unbekannt",
-  manual: "Manuell zugeordnet",
-  confirmed: "Vorschlag bestätigt",
-  automatic: "Automatisch zugeordnet",
-};
-
 const backupStates = {
-  checked: "Geprüft",
-  foreign: "Andere Bibliothek",
-  changed: "Während der Prüfung geändert",
-  unavailable: "Konnte nicht geöffnet werden",
-};
+  checked: "backupChecked",
+  foreign: "backupForeign",
+  changed: "backupChanged",
+  unavailable: "backupUnavailable",
+} as const;
 
-const faceCount = (count: number) => countWithLabel(count, "Gesicht", "Gesichter");
-const caseCount = (count: number) => countWithLabel(count, "Hinweis", "Hinweise");
+const faceCount = (count: number) =>
+  countWithLabel(count, i18next.t("review:face"), i18next.t("review:faces"), i18next.language);
+const caseCount = (count: number) =>
+  countWithLabel(
+    count,
+    i18next.t("review:finding"),
+    i18next.t("review:findings"),
+    i18next.language,
+  );
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 const isConflict = (error: unknown) =>
   error instanceof Error && "status" in error && error.status === 409;
-const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 
-function sourceDate(value?: string | null) {
+function sourceDate(language: string, value?: string | null) {
   if (!value) return undefined;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return undefined;
-  return dateFormat.format(date);
+  return date.toLocaleDateString(language, { dateStyle: "medium" });
 }
 
 function archiveLabel(status: AssignmentReviewCase["restore_status"]) {
-  if (status === "not_face") return "Früher als Fehlerkennung aussortiert";
-  if (status === "unknown_person") return "Früher als unbekannte Person aussortiert";
-  return "Früherer Archivstatus unklar";
+  if (status === "not_face") return i18next.t("review:previouslyMarkedAsNotAFace");
+  if (status === "unknown_person") return i18next.t("review:previouslyMarkedAsAnUnknownPerson");
+  return i18next.t("review:earlierArchiveStatusUnknown");
 }
 
-function caseExplanation(item: AssignmentReviewCase) {
+function caseExplanationKey(item: AssignmentReviewCase) {
   switch (item.reason_code) {
     case "conflicting_backup_evidence":
-      return "Die Sicherungen zeigen unterschiedliche Angaben oder der Ausschnitt ist mehrdeutig.";
+      return "whyBackup";
     case "unusual_cluster":
-      return "Die Gesichter in dieser Gruppe ähneln sich, weichen aber von den Vergleichsgesichtern des Profils ab.";
+      return "whyGroup";
     case "mixed_cluster_pair":
-      return "Die beiden Aufnahmen ähneln sich, weichen aber von den bestätigten Vergleichsgesichtern des Profils ab.";
+      return "whyPair";
     case "explicit_rejection":
-      return "Bei einer früheren Korrektur wurde diese Person für das Gesicht ausdrücklich ausgeschlossen.";
+      return "whyRejected";
     case "distinct_faces_exact_photo_copies":
-      return "Mehrere Dateien zeigen dasselbe Foto. Die getrennten Ausschnitte sind derselben Person zugeordnet.";
+      return "whyCopies";
     case "distinct_faces_unnamed_exact_copies":
-      return "Mehrere Dateien zeigen dasselbe Foto. Die getrennten Ausschnitte liegen in derselben unbenannten Gruppe.";
+      return "whyUnnamedCopies";
     case "trusted_profile_conflict":
-      return "Diese Aufnahmen weichen von den bestätigten Referenzen des Profils ab. Bestätigte Aufnahmen eines anderen Profils sind ähnlich.";
+      return "whyReference";
     default:
-      return assignmentReviewKinds[item.kind][1];
+      return `why_${item.kind}` as const;
   }
 }
 
@@ -177,9 +177,10 @@ function Crop({
   attempt?: number;
   onReady?: (ready: boolean) => void;
 }) {
+  const { t } = useTranslation("review");
   const [failed, setFailed] = useState(false);
   return failed ? (
-    <span className="assignment-review__crop-missing">Vorschau fehlt</span>
+    <span className="assignment-review__crop-missing">{t("missingPreview")}</span>
   ) : (
     <img
       src={faceCropUrl(faceId, attempt)}
@@ -213,16 +214,17 @@ function FaceEvidence({
   onChange: (selected: boolean) => void;
   onOpen: (opener: HTMLButtonElement) => void;
 }) {
+  const { t } = useTranslation("review");
   const [preview, setPreview] = useState<"loading" | "ready" | "failed">("loading");
   const [retry, setRetry] = useState(0);
-  const name = face.filename || `Gesicht ${face.face_id}`;
+  const name = face.filename || t("faceN", { n: face.face_id });
   const label = occurrence ? `${name} · ${occurrence}` : name;
   const origin =
     face.person_id === null
       ? face.assignment_origin === "automatic"
-        ? "Automatisch gruppiert"
-        : "Ohne Namen"
-      : origins[face.assignment_origin];
+        ? t("groupedAuto")
+        : t("section_open")
+      : t(`origin_${face.assignment_origin}`);
   return (
     <li className="assignment-review__face" data-selected={selected || undefined}>
       <button
@@ -230,10 +232,10 @@ function FaceEvidence({
         className="assignment-review__face-photo"
         onClick={(event) => onOpen(event.currentTarget)}
         disabled={disabled}
-        aria-label={`Originalfoto für ${label} öffnen`}
+        aria-label={t("openOriginalFor", { name: label })}
       >
         {preview === "failed" ? (
-          <span className="assignment-review__crop-missing">Vorschau fehlt</span>
+          <span className="assignment-review__crop-missing">{t("missingPreview")}</span>
         ) : (
           <img
             src={faceCropUrl(face.face_id, retry)}
@@ -253,7 +255,7 @@ function FaceEvidence({
             type="checkbox"
             checked={selected}
             disabled={disabled || selectionDisabled || preview !== "ready"}
-            aria-label={`Gesicht ${face.face_id} auswählen`}
+            aria-label={t("selectFace", { n: face.face_id })}
             onChange={(event) => onChange(event.currentTarget.checked)}
           />
           <span>{label}</span>
@@ -263,7 +265,7 @@ function FaceEvidence({
       )}
       <small>
         {origin}
-        {face.is_trusted && " · Bestätigte Referenz"}
+        {face.is_trusted && ` · ${t("changeRef")}`}
       </small>
       {preview === "failed" && (
         <button
@@ -275,7 +277,7 @@ function FaceEvidence({
             setRetry((attempt) => attempt + 1);
           }}
         >
-          Vorschau erneut laden
+          {t("reloadPreview")}
         </button>
       )}
     </li>
@@ -302,15 +304,14 @@ function ComparisonGroup({
     onChange: (faceId: number, selected: boolean) => void;
   };
 }) {
+  const { t } = useTranslation("review");
   const id = useId();
   return (
     <section className="assignment-review__comparison-group" aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
       <p className="assignment-review__comparison-count">
-        <span>{faceCount(count)}</span>
-        {faces.length < count && (
-          <span>{countWithLabel(faces.length, "Beispiel", "Beispiele")}</span>
-        )}
+        <span>{t("faces", { count })}</span>
+        {faces.length < count && <span>{t("examples", { count: faces.length })}</span>}
       </p>
       <ul
         className={`assignment-review__comparison-crops${selection ? " assignment-review__comparison-crops--selectable" : ""}`}
@@ -334,7 +335,9 @@ function ComparisonGroup({
                 type="button"
                 className="assignment-review__face-photo"
                 disabled={disabled}
-                aria-label={`Originalfoto für ${face.filename || `Gesicht ${face.face_id}`} öffnen`}
+                aria-label={t("openOriginalFor", {
+                  name: face.filename || t("faceN", { n: face.face_id }),
+                })}
                 onClick={(event) => onOpen(face, event.currentTarget)}
               >
                 <Crop faceId={face.face_id} />
@@ -351,7 +354,10 @@ function faceOccurrence(faces: AssignmentReviewFace[], face: AssignmentReviewFac
   if (!face.filename) return undefined;
   const matches = faces.filter((candidate) => candidate.filename === face.filename);
   if (matches.length < 2) return undefined;
-  return `Gesicht ${matches.findIndex((candidate) => candidate.face_id === face.face_id) + 1} von ${matches.length}`;
+  return i18next.t("review:facePosition", {
+    position: matches.findIndex((candidate) => candidate.face_id === face.face_id) + 1,
+    total: matches.length,
+  });
 }
 
 function ArchiveConfirmation({
@@ -365,6 +371,7 @@ function ArchiveConfirmation({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("review");
   const dialog = useRef<HTMLElement>(null);
   const titleId = useId();
   useModalFocus(dialog, onClose, !busy);
@@ -380,15 +387,11 @@ function ArchiveConfirmation({
         aria-labelledby={titleId}
         aria-busy={busy}
       >
-        <h2 id={titleId}>
-          {undo
-            ? "Letzte Archivkorrektur rückgängig machen?"
-            : "Früheren Archivstatus wiederherstellen?"}
-        </h2>
+        <h2 id={titleId}>{undo ? t("undoArchiveQuestion") : t("restoreArchiveQuestion")}</h2>
         <p>
           {undo
-            ? `Für ${faceCount(count)} wird die vorherige Zuordnung wiederhergestellt.`
-            : `Für ${faceCount(count)} wird der frühere Archivstatus aus der Sicherung übernommen. Die Gesichter verschwinden aus den Personenprofilen.`}
+            ? t("undoArchiveHelp", { count: count })
+            : t("restoreArchiveHelp", { count: count })}
         </p>
         <div className="assignment-review__actions">
           <button
@@ -398,10 +401,10 @@ function ArchiveConfirmation({
             data-initial-focus
             onClick={onClose}
           >
-            Abbrechen
+            {t("cancel")}
           </button>
           <button type="button" className="primary-button" disabled={busy} onClick={onConfirm}>
-            {undo ? "Archivkorrektur rückgängig machen" : "Archivstatus wiederherstellen"}
+            {undo ? t("undoArchive") : t("restoreStatus")}
           </button>
         </div>
       </section>
@@ -427,6 +430,7 @@ function References({
     faces: AssignmentReviewFace[],
   ) => void;
 }) {
+  const { t } = useTranslation("review");
   const [items, setItems] = useState<AssignmentReviewFace[]>([]);
   const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
   const [total, setTotal] = useState(0);
@@ -453,8 +457,7 @@ function References({
         if (!offset) setMarked(new Set());
         setHasMore(next.has_more);
       } catch (error) {
-        if (!controller.signal.aborted)
-          setError(errorText(error, "Die Referenzgesichter konnten nicht geladen werden."));
+        if (!controller.signal.aborted) setError(errorText(error, t("couldNotLoadReferenceFaces")));
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -476,33 +479,31 @@ function References({
     >
       <summary>
         <Icon name="people" />
-        {onCorrect ? "Gesichter im Profil" : "Referenzgesichter"}
+        {onCorrect ? t("profileAndRefs") : t("selectReference")}
         <Icon name="chevron" size={16} />
       </summary>
       <p className="assignment-review__scope">
-        Bestätigte Referenzgesichter dienen als Vergleich für künftige Prüfungen. Wähle dafür gut
-        erkennbare Gesichter, deren Zuordnung du sicher bestätigen kannst.
+        {t("chooseClearPhotosOfTheSamePersonFromDifferent")}
       </p>
-      {loading && <p role="status">Referenzgesichter werden geladen …</p>}
+      {loading && <p role="status">{t("loadingReferences")}</p>}
       {error && (
         <div className="review-workflow-feedback" role="alert">
           {error}
           <button type="button" className="secondary-button" onClick={() => void load()}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}
-      {!loading && !error && items.length === 0 && (
-        <p>Für diese Person sind keine Gesichter verfügbar.</p>
-      )}
+      {!loading && !error && items.length === 0 && <p>{t("noProfileFaces")}</p>}
       {items.length > 0 && (
         <>
           <p className="assignment-review__scope" role="status">
-            {items.length} von {total} geladen · {faceCount(selected.length)} ausgewählt
+            {t("loadedProgress", { loaded: items.length, total })} ·{" "}
+            {t("selectedFaces", { count: selected.length })}
           </p>
           {atLimit && (
             <p className="assignment-review__scope">
-              Pro Änderung kannst du {REFERENCE_SELECTION_LIMIT} Referenzgesichter auswählen.
+              {t("referenceLimit", { limit: REFERENCE_SELECTION_LIMIT })}
             </p>
           )}
           <ul className="assignment-review__faces">
@@ -531,7 +532,8 @@ function References({
               disabled={disabled || loading || !!error || !untrusted.length}
               onClick={() => onChange(untrusted, true)}
             >
-              Als Referenz bestätigen{untrusted.length > 1 && ` (${untrusted.length})`}
+              {t("confirmRef")}
+              {untrusted.length > 1 && ` (${untrusted.length})`}
             </button>
             {items.some((face) => face.is_trusted) && (
               <button
@@ -540,22 +542,20 @@ function References({
                 disabled={disabled || loading || !!error || !trusted.length}
                 onClick={() => onChange(trusted, false)}
               >
-                Referenzauswahl entfernen{trusted.length > 1 && ` (${trusted.length})`}
+                {t("removeReference")}
+                {trusted.length > 1 && ` (${trusted.length})`}
               </button>
             )}
           </div>
           {onCorrect && selected.length > 0 && (
-            <div
-              className="assignment-review__actions"
-              aria-label="Ausgewählte Gesichter korrigieren"
-            >
+            <div className="assignment-review__actions" aria-label={t("correctSelected")}>
               <button
                 type="button"
                 className="secondary-button"
                 disabled={disabled || loading || !!error}
                 onClick={() => onCorrect("move_to_unnamed", selected)}
               >
-                Zu „Ohne Namen“ verschieben
+                {t("moveUnnamed")}
               </button>
               <button
                 type="button"
@@ -563,7 +563,7 @@ function References({
                 disabled={disabled || loading || !!error}
                 onClick={() => onCorrect("mark_unknown_person", selected)}
               >
-                Als unbekannt aussortieren
+                {t("archiveAsUnknown")}
               </button>
             </div>
           )}
@@ -576,7 +576,7 @@ function References({
           disabled={loading}
           onClick={() => void load(items.length)}
         >
-          Weitere Referenzgesichter laden
+          {t("loadMoreReferenceFaces")}
         </button>
       )}
     </details>
@@ -598,6 +598,7 @@ export default function AssignmentReview({
   const labelOf = usePersonLabeler();
   const directory = usePersons();
   const [personSearch, setPersonSearch] = useState("");
+  const { t, i18n } = useTranslation("review");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const detailRef = useRef<HTMLHeadingElement>(null);
   const coverageStatusRef = useRef<HTMLParagraphElement>(null);
@@ -742,7 +743,7 @@ export default function AssignmentReview({
           next = await fetchPage();
           if (request.signal.aborted) return;
           setFeedback({
-            text: "Die Hinweise wurden aktualisiert. Die Liste beginnt wieder auf der ersten Seite.",
+            text: t("findingsHaveBeenUpdatedTheListIsBackOn"),
           });
           setFeedbackFocus((value) => value + 1);
         }
@@ -819,8 +820,7 @@ export default function AssignmentReview({
         setStale(false);
         if (changesCoverage) requestAnimationFrame(() => coverageStatusRef.current?.focus());
       } catch (error) {
-        if (!request.signal.aborted)
-          setReadError(errorText(error, "Zuordnungen konnten nicht geladen werden."));
+        if (!request.signal.aborted) setReadError(errorText(error, t("couldNotLoadAssignments")));
       } finally {
         if (!request.signal.aborted) setLoading(false);
       }
@@ -1109,7 +1109,7 @@ export default function AssignmentReview({
       }
       setFeedback({
         error: true,
-        text: errorText(error, "Die Änderung konnte nicht gespeichert werden."),
+        text: errorText(error, t("saveFailed")),
       });
     } finally {
       mutation.current = false;
@@ -1130,10 +1130,13 @@ export default function AssignmentReview({
     const count = faceCount(selection.length);
     const text =
       action === "move_to_unnamed"
-        ? `${count} zu „Ohne Namen“ verschoben.`
+        ? i18next.t("review:movedToUnnamed", { faces: count })
         : action === "mark_unknown_person"
-          ? `${count} als unbekannt aussortiert.`
-          : `${count} „${name ? labelOf(name) : name}“ zugeordnet.`;
+          ? i18next.t("review:setAsideUnknown", { faces: count })
+          : i18next.t("review:assignedToNamed", {
+              faces: count,
+              name: name ? labelOf(name) : name,
+            });
     void run(async (libraryId) => {
       const saved = guardedCase
         ? await resolveAssignmentReview(guardedCase, action, selection, libraryId, scope, target)
@@ -1163,8 +1166,11 @@ export default function AssignmentReview({
       setReferenceRevision((value) => value + 1);
       return {
         text: trusted
-          ? `${faceCount(saved.updated_count)} als Referenz für „${labelOf(faces[0].person_name)}“ bestätigt.`
-          : `${faceCount(saved.updated_count)} als Referenz entfernt. Die Zuordnung bleibt bestehen.`,
+          ? i18next.t("review:confirmedReferences", {
+              faces: faceCount(saved.updated_count),
+              name: labelOf(faces[0].person_name),
+            })
+          : i18next.t("review:removedReferences", { faces: faceCount(saved.updated_count) }),
         undoActionId: saved.history_action?.id,
       };
     });
@@ -1179,7 +1185,7 @@ export default function AssignmentReview({
         libraryId,
       );
       return {
-        text: "Gruppe getrennt. Beide Gesichter findest du einzeln unter „Ohne Namen“.",
+        text: t("groupSplitBothFacesAreNowListedSeparatelyUnder"),
         undoActionId: saved.history_action?.id,
       };
     }, true);
@@ -1195,7 +1201,7 @@ export default function AssignmentReview({
         libraryId,
         scope,
       );
-      return { text: "Die Zweiergruppe wurde bestätigt.", undoActionId: saved.history_action?.id };
+      return { text: t("thePairHasBeenConfirmed"), undoActionId: saved.history_action?.id };
     }, true);
   };
 
@@ -1203,19 +1209,19 @@ export default function AssignmentReview({
     void run(async (libraryId) => {
       await dismissAssignmentReview(item, libraryId);
       if (item.kind === "profile_comparison") {
-        return { text: "Profilvergleich ausgeblendet.", focus: true };
+        return { text: t("profileComparisonHidden"), focus: true };
       }
       if (
         item.kind === "unnamed_copy_conflict" ||
         item.reason_code === "trusted_profile_conflict"
       ) {
-        return { text: "Hinweis ausgeblendet.", focus: true };
+        return { text: t("findingHidden"), focus: true };
       }
       return {
         text:
           item.kind === "weak_pair"
-            ? "Hinweis ausgeblendet. Die Gesichter bleiben in derselben Gruppe."
-            : "Hinweis ausgeblendet. Die Zuordnung bleibt bestehen.",
+            ? t("findingHiddenTheFacesStayInTheSameGroup")
+            : t("findingHiddenTheAssignmentIsUnchanged"),
         focus: true,
       };
     }, true);
@@ -1227,7 +1233,7 @@ export default function AssignmentReview({
       const { batch } = confirmation;
       void run(async (libraryId) => {
         await undoAssignmentReviewArchive(batch.batch_id, libraryId);
-        return { text: "Die letzte Archivkorrektur wurde rückgängig gemacht." };
+        return { text: t("theLastArchiveCorrectionWasUndone") };
       });
       return;
     }
@@ -1237,7 +1243,7 @@ export default function AssignmentReview({
     if (!tokens.length) return;
     void run(async (libraryId) => {
       const batch = await repairAssignmentReviewArchive(tokens, libraryId, scope);
-      return { text: `${faceCount(batch.count)} wieder aussortiert.` };
+      return { text: i18next.t("review:setAsideAgain", { faces: faceCount(batch.count) }) };
     }, true);
   };
 
@@ -1254,7 +1260,7 @@ export default function AssignmentReview({
           if (!image.faces.some(({ id }) => id === face.face_id)) {
             setFeedback({
               error: true,
-              text: "Das Gesicht ist auf diesem Foto nicht mehr verfügbar. Lade die Zuordnungen erneut.",
+              text: t("thisFaceIsNoLongerAvailableInThePhotoLabel"),
             });
             setStale(true);
             return;
@@ -1265,7 +1271,7 @@ export default function AssignmentReview({
           if (!request.signal.aborted)
             setFeedback({
               error: true,
-              text: errorText(error, "Das Originalfoto konnte nicht geöffnet werden."),
+              text: errorText(error, t("couldNotOpenTheOriginalPhoto")),
             });
         },
       )
@@ -1300,7 +1306,7 @@ export default function AssignmentReview({
           setStale(true);
           setFeedback({
             error: true,
-            text: "Das Personenprofil hat sich geändert. Lade die Zuordnungen erneut.",
+            text: t("theProfileHasChangedReloadTheAssignments"),
           });
         } else if (next) setProfile({ person: next, sourceName, mergeTarget });
       })
@@ -1308,7 +1314,7 @@ export default function AssignmentReview({
         if (!request.signal.aborted)
           setFeedback({
             error: true,
-            text: errorText(error, "Das Personenprofil konnte nicht geladen werden."),
+            text: errorText(error, t("couldNotLoadTheProfile")),
           });
       })
       .finally(() => {
@@ -1362,7 +1368,7 @@ export default function AssignmentReview({
     : undefined;
 
   const reviewOptions = (
-    <ActionPopover label="Prüfoptionen" icon="filter">
+    <ActionPopover label={t("reviewOptions")} icon="filter">
       {(tab === "archive" || reviewMode !== "findings") && (
         <button
           type="button"
@@ -1372,12 +1378,12 @@ export default function AssignmentReview({
             if (reviewMode !== "findings") changeReviewMode("findings");
           }}
         >
-          Aktuelle Hinweise
+          {t("currentHints")}
         </button>
       )}
       {result && reviewMode === "findings" && tab !== "archive" && (
         <button type="button" className="secondary-button" onClick={() => setTab("archive")}>
-          Frühere Aussortierung {result.archive.total}
+          {t("kind_archive")} {result.archive.total}
         </button>
       )}
       {tab === "current" && reviewMode !== "profile_comparisons" && (
@@ -1387,7 +1393,7 @@ export default function AssignmentReview({
           disabled={busy}
           onClick={() => changeReviewMode("profile_comparisons")}
         >
-          Profilaufnahmen vergleichen
+          {t("compareProfiles")}
         </button>
       )}
       {globalReview && tab === "current" && !showWeakPairs && (
@@ -1397,7 +1403,7 @@ export default function AssignmentReview({
           disabled={busy}
           onClick={() => changeReviewMode("weak_pairs")}
         >
-          Unbenannte Gruppen prüfen
+          {t("reviewUnnamedGroups")}
         </button>
       )}
       <button
@@ -1406,11 +1412,9 @@ export default function AssignmentReview({
         disabled={busy || loading}
         onClick={() => void load("reset")}
       >
-        Erneut prüfen
+        {t("reviewAgain")}
       </button>
-      {globalReview && (
-        <p className="assignment-review__explanation">{REVIEW_TERMS.possibleErrors.explanation}</p>
-      )}
+      {globalReview && <p className="assignment-review__explanation">{t("possibleErrorHelp")}</p>}
     </ActionPopover>
   );
 
@@ -1436,7 +1440,7 @@ export default function AssignmentReview({
       <header className="assignment-review__heading">
         <span className="assignment-review__title">
           <h1 ref={titleRef} tabIndex={-1} data-workspace-entry-heading>
-            {globalReview ? "Personen" : "Zuordnungen prüfen"}
+            {globalReview ? t("people") : t("checkAssignments")}
           </h1>
           {!opened && !globalReview && <GlossaryHint term="toReview" />}
         </span>
@@ -1446,7 +1450,8 @@ export default function AssignmentReview({
             className="secondary-button assignment-review__back"
             onClick={closeCase}
           >
-            <span aria-hidden="true">← </span>Zu den Hinweisen
+            <span aria-hidden="true">← </span>
+            {t("backHints")}
           </button>
         )}
         {!historyNearFeedback && history}
@@ -1455,7 +1460,7 @@ export default function AssignmentReview({
 
       {scopePerson && !opened && (
         <p className="assignment-review__scope">
-          Person:{" "}
+          {t("person")}:{" "}
           <strong
             title={labelOf(scopePerson.name) !== scopePerson.name ? scopePerson.name : undefined}
           >
@@ -1465,7 +1470,8 @@ export default function AssignmentReview({
       )}
       {faceId !== undefined && (
         <p className="assignment-review__scope">
-          Einzelnes Gesicht{single?.filename && ` · ${single.filename}`}
+          {t("individualFace")}
+          {single?.filename && ` · ${single.filename}`}
         </p>
       )}
       {(feedback || (historyNearFeedback && history)) && (
@@ -1496,20 +1502,20 @@ export default function AssignmentReview({
             disabled={busy || loading}
             onClick={() => void load()}
           >
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}
       {stale && !readError && (
         <div className="review-workflow-feedback">
-          <span>Vor weiteren Änderungen ist eine erneute Prüfung nötig.</span>
+          <span>{t("refreshRequired")}</span>
           <button
             type="button"
             className="secondary-button"
             disabled={busy || loading}
             onClick={() => void load()}
           >
-            Zuordnungen neu laden
+            {t("reloadAssignments")}
           </button>
         </div>
       )}
@@ -1519,16 +1525,16 @@ export default function AssignmentReview({
             <PersonListTools<PersonSort>
               actions={reviewOptions}
               sort={personSort}
-              options={PERSON_SORTS}
+              options={PERSON_SORTS.map(({ value }) => ({ value, label: t(`sort_${value}`) }))}
               disabled={busy}
               onSort={changePersonSort}
             >
               <PersonCombobox
                 searchField
                 people={directory}
-                label="Person suchen"
+                label={t("findPerson")}
                 value={personSearch}
-                placeholder="Person suchen"
+                placeholder={t("findPerson")}
                 maxOptions={30}
                 disabled={busy}
                 onChange={setPersonSearch}
@@ -1551,16 +1557,16 @@ export default function AssignmentReview({
         </div>
       )}
       {loading && !result && !opened && (
-        <ReviewPlaceholder>Zuordnungen werden geladen …</ReviewPlaceholder>
+        <ReviewPlaceholder>{t("loadingAssignments")}</ReviewPlaceholder>
       )}
       {loading && (result || opened) && (
         <p className="assignment-review__scope" role="status">
-          Zuordnungen werden geladen …
+          {t("loadingAssignments")}
         </p>
       )}
       {contextLoading && (
         <p className="assignment-review__scope" role="status">
-          Foto oder Profil wird geladen …
+          {t("loadingContext")}
         </p>
       )}
       {result && (
@@ -1570,15 +1576,15 @@ export default function AssignmentReview({
           )}
           {!opened && (
             <>
-              {tab === "archive" && <h2>Frühere Aussortierung</h2>}
-              {showProfileComparisons && <h2>Profilaufnahmen vergleichen</h2>}
-              {showWeakPairs && <h2>Gehören diese Gesichter zusammen?</h2>}
+              {tab === "archive" && <h2>{t("kind_archive")}</h2>}
+              {showProfileComparisons && <h2>{t("compareProfiles")}</h2>}
+              {showWeakPairs && <h2>{t("belongTogether")}</h2>}
               {tab === "current" && reviewPending && (
                 <div className="assignment-review__actions">
                   <p className="assignment-review__scope" role="status">
                     {reviewActivity
                       ? assignmentReviewActivityLabel(reviewActivity)
-                      : "Die Hintergrundprüfung ist noch nicht abgeschlossen."}
+                      : t("theBackgroundCheckIsNotFinished")}
                   </p>
                   {reviewActivity && (
                     <button
@@ -1586,7 +1592,7 @@ export default function AssignmentReview({
                       className="secondary-button"
                       onClick={() => showActivity(ASSIGNMENT_REVIEW_ACTIVITY_ID)}
                     >
-                      In Aktivitäten ansehen
+                      {t("inActivities")}
                     </button>
                   )}
                 </div>
@@ -1604,7 +1610,7 @@ export default function AssignmentReview({
                             setConfirmation({ kind: "archive", items: selectedArchive })
                           }
                         >
-                          Archivstatus für {faceCount(selectedArchive.length)} wiederherstellen
+                          {t("restoreFaceStatus", { faces: faceCount(selectedArchive.length) })}
                         </button>
                       )}
                       {readyArchive.length > 1 && (
@@ -1628,7 +1634,7 @@ export default function AssignmentReview({
                             )
                           }
                         >
-                          Geladene Treffer auswählen
+                          {t("selectLoaded")}
                         </button>
                       )}
                       {selectedArchive.length > 0 && (
@@ -1638,12 +1644,12 @@ export default function AssignmentReview({
                           disabled={disabled}
                           onClick={() => setArchiveMarked(new Set())}
                         >
-                          Auswahl aufheben
+                          {t("clearSelection")}
                         </button>
                       )}
                       {archiveAtLimit && (
                         <p role="status">
-                          Maximal {ARCHIVE_SELECTION_LIMIT} Treffer pro Korrektur.
+                          {t("correctionLimit", { limit: ARCHIVE_SELECTION_LIMIT })}
                         </p>
                       )}
                     </div>
@@ -1655,7 +1661,7 @@ export default function AssignmentReview({
                       disabled={historyActionDisabled}
                       onClick={() => setConfirmation({ kind: "archiveUndo", batch: latestArchive })}
                     >
-                      Letzte Archivkorrektur rückgängig machen
+                      {t("undoLastArchiveCorrection")}
                     </button>
                   )}
                 </>
@@ -1667,25 +1673,21 @@ export default function AssignmentReview({
                       <Icon name="people" size={20} />
                       <p ref={coverageStatusRef} tabIndex={-1}>
                         {comparisonLimited
-                          ? "Vergleich nur teilweise möglich."
+                          ? t("comparisonIsLimited")
                           : moreCoverage
-                            ? "Für weitere Gesichter steht noch eine Prüfung aus."
-                            : "Letzter Prüfbereich erreicht."}
+                            ? t("moreFacesAreAwaitingReview")
+                            : t("lastReviewScopeReached")}
                       </p>
                     </div>
                     {comparisonLimited && (
-                      <ActionPopover label="Vergleichsgrenzen" triggerText="Vergleichsgrenzen">
+                      <ActionPopover
+                        label={t("comparisonLimits")}
+                        triggerText={t("comparisonLimits")}
+                      >
                         <div className="assignment-review__limits">
-                          <strong>Warum ist der Vergleich begrenzt?</strong>
-                          <p>
-                            Bei sehr vielen Gesichtern oder Profilen berücksichtigt Face Manager nur
-                            einen Teil der Aufnahmen. Weitere fehlerhafte Zuordnungen sind deshalb
-                            möglich.
-                          </p>
-                          <p>
-                            Öffne das Originalfoto oder das Personenprofil, um eine auffällige
-                            Zuordnung selbst zu prüfen.
-                          </p>
+                          <strong>{t("whyIsTheComparisonLimited")}</strong>
+                          <p>{t("forVeryLargeNumbersOfFacesOrProfilesFace")}</p>
+                          <p>{t("openTheOriginalPhotoOrProfileToCheckAn")}</p>
                         </div>
                       </ActionPopover>
                     )}
@@ -1694,18 +1696,18 @@ export default function AssignmentReview({
               {cases.length === 0 ? (
                 <p className="assignment-review__empty">
                   {tab === "current" && autoScanned !== undefined && loading
-                    ? `Weitere Gesichter werden geprüft … ${faceCount(autoScanned)} geprüft.`
+                    ? i18next.t("review:checkingMoreFaces", { reviewed: faceCount(autoScanned) })
                     : tab === "current"
                       ? showWeakPairs
-                        ? "In diesem Prüfbereich wurden keine unsicheren Zweiergruppen gefunden."
+                        ? t("noUncertainPairsInThisReviewScope")
                         : reviewPending
-                          ? "Sobald Hinweise gefunden werden, erscheinen sie hier."
+                          ? t("findingsWillAppearHereAsTheyBecomeAvailable")
                           : comparisonLimited
-                            ? "Im geprüften Teil wurden keine Hinweise gefunden."
+                            ? t("noFindingsInTheCheckedPortion")
                             : moreCoverage || coverage.current.length > 1
-                              ? "In diesem Prüfbereich wurden keine Hinweise gefunden."
-                              : "Für diese Auswahl gibt es derzeit nichts zu prüfen."
-                      : "Keine offenen Hinweise aus Sicherungen gefunden."}
+                              ? t("noFindingsInThisReviewScope")
+                              : t("thereIsNothingToReviewForThisSelection")
+                      : t("noOpenFindingsFromBackups")}
                 </p>
               ) : (
                 <ul ref={caseListRef} className="assignment-review__cases">
@@ -1760,7 +1762,7 @@ export default function AssignmentReview({
                             )
                           )}
                           <span>
-                            <strong>{caseTitle(item)}</strong>
+                            <strong>{t(caseTitleKey(item))}</strong>
                             <span>
                               {item.person_name && `${labelOf(item.person_name)} · `}
                               {item.target_person_name && `${labelOf(item.target_person_name)} · `}
@@ -1791,12 +1793,16 @@ export default function AssignmentReview({
                                 (archiveAtLimit && !archiveMarked.has(token))
                               }
                               checked={archiveMarked.has(token)}
-                              aria-label={`Früheren Archivstatus für ${item.faces[0]?.filename || `Gesicht ${item.faces[0]?.face_id}`} auswählen`}
+                              aria-label={i18next.t("review:choosePreviousArchiveStatus", {
+                                face:
+                                  item.faces[0]?.filename ||
+                                  t("numberedFace", { faceId: item.faces[0]?.face_id }),
+                              })}
                               onChange={(event) =>
                                 toggleArchive(token, event.currentTarget.checked)
                               }
                             />
-                            Auswählen
+                            {t("select")}
                           </label>
                         )}
                         {token && archivePreviews[token] === "failed" && (
@@ -1806,7 +1812,7 @@ export default function AssignmentReview({
                             disabled={busy || loading}
                             onClick={() => retryArchive(token)}
                           >
-                            Vorschau erneut laden
+                            {t("reloadPreview")}
                           </button>
                         )}
                       </li>
@@ -1821,14 +1827,17 @@ export default function AssignmentReview({
                   disabled={disabled}
                   onClick={() => void load(tab)}
                 >
-                  Weitere Hinweise laden
+                  {t("loadMoreFindings")}
                 </button>
               )}
               {tab === "current" && (moreCoverage || coverage.current.length > 1) && (
                 <div className="assignment-review__actions">
                   <span className="assignment-review__scope">
-                    Prüfbereich {coverage.current.length}
-                    {reviewMode === "findings" && ` · ${faceCount(result.scanned_count)} geprüft`}
+                    {t("reviewScope")} {coverage.current.length}
+                    {reviewMode === "findings" &&
+                      i18next.t("review:checkedDetail", {
+                        checked: faceCount(result.scanned_count),
+                      })}
                   </span>
                   {coverage.current.length > 1 && (
                     <button
@@ -1837,7 +1846,7 @@ export default function AssignmentReview({
                       disabled={disabled}
                       onClick={() => void load("previousCoverage")}
                     >
-                      Vorheriger Prüfbereich
+                      {t("previousReviewScope")}
                     </button>
                   )}
                   {moreCoverage && (
@@ -1850,7 +1859,7 @@ export default function AssignmentReview({
                         void load("nextCoverage");
                       }}
                     >
-                      Nächster Prüfbereich
+                      {t("nextReviewScope")}
                     </button>
                   )}
                 </div>
@@ -1872,7 +1881,7 @@ export default function AssignmentReview({
                   disabled={busy || loading}
                   onClick={() => void load("reset")}
                 >
-                  Erneut prüfen
+                  {t("reviewAgain")}
                 </button>
               )}
               {tab === "archive" && (
@@ -1880,38 +1889,45 @@ export default function AssignmentReview({
                   <p className="assignment-review__scope">
                     {countWithLabel(
                       result.archive.checked_backups,
-                      "passende Sicherung geprüft",
-                      "passende Sicherungen geprüft",
+                      t("matchingBackupChecked"),
+                      t("matchingBackupsChecked"),
+                      i18next.language,
                     )}
                     .
                     {result.archive.skipped_conflicts > 0 &&
-                      ` Bei ${faceCount(result.archive.skipped_conflicts)} waren die Sicherungsangaben widersprüchlich oder mehrdeutig.`}
+                      i18next.t("review:inconsistentBackupCount", {
+                        conflicts: faceCount(result.archive.skipped_conflicts),
+                      })}
                     {result.archive.dismissed_count > 0 &&
-                      ` ${caseCount(result.archive.dismissed_count)} ausgeblendet.`}
+                      i18next.t("review:hiddenDetail", {
+                        hidden: caseCount(result.archive.dismissed_count),
+                      })}
                   </p>
                   {result.archive.diagnostics && (
-                    <ActionPopover label="Geprüfte Sicherungen und Grenzen">
+                    <ActionPopover label={t("backupsCheckedAndLimits")}>
                       <div className="assignment-review__limits">
                         {result.archive.diagnostics.scan_limited && (
-                          <p>Nur ein Teil der verfügbaren Sicherungen oder Fotos wurde geprüft.</p>
+                          <p>{t("onlySomeAvailableBackupsOrPhotosWereChecked")}</p>
                         )}
                         <p>
                           {countWithLabel(
                             result.archive.diagnostics.available_backups,
-                            "Sicherung gefunden",
-                            "Sicherungen gefunden",
+                            t("backupFound"),
+                            t("backupsFound"),
+                            i18next.language,
                           )}
                           .
                           {result.archive.diagnostics.skipped_backups > 0 &&
-                            ` ${countWithLabel(result.archive.diagnostics.skipped_backups, "Sicherung übersprungen", "Sicherungen übersprungen")}.`}
+                            ` ${countWithLabel(result.archive.diagnostics.skipped_backups, t("backupSkipped"), t("backupsSkipped"), i18next.language)}.`}
                         </p>
                         {!!result.archive.diagnostics.backup_sources.length && (
                           <ul>
                             {result.archive.diagnostics.backup_sources.map((source) => (
                               <li key={`${source.name}:${source.date}`}>
                                 {source.name}
-                                {sourceDate(source.date) && ` · ${sourceDate(source.date)}`} ·{" "}
-                                {backupStates[source.state]}
+                                {sourceDate(i18n.language, source.date) &&
+                                  ` · ${sourceDate(i18n.language, source.date)}`}{" "}
+                                · {t(backupStates[source.state])}
                               </li>
                             ))}
                           </ul>
@@ -1926,7 +1942,7 @@ export default function AssignmentReview({
                       disabled={disabled}
                       onClick={() => snapshotInput.current?.click()}
                     >
-                      Sicherung zum Vergleich hinzufügen
+                      {t("addBackupForComparison")}
                     </button>
                     <input
                       ref={snapshotInput}
@@ -1939,7 +1955,7 @@ export default function AssignmentReview({
                         if (file)
                           void run(async () => {
                             await addArchiveRepairSnapshot(file);
-                            return { text: "Die Sicherung wurde zum Vergleich hinzugefügt." };
+                            return { text: t("theBackupWasAddedForComparison") };
                           });
                       }}
                     />
@@ -1957,24 +1973,24 @@ export default function AssignmentReview({
               <header>
                 <h2 id="assignment-review-detail" ref={detailRef} tabIndex={-1}>
                   {evidence.kind === "single"
-                    ? `Zuordnung zu ${labelOf(evidence.person_name)}`
+                    ? t("personAssignment", { name: labelOf(evidence.person_name) })
                     : [
                         evidence.kind === "outlier" && evidence.faces.length > 1
-                          ? "Passen diese Gesichter zur Person?"
-                          : caseQuestion(evidence),
+                          ? t("pluralQuestion")
+                          : t(caseQuestionKey(evidence)),
                         evidence.person_name ? labelOf(evidence.person_name) : undefined,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                 </h2>
-                {evidence.kind !== "single" && <p>{caseTitle(evidence)}</p>}
+                {evidence.kind !== "single" && <p>{t(caseTitleKey(evidence))}</p>}
               </header>
 
               {neutralComparison && (
                 <>
                   <div className="assignment-review__neutral-comparison">
                     <ComparisonGroup
-                      title="Teilgruppe 1"
+                      title={t("subgroup1")}
                       faces={neutralComparison.faces}
                       count={neutralComparison.cohort_face_count}
                       disabled={contextLoading}
@@ -1982,7 +1998,7 @@ export default function AssignmentReview({
                       selection={comparisonSelection}
                     />
                     <ComparisonGroup
-                      title="Teilgruppe 2"
+                      title={t("subgroup2")}
                       faces={neutralComparison.comparison_faces}
                       count={neutralComparison.comparison_face_count}
                       disabled={contextLoading}
@@ -2006,7 +2022,7 @@ export default function AssignmentReview({
                         });
                       }}
                     >
-                      Originalfotos vergleichen
+                      {t("compareOriginals")}
                     </button>
                     {result.history_available && (
                       <button
@@ -2021,14 +2037,14 @@ export default function AssignmentReview({
                           );
                         }}
                       >
-                        Gesichter auswählen
+                        {t("selectFaces")}
                       </button>
                     )}
                     <button
                       type="button"
                       className="secondary-button"
                       data-review-profile-link
-                      aria-label="Personenprofil öffnen"
+                      aria-label={t("openProfile")}
                       onClick={() => {
                         rememberCase(neutralComparison.id, true);
                         onNavigateReview({
@@ -2037,21 +2053,21 @@ export default function AssignmentReview({
                         });
                       }}
                     >
-                      Profil öffnen
+                      {t("openProfileLabel")}
                     </button>
                     <button
                       type="button"
                       className="secondary-button"
                       disabled={disabled || contextLoading}
-                      aria-label="Vergleich ausblenden"
+                      aria-label={t("hideComparison")}
                       onClick={() => dismissCase(neutralComparison)}
                     >
-                      Ausblenden
+                      {t("hide")}
                     </button>
                   </div>
                   {editingComparison && (
                     <p className="assignment-review__scope" role="status">
-                      {faceCount(selected.length)} ausgewählt
+                      {t("selectedFaces", { count: selected.length })}
                     </p>
                   )}
                 </>
@@ -2059,7 +2075,7 @@ export default function AssignmentReview({
               {unnamedConflict && (
                 <>
                   <ComparisonGroup
-                    title="Bildausschnitte"
+                    title={t("crops")}
                     faces={unnamedConflict.faces}
                     count={unnamedConflict.faces.length}
                     disabled={contextLoading}
@@ -2077,7 +2093,7 @@ export default function AssignmentReview({
                           })
                         }
                       >
-                        Gesichtsgruppe öffnen
+                        {t("openGroup")}
                       </button>
                     )}
                     <button
@@ -2086,7 +2102,7 @@ export default function AssignmentReview({
                       disabled={disabled || contextLoading}
                       onClick={() => dismissCase(unnamedConflict)}
                     >
-                      Hinweis ausblenden
+                      {t("hideHint")}
                     </button>
                   </div>
                 </>
@@ -2095,7 +2111,7 @@ export default function AssignmentReview({
                 <div className="assignment-review__comparison">
                   {!!opened.comparison_face_ids?.length && (
                     <div>
-                      <h3>Vergleich aus dem Profil von {labelOf(opened.person_name)}</h3>
+                      <h3>{t("comparisonFromProfile", { person: labelOf(opened.person_name) })}</h3>
                       <div className="assignment-review__reference-list">
                         {opened.comparison_face_ids.map((id) => (
                           <Crop key={id} faceId={id} />
@@ -2106,8 +2122,10 @@ export default function AssignmentReview({
                   <div>
                     <h3>
                       {opened.target_person_name
-                        ? `Vergleich aus dem Profil von ${labelOf(opened.target_person_name)}`
-                        : "Vergleichsgesichter zum Hinweis"}
+                        ? i18next.t("review:comparisonFromProfile", {
+                            person: labelOf(opened.target_person_name),
+                          })
+                        : t("comparisonFacesForThisFinding")}
                     </h3>
                     <div className="assignment-review__reference-list">
                       {opened.reference_face_ids.map((id) => (
@@ -2120,7 +2138,7 @@ export default function AssignmentReview({
               {trustedComparison && (
                 <>
                   <ComparisonGroup
-                    title="Aufnahmen zum Vergleichen"
+                    title={t("comparisonPhotos")}
                     faces={faces}
                     count={faces.length}
                     disabled={contextLoading}
@@ -2137,7 +2155,7 @@ export default function AssignmentReview({
                         })
                       }
                     >
-                      Personenprofil öffnen
+                      {t("openProfile")}
                     </button>
                     {trustedComparison.target_person_id !== undefined && (
                       <button
@@ -2150,7 +2168,7 @@ export default function AssignmentReview({
                           })
                         }
                       >
-                        Vergleichsprofil öffnen
+                        {t("openComparisonProfile")}
                       </button>
                     )}
                     <button
@@ -2159,14 +2177,14 @@ export default function AssignmentReview({
                       disabled={disabled || contextLoading}
                       onClick={() => dismissCase(trustedComparison)}
                     >
-                      Hinweis ausblenden
+                      {t("hideHint")}
                     </button>
                   </div>
                 </>
               )}
               {!readOnlyEvidence && !!faces.length && (
                 <div className="assignment-review__evidence">
-                  <h3>{faces.length === 1 ? "Gesicht zum Prüfen" : "Gesichter zum Prüfen"}</h3>
+                  <h3>{faces.length === 1 ? t("faceToReview") : t("toCheck")}</h3>
                   <ul
                     className={
                       weakPair
@@ -2191,26 +2209,24 @@ export default function AssignmentReview({
                   {(weakPair || (faceId !== undefined && faces.length > 1)) && (
                     <p className="assignment-review__scope">
                       {weakPair
-                        ? "Markiere beide Gesichter, um die Gruppe zu bestätigen oder zu trennen."
-                        : "Nur das geöffnete Gesicht ist auswählbar. Die anderen Ausschnitte dienen zum Vergleich."}
+                        ? t("selectBothFacesToConfirmOrSplitTheGroup")
+                        : t("onlyTheOpenFaceCanBeSelectedTheOther")}
                     </p>
                   )}
                 </div>
               )}
               {opened && (
                 <div className="assignment-review__case-context">
-                  <p>{caseExplanation(opened)}</p>
+                  <p>{t(caseExplanationKey(opened))}</p>
                   {neutralComparison?.has_limited_quality && (
-                    <p>
-                      Mindestens ein Ausschnitt ist schwer vergleichbar. Öffne bei Bedarf das
-                      Originalfoto.
-                    </p>
+                    <p>{t("atLeastOneCropIsHardToCompareOpen")}</p>
                   )}
                   {opened?.archive_token && (
                     <p>
                       {archiveLabel(opened.restore_status)}
                       {opened.source_name && ` · ${opened.source_name}`}
-                      {sourceDate(opened.source_date) && ` · ${sourceDate(opened.source_date)}`}
+                      {sourceDate(i18n.language, opened.source_date) &&
+                        ` · ${sourceDate(i18n.language, opened.source_date)}`}
                     </p>
                   )}
                   {opened?.kind === "recurrence" &&
@@ -2219,14 +2235,15 @@ export default function AssignmentReview({
                       <p>
                         {countWithLabel(
                           opened.support_count,
-                          "ähnliche frühere Entscheidung",
-                          "ähnliche frühere Entscheidungen",
+                          t("similarPreviousDecision"),
+                          t("similarPreviousDecisions"),
+                          i18next.language,
                         )}
                       </p>
                     )}
                   {opened?.target_person_name && opened.kind !== "profile_comparison" && (
                     <p>
-                      {opened.kind === "similar_name" ? "Ähnlicher Name" : "Vergleichsprofil"}{" "}
+                      {opened.kind === "similar_name" ? t("similarName") : t("comparisonProfile")}{" "}
                       <strong>{opened.target_person_name}</strong>
                     </p>
                   )}
@@ -2235,7 +2252,7 @@ export default function AssignmentReview({
 
               {!readOnlyEvidence && (
                 <p className="assignment-review__scope" role="status">
-                  {faceCount(selected.length)} ausgewählt
+                  {t("selectedFaces", { count: selected.length })}
                 </p>
               )}
 
@@ -2247,7 +2264,7 @@ export default function AssignmentReview({
                     disabled={historyActionDisabled || contextLoading || selected.length !== 2}
                     onClick={confirmWeakPair}
                   >
-                    Gruppe bestätigen
+                    {t("confirmGroup")}
                   </button>
                   <button
                     type="button"
@@ -2255,7 +2272,7 @@ export default function AssignmentReview({
                     disabled={historyActionDisabled || contextLoading || selected.length !== 2}
                     onClick={splitWeakPair}
                   >
-                    In zwei Einzelgesichter trennen
+                    {t("splitIntoTwoIndividualFaces")}
                   </button>
                   <button
                     type="button"
@@ -2263,7 +2280,7 @@ export default function AssignmentReview({
                     disabled={disabled || contextLoading}
                     onClick={() => dismissCase(weakPair)}
                   >
-                    Hinweis ausblenden
+                    {t("hideHint")}
                   </button>
                   {weakPairClusterId != null && (
                     <button
@@ -2273,7 +2290,7 @@ export default function AssignmentReview({
                         onNavigateReview({ reviewView: "open", clusterId: weakPairClusterId })
                       }
                     >
-                      Gesichtsgruppe öffnen
+                      {t("openGroup")}
                     </button>
                   )}
                 </div>
@@ -2288,7 +2305,7 @@ export default function AssignmentReview({
                         disabled={historyActionDisabled || !selected.length}
                         onClick={() => setConfirmation({ kind: "archive", items: [opened] })}
                       >
-                        Früheren Archivstatus wiederherstellen
+                        {t("restoreArchive")}
                       </button>
                     )}
                     <button
@@ -2301,9 +2318,7 @@ export default function AssignmentReview({
                       }
                       onClick={() => changeReferences(selected, true, true)}
                     >
-                      {guardedCase
-                        ? "Zuordnung als Referenz bestätigen"
-                        : "Als Referenz bestätigen"}
+                      {guardedCase ? t("confirmAssignedRef") : t("confirmRef")}
                     </button>
                     <button
                       type="button"
@@ -2311,7 +2326,7 @@ export default function AssignmentReview({
                       disabled={correctionDisabled || !selected.length}
                       onClick={() => applyFaces("move_to_unnamed")}
                     >
-                      Zu „Ohne Namen“ verschieben
+                      {t("moveUnnamed")}
                     </button>
                     <button
                       type="button"
@@ -2319,13 +2334,12 @@ export default function AssignmentReview({
                       disabled={correctionDisabled || !selected.length}
                       onClick={() => applyFaces("mark_unknown_person")}
                     >
-                      Als unbekannt aussortieren
+                      {t("archiveAsUnknown")}
                     </button>
                   </div>
                   {multipleConflictingFaces && (
                     <p className="assignment-review__scope">
-                      Wähle ein einzelnes Gesicht, wenn du die Zuordnung bestätigen oder einen
-                      anderen Namen vergeben möchtest.
+                      {t("selectAnIndividualFaceToConfirmTheAssignmentOr")}
                     </p>
                   )}
                   {selected.length > 0 && !multipleConflictingFaces && (
@@ -2351,7 +2365,7 @@ export default function AssignmentReview({
                           disabled={disabled}
                           onClick={() => dismissCase(opened)}
                         >
-                          Hinweis ausblenden
+                          {t("hideHint")}
                         </button>
                       )}
                       <button
@@ -2364,7 +2378,7 @@ export default function AssignmentReview({
                           })
                         }
                       >
-                        Profil von {labelOf(namedEvidence.person_name)} öffnen
+                        {t("profileOf", { name: labelOf(namedEvidence.person_name) })}
                       </button>
                       {opened?.target_person_id !== undefined && (
                         <button
@@ -2377,7 +2391,7 @@ export default function AssignmentReview({
                             })
                           }
                         >
-                          Profil von {labelOf(opened.target_person_name!)} öffnen
+                          {t("profileOf", { name: labelOf(opened.target_person_name!) })}
                         </button>
                       )}
                       {scopedFace?.cluster_id != null && (
@@ -2393,15 +2407,15 @@ export default function AssignmentReview({
                             })
                           }
                         >
-                          Gesichtsgruppe öffnen
+                          {t("openGroup")}
                         </button>
                       )}
                     </div>
                   )}
                   {!neutralComparison && (
-                    <ActionPopover label="Gesamtes Personenprofil bearbeiten">
+                    <ActionPopover label={t("editEntireProfile")}>
                       <p className="assignment-review__scope">
-                        Diese Aktionen betreffen alle Gesichter des Profils.
+                        {t("theseActionsAffectAllFacesInTheProfile")}
                       </p>
                       <button
                         type="button"
@@ -2411,7 +2425,7 @@ export default function AssignmentReview({
                           openManagement(namedEvidence.person_id, namedEvidence.person_name)
                         }
                       >
-                        Person umbenennen
+                        {t("renamePerson")}
                       </button>
                       {opened?.kind === "similar_name" &&
                         typeof opened.target_person_id === "number" &&
@@ -2427,7 +2441,7 @@ export default function AssignmentReview({
                               })
                             }
                           >
-                            Zusammenführung prüfen
+                            {t("reviewMerge")}
                           </button>
                         )}
                     </ActionPopover>
@@ -2447,10 +2461,7 @@ export default function AssignmentReview({
             </section>
           ) : (
             faceId !== undefined && (
-              <p className="assignment-review__empty">
-                Dieses Gesicht ist keiner benannten Person zugeordnet oder in dieser Bibliothek
-                nicht verfügbar.
-              </p>
+              <p className="assignment-review__empty">{t("thisFaceIsNotAssignedToANamedPerson")}</p>
             )
           )}
         </>
@@ -2462,7 +2473,7 @@ export default function AssignmentReview({
             className="secondary-button"
             onClick={() => onNavigateReview({ reviewView: "assignments" })}
           >
-            Alle möglichen Fehler ansehen
+            {t("viewAllPotentialMistakes")}
           </button>
         </footer>
       )}
@@ -2510,7 +2521,7 @@ export default function AssignmentReview({
             activeIndex: 0,
             length: 1,
             onChange: () => undefined,
-            itemLabel: "Foto",
+            itemKind: "photo",
             highlightedFaceId: gallery.highlight,
           }}
         />

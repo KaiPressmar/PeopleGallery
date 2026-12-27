@@ -1,9 +1,10 @@
+import locale from "i18next";
 import { API_BASE, readApiError } from "../../utils/api";
 import type { VisualSearchResult, VisualSearchStatus } from "./visualSearchApi";
 
 export interface SemanticModelOperation {
   id: string;
-  method: "download" | "file";
+  method: "download";
   phase: "connecting" | "transferring" | "installing";
   received_bytes: number;
   total_bytes: number;
@@ -13,7 +14,6 @@ export interface SemanticSearchStatus extends VisualSearchStatus {
   model_installed: boolean;
   model_health?: "missing" | "damaged" | "ready";
   model_bytes: number;
-  model_download_url: string;
   model_operation?: SemanticModelOperation;
 }
 
@@ -56,37 +56,29 @@ const json = (body: object) => ({
   body: JSON.stringify(body),
 });
 export const fetchSemanticSearchStatus = (signal?: AbortSignal) =>
-  request<SemanticSearchStatus>(`${base}/status`, "Inhaltssuche konnte nicht geladen werden.", {
+  request<SemanticSearchStatus>(`${base}/status`, locale.t("workspace:couldntLoadContentSearch"), {
     signal,
   });
 
 export const updateSemanticSearch = (change: { enabled: boolean } | { paused: boolean }) =>
-  request<SemanticSearchStatus>(
-    `${base}/status`,
-    "Die Einstellung konnte nicht gespeichert werden.",
-    { method: "PATCH", ...json(change) },
-  );
-
-export const clearSemanticSearchIndex = () =>
-  request<SemanticSearchStatus>(`${base}/index`, "Der Inhaltsindex konnte nicht gelöscht werden.", {
-    method: "DELETE",
+  request<SemanticSearchStatus>(`${base}/status`, locale.t("workspace:couldntSaveThisSetting"), {
+    method: "PATCH",
+    ...json(change),
   });
 
-export const installSemanticSearchModel = (file: File) =>
+export const clearSemanticSearchIndex = () =>
   request<SemanticSearchStatus>(
-    `${base}/model`,
-    "Das Modellpaket konnte nicht installiert werden.",
+    `${base}/index`,
+    locale.t("workspace:couldntDeleteTheContentIndex"),
     {
-      method: "POST",
-      headers: { "Content-Type": "application/zip" },
-      body: file,
+      method: "DELETE",
     },
   );
 
 export const downloadSemanticSearchModel = () =>
   request<SemanticSearchStatus>(
     `${base}/model/download`,
-    "Das Modellpaket konnte nicht heruntergeladen werden.",
+    locale.t("workspace:couldntDownloadTheModelPackage"),
     {
       method: "POST",
     },
@@ -100,7 +92,7 @@ export const searchPhotoContent = (
   const { favoritesOnly, favorites_only, ...rest } = scope;
   return request<SemanticSearchResult>(
     `${base}/query`,
-    "Fotos konnten nicht nach Inhalt durchsucht werden.",
+    locale.t("workspace:couldntSearchPhotosByContent"),
     {
       method: "POST",
       ...json({
@@ -117,20 +109,27 @@ export const searchPhotoContent = (
 export const warmSemanticSearch = () =>
   request<{ state: "warm" | "warming" | "skipped" }>(
     `${base}/warm`,
-    "Die Suche konnte nicht vorbereitet werden.",
+    locale.t("workspace:couldntPrepareSearch"),
     { method: "POST" },
   ).catch(() => undefined);
 
 export const fetchPhotoWorkStatus = (signal?: AbortSignal) =>
-  request<PhotoWorkStatus>("/photo-work/status", "Der Arbeitsstatus konnte nicht geladen werden.", {
+  request<PhotoWorkStatus>("/photo-work/status", locale.t("workspace:couldntLoadTaskStatus"), {
     signal,
   });
 
 export const setPhotoWorkBoost = (active: boolean) =>
   request<PhotoWorkStatus>(
     active ? "/photo-work/boost?until_complete=true" : "/photo-work/boost",
-    "Die Beschleunigung konnte nicht geändert werden.",
+    locale.t("workspace:couldntChangeAcceleration"),
     {
       method: active ? "POST" : "DELETE",
     },
+  );
+
+export const cleanupSearchModels = () =>
+  request<SemanticSearchStatus>(
+    `${base}/cleanup`,
+    locale.t("workspace:couldntRemoveOldSearchData"),
+    { method: "POST", headers: { "X-Model-Setup": "1" } },
   );

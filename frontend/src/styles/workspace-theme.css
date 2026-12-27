@@ -65,7 +65,7 @@
 }
 
 .app-shell .sidebar__nav .neon-card::before {
-  display: none;
+  background: currentColor;
 }
 .app-shell .sidebar__nav .neon-card:hover {
   background: var(--theme-group);
@@ -740,4 +740,8 @@
   background: var(--theme-group);
   color: var(--theme-text);
   transform: none;
+}
+
+#model-upgrade-slot:empty {
+  display: none;
 }

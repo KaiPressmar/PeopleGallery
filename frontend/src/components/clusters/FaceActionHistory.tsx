@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -20,8 +22,6 @@ import { useModalFocus } from "../../hooks/useModalFocus";
 import { subscribeToTopic } from "../../utils/events";
 import { personLabel, usePersonStore } from "../../utils/personNames";
 import "./face-action-history.css";
-
-const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" });
 
 export function describeFaceAction(action: FaceHistoryAction): string {
   return describeFaceHistoryAction(action, personLabel);
@@ -59,6 +59,11 @@ export default function FaceActionHistory({
   onChanged: () => Promise<void>;
 }) {
   usePersonStore(); // re-render with the short names once they are loaded
+  const { t, i18n } = useTranslation("review");
+  const dateLabel = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const dialog = useRef<HTMLElement>(null);
@@ -103,9 +108,7 @@ export default function FaceActionHistory({
     } catch (error) {
       if (!request.signal.aborted) {
         setHistory(undefined);
-        setLoadError(
-          error instanceof Error ? error.message : "Änderungen konnten nicht geladen werden.",
-        );
+        setLoadError(error instanceof Error ? error.message : t("couldNotLoadChanges"));
       }
     }
   }, []);
@@ -160,7 +163,7 @@ export default function FaceActionHistory({
       if (limitRef.current > HISTORY_PAGE_SIZE) void reload();
       await onChanged();
       setFeedback({
-        message: `${mode === "undo" ? "Rückgängig gemacht" : "Wiederholt"}: ${describeFaceAction(result.action)}.`,
+        message: `${mode === "undo" ? t("undoneLabel") : t("repeated")}: ${describeFaceAction(result.action)}.`,
       });
       if (hadFocus)
         window.requestAnimationFrame(() => {
@@ -176,8 +179,7 @@ export default function FaceActionHistory({
         });
     } catch (error) {
       setFeedback({
-        message:
-          error instanceof Error ? error.message : "Die Änderung konnte nicht übernommen werden.",
+        message: error instanceof Error ? error.message : t("couldNotApplyTheChange"),
         error: true,
       });
       await reload();
@@ -208,9 +210,13 @@ export default function FaceActionHistory({
       className="secondary-button face-action-history__replay"
       data-face-action="undo"
       disabled={busy || !history?.undo}
-      aria-label="Rückgängig"
+      aria-label={t("undo")}
       aria-describedby={described ? recentActionDescription : undefined}
-      title={history?.undo ? `Rückgängig: ${describeFaceAction(history.undo)}` : "Rückgängig"}
+      title={
+        history?.undo
+          ? i18next.t("review:undoChangeNamed", { action: describeFaceAction(history.undo) })
+          : t("undo")
+      }
       onClick={() => void replay("undo")}
     >
       <span aria-hidden="true">↶</span>
@@ -225,8 +231,12 @@ export default function FaceActionHistory({
         className="secondary-button face-action-history__replay"
         data-face-action="redo"
         disabled={busy || !history.redo}
-        aria-label="Wiederholen"
-        title={history.redo ? `Wiederholen: ${describeFaceAction(history.redo)}` : "Wiederholen"}
+        aria-label={t("redo")}
+        title={
+          history.redo
+            ? i18next.t("review:redoChangeNamed", { action: describeFaceAction(history.redo) })
+            : t("redo")
+        }
         onClick={() => void replay("redo")}
       >
         <span aria-hidden="true">↷</span>
@@ -234,7 +244,7 @@ export default function FaceActionHistory({
     </>
   );
   return (
-    <section className="face-action-history" aria-label="Änderungsverlauf">
+    <section className="face-action-history" aria-label={t("history")}>
       <div className="face-action-history__tools">
         {compact && !open && recentUndo && renderUndo(true)}
         {!compact && controls}
@@ -243,10 +253,10 @@ export default function FaceActionHistory({
             ref={historyButton}
             type="button"
             className="secondary-button face-action-history__open"
-            aria-label="Änderungsverlauf"
+            aria-label={t("history")}
             onClick={() => setOpen(true)}
           >
-            <Icon name="history" /> Verlauf
+            <Icon name="history" /> {t("historyShort")}
           </button>
         )}
       </div>
@@ -265,14 +275,14 @@ export default function FaceActionHistory({
             ref={dialog}
           >
             <header>
-              <h2 id={titleId}>Änderungsverlauf</h2>
+              <h2 id={titleId}>{t("history")}</h2>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={busy}
               >
-                Schließen
+                {t("close")}
               </button>
             </header>
             {compact && controls && <div className="face-action-history__tools">{controls}</div>}
@@ -305,7 +315,7 @@ export default function FaceActionHistory({
                         <span className="face-action-history__text">
                           <span>
                             {describeFaceAction(entry)}
-                            {entry.undone ? " · rückgängig gemacht" : ""}
+                            {entry.undone ? t("undone") : ""}
                           </span>
                           {source && (
                             <small className="face-action-history__source">{source}</small>
@@ -322,12 +332,12 @@ export default function FaceActionHistory({
                     className="secondary-button face-action-history__more"
                     onClick={() => setEntryLimit(nextHistoryLimit(entryLimit))}
                   >
-                    Mehr anzeigen
+                    {t("showMore")}
                   </button>
                 )}
               </>
             ) : (
-              <p>Noch keine umkehrbaren Änderungen.</p>
+              <p>{t("noHistory")}</p>
             )}
             {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
           </section>
@@ -337,7 +347,7 @@ export default function FaceActionHistory({
         <div className="review-workflow-feedback" role="alert">
           {loadError}{" "}
           <button type="button" className="secondary-button" onClick={() => void reload()}>
-            Erneut laden
+            {t("retry")}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import i18next from "i18next";
 interface LabelledFace {
   person_name: string | null;
   review_status?: "active" | "unknown_person" | "not_face";
@@ -23,9 +24,11 @@ export type PersonLabeler = (name: string) => string;
 
 /** Text shown on a face badge. */
 export function faceLabelText(face: LabelledFace, labelOf?: PersonLabeler): string {
-  if (face.review_status === "unknown_person") return "Als unbekannt aussortiert";
-  if (face.review_status === "not_face") return "Kein Gesicht";
-  return face.person_name ? (labelOf?.(face.person_name) ?? face.person_name) : "Nicht zugewiesen";
+  if (face.review_status === "unknown_person") return i18next.t("review:badgeUnknown");
+  if (face.review_status === "not_face") return i18next.t("review:badgeNotFace");
+  return face.person_name
+    ? (labelOf?.(face.person_name) ?? face.person_name)
+    : i18next.t("review:badgeUnassigned");
 }
 
 interface Rect {

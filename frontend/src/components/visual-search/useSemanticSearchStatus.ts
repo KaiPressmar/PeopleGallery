@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   createContext,
   useCallback,
@@ -21,7 +22,7 @@ import {
 const STATUS_POLL_MS = 4000;
 const MAX_STATUS_RETRY_MS = 30000;
 
-type ModelMethod = "download" | "file";
+type ModelMethod = "download";
 export type ModelActivity = { method: ModelMethod } & (
   | { state: "running"; operation?: SemanticModelOperation }
   | { state: "completed" }
@@ -29,6 +30,8 @@ export type ModelActivity = { method: ModelMethod } & (
 );
 
 function useSemanticSearchController() {
+  const { t: copy } = useTranslation("workspace");
+
   const [status, setStatus] = useState<SemanticSearchStatus>();
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -82,6 +85,7 @@ function useSemanticSearchController() {
         retryDelay = STATUS_POLL_MS;
         if (
           trackingModel ||
+          next.migration_active ||
           next.model_operation ||
           (next.enabled && !next.paused && next.state !== "unavailable")
         ) {
@@ -92,9 +96,7 @@ function useSemanticSearchController() {
         }
       } catch (failure) {
         if (controller.signal.aborted) return;
-        setError(
-          failure instanceof Error ? failure.message : "Status konnte nicht geladen werden.",
-        );
+        setError(failure instanceof Error ? failure.message : copy("couldntLoadStatus"));
         timer = window.setTimeout(() => void read(), retryDelay);
         retryDelay = Math.min(retryDelay * 2, MAX_STATUS_RETRY_MS);
       }
@@ -127,10 +129,7 @@ function useSemanticSearchController() {
       return true;
     } catch (failure) {
       readRequest.current?.abort();
-      const message =
-        failure instanceof Error
-          ? failure.message
-          : "Die Änderung konnte nicht gespeichert werden.";
+      const message = failure instanceof Error ? failure.message : copy("couldntSaveYourChanges");
       if (model) {
         setStatus((current) =>
           current?.model_operation ? { ...current, model_operation: undefined } : current,

@@ -1,26 +1,19 @@
-"""Install and resolve locally supplied, verified face recognition weights."""
+"""Identify legacy face models and maintain verified bundle metadata."""
 
 import hashlib
 import json
 import logging
 import os
 import re
-import shutil
 import stat
 import tempfile
-import zlib
-from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
-from typing import BinaryIO
-from uuid import uuid4
-from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
 from ..config import get_data_root
 from ..models.embedding_space import PINNED_WEIGHT_SHA256
 
 logger = logging.getLogger("face_manager.face_model")
-FACE_MODEL_ARCHIVE_MAX_BYTES = 350 * 1024 * 1024
 BUFFALO_WEIGHTS = {"detection": "det_10g.onnx", "recognition": "w600k_r50.onnx"}
 _BUFFALO_UNUSED = {"1k3d68.onnx", "2d106det.onnx", "genderage.onnx"}
 _WEIGHT_BYTES = {"detection": 16_923_827, "recognition": 174_383_860}
@@ -33,22 +26,12 @@ _install_lock = Lock()
 class FaceModelUnavailable(RuntimeError):
     """No supported local face model is available."""
 
-    def __init__(
-        self, message: str = "Richte die Gesichtserkennung unter „Einstellungen → Daten und Wartung → Modelle“ ein."
-    ):
+    def __init__(self, message: str = "Richte die Gesichtserkennung unter „Einstellungen → Modelle und Suche“ ein."):
         super().__init__(message)
 
 
 class ModelWeightsInvalid(FaceModelUnavailable):
     """Local files were present but did not pass verification."""
-
-
-class FaceModelImportError(ValueError):
-    """The supplied archive is not the supported model package."""
-
-
-class FaceModelImportBusy(RuntimeError):
-    """An import is already publishing a model."""
 
 
 def weight_identity(info):
@@ -87,7 +70,7 @@ def weight_sha256(path: Path) -> str:
         ):
             return entry["sha256"]
         digest, hashed_identity = _hash_weight_file(path)
-        # Keep the cache small and never rely on it for incoming ZIP bytes.
+        # Keep the cache small and never rely on it for new downloads.
         cache = {name: value for name, value in cache.items() if isinstance(name, str) and Path(name).is_file()}
         cache[key] = {"identity": list(hashed_identity), "sha256": digest}
         try:
@@ -127,7 +110,7 @@ def _validate_standard_weight(task: str, path: Path) -> None:
         if path.stat().st_size != _WEIGHT_BYTES[task] or weight_sha256(path) != PINNED_WEIGHT_SHA256[task]:
             raise ModelWeightsInvalid(
                 "Die Dateien für die Gesichtserkennung sind nicht gültig. "
-                "Installiere das Modell unter „Einstellungen → Daten und Wartung → Modelle“ erneut."
+                "Installiere das Modell unter „Einstellungen → Modelle und Suche“ erneut."
             )
     except OSError as error:
         raise ModelWeightsInvalid("Die Dateien für die Gesichtserkennung sind nicht lesbar.") from error
@@ -143,8 +126,7 @@ def _verified_pack(directory: Path) -> dict[str, Path] | None:
 
 
 def _legacy_custom_files(directory: Path) -> tuple[Path, ...]:
-    # Keep discovery for pre-existing user-supplied packs only. A ZIP never
-    # enters this location, and the known auxiliary models cannot serve either
+    # Keep discovery for pre-existing user-supplied packs only. Known auxiliary models cannot serve either
     # of the two supported tasks.
     try:
         return tuple(
@@ -221,78 +203,51 @@ def _sync_directory(path: Path) -> None:
         logger.debug("The face model directory could not be synced", exc_info=True)
 
 
-def _copy_verified_weights(archive: BinaryIO, destination: Path) -> None:
-    archive.seek(0, os.SEEK_END)
-    if not 0 < archive.tell() <= FACE_MODEL_ARCHIVE_MAX_BYTES:
-        raise FaceModelImportError("Die ZIP-Datei des Gesichtsmodells hat eine unerwartete Größe.")
-    try:
-        with ZipFile(archive) as source:
-            members = source.infolist()
-            if len(members) > 1024:
-                raise FaceModelImportError("Die ZIP-Datei enthält zu viele Einträge.")
-            for task, name in BUFFALO_WEIGHTS.items():
-                candidates = [info for info in members if info.filename in {name, f"buffalo_l/{name}"}]
-                if len(candidates) != 1:
-                    raise FaceModelImportError(
-                        "Die ZIP-Datei muss beide unterstützten Modelldateien genau einmal enthalten."
-                    )
-                (info,) = candidates
-                expected = _WEIGHT_BYTES[task]
-                if (
-                    info.file_size != expected
-                    or info.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
-                    or stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG)
-                ):
-                    raise FaceModelImportError("Die ZIP-Datei enthält eine unerwartete Modelldatei.")
-                digest = hashlib.sha256()
-                remaining = expected
-                with source.open(info) as member, (destination / name).open("xb") as file:
-                    while block := member.read(min(_CHUNK, remaining + 1)):
-                        remaining -= len(block)
-                        if remaining < 0:
-                            raise FaceModelImportError("Die ZIP-Datei enthält eine unerwartete Modelldatei.")
-                        file.write(block)
-                        digest.update(block)
-                    if remaining or digest.hexdigest() != PINNED_WEIGHT_SHA256[task]:
-                        raise FaceModelImportError(
-                            "Die Dateien für die Gesichtserkennung stimmen nicht mit dem unterstützten Modell überein."
-                        )
-                    file.flush()
-                    os.fsync(file.fileno())
-    except (BadZipFile, EOFError, NotImplementedError, RuntimeError, zlib.error) as error:
-        raise FaceModelImportError("Die ZIP-Datei des Gesichtsmodells konnte nicht gelesen werden.") from error
+def _local_entry(path: Path):
+    """Do not follow symbolic links, Windows junctions or other reparse points."""
+    info = path.lstat()
+    return not stat.S_ISLNK(info.st_mode) and not (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
 
 
-def install_face_model(archive: BinaryIO, on_publish: Callable[[], None] | None = None) -> None:
-    """Copy only the pinned weights, then publish the complete bundle at once."""
-    if not _install_lock.acquire(blocking=False):
-        raise FaceModelImportBusy("Das Gesichtsmodell wird bereits installiert.")
+def managed_legacy_bundles():
+    """Only complete, pinned packages in the app-owned layout qualify."""
+    root = _model_root()
     try:
-        root = _model_root()
-        if root.is_symlink() or root.parent.is_symlink():
-            raise OSError("Face model directory is a symbolic link")
-        root.mkdir(parents=True, exist_ok=True)
-        bundle = root / f"bundle-{uuid4().hex}"
-        bundle.mkdir(mode=0o700)
-        published = False
+        if not _local_entry(root.parent) or not _local_entry(root):
+            return
+        entries = list(root.iterdir())
+    except OSError:
+        return
+    for bundle in entries:
         try:
-            _copy_verified_weights(archive, bundle)
-            previous = _published_pack(root)
-            if previous is not None:
-                try:
-                    if _verified_pack(previous) is not None:
-                        return
-                except ModelWeightsInvalid:
-                    pass
-            if on_publish is not None:
-                on_publish()
-            _sync_directory(bundle)
+            if not _BUNDLE_NAME.fullmatch(bundle.name) or not _local_entry(bundle):
+                continue
+            files = list(bundle.iterdir())
+            if {file.name for file in files} != set(BUFFALO_WEIGHTS.values()):
+                continue
+            if all(_local_entry(file) and file.stat().st_nlink == 1 for file in files) and _verified_pack(bundle):
+                yield bundle
+        except (OSError, ModelWeightsInvalid):
+            continue
+
+
+def remove_managed_legacy_bundles():
+    """Use fresh digests for deletion, never remove arbitrary directory contents."""
+    removed = 0
+    with _install_lock:
+        for bundle in managed_legacy_bundles():
+            files = {task: bundle / name for task, name in BUFFALO_WEIGHTS.items()}
+            if any(_hash_weight_file(path)[0] != PINNED_WEIGHT_SHA256[task] for task, path in files.items()):
+                continue
+            root = bundle.parent
+            marker = root / "active"
+            if _published_pack(root) == bundle and _local_entry(marker) and marker.stat().st_size == len(bundle.name):
+                marker.unlink()
+            for path in files.values():
+                path.unlink()
+            bundle.rmdir()
             _sync_directory(root)
-            _write_marker(root / "active", bundle.name.encode("ascii"))
-            published = True
-            _sync_directory(root)
-        finally:
-            if not published:
-                shutil.rmtree(bundle, ignore_errors=True)
-    finally:
-        _install_lock.release()
+            removed += 1
+    return removed

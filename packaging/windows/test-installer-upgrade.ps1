@@ -9,7 +9,10 @@ $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $testRoot = Join-Path $root "build/upgrade-smoke"
-$legacyRepository = "KaiPressmar/face-manager"
+$legacyRepository = "KaiPressmar/PeopleGallery"
+if ($env:GITHUB_REPOSITORY -eq "KaiPressmar/face-manager") {
+    $legacyRepository = "KaiPressmar/face-manager"
+}
 $registryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{0E1A7413-4FD3-4A24-A59A-3A4B359EA5D0}_is1"
 $savedDataDirectory = $env:FACE_MANAGER_DATA_DIR
 
@@ -103,17 +106,26 @@ try {
     $env:FACE_MANAGER_DATA_DIR = $null
     $dataDirectory = Join-Path $env:LOCALAPPDATA "FaceManager"
     if (Test-Path -LiteralPath $dataDirectory) {
-        throw "The isolated runner already has a default Face Manager data folder."
+        throw "The isolated runner already has a default PeopleGallery data folder."
     }
     New-Item -ItemType Directory -Path $dataDirectory | Out-Null
     $madeDefaultData = $true
     $database = Join-Path $dataDirectory "database.sqlite"
 
     $timer.Restart()
-    $legacyExit = Invoke-Setup $legacyPath @("/DIR=`"$installDirectory`"")
+    $legacyExit = Invoke-Setup $legacyPath @("/DIR=`"$installDirectory`"", "/TASKS=desktopicon")
     Write-UpgradeTiming $legacyName "Install legacy version" $timer
     if ($legacyExit -ne 0) {
         throw "Installing $legacyName failed with exit code $legacyExit."
+    }
+    $desktop = [Environment]::GetFolderPath("DesktopDirectory")
+    $programs = [Environment]::GetFolderPath("Programs")
+    $oldLinks = @((Join-Path $desktop "Face Manager.lnk"), (Join-Path $programs "Face Manager\Face Manager.lnk"))
+    $newLinks = @((Join-Path $desktop "PeopleGallery.lnk"), (Join-Path $programs "PeopleGallery\PeopleGallery.lnk"))
+    foreach ($index in 0, 1) {
+        if (!(Test-Path -LiteralPath $oldLinks[$index]) -and !(Test-Path -LiteralPath $newLinks[$index])) {
+            throw "Missing shortcut in the previous release fixture."
+        }
     }
     & python -c $createLibrary $database
     $priorDatabaseDigest = Get-FileDigest $database
@@ -125,7 +137,15 @@ try {
         throw "Upgrading from $legacyName failed with exit code $upgradeExit."
     }
     $record = Get-ItemProperty -LiteralPath $registryPath
-    if ($record.DisplayVersion -ne $Version -or $record.InstallLocation.TrimEnd('\') -ne $installDirectory -or
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($index in 0, 1) {
+        if ((Test-Path -LiteralPath $oldLinks[$index]) -or !(Test-Path -LiteralPath $newLinks[$index]) -or
+            $shell.CreateShortcut($newLinks[$index]).TargetPath -ne $liveApp) {
+            throw "The upgrade did not migrate the shortcut to $($newLinks[$index])."
+        }
+    }
+    if ($record.DisplayName -notlike "PeopleGallery *" -or $record.DisplayVersion -ne $Version -or
+        $record.InstallLocation.TrimEnd('\') -ne $installDirectory -or
         (Get-Item -LiteralPath $liveApp).VersionInfo.ProductVersion -ne $Version -or
         -not (Test-Path (Join-Path $installDirectory "_internal-$Version"))) {
         throw "The upgrade did not replace the app and install the new runtime in its existing installation directory."
@@ -153,7 +173,7 @@ try {
     }
     Write-UpgradeTiming $legacyName "Check installed runtime" $timer
     $report = if (Test-Path -LiteralPath $runtimeReport) { Get-Content -LiteralPath $runtimeReport -Raw } else { "No runtime report" }
-    if ($process.ExitCode -ne 0 -or $report -notlike "Face Manager $Version,* CPU inference passed. Photo source recovery passed.*") {
+    if ($process.ExitCode -ne 0 -or $report -notlike "PeopleGallery $Version,* CPU inference passed. Photo source recovery passed.*") {
         throw "The upgraded runtime from $legacyName did not pass its runtime check: $report"
     }
     Write-Host "Upgraded $legacyName in place and verified the original library, backup and installed runtime."

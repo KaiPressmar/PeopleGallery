@@ -148,6 +148,32 @@ module.exports = async function windowedGalleryFlow(browser, errors, newPage, we
     await page.setViewportSize({ width: 440, height: 640 });
     await assertPhotoFits(gallery, 1000, 3200);
     await page.keyboard.press("Control+0");
+    const shortcuts = gallery.getByRole("button", { name: "Tastenkürzel" });
+    await shortcuts.press("Enter");
+    await gallery.getByText("Esc Schließen").waitFor();
+    await page.keyboard.press("Escape");
+    assert.ok(
+      await gallery.isVisible(),
+      "Escape dismissed the entire gallery instead of the shortcuts",
+    );
+    await shortcuts.and(page.locator(":focus")).waitFor();
+    assert.equal(await shortcuts.getAttribute("aria-expanded"), "false");
+    await shortcuts.press("Enter");
+    await gallery.getByText("Esc Schließen").waitFor();
+    assert.equal(await page.evaluate(() => window.faceManagerBack()), true);
+    await gallery
+      .getByRole("button", { name: "Tastenkürzel", expanded: false })
+      .and(page.locator(":focus"))
+      .waitFor();
+    await page.keyboard.press("Control+ArrowRight");
+    await gallery.getByText(/^Foto 2 von/).waitFor();
+    await shortcuts.press("Enter");
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await shortcuts.getAttribute("aria-expanded"),
+      "false",
+      "Leaving the shortcuts must uncover the photo",
+    );
     await page.setViewportSize({ width: 1024, height: 650 });
     await page.keyboard.press("ArrowLeft");
     await showOnMap.waitFor({ state: "hidden" });

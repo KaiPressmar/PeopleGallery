@@ -57,7 +57,7 @@ def build_inventory(project_root: Path) -> dict[str, Any]:
     version = (project_root / "VERSION").read_text(encoding="utf-8").strip()
     return {
         "schema_version": 1,
-        "project": "Face Manager",
+        "project": "PeopleGallery",
         "project_version": version,
         "scope": {
             "backend": "Declared requirements; versions are constraints, not a resolved environment.",

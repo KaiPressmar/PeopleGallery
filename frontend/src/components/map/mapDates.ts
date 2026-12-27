@@ -1,4 +1,7 @@
-export function formatMapDate(iso: string) {
+import { mapCopy } from "./mapLocale";
+
+export function formatMapDate(iso: string, locale = "de-DE") {
+  if (!locale.startsWith("de")) return iso;
   const [year, month, day] = iso.split("-");
   return year && month && day ? `${day}.${month}.${year}` : "";
 }
@@ -22,8 +25,15 @@ export function parseMapDate(input: string): string | null {
     : null;
 }
 
-export function describeMapDates(from: string, to: string) {
+export function describeMapDates(from = "", to = "", locale = "de-DE") {
+  const t = mapCopy(locale);
   if (from && to)
-    return from === to ? formatMapDate(from) : `${formatMapDate(from)} – ${formatMapDate(to)}`;
-  return from ? `Ab ${formatMapDate(from)}` : to ? `Bis ${formatMapDate(to)}` : "";
+    return from === to
+      ? formatMapDate(from, locale)
+      : `${formatMapDate(from, locale)} – ${formatMapDate(to, locale)}`;
+  return from
+    ? t("dateFrom", { day: formatMapDate(from, locale) })
+    : to
+      ? t("dateTo", { day: formatMapDate(to, locale) })
+      : "";
 }

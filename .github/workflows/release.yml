@@ -103,7 +103,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v${VERSION}" -m "Face Manager v${VERSION}" "${RELEASE_SHA}"
+          git tag -a "v${VERSION}" -m "PeopleGallery v${VERSION}" "${RELEASE_SHA}"
           git push origin "v${VERSION}"
 
       - name: Create GitHub Release
@@ -114,7 +114,7 @@ jobs:
           RELEASE_NOTES_PATH: ${{ runner.temp }}/face-manager-release-notes.md
         run: |
           gh release create "v${VERSION}" \
-            --title "Face Manager v${VERSION}" \
+            --title "PeopleGallery v${VERSION}" \
             --notes-file "${RELEASE_NOTES_PATH}" \
             --draft \
             --verify-tag \
@@ -128,7 +128,7 @@ jobs:
           RELEASE_NOTES_PATH: ${{ runner.temp }}/face-manager-release-notes.md
         run: |
           gh release edit "v${VERSION}" \
-            --title "Face Manager v${VERSION}" \
+            --title "PeopleGallery v${VERSION}" \
             --notes-file "${RELEASE_NOTES_PATH}"
 
   windows-installer:

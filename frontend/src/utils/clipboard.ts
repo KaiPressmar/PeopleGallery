@@ -1,7 +1,8 @@
+import i18next from "i18next";
 /** Copy plain text in browsers and embedded webviews with a legacy fallback. */
 export async function copyTextToClipboard(value: string): Promise<void> {
   const text = String(value ?? "");
-  if (!text) throw new Error("Es ist kein Dateipfad verfügbar.");
+  if (!text) throw new Error(i18next.t("tasks:noFilePath"));
 
   if (navigator.clipboard?.writeText) {
     try {
@@ -21,7 +22,7 @@ export async function copyTextToClipboard(value: string): Promise<void> {
   textarea.select();
   try {
     if (!document.execCommand("copy")) {
-      throw new Error("Der Dateipfad konnte nicht kopiert werden.");
+      throw new Error(i18next.t("tasks:copyPathFailed"));
     }
   } finally {
     textarea.remove();

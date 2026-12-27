@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import {
@@ -54,13 +55,14 @@ type ArchiveDestination = Parameters<typeof deletePerson>[1];
 type Confirmation =
   { kind: "merge"; target: PersonOption } | { kind: "remove"; destination: ArchiveDestination };
 
-const DESTINATIONS: Record<ArchiveDestination, string> = {
-  unassigned: "Ohne Namen",
-  unknown_person: "Unbekannte Personen",
-  not_face: "Keine Gesichter",
-};
+const DESTINATIONS = {
+  unassigned: "section_open",
+  unknown_person: "unknownPeople",
+  not_face: "nonFaces",
+} as const satisfies Record<ArchiveDestination, string>;
 
 export default function PersonManagement({ person, reviewScope, onClose, onChanged }: Props) {
+  const { t } = useTranslation("review");
   const { current: expectedLibraryId } = useRef(person.assignment_library_id);
   const dialogRef = useRef<HTMLElement>(null);
   const fullNameField = useRef<HTMLInputElement>(null);
@@ -113,9 +115,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
       target instanceof HTMLElement && target.matches('[role="combobox"][aria-expanded="true"]'),
   );
   useLayoutEffect(() => {
-    dialogRef.current
-      ?.querySelector<HTMLElement>("[data-initial-focus]")
-      ?.focus({ preventScroll: true });
+    dialogRef.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
   }, [mode, confirmation]);
   useLayoutEffect(() => {
     if (editingFullName) fullNameField.current?.focus();
@@ -213,9 +213,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
     };
     // previewKey covers every input of the request.
   }, [previewKey, mode, confirmation, person.id]);
-  const photoCount = person.photo_count.toLocaleString("de-DE");
-  const photoScope =
-    photoCount + (person.photo_count === 1 ? " Foto im Profil" : " Fotos im Profil");
+  const photoScope = t("profilePhotoScope", { count: person.photo_count });
 
   const changeMode = (next: Mode) => {
     setError(null);
@@ -254,11 +252,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
       if (conflictTarget && mounted.current) {
         setConfirmation({ kind: "merge", target: conflictTarget });
       } else if (mounted.current) {
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Die Änderung konnte nicht gespeichert werden.",
-        );
+        setError(failure instanceof Error ? failure.message : t("saveFailed"));
       }
     } finally {
       saving.current = false;
@@ -281,7 +275,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
             expectedLibraryId,
             reviewScope?.sourceName ?? person.name,
           ),
-        () => `„${person.name}“ wurde mit „${target.name}“ zusammengeführt.`,
+        () => t("peopleMerged", { source: person.name, target: target.name }),
       );
     } else if (confirmation?.kind === "remove") {
       const { destination } = confirmation;
@@ -290,8 +284,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
           await deletePerson(person.id, destination, expectedLibraryId);
           return undefined;
         },
-        () =>
-          `„${person.name}“ wurde entfernt. Die Gesichter sind jetzt unter „${DESTINATIONS[destination]}“.`,
+        () => t("personRemoved", { name: person.name, category: t(DESTINATIONS[destination]) }),
       );
     } else if (mode === "rename" && canSaveNames) {
       if (match) setConfirmation({ kind: "merge", target: match });
@@ -310,7 +303,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
               expectedLibraryId,
               expectedSourceName: reviewScope?.sourceName ?? person.name,
             }),
-          () => `Name gespeichert. Angezeigt als „${shownAs}“.`,
+          () => t("savedPersonLabel", { name: shownAs }),
         );
       }
     } else if (mode === "merge" && target) {
@@ -328,22 +321,22 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
 
   const title =
     confirmation?.kind === "merge"
-      ? "Personen zusammenführen"
+      ? t("mergePeople")
       : confirmation?.kind === "remove"
-        ? "Person entfernen"
-        : "Person verwalten";
+        ? t("removePerson")
+        : t("managePerson");
   const actionLabel =
     confirmation?.kind === "merge"
-      ? "Personen zusammenführen"
+      ? t("mergePeople")
       : confirmation?.kind === "remove"
-        ? "Person entfernen"
+        ? t("removePerson")
         : mode === "merge" || (match && mode === "rename")
-          ? "Zusammenführung prüfen"
+          ? t("reviewMerge")
           : mode === "remove"
-            ? "Entfernen prüfen"
+            ? t("reviewRemoval")
             : needsReview && !partsChanged && !nameChanged
-              ? "Übernehmen"
-              : "Name speichern";
+              ? t("apply")
+              : t("saveName");
   const canSubmit =
     confirmation || (mode === "rename" ? canSaveNames : mode === "merge" ? target : destination);
 
@@ -374,19 +367,19 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
             className="modal-close-button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Schließen"
+            aria-label={t("close")}
           >
             ×
           </button>
         </header>
 
         {!confirmation && !reviewScope && (
-          <nav className="person-management__modes" aria-label="Personenaktionen">
+          <nav className="person-management__modes" aria-label={t("personActions")}>
             {(
               [
-                ["rename", "Name", "Name ändern"],
-                ["merge", "Zusammenführen", undefined],
-                ["remove", "Entfernen", undefined],
+                ["rename", t("nameTab"), t("changeName")],
+                ["merge", t("merge"), undefined],
+                ["remove", t("remove"), undefined],
               ] as const
             ).map(([key, label, accessibleLabel]) => (
               <button
@@ -409,38 +402,33 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
             {confirmation?.kind === "merge" ? (
               <div className="person-management__confirmation">
                 <p>
-                  <strong>{person.name}</strong> wird mit{" "}
-                  <strong>{confirmation.target.name}</strong> zusammengeführt.
+                  {t("mergeDescription", { source: person.name, target: confirmation.target.name })}
                 </p>
                 <p>
-                  {photoScope}. Alle zugeordneten Gesichter wechseln zu „{confirmation.target.name}
-                  “. Dieser Name bleibt sichtbar.
+                  {photoScope}. {t("mergeAssignmentEffect", { target: confirmation.target.name })}
                 </p>
               </div>
             ) : confirmation?.kind === "remove" ? (
               <div className="person-management__confirmation">
+                <p>{t("removeDescription", { name: person.name })}</p>
                 <p>
-                  <strong>{person.name}</strong> wird aus dem Personenverzeichnis entfernt.
-                </p>
-                <p>
-                  {photoScope}. Zugeordnete Gesichter wechseln zu „
-                  {DESTINATIONS[confirmation.destination]}“. Die Originalfotos bleiben in der
-                  Bibliothek.
+                  {photoScope}.{" "}
+                  {t("removeAssignmentEffect", {
+                    category: t(DESTINATIONS[confirmation.destination]),
+                  })}
                 </p>
               </div>
             ) : mode === "rename" ? (
               <>
-                {reviewScope && (
-                  <p>Der neue Name gilt für die gesamte Person und alle zugeordneten Gesichter.</p>
-                )}
+                {reviewScope && <p>{t("theNewNameAppliesToTheWholeProfileAnd")}</p>}
                 {needsReview && (
                   <p role="note" className="person-management__review-hint">
-                    Prüfe Vor- und Nachnamen. Die Namen wurden automatisch aufgeteilt.
+                    {t("checkTheFirstAndLastNamesTheyWereSplit")}
                   </p>
                 )}
                 <div className="person-management__name-parts">
                   <div className="person-management__field">
-                    <label htmlFor={firstId}>Vorname</label>
+                    <label htmlFor={firstId}>{t("firstName")}</label>
                     <input
                       id={firstId}
                       type="text"
@@ -452,11 +440,11 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                       data-initial-focus
                     />
                     <span id={firstHintId} className="person-management__hint">
-                      Mit Zweitnamen
+                      {t("includeMiddleNames")}
                     </span>
                   </div>
                   <div className="person-management__field">
-                    <label htmlFor={lastId}>Nachname</label>
+                    <label htmlFor={lastId}>{t("lastName")}</label>
                     <input
                       id={lastId}
                       type="text"
@@ -469,7 +457,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                 </div>
                 <div className="person-management__field">
                   <label htmlFor={nicknameId}>
-                    Spitzname <span>(optional)</span>
+                    {t("nicknameLabel")} <span>{t("optionalHint")}</span>
                   </label>
                   <input
                     id={nicknameId}
@@ -481,16 +469,14 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                     disabled={busy}
                   />
                   <span id={nicknameHintId} className="person-management__hint">
-                    Wird statt des Vornamens gezeigt.
+                    {t("shownInsteadOfTheFirstName")}
                   </span>
                 </div>
-                {!hasAnyPart && (
-                  <p role="status">Gib mindestens einen Vornamen, Nachnamen oder Spitznamen an.</p>
-                )}
+                {!hasAnyPart && <p role="status">{t("enterAtLeastAFirstNameLastNameOr")}</p>}
                 <div className="person-management__full-name">
                   {editingFullName ? (
                     <label className="person-management__field">
-                      Vollständiger Name
+                      {t("fullName")}
                       <input
                         ref={fullNameField}
                         type="text"
@@ -503,8 +489,8 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                   ) : (
                     <p className="person-management__name-summary">
                       <span>
-                        Vollständiger Name: <strong>{proposedName || original.name}</strong>
-                        {nameChanged && <> (bisher: {original.name})</>}
+                        {t("fullNameLabel")} <strong>{proposedName || original.name}</strong>
+                        {nameChanged && <> {t("previousName", { name: original.name })}</>}
                       </span>
                       <button
                         type="button"
@@ -515,38 +501,36 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                           setEditingFullName(true);
                         }}
                       >
-                        Ändern
+                        {t("change")}
                       </button>
                     </p>
                   )}
                 </div>
                 <div className="person-management__preview" role="status" aria-live="polite">
                   <p>
-                    Angezeigt als <strong>{preview?.label || person.label || person.name}</strong>
+                    {t("displayedAs")}{" "}
+                    <strong>{preview?.label || person.label || person.name}</strong>
                   </p>
                   {(preview?.affected ?? [])
                     .filter(({ id }) => id !== person.id)
                     .slice(0, 3)
                     .map((other) => (
                       <p key={other.id}>
-                        {other.name} wird künftig als „{other.label_after}“ angezeigt.
+                        {t("futureLabel", { name: other.name, label: other.label_after })}
                       </p>
                     ))}
                 </div>
                 {match && nameChanged && (
-                  <p role="status">
-                    „{match.name}“ ist schon vergeben. Du kannst die Zusammenführung prüfen oder dem
-                    vollständigen Namen einen Zusatz geben, etwa „{proposedName} (Oma)“.
-                  </p>
+                  <p role="status">{t("nameTaken", { name: match.name, example: proposedName })}</p>
                 )}
               </>
             ) : mode === "merge" ? (
               <>
-                <p id={mergeHelpId}>Wähle die Person, deren Name erhalten bleiben soll.</p>
+                <p id={mergeHelpId}>{t("chooseThePersonWhoseNameShouldBeKept")}</p>
                 <PersonCombobox
                   people={people ?? []}
-                  label="Zielperson suchen"
-                  placeholder="Nach einer Person suchen"
+                  label={t("findTargetPerson")}
+                  placeholder={t("searchForAPerson")}
                   value={query}
                   disabled={busy}
                   describedBy={mergeHelpId}
@@ -562,15 +546,13 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                 />
                 {people && !hasMatches && (
                   <p role="status">
-                    {searching
-                      ? "Keine passende Person gefunden."
-                      : "Es gibt keine weitere Person zum Zusammenführen."}
+                    {searching ? t("noMatchingPersonFound") : t("thereAreNoOtherPeopleToMergeWith")}
                   </p>
                 )}
               </>
             ) : (
               <label className="person-management__field">
-                Wohin sollen die zugeordneten Gesichter?
+                {t("whereShouldTheAssignedFacesGo")}
                 <select
                   className="app-select"
                   value={destination}
@@ -580,10 +562,10 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                     setDestination(event.target.value as ArchiveDestination | "")
                   }
                 >
-                  <option value="">Bereich auswählen</option>
+                  <option value="">{t("selectRange")}</option>
                   {Object.entries(DESTINATIONS).map(([key, name]) => (
                     <option key={key} value={key}>
-                      {name}
+                      {t(name)}
                     </option>
                   ))}
                 </select>
@@ -591,10 +573,10 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
             )}
 
             {!confirmation && mode !== "remove" && !people && !listError && (
-              <p role="status">Personen werden geladen …</p>
+              <p role="status">{t("loadingPeople")}</p>
             )}
             {!confirmation && mode !== "remove" && listError && (
-              <p role="alert">Die Personenliste konnte nicht geladen werden.</p>
+              <p role="alert">{t("peopleError")}</p>
             )}
             {error && (
               <p role="alert" className="person-management__error">
@@ -608,7 +590,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                 onClick={reloadPeople}
                 disabled={busy}
               >
-                Personenliste erneut laden
+                {t("reloadPeople")}
               </button>
             )}
           </div>
@@ -624,7 +606,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
                 }}
                 disabled={busy}
               >
-                Zurück
+                {t("back")}
               </button>
             )}
             <button
@@ -633,7 +615,7 @@ export default function PersonManagement({ person, reviewScope, onClose, onChang
               type="submit"
               disabled={!canSubmit || busy}
             >
-              {busy ? "Wird gespeichert …" : actionLabel}
+              {busy ? t("saving") : actionLabel}
             </button>
           </footer>
         </form>

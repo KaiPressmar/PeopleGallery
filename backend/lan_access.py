@@ -17,13 +17,16 @@ from concurrent.futures import TimeoutError as ControlTimeout
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Annotated, Literal
 from urllib.parse import urlencode, urlsplit
 
 import psutil
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from .api import library
+from .services.library_epoch import get_library_epoch
+from .lan_network import MANAGED_PORT, describe_network, open_network
 from .lan_transport import TransportSession, start_transport
 
 logger = logging.getLogger(__name__)
@@ -33,8 +36,7 @@ _TARGET = re.compile(
     r"#/(?:bilder(?:/foto/[1-9][0-9]{0,17})?|"
     r"gesichter-pruefen/(?:verzeichnis|person/[1-9][0-9]{0,17})|weltkarte(?:/foto/[1-9][0-9]{0,17})?)"
 )
-_BOOTSTRAP = "https://kaipressmar.github.io/face-manager/"
-_SHARE_SECONDS = 3600
+_BOOTSTRAP = "https://kaipressmar.github.io/PeopleGallery/"
 _INVITE_SECONDS = 300
 _PRESENCE_SECONDS = 40
 _MAX_DEVICES = 5
@@ -157,6 +159,36 @@ class _TokenRequest(BaseModel):
     token: str = Field(min_length=43, max_length=43, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
+class ShareOptions(BaseModel):
+    """Desktop-selected permissions, fixed for the lifetime of a share."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    people: StrictBool = False
+    locations: StrictBool = False
+    favorites: StrictBool = False
+    minutes: Literal[15, 30, 60] = 60
+    photo_ids: tuple[Annotated[int, Field(strict=True, ge=1, le=2**53 - 1)], ...] | None = Field(
+        default=None, alias="photoIds", min_length=1
+    )
+
+    @field_validator("photo_ids", mode="after")
+    @classmethod
+    def normalize_selection(cls, value):
+        if value is None:
+            raise ValueError("Omit photoIds to share the whole library.")
+        return tuple(dict.fromkeys(value))
+
+    def permissions(self) -> dict:
+        return {
+            "people": self.people,
+            "locations": self.locations,
+            "favorites": self.favorites,
+            "restricted": self.photo_ids is not None,
+            "count": len(self.photo_ids or ()),
+        }
+
+
 def _iso(timestamp: float) -> str:
     # Wall-clock corrections update the displayed time without extending a session.
     return datetime.fromtimestamp(time.time() + timestamp - time.monotonic(), timezone.utc).isoformat(
@@ -176,7 +208,7 @@ def _device_name(agent: str) -> str:
     elif "Linux" in agent:
         platform = "Linux"
     else:
-        platform = "unbekanntem Gerät"
+        platform = ""
     if "Edg" in agent:
         browser = "Edge"
     elif "Chrome" in agent or "CriOS" in agent:
@@ -187,7 +219,7 @@ def _device_name(agent: str) -> str:
         browser = "Safari"
     else:
         browser = "Browser"
-    return f"{browser} auf {platform}"
+    return f"{browser} · {platform}" if platform else browser
 
 
 def _suspend_offset() -> float:
@@ -218,6 +250,8 @@ class LanAccess:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._control: asyncio.Lock | None = None
         self._server = None
+        self._network_lease = None
+        self._options = ShareOptions()
         self._watch_task: asyncio.Task | None = None
         self._pin = ""
         self._expires = 0.0
@@ -255,12 +289,27 @@ class LanAccess:
             return self._active_locked()
 
     def status(self) -> dict:
+        result = self._status()
+        if result["active"] or not result["available"]:
+            return result
+        if self._configured:
+            label = str(self._configured.interface)
+            return {**result, "networkId": label, "networkLabel": label, "public": False, "setupAvailable": False}
+        # This native bridge method runs in its own thread; never query the OS
+        # while holding the session fence or from an event-loop lifecycle method.
+        try:
+            return {**result, **describe_network(LanConfig.from_network().interface)}
+        except (ValueError, OSError):
+            return {**result, "error": "networkUnavailable"}
+
+    def _status(self) -> dict:
         with self._lock:
             active = self._active_locked()
             result = {"available": self._loop is not None, "active": active}
             if not active:
                 return result
             now = time.monotonic()
+            result["permissions"] = self._options.permissions()
             result["expiresAt"] = _iso(self._expires)
             if self._invitation and self._invitation.expires > now:
                 fragment = urlencode(
@@ -274,6 +323,7 @@ class LanAccess:
                 result["invitation"] = {
                     "url": f"{self._config.bootstrap_url}#{fragment}",
                     "expiresAt": _iso(self._invitation.expires),
+                    "target": self._invitation.target,
                 }
             result["pending"] = [
                 {"id": item.id, "name": item.name, "code": item.code}
@@ -291,8 +341,16 @@ class LanAccess:
             ]
             return result
 
-    def start(self, target: str | None = None) -> dict:
-        return self._run_control(self._start, target)
+    def start(self, target: str | None = None, options=None, network_id=None, setup=False, library_id=None) -> dict:
+        try:
+            settings = ShareOptions.model_validate({} if options is None else options)
+        except ValidationError:
+            return {**self._status(), "error": "invalidOptions"}
+        if type(setup) is not bool:
+            return {**self._status(), "error": "invalidOptions"}
+        return self._run_control(
+            self._start, target, settings, network_id, setup, library_id, timeout=120 if setup else 12
+        )
 
     def stop(self) -> dict:
         return self._run_control(self._stop)
@@ -301,7 +359,7 @@ class LanAccess:
         with self._lock:
             if self._active_locked():
                 self._create_invitation_locked(target)
-            return self.status()
+            return self._status()
 
     def approve(self, id: str) -> dict:
         with self._lock:
@@ -310,21 +368,21 @@ class LanAccess:
             if pending:
                 slots = len(self._devices) + sum(item.state == "approved" for item in self._pending.values())
                 if slots >= _MAX_DEVICES:
-                    return {**self.status(), "error": "Es können höchstens fünf Browser verbunden sein."}
+                    return {**self._status(), "error": "deviceLimit"}
                 pending.state = "approved"
-            return self.status()
+            return self._status()
 
     def reject(self, id: str) -> dict:
         with self._lock:
             pending = self._find_pending_locked(id)
             if pending:
                 pending.state = "rejected"
-            return self.status()
+            return self._status()
 
     def revoke(self, id: str) -> dict:
         with self._lock:
             self._revoke_locked(id)
-            return self.status()
+            return self._status()
 
     def rename(self, id: str, name: str) -> dict:
         with self._lock:
@@ -332,7 +390,7 @@ class LanAccess:
             clean = " ".join(name.split())[:60]
             if device and clean:
                 device.name = clean
-            return self.status()
+            return self._status()
 
     def invalidate_library(self) -> None:
         """Fence new reads and writes immediately when the host changes library."""
@@ -359,16 +417,16 @@ class LanAccess:
                 self._pending.pop(connection.pending_token, None)
                 connection.pending_token = None
 
-    def _run_control(self, operation, *args) -> dict:
+    def _run_control(self, operation, *args, timeout=12) -> dict:
         loop = self._loop
         if loop is None or not loop.is_running():
-            return {**self.status(), "error": "Der Gerätezugang ist noch nicht verfügbar."}
+            return {**self._status(), "error": "notReady"}
         future = asyncio.run_coroutine_threadsafe(operation(*args), loop)
         try:
-            return future.result(timeout=12)
+            return future.result(timeout=timeout)
         except ControlTimeout:
             future.cancel()
-            return {**self.status(), "error": "Die Gerätefreigabe hat nicht rechtzeitig geantwortet."}
+            return {**self._status(), "error": "timeout"}
 
     def _active_locked(self) -> bool:
         if not self._expires:
@@ -376,6 +434,7 @@ class LanAccess:
         try:
             return (
                 time.monotonic() < self._expires
+                and (self._network_lease is None or self._network_lease.valid())
                 and abs(_suspend_offset() - self._suspend_offset) < 0.8
                 and library.get_generation(self._generation) == self._generation
             )
@@ -417,30 +476,53 @@ class LanAccess:
 
     def _create_invitation_locked(self, target: str | None) -> None:
         target = target if target and _TARGET.fullmatch(target) else "#/bilder"
+        if target.startswith("#/gesichter-pruefen") and not self._options.people:
+            target = "#/bilder"
+        if target.startswith("#/weltkarte") and not self._options.locations:
+            target = "#/bilder" + target.removeprefix("#/weltkarte")
+        if "/foto/" in target and self._options.photo_ids is not None:
+            if int(target.rsplit("/", 1)[1]) not in self._options.photo_ids:
+                target = "#/bilder"
         self._invitation = _Invitation(
             secrets.token_urlsafe(32), target, min(self._expires, time.monotonic() + _INVITE_SECONDS)
         )
 
-    async def _start(self, target: str | None) -> dict:
+    async def _start(self, target: str | None, options: ShareOptions, network_id, setup: bool, library_id) -> dict:
         async with self._control:
             if self.is_active():
-                return self.invite(target)
+                return {**self._status(), "error": "alreadyActive"}
             await self._stop_listener()
             try:
                 config = self._configured or LanConfig.from_network()
-            except ValueError as exc:
-                return {**self.status(), "error": str(exc)}
-            except OSError:
-                return {**self.status(), "error": "Die Netzwerkverbindungen konnten nicht gelesen werden."}
+            except (ValueError, OSError):
+                return {**self._status(), "error": "networkUnavailable"}
             try:
                 generation = library.get_generation()
+                if self._configured is None and library_id != get_library_epoch():
+                    raise ValueError("libraryChanged")
                 self._config = config
-                self._server, self._pin = await start_transport(self, config.interface, config.port, config.origin)
+                port = config.port
+                if self._configured is None:
+                    network = await asyncio.to_thread(describe_network, config.interface)
+                    if not network_id or network_id != network["networkId"]:
+                        raise ValueError("networkChanged")
+                    if network.get("blocked"):
+                        raise ValueError("networkPolicy")
+                    if network["public"]:
+                        raise ValueError("publicNetwork")
+                    if setup:
+                        port = MANAGED_PORT
+                self._server, self._pin = await start_transport(self, config.interface, port, config.origin)
+                if self._configured is None:
+                    self._network_lease = await open_network(config.interface, self._server.port, network_id, setup)
                 with self._lock:
                     library.get_generation(generation)
+                    if self._configured is None and library_id != get_library_epoch():
+                        raise ValueError("libraryChanged")
                     self._generation = generation
                     self._suspend_offset = _suspend_offset()
-                    self._expires = time.monotonic() + _SHARE_SECONDS
+                    self._expires = time.monotonic() + options.minutes * 60
+                    self._options = options
                     self._create_invitation_locked(target)
                 self._watch_task = asyncio.create_task(self._watch_listener())
             except asyncio.CancelledError:
@@ -449,20 +531,32 @@ class LanAccess:
             except (HTTPException, OSError, RuntimeError, ValueError) as exc:
                 logger.warning("LAN listener could not start (%s)", type(exc).__name__)
                 await self._stop_listener()
-                return {**self.status(), "error": "Die Freigabe konnte nicht starten. Prüfe die Netzwerkverbindung."}
-            return self.status()
+                reason = str(exc)
+                if reason not in {
+                    "libraryChanged",
+                    "networkPolicy",
+                    "networkChanged",
+                    "setupFailed",
+                    "publicNetwork",
+                    "networkLocked",
+                }:
+                    reason = "listenerFailed"
+                return {**self._status(), "error": reason}
+            return self._status()
 
     async def _watch_listener(self) -> None:
         while True:
             await asyncio.sleep(1)
-            with self._lock:
-                self._prune_pending_locked()
-                active = self._active_locked()
-            if not active or not self._address_bound():
-                # The watcher must not await its own cancellation during stop.
-                self._watch_task = None
-                await self._stop()
-                return
+            async with self._control:
+                if self._watch_task is not asyncio.current_task():
+                    return
+                with self._lock:
+                    self._prune_pending_locked()
+                    active = self._active_locked()
+                if not active or not await asyncio.to_thread(self._address_bound):
+                    self._watch_task = None
+                    await self._stop_listener()
+                    return
 
     def _address_bound(self) -> bool:
         if self._configured is not None:
@@ -476,7 +570,7 @@ class LanAccess:
         if self._control is not None:
             async with self._control:
                 await self._stop_listener()
-        return self.status()
+        return self._status()
 
     async def _stop_listener(self) -> None:
         with self._lock:
@@ -485,15 +579,19 @@ class LanAccess:
             self._watch_task.cancel()
             await asyncio.gather(self._watch_task, return_exceptions=True)
             self._watch_task = None
-        if self._server is not None:
-            server, self._server = self._server, None
-            try:
-                server.end_sessions()
-                # Admission is already stopped. Let the encrypted notice leave
-                # the socket before closing it.
-                await asyncio.sleep(0.15)
-            finally:
-                server.close()
+        try:
+            if self._server is not None:
+                server, self._server = self._server, None
+                try:
+                    server.end_sessions()
+                    # Admission is already stopped. Let the final notice leave the socket.
+                    await asyncio.sleep(0.15)
+                finally:
+                    server.close()
+        finally:
+            if self._network_lease is not None:
+                await self._network_lease.close()
+                self._network_lease = None
 
     def _prune_pending_locked(self) -> None:
         now = time.monotonic()
@@ -593,7 +691,12 @@ class LanAccess:
             return {**self._session_result(device), "resumeToken": device.resume_token}
 
     def _session_result(self, device: _Device) -> dict:
-        return {"state": "authorized", "target": device.target, "expiresAt": _iso(self._expires)}
+        return {
+            "state": "authorized",
+            "target": device.target,
+            "expiresAt": _iso(self._expires),
+            "permissions": self._options.permissions(),
+        }
 
     def _session(self, request: Request) -> dict:
         with self._lock:
@@ -634,6 +737,7 @@ class LanAccess:
             device = self._device_locked(connection)
             if private and device is None:
                 return _error(401)
+            options = self._options
 
         incoming = json.dumps(payload).encode() if payload is not None else b""
         request_sent = False
@@ -674,7 +778,11 @@ class LanAccess:
             "client": (connection.peer, 0),
             "server": ("lan", 0),
             "headers": [(b"content-type", b"application/json")],
-            "state": {"lan_transport": connection, "lan_session_id": device.id if device else None},
+            "state": {
+                "lan_transport": connection,
+                "lan_session_id": device.id if device else None,
+                "lan_options": options,
+            },
         }
         try:
             await asyncio.wait_for(self._app(scope, receive, send), timeout=12)

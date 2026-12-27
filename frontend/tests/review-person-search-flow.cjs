@@ -6,8 +6,8 @@ const libraryId = "review-person-search-browser-fixture";
 const portrait =
   '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#456"/></svg>';
 
-const anna = { id: 1, name: "Anna Adler" };
-const ben = { id: 2, name: "Ben Berg" };
+const anna = { id: 1, name: "Anna Adler", nickname: "Stern" };
+const ben = { id: 2, name: "Ben Berg", nickname: "Stern" };
 const latePerson = { id: 99, name: "Zora Zander", nickname: "Südwind" };
 const people = [
   ...Array.from({ length: 35 }, (_, index) => ({
@@ -219,6 +219,16 @@ module.exports = async function reviewPersonSearchFlow(browser, errors, newPage,
     assert.equal(await caseRows.filter({ hasText: latePerson.name }).count(), 0);
     const globalUrl = page.url();
 
+    await findingSearch.fill("Stern");
+    const sharedNickname = assignmentReview.getByRole("option", { name: /Stern/ });
+    await sharedNickname.nth(1).waitFor();
+    await findingSearch.press("Enter");
+    assert.equal(page.url(), globalUrl, "Enter chose one of two people sharing a nickname");
+    assert.equal(await sharedNickname.count(), 2, "Both choices should remain available");
+    await findingSearch.press("Escape");
+    assert.equal(await sharedNickname.count(), 0);
+    await findingSearch.press("Enter");
+    await sharedNickname.nth(1).waitFor();
     await findingSearch.fill("sudwind");
     const personOption = assignmentReview.getByRole("option", { name: /Zora Zander/ });
     await personOption.waitFor();

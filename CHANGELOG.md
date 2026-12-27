@@ -1,6 +1,6 @@
 # Änderungsprotokoll
 
-Dieses Protokoll wird in Face Manager angezeigt und beschreibt ausschließlich
+Dieses Protokoll wird in PeopleGallery angezeigt und beschreibt ausschließlich
 Änderungen, die Anwender in der veröffentlichten Anwendung wahrnehmen können.
 Technische Entwicklungs-, Test- und Release-Details gehören in Commits und Pull
 Requests, nicht in diese Versionshinweise.
@@ -12,6 +12,41 @@ Requests, nicht in diese Versionshinweise.
 ### Verbessert
 
 ### Behoben
+
+## [0.34.0] - 2026-12-27
+
+### Neu
+
+- PeopleGallery prüft deine Bibliothek im Leerlauf, repariert fehlerhafte Sucheinträge und zeigt Hinweise in den Einstellungen. Der Diagnosebericht bleibt auf deinem Gerät.
+- Prüfe, welche Fotos noch zu einer Reise passen, auch wenn ein Datum fehlt. Du kannst deine Auswahl merken oder rückgängig machen. Die Originale bleiben unverändert.
+- Auf dem Handy kannst du ein Foto, eine Auswahl oder die ganze Bibliothek ansehen. Du bestimmst die Dauer und ob du Namen, Orte oder Änderungen an Favoriten freigibst.
+- Unter Ubuntu kannst du bei aktiver Firewall beim Start der Freigabe vorübergehend Zugriff aus deinem Heimnetz erlauben.
+- Unter „Darstellung“ kannst du zwischen Deutsch, Englisch und der Systemsprache wählen. Auch frühere Versionshinweise kannst du in beiden Sprachen lesen.
+
+### Verbessert
+
+- Face Manager heißt jetzt PeopleGallery. Du erkennst die App am neuen Porträt-Symbol. Beim Update bleiben deine Bibliothek, Zuordnungen und Einstellungen erhalten. Falls die App nach dem Umzug kein Update findet, installiere PeopleGallery einmal über die vorhandene Version.
+- Die Einstellungen zeigen offene Änderungen und die installierte Version. Beim Bearbeiten der Dateinamen bleiben Vorschau und Speichern in ausreichend hohen Fenstern sichtbar. Strg+F öffnet die Suche auch im schmalen Fenster.
+- Die Automatik nutzt auch ältere Fotos und deine Korrekturen für Personenvorschläge. Unter „Erkennungsqualität“ siehst du, bei wem weitere Fotos helfen können. Manuelle Einstellungen bleiben erhalten.
+- Kurze Animationen zeigen, welcher Bereich oder welches Menü sich öffnet. Beim Darüberfahren bleiben Fotos an ihrem Platz. Die App berücksichtigt die Systemeinstellung für reduzierte Bewegung.
+- Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
+- Die Karte bietet mehr Platz für deine Fotoorte. Wähle einen Ort für die passenden Fotos oder öffne „Reisen“ direkt.
+- Symbole und Pfeiltasten erleichtern die Navigation. Die Einstellungssuche findet auch Begriffe wie „Dunkler Modus“ und „Sprache ändern“. Beim Zurückgehen bleibt deine Suche erhalten.
+- PeopleGallery lädt und prüft Modelle direkt, auch bei einer Reparatur. Der Import eigener Pakete entfällt. Beim Einrichten siehst du die Downloadgröße und kannst automatisches Nachladen einschalten.
+- Nach dem Update braucht die Gesichtserkennung ein neues Modell. Die Fotosuche übernimmt passende Suchdaten im Hintergrund. Deine Fotos und Zuordnungen bleiben erhalten. Alte Pakete kannst du anschließend unter „Modelle und Suche“ entfernen.
+- Auch selbst markierte und korrigierte Gesichter können mit der neuen Gesichtserkennung die Vorschläge für weitere Fotos verbessern.
+- Nach dem Umbenennen kannst du alle verfügbaren Dateimeldungen durchblättern und nach Fehlern, übersprungenen oder umbenannten Dateien filtern.
+
+### Behoben
+
+- Wenn du ein Foto entfernst und dieselbe Suche wiederholst, verschwindet es sofort aus den Ergebnissen.
+- Teilen sich mehrere Personen einen Spitznamen, wählst du beim Suchen und Zusammenführen selbst die richtige Person aus.
+- In der kompakten Bildansicht schließt Esc zuerst die Tastenkürzel. Nach dem Zurücksetzen einer erfolglosen Albumsuche kannst du direkt weitertippen.
+- In kleinen Fenstern bleiben die Aktionen für Videobilder, Personennamen und Dateinamen erreichbar. Die Reiseprüfung und die Fotobuchvorschau lassen mehr Platz für Fotos. Beim Wechsel zur kompakten Bereichsauswahl bleibt der Tastaturfokus erhalten.
+- Fotoaktionen und Personenprüfungen sind für die Sprachsteuerung eindeutiger beschriftet. Meldungen zu Hintergrundaufgaben und nicht erreichbaren Fotoordnern folgen der gewählten Sprache.
+- Auf dem Smartphone kommst du von einem Foto wieder zum Personenprofil zurück, aus dem du es geöffnet hast.
+- Vor dem Schließen wirst du auch bei ungespeicherten Änderungen am Detailgrad des Fehlerprotokolls gewarnt. Lässt sich eine Ansicht nicht laden, kannst du die Anwendung neu laden.
+- Du kannst mehrere Personen auf demselben Foto als verlässliche Beispiele bestätigen.
 
 ## [0.33.0] - 2026-12-24
 
@@ -556,6 +591,7 @@ Requests, nicht in diese Versionshinweise.
 ### Neu
 
 - Unter „Bilder“ und „Karte“ kannst du Fotoalben anlegen, befüllen und als Filter verwenden.
+- Nach einem Update öffnest du die Modelleinrichtung bei Bedarf in der Kopfleiste. Deine Fotos bleiben sichtbar.
 - Die Karte bietet eine Offline-Satellitenansicht sowie eine Auswahl aus den Orten deiner Fotos.
 - Reisevorschläge lassen sich nach Tagen und mit oder ohne An- und Rückreise ansehen und als Reisealbum speichern.
 - Unter „Hilfe“ findest du eine kurze Einführung zu Bildern, Personen, Karte, Reisealben, Fotobuch und Aktivitäten.

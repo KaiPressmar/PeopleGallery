@@ -272,7 +272,7 @@ def main():
     legacy = (args.legacy_bundle or candidate).resolve()
     for bundle in {legacy, candidate}:
         if not (bundle / "launch.py").is_file() or not (bundle / "vendor").is_dir():
-            parser.error(f"{bundle} is not an Ubuntu Face Manager bundle")
+            parser.error(f"{bundle} is not an Ubuntu PeopleGallery bundle")
     with tempfile.TemporaryDirectory(prefix="face-manager-packaged-regroup-") as directory:
         fixture = Path(directory)
         run_phase(legacy, fixture, "seed_library")

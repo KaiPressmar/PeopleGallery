@@ -27,7 +27,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import uvicorn
 import webview
@@ -38,12 +38,15 @@ from backend.config import APP_VERSION, DB_PATH, get_error_log_path
 from backend.error_logging import configure_error_logging, install_global_exception_hooks
 from backend.services.album_export import AlbumPngExport
 from backend.services.desktop import open_path_folder, start_native_folder_picker, stop_native_folder_picker
+from backend.services.desktop_language import NATIVE_TEXT, system_locale
 from backend.services.desktop_preferences import (
     MIN_WINDOW_SIZE,
     WindowPreferences,
     load_desktop_zoom,
+    load_language_preference,
     load_window_preferences,
     save_desktop_zoom,
+    save_language_preference,
     save_window_preferences,
 )
 from backend.services.export_file import destination_identity, write_export_file
@@ -68,13 +71,13 @@ def _wait_for_server(
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         if startup_error:
-            raise RuntimeError("Face Manager backend failed to start:\n\n" + startup_error[0])
+            raise RuntimeError("PeopleGallery backend failed to start:\n\n" + startup_error[0])
         if not server_thread.is_alive():
-            raise RuntimeError("Face Manager backend stopped before it could listen")
+            raise RuntimeError("PeopleGallery backend stopped before it could listen")
         if server.started:
             return
         time.sleep(0.1)
-    raise TimeoutError("Face Manager backend did not start within 30 seconds")
+    raise TimeoutError("PeopleGallery backend did not start within 30 seconds")
 
 
 def _load_backend_app():
@@ -133,26 +136,27 @@ def _start_server(host: str) -> tuple[uvicorn.Server, threading.Thread, int]:
     return server, server_thread, port
 
 
-def _build_error_page(message: str) -> str:
+def _build_error_page(message: str, language: str) -> str:
     """Render a small fallback HTML page with the log file location."""
+    copy = NATIVE_TEXT[language]
     escaped_message = html.escape(message)
     escaped_log_path = html.escape(str(get_error_log_path()))
     return f"""
     <!doctype html>
-    <html lang="de">
+    <html lang="{language}">
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Face Manager konnte nicht starten</title>
+        <title>{copy["startup_title"]}</title>
       </head>
       <body style="font: 1rem/1.5 system-ui, sans-serif; background: #111827; color: #f3f4f6; padding: clamp(12px, 4vw, 32px);">
         <main>
-          <h1 style="margin-top: 0; font-size: 1.5rem;">Face Manager konnte nicht starten</h1>
-          <p>Schließe dieses Fenster und öffne Face Manager erneut. Falls der Fehler wieder auftritt, findest du die Ursache im Fehlerprotokoll.</p>
-          <p><strong>Fehlerprotokoll</strong></p>
+          <h1 style="margin-top: 0; font-size: 1.5rem;">{copy["startup_title"]}</h1>
+          <p>{copy["startup_help"]}</p>
+          <p><strong>{copy["error_log"]}</strong></p>
           <pre style="padding: 12px; background: #1f2937; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere;">{escaped_log_path}</pre>
           <details>
-            <summary>Technische Meldung anzeigen</summary>
+            <summary>{copy["show_details"]}</summary>
             <p style="white-space: pre-wrap; overflow-wrap: anywhere;">{escaped_message}</p>
           </details>
         </main>
@@ -166,12 +170,13 @@ def _library_backup_bridge(
     port: int,
     choose_destination: Callable[[str, str], str | None],
     confirm_overwrite: Callable[[str], bool],
+    native_text: Callable[[str], str],
 ) -> Callable[..., dict[str, str]]:
     pending = threading.Lock()
 
     def save_library_backup(previous: bool = False) -> dict[str, str]:
         if not pending.acquire(blocking=False):
-            return {"status": "error", "message": "Eine Sicherung wird bereits gespeichert."}
+            return {"status": "error", "message": native_text("backup_in_progress")}
         try:
             name, endpoint = (
                 ("face-manager-vorherige-bibliothek.sqlite", "/api/database/restore-backup/file")
@@ -183,13 +188,11 @@ def _library_backup_bridge(
                 return {"status": "cancelled"}
             path = Path(filesystem_path(destination))
             if not Path(destination).is_absolute() or path.suffix.lower() != ".sqlite":
-                raise ValueError("Wähle einen Speicherort mit einem Dateinamen, der auf .sqlite endet.")
+                raise ValueError(native_text("backup_suffix"))
             database = Path(filesystem_path(DB_PATH)).resolve()
             resolved = path.resolve()
             if resolved == database or resolved.is_relative_to(database.parent / "restore-backups"):
-                raise ValueError(
-                    "Wähle einen Speicherort außerhalb der aktiven Bibliothek und ihrer Wiederherstellungskopien."
-                )
+                raise ValueError(native_text("backup_location"))
             approved = destination_identity(path)
             if approved is not None and not confirm_overwrite(path.name):
                 return {"status": "cancelled"}
@@ -206,33 +209,33 @@ def _library_backup_bridge(
                         raise OSError(f"Backup request failed with HTTP {response.status}")
                     size = int(response.getheader("Content-Length", "0"))
                     if size <= 0:
-                        raise ValueError("Die Sicherung war leer. Versuche es erneut.")
+                        raise ValueError(native_text("empty_backup"))
                     write_export_file(path, response, approved, expected_size=size)
             return {"status": "saved", "path": destination}
         except ValueError as exc:
             return {"status": "error", "message": str(exc)}
         except Exception:
             logger.exception("Could not save library backup")
-            return {"status": "error", "message": "Die Sicherung konnte nicht gespeichert werden."}
+            return {"status": "error", "message": native_text("backup_failed")}
         finally:
             pending.release()
 
     return save_library_backup
 
 
-def _folder_bridge(is_app_page: Callable[[], bool]) -> Callable[..., dict[str, str]]:
+def _folder_bridge(is_app_page: Callable[[], bool], native_text: Callable[[str], str]) -> Callable[..., dict[str, str]]:
     def open_folder(path: str, is_file: bool = False) -> dict[str, str]:
         if not is_app_page():
-            return {"status": "error", "message": "Ordner können nur aus Face Manager geöffnet werden."}
+            return {"status": "error", "message": native_text("open_origin")}
         if not isinstance(path, str) or not isinstance(is_file, bool):
-            return {"status": "error", "message": "Der Speicherort ist ungültig."}
+            return {"status": "error", "message": native_text("invalid_location")}
         try:
             open_path_folder(path, is_file=is_file)
         except ValueError as exc:
             return {"status": "error", "message": str(exc)}
         except (OSError, subprocess.SubprocessError):
             logger.exception("Could not open folder for %s", path)
-            return {"status": "error", "message": "Der Dateimanager konnte nicht geöffnet werden."}
+            return {"status": "error", "message": native_text("manager_failed")}
         return {"status": "opened"}
 
     return open_folder
@@ -434,7 +437,9 @@ def _dropped_folders(event: dict) -> dict | None:
     return {"paths": paths, "ignored": ignored}
 
 
-def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str) -> list[Menu]:
+def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str, language: str) -> list[Menu]:
+    copy = NATIVE_TEXT[language]
+
     def dispatch(event: str, detail: object) -> None:
         if not is_app_page():
             return
@@ -472,19 +477,19 @@ def _desktop_actions(window, is_app_page: Callable[[], bool], origin: str) -> li
 
         window.events.before_show += install_history_buttons
     return [
-        Menu("Datei", [MenuAction("Bilder hinzufügen … (Strg+O)", command("import"))]),
-        Menu("Bearbeiten", [MenuAction("Suchen (Strg+F)", command("search"))]),
+        Menu(copy["file"], [MenuAction(copy["import"], command("import"))]),
+        Menu(copy["edit"], [MenuAction(copy["search"], command("search"))]),
         Menu(
-            "Ansicht",
+            copy["view"],
             [
-                MenuAction("Zurück (Alt+Links)", command("back")),
-                MenuAction("Vorwärts (Alt+Rechts)", command("forward")),
+                MenuAction(copy["back"], command("back")),
+                MenuAction(copy["forward"], command("forward")),
             ],
         ),
     ]
 
 
-def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
+def _lan_access_bridge(access, is_app_page: Callable[[], bool], native_text: Callable[[str], str]):
     def lan_access(command: str, payload: dict | None = None):
         if access is None or not is_app_page():
             return {"available": False, "active": False}
@@ -497,7 +502,13 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
         if command == "stop":
             return access.stop()
         if command == "start":
-            return access.start(target if isinstance(target, str) else None)
+            return access.start(
+                target if isinstance(target, str) else None,
+                arguments.get("options"),
+                arguments.get("networkId"),
+                arguments.get("setup", False),
+                arguments.get("libraryId"),
+            )
         if command == "invite":
             return access.invite(target if isinstance(target, str) else None)
         if isinstance(device_id, str):
@@ -509,14 +520,17 @@ def _lan_access_bridge(access, is_app_page: Callable[[], bool]):
                 return access.revoke(device_id)
             if command == "rename" and isinstance(name, str):
                 return access.rename(device_id, name)
-        return {**access.status(), "error": "Diese Freigabeaktion ist nicht verfügbar."}
+        return {**access.status(), "error": native_text("lan_action")}
 
     return lan_access
 
 
 def main() -> None:
     """Launch the packaged desktop application."""
-    logger.info("Launching Face Manager desktop %s", APP_VERSION)
+    preference = load_language_preference()
+    os_locale = system_locale()
+    language = os_locale.split("-")[0].lower() if preference == "system" else preference
+    logger.info("Launching PeopleGallery desktop %s", APP_VERSION)
     start_native_folder_picker()
     host = "127.0.0.1"
     server = None
@@ -548,8 +562,8 @@ def main() -> None:
         logger.error("Desktop backend could not be recovered automatically")
         try:
             error_window = webview.create_window(
-                title=f"Face Manager {APP_VERSION}",
-                html=_build_error_page(message),
+                title=f"PeopleGallery {APP_VERSION}",
+                html=_build_error_page(message, language),
                 width=720,
                 height=480,
                 min_size=(320, 400),
@@ -568,8 +582,8 @@ def main() -> None:
         state = load_window_preferences()
         _fit_native_screen(state)
         window = webview.create_window(
-            title=f"Face Manager {APP_VERSION}",
-            url=origin,
+            title=f"PeopleGallery {APP_VERSION}",
+            url=f"{origin}/?{urlencode({'desktopLanguage': preference, 'desktopLocale': os_locale})}",
             width=state.width,
             height=state.height,
             min_size=MIN_WINDOW_SIZE,
@@ -581,9 +595,12 @@ def main() -> None:
             page = urlsplit(window.get_current_url() or "")
             return f"{page.scheme}://{page.netloc}" == origin
 
+        def native_text(key: str) -> str:
+            return NATIVE_TEXT[language][key]
+
         def choose_destination(filename: str, file_type: str) -> str | None:
             if not is_app_page():
-                raise ValueError("Dateien können nur aus Face Manager gespeichert werden.")
+                raise ValueError(native_text("save_origin"))
             selection = window.create_file_dialog(webview.SAVE_DIALOG, save_filename=filename, file_types=(file_type,))
             # PyWebView 5.4's Windows picker returns a path, GTK a sequence.
             if isinstance(selection, str):
@@ -595,11 +612,13 @@ def main() -> None:
             return choose_destination(filename, file_type)
 
         def confirm_overwrite(filename: str) -> bool:
-            return window.create_confirmation_dialog("Datei ersetzen", f"„{filename}“ ersetzen?")
+            return window.create_confirmation_dialog(
+                native_text("replace_title"), native_text("replace_filename").format(filename=filename)
+            )
 
         # The picker only returns a path. Confirm the file the exporter actually found there.
         album_export = AlbumPngExport(choose_album_destination, confirm_overwrite)
-        save_library_backup = _library_backup_bridge(host, port, choose_destination, confirm_overwrite)
+        save_library_backup = _library_backup_bridge(host, port, choose_destination, confirm_overwrite, native_text)
 
         def get_workspace_zoom() -> float | None:
             return load_desktop_zoom() if is_app_page() else None
@@ -607,18 +626,30 @@ def main() -> None:
         def set_workspace_zoom(zoom: object) -> bool:
             return is_app_page() and save_desktop_zoom(zoom)
 
+        def get_language_preference() -> str | None:
+            return load_language_preference() if is_app_page() else None
+
+        def set_language_preference(value: object) -> bool:
+            nonlocal language
+            if not is_app_page() or value not in ("system", "en", "de"):
+                return False
+            language = os_locale.split("-")[0].lower() if value == "system" else str(value)
+            return save_language_preference(value)
+
         window.expose(
             album_export.save_album_png,
             album_export.save_album_zip,
             save_library_backup,
-            _folder_bridge(is_app_page),
-            _lan_access_bridge(lan, is_app_page),
+            _folder_bridge(is_app_page, native_text),
+            _lan_access_bridge(lan, is_app_page, native_text),
             create_motion_export(choose_destination, confirm_overwrite),
+            get_language_preference,
+            set_language_preference,
             get_workspace_zoom,
             set_workspace_zoom,
         )
         register_shutdown_callback(window.destroy)
-        _start_desktop_window(window, _desktop_actions(window, is_app_page, origin))
+        _start_desktop_window(window, _desktop_actions(window, is_app_page, origin, language))
     except Exception:
         logger.exception("Desktop webview failed during startup or runtime")
         raise
@@ -646,7 +677,7 @@ if __name__ == "__main__":
             report.write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         report.write_text(
-            f"Face Manager {APP_VERSION}, ONNX Runtime {ort_version} and CPU inference passed. "
+            f"PeopleGallery {APP_VERSION}, ONNX Runtime {ort_version} and CPU inference passed. "
             "Photo source recovery passed.\n",
             encoding="utf-8",
         )

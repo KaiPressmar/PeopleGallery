@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from urllib.parse import parse_qs, urlsplit
 
 from backend.app import app as app  # Load shared dependencies before substituting native WebView.
 from backend.services import album_export
@@ -42,6 +43,54 @@ def load_desktop():
 class DesktopStartupTests(unittest.TestCase):
     def setUp(self):
         self.desktop = load_desktop()
+
+    def test_language_preference_survives_port_change_and_localizes_native_recovery(self):
+        window = self.desktop.webview.create_window.return_value
+        server = SimpleNamespace(should_exit=False)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("backend.services.desktop_preferences._user_config_dir", return_value=Path(folder)),
+            patch.object(self.desktop, "system_locale", return_value="de-AT"),
+            patch.object(self.desktop, "_start_desktop_window") as start_window,
+            patch.object(
+                self.desktop,
+                "_start_server",
+                side_effect=[
+                    (server, Mock(), 1234),
+                    (server, Mock(), 5678),
+                    self.desktop.BackendShutdownTimeout("<err>"),
+                ],
+            ),
+        ):
+            self.desktop.main()
+            title = f"PeopleGallery {self.desktop.APP_VERSION}"
+            self.assertEqual(self.desktop.webview.create_window.call_args.kwargs["title"], title)
+            query = parse_qs(urlsplit(self.desktop.webview.create_window.call_args.kwargs["url"]).query)
+            self.assertEqual(query, {"desktopLanguage": ["system"], "desktopLocale": ["de-AT"]})
+            self.assertEqual(start_window.call_args.args[1][0].title, "Datei")
+            bridge = {method.__name__: method for method in window.expose.call_args.args}
+            window.get_current_url.return_value = "https://external.invalid/"
+            self.assertFalse(bridge["set_language_preference"]("en"))
+            self.assertIsNone(bridge["get_language_preference"]())
+            window.get_current_url.return_value = "http://127.0.0.1:1234/"
+            self.assertEqual(bridge["get_language_preference"](), "system")
+            self.assertTrue(bridge["set_language_preference"]("en"))
+            self.assertFalse(bridge["set_language_preference"]("fr"))
+
+            self.desktop.main()
+            restarted = urlsplit(self.desktop.webview.create_window.call_args.kwargs["url"])
+            self.assertEqual(restarted.port, 5678)
+            self.assertEqual(parse_qs(restarted.query)["desktopLanguage"], ["en"])
+            self.assertEqual(start_window.call_args.args[1][0].title, "File")
+
+            self.desktop.main()
+            self.assertEqual(self.desktop.webview.create_window.call_args.kwargs["title"], title)
+            recovery = self.desktop.webview.create_window.call_args.kwargs["html"]
+            self.assertIn("PeopleGallery could not start", recovery)
+            self.assertIn('<html lang="en">', recovery)
+            self.assertIn("Show technical details", recovery)
+            self.assertIn("&lt;err&gt;", recovery)
+            self.assertNotIn("<err>", recovery)
 
     def test_wait_requires_uvicorn_readiness(self):
         server = SimpleNamespace(started=False)
@@ -212,7 +261,7 @@ class DesktopStartupTests(unittest.TestCase):
             patch.object(self.desktop.threading, "Thread", side_effect=fake_thread),
             patch.dict(sys.modules, {"gi.repository": SimpleNamespace(Gdk=gdk, WebKit2=webkit)}),
         ):
-            self.desktop._desktop_actions(window, allowed, origin)
+            self.desktop._desktop_actions(window, allowed, origin, "de")
             window.events.before_show[0]()
             press = callbacks["button-press-event"]
             release = callbacks["button-release-event"]
@@ -383,6 +432,9 @@ class DesktopStartupTests(unittest.TestCase):
             connection.getresponse.return_value = partial
             window.create_confirmation_dialog.return_value = True
             self.assertEqual(save_library_backup(True)["status"], "error")
+            self.assertEqual(
+                window.create_file_dialog.call_args.kwargs["save_filename"], "face-manager-vorherige-bibliothek.sqlite"
+            )
             connection.request.assert_called_with("GET", "/api/database/restore-backup/file")
             self.assertEqual(target.read_bytes(), payload)
             self.assertEqual(set(Path(folder).iterdir()), {source, target})

@@ -32,12 +32,12 @@ VSVersionInfo(
       StringTable(
         '040904B0',
         [
-          StringStruct('CompanyName', 'Face Manager Project'),
-          StringStruct('FileDescription', 'Face Manager desktop application'),
+          StringStruct('CompanyName', 'PeopleGallery Project'),
+          StringStruct('FileDescription', 'PeopleGallery desktop application'),
           StringStruct('FileVersion', '{version}'),
           StringStruct('InternalName', 'FaceManager'),
           StringStruct('OriginalFilename', 'FaceManager.exe'),
-          StringStruct('ProductName', 'Face Manager'),
+          StringStruct('ProductName', 'PeopleGallery'),
           StringStruct('ProductVersion', '{version}')
         ]
       )

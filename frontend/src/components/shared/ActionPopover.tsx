@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { focusMenuEntry, moveMenuFocus, openWithArrow, type MenuEntry } from "./menuKeyboard";
 import { Icon, type IconName } from "./Icon";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -6,6 +7,7 @@ import "./ActionPopover.css";
 
 export default function ActionPopover({
   label,
+  panelLabel = label,
   triggerText,
   icon,
   children,
@@ -13,12 +15,14 @@ export default function ActionPopover({
   closeOnAction = true,
 }: {
   label: string;
+  panelLabel?: string;
   triggerText?: string;
   icon?: IconName;
   children: ReactNode;
   keepMounted?: boolean;
   closeOnAction?: boolean;
 }) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const id = useId();
   const entry = useRef<MenuEntry>("selected");
@@ -73,7 +77,8 @@ export default function ActionPopover({
         type="button"
         className="secondary-button"
         aria-label={triggerText !== undefined || icon ? label : undefined}
-        title={label + " · ↓ öffnen, Esc schließen"}
+        aria-description={panelLabel !== label ? panelLabel : undefined}
+        title={t("popover", { label })}
         aria-keyshortcuts="ArrowDown ArrowUp"
         onKeyDown={(event) =>
           openWithArrow(event, (edge) => {
@@ -109,7 +114,7 @@ export default function ActionPopover({
           id={id}
           className="review-action-popover__panel"
           role="group"
-          aria-label={label}
+          aria-label={panelLabel}
           hidden={!open}
           tabIndex={-1}
           onKeyDown={(event) => moveMenuFocus(event)}

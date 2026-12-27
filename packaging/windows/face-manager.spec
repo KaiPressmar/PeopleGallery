@@ -29,6 +29,7 @@ openvino_binaries, openvino_data = openvino_runtime["collect_openvino_files"]()
 datas = [
     (str(project_root / "VERSION"), "."),
     (str(project_root / "CHANGELOG.md"), "."),
+    (str(project_root / "CHANGELOG.en.md"), "."),
     (str(build_variant_path), "."),
     (str(frontend_dist), "frontend/dist"),
     (str(project_root / "backend" / "models" / "visual-assets" / "mobilenet.onnx"), "backend/models/visual-assets"),

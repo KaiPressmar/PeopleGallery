@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import type { MouseEvent } from "react";
 import type { ReviewView } from "../../utils/navigation";
@@ -6,14 +7,14 @@ import ActionPopover from "../shared/ActionPopover";
 import "./person-workspace-navigation.css";
 
 const sections = [
-  ["directory", "Fotos"],
-  ["people", "Zuordnungen prüfen"],
+  ["directory", "photos"],
+  ["people", "checkAssignments"],
 ] as const;
 
 const reviewTools = [
-  ["suggestions", "Passende Gesichter", "Neue Vorschläge für diese Person vergleichen"],
-  ["assignments", "Mögliche Fehler", "Hinweise auf falsche Zuordnungen ansehen"],
-  ["outliers", "Auffällige Gesichter", "Die unähnlichsten Gesichter zuerst ansehen"],
+  ["suggestions", "matchingFaces", "compareNew"],
+  ["assignments", "possibleErrors", "checkHints"],
+  ["outliers", "outliers", "leastSimilar"],
 ] as const;
 
 export type PersonSection = (typeof sections)[number][0] | (typeof reviewTools)[number][0];
@@ -33,6 +34,7 @@ export default function PersonWorkspaceNavigation({
   section: PersonSection;
   onNavigate: (target: PersonDestination) => void;
 }) {
+  const { t } = useTranslation("review");
   function follow(event: MouseEvent<HTMLAnchorElement>, target: PersonDestination) {
     if (
       event.defaultPrevented ||
@@ -56,13 +58,13 @@ export default function PersonWorkspaceNavigation({
   const activeTool = reviewTools.find(([view]) => view === section);
 
   return (
-    <nav className="person-workspace-navigation" aria-label="Bereiche der Person">
+    <nav className="person-workspace-navigation" aria-label={t("profileNav")}>
       <a
         className="person-workspace-navigation__parent"
         href={navigationHash({ page: "review", reviewView: "directory" })}
         onClick={(event) => follow(event, { reviewView: "directory" })}
       >
-        <Icon name="back" size={16} /> Alle Personen
+        <Icon name="back" size={16} /> {t("allPeople")}
       </a>
       <ul className="person-workspace-navigation__sections">
         {sections.map(([view, label]) => (
@@ -75,24 +77,28 @@ export default function PersonWorkspaceNavigation({
               }
               onClick={(event) => follow(event, destination(view, personId))}
             >
-              {label}
+              {t(label)}
             </a>
           </li>
         ))}
       </ul>
-      <ActionPopover key={section} label="Weitere Prüfungen" triggerText={activeTool?.[1]}>
+      <ActionPopover
+        key={section}
+        label={activeTool ? t(activeTool[1]) : t("moreReviews")}
+        panelLabel={t("moreReviews")}
+      >
         {reviewTools.map(([view, label, detail]) => (
           <button
             key={view}
             className="secondary-button person-workspace-navigation__tool"
             type="button"
-            aria-label={label}
+            aria-label={t(label)}
             aria-current={view === section ? "page" : undefined}
             onClick={() => onNavigate(destination(view, personId))}
           >
             <span>
-              {label}
-              <small>{detail}</small>
+              {t(label)}
+              <small>{t(detail)}</small>
             </span>
           </button>
         ))}

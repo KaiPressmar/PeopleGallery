@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useSemanticSearchStatus } from "../visual-search/useSemanticSearchStatus";
 import { useUiPreferences } from "../../hooks/useUiPreferences";
@@ -16,8 +18,7 @@ import { useVisualIndexStatus } from "../visual-search/VisualIndexStatus";
 import { ActivityProgress } from "./ActivityProgress";
 import ActionPopover from "../shared/ActionPopover";
 
-const number = new Intl.NumberFormat("de-DE");
-const timestamp = new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "medium" });
+const formatNumber = (value: number) => value.toLocaleString(i18next.language);
 const activePhases = new Set(["reconciling", "preparing", "indexing", "fingerprints"]);
 
 type IndexActivityState = "running" | "waiting" | "paused";
@@ -45,19 +46,22 @@ interface PhotoIndexEntry {
 }
 
 export function usePhotoIndexActivities(open: boolean) {
+  const { t } = useTranslation("tasks");
   const { status: similar, error: similarError } = useVisualIndexStatus(open);
   const { status: semantic, error: semanticError } = useSemanticSearchStatus(open);
   const indexes: PhotoIndexEntry[] = [];
-  if (similar?.enabled)
+  const shared =
+    similar?.enabled && semantic?.enabled && similar.shared_index && semantic.shared_index;
+  if (similar?.enabled && !shared)
     indexes.push({
-      label: "Bildähnlichkeit",
+      label: t("imageSimilarity"),
       index: similar,
       state: indexActivityState(similar),
       stale: Boolean(similarError),
     });
   if (semantic?.enabled)
     indexes.push({
-      label: "Inhaltssuche",
+      label: shared ? t("imageSimilarityAndContentSearch") : t("contentSearch"),
       index: semantic,
       state: semantic.model_operation ? undefined : indexActivityState(semantic),
       stale: Boolean(semanticError),
@@ -68,18 +72,23 @@ export function usePhotoIndexActivities(open: boolean) {
 function waitingDuration(seconds: number | null | undefined) {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 1) return undefined;
   const whole = Math.floor(seconds);
-  if (whole < 60) return `${number.format(whole)} Sek.`;
-  if (whole < 3600) return `${number.format(Math.floor(whole / 60))} Min.`;
-  return `${number.format(Math.floor(whole / 3600))} Std. ${number.format(Math.floor(whole / 60) % 60)} Min.`;
+  if (whole < 60) return i18next.t("tasks:secondsShort", { seconds: formatNumber(whole) });
+  if (whole < 3600)
+    return i18next.t("tasks:minutesShort", { minutes: formatNumber(Math.floor(whole / 60)) });
+  return i18next.t("tasks:hoursMinutes", {
+    hours: formatNumber(Math.floor(whole / 3600)),
+    minutes: formatNumber(Math.floor(whole / 60) % 60),
+  });
 }
 
 function IndexProgress({ label, index, state, stale }: PhotoIndexEntry) {
+  const { t } = useTranslation("tasks");
   const phase =
     (state === "waiting"
-      ? "Wartet"
+      ? t("queued")
       : state === "paused"
-        ? "Pausiert"
-        : photoIndexPhaseLabel(index)) ?? (state === "running" ? "Bereitet Fotos vor" : undefined);
+        ? t("paused")
+        : photoIndexPhaseLabel(index)) ?? (state === "running" ? t("preparingPhotos") : undefined);
   const blocker = indexBlocker(index);
   const waited = !stale && state === "waiting" ? waitingDuration(index.waiting_seconds) : undefined;
   const committed =
@@ -90,34 +99,40 @@ function IndexProgress({ label, index, state, stale }: PhotoIndexEntry) {
       className={`photo-index-activity__item${state === "waiting" || state === "paused" ? " photo-index-activity__item--waiting" : ""}`}
     >
       <p>
-        <strong>{label}</strong> · {number.format(index.indexed)} von {number.format(index.total)}
+        <strong>{label}</strong> ·{" "}
+        {t("indexCountProgress", { indexed: index.indexed, total: index.total })}
         {phase && ` · ${phase}`}
       </p>
       {!stale && state && index.total > 0 && (
         <ActivityProgress value={(index.indexed / index.total) * 100} label={label} />
       )}
       {blocker && <p>{blocker}</p>}
-      {stale && <p>Letzter bekannter Stand.</p>}
+      {stale && <p>{t("lastKnownStatusLabel")}</p>}
       {(waited || commitTime || index.unavailable > 0) && (
         <dl className="photo-index-activity__details">
           {waited && (
             <>
-              <dt>Wartezeit</dt>
+              <dt>{t("waitTime")}</dt>
               <dd>{waited}</dd>
             </>
           )}
           {commitTime && (
             <>
-              <dt>Letzter Fortschritt</dt>
+              <dt>{t("lastProgress")}</dt>
               <dd>
-                <time dateTime={commitTime.toISOString()}>{timestamp.format(commitTime)}</time>
+                <time dateTime={commitTime.toISOString()}>
+                  {commitTime.toLocaleString(i18next.language, {
+                    dateStyle: "short",
+                    timeStyle: "medium",
+                  })}
+                </time>
               </dd>
             </>
           )}
           {index.unavailable > 0 && (
             <>
-              <dt>Nicht verfügbar</dt>
-              <dd>{number.format(index.unavailable)}</dd>
+              <dt>{t("unavailable")}</dt>
+              <dd>{formatNumber(index.unavailable)}</dd>
             </>
           )}
         </dl>
@@ -127,6 +142,7 @@ function IndexProgress({ label, index, state, stale }: PhotoIndexEntry) {
 }
 
 export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEntry[] }) {
+  const { t } = useTranslation("tasks");
   const [work, setWork] = useState<PhotoWorkStatus>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -172,11 +188,11 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
       state !== "paused" &&
       (index.state === "pending" || index.state === "indexing" || index.phase === "fingerprints"),
   );
-  const title = showIndexes ? "Fotoindizes" : "Hintergrundarbeit";
+  const title = showIndexes ? t("photoIndexes") : t("backgroundWork");
   const sharedBlocker = photoIndexBlockedReasonLabel(work?.index_blocked_reason);
   const modeHints = {
-    import: "Während des Imports nutzen Fotoindizes nur einen Teil der freien Rechenkapazität.",
-    foreground: "Angeforderte Fotos und Ansichten haben Vorrang.",
+    import: t("duringImportsPhotoIndexesUseOnlySomeOfThe"),
+    foreground: t("requestedPhotosAndPreviewsTakePriority"),
     idle: undefined,
   };
   const sharedHint = sharedBlocker ?? modeHints[work?.index_mode ?? "idle"];
@@ -195,11 +211,7 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
     try {
       setWork(await setPhotoWorkBoost(!work.boosted));
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Die Beschleunigung konnte nicht geändert werden.",
-      );
+      setError(failure instanceof Error ? failure.message : t("couldNotChangeAcceleration"));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -209,7 +221,7 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
     <section className="activity-center__section photo-index-activity" aria-label={title}>
       <header className="photo-index-activity__heading">
         {showIndexes && <h3 className="activity-center__section-title">{title}</h3>}
-        <ActionPopover label="Hintergrundoptionen" closeOnAction={false}>
+        <ActionPopover label={t("backgroundOptions")} closeOnAction={false}>
           <div className="photo-index-activity__options">
             <label>
               <input
@@ -220,13 +232,10 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
                   setPreference("photo_work_idle_acceleration", event.currentTarget.checked)
                 }
               />
-              Bei Inaktivität automatisch beschleunigen
+              {t("automaticallySpeedUpWhenIdle")}
             </label>
             {pending && activeWorkers !== undefined && laneLimit !== undefined && (
-              <p>
-                Indexaufgaben · {number.format(activeWorkers)} aktiv · {number.format(laneLimit)}{" "}
-                gleichzeitig möglich
-              </p>
+              <p>{t("indexLanes", { active: activeWorkers, limit: laneLimit })}</p>
             )}
             {idleIndexes.length > 0 && (
               <ul className="photo-index-activity__list">
@@ -243,9 +252,7 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
                 aria-busy={busy}
                 onClick={() => void toggleBoost()}
               >
-                {work.boosted
-                  ? "Beschleunigung beenden"
-                  : "Fotoindizes vorübergehend beschleunigen"}
+                {work.boosted ? t("stopAcceleration") : t("temporarilySpeedUpPhotoIndexing")}
               </button>
             )}
             {error && <p role="alert">{error}</p>}
@@ -263,17 +270,17 @@ export default function PhotoIndexActivity({ indexes }: { indexes: PhotoIndexEnt
       {work?.automatic_boost && values.photo_work_idle_acceleration && pending && (
         <p role="status">
           {work.effective_workers === 0
-            ? "Die automatische Beschleunigung wartet auf freien Arbeitsspeicher."
-            : "Die Fotoindizes werden bei inaktiver App automatisch beschleunigt."}
+            ? t("automaticAccelerationIsWaitingForFreeMemory")
+            : t("photoIndexingSpeedsUpAutomaticallyWhenTheAppIs")}
         </p>
       )}
       {work?.boosted && (
         <p role="status">
           {work.admission_paused
-            ? "Die Beschleunigung wartet auf andere Aktivitäten."
+            ? t("accelerationIsWaitingForOtherActivities")
             : work.effective_workers === 0
-              ? "Die Beschleunigung wartet auf freien Arbeitsspeicher."
-              : "Die Beschleunigung ist eingeschaltet."}
+              ? t("accelerationIsWaitingForFreeMemory")
+              : t("accelerationIsOn")}
         </p>
       )}
     </section>

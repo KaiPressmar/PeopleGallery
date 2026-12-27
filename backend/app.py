@@ -36,6 +36,7 @@ from .api.album_suggestions import create_album_suggestions_router
 from .api.albums import router as albums_router
 from .api.favorites import router as favorites_router
 from .api.assignment_review import create_assignment_review_router
+from .api.recognition_quality import create_recognition_quality_router
 from .api.clusters_overview import create_clusters_overview_router
 from .api.face_rectangles import (
     create_face_rectangles_router,
@@ -51,6 +52,7 @@ from .api.face_review_groups import create_face_review_groups_router
 from .api.import_review import create_import_review_router
 from .api.import_sources import create_import_sources_router, normalized_source_path
 from .api.image_path_cleanup import create_image_path_cleanup_router
+from .api.local_health import create_local_health_router
 from .api.map import router as map_router
 from .api.media_revision_header import install_media_revision_header
 from .api.motion_media import create_motion_media_router
@@ -64,7 +66,7 @@ from .api.suggestions import (
 )
 from .api.visual_search import create_visual_search_router
 from .api.visual_model_setup import create_visual_model_setup_router
-from .changelog import ChangelogError, find_release, load_changelog, released_versions
+from .changelog import ChangelogError, find_release, load_localized_changelog as load_changelog, released_versions
 from .config import (
     APP_VERSION,
     DB_PATH,
@@ -84,8 +86,7 @@ from .error_logging import (
 )
 from .models.embedding_space import CANONICAL_EMBEDDING_SPACE
 from .models.face_model import get_active_embedding_space, get_compute_mode, get_runtime_provider_details
-from .models.semantic_model import SEMANTIC_ENCODER_VERSION, load_semantic_encoder
-from .models.visual_model import VISUAL_ENCODER_VERSION, load_visual_encoder
+from .models.semantic_model import SEMANTIC_ENCODER_VERSION, load_semantic_encoder, semantic_model_health
 from .services.archive_repair import (
     apply_archive_repair,
     dismiss_archive_repair,
@@ -101,6 +102,7 @@ from .services.assignment_review import (
 from .services.assignment_review_metadata import dismiss_evidence
 from .services.assignment_review_worker import refresh_assignment_review, reset_assignment_review_cache
 from .services.face_calibration import refresh_face_calibration
+from .services.face_model_profile import activate_face_profile
 from .services.desktop import (
     is_windows_host,
     is_wsl_host,
@@ -222,7 +224,8 @@ from .services.ui_preferences import (
     update_ui_preferences,
     validate_ui_preferences,
 )
-from .services.visual_search import RegisteredPhotoPixels, VisualSearchService
+from .services.photo_search_modes import PHOTO_INDEX_NAME, PhotoSearchModes
+from .services.visual_search import VisualSearchService
 from .services.update_manager import (
     UpdateError,
     parse_semver,
@@ -235,6 +238,7 @@ from .services.filename_rename import (
     recover_interrupted_image_renames,
 )
 from .services.library_epoch import LibraryEpochBusyError, get_library_epoch
+from .services.local_health import LocalHealthWorker
 from .services.person_suggestions import (
     allow_listing_changes_reuse,
     is_person_suggestion_epoch_current,
@@ -266,10 +270,8 @@ from .services.storage import (
     delete_image,
     get_automatic_update_checks,
     get_available_image_path,
-    get_cluster_distance_threshold,
     get_cluster_faces,
     get_cluster_summary,
-    get_clustering_profile,
     get_clustering_recipe_state,
     get_face_preview_source,
     get_faces_for_review_group,
@@ -296,8 +298,6 @@ from .services.storage import (
     restore_faces_to_manual_review,
     save_missing_image_geometry,
     set_automatic_update_checks,
-    set_cluster_distance_threshold,
-    set_clustering_strictness,
     set_file_log_level,
     set_filename_person_block_separator,
     set_filename_person_joiner,
@@ -310,7 +310,12 @@ from .services.storage import (
     set_ui_theme,
 )
 from .services.person_directory import StalePersonRenameTargetError
-from .services.clustering_profile import auto_tune_cluster_distance_threshold
+from .services.adaptive_clustering import refresh_automatic_profile
+from .services.clustering_profile import (
+    auto_tune_cluster_distance_threshold,
+    read_clustering_settings,
+    update_clustering_settings,
+)
 from .services.reclustering import (
     count_reclusterable_faces,
     count_scoped_reclusterable_faces,
@@ -339,7 +344,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "Diese Sicherung wurde mit einer neueren Version von Face Manager erstellt. "
+                    "Diese Sicherung wurde mit einer neueren Version von PeopleGallery erstellt. "
                     "Installiere die aktuelle Version, um sie wiederherzustellen."
                 ),
             )
@@ -354,7 +359,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
         ):
             raise HTTPException(
                 status_code=400,
-                detail="In der ausgewählten Datei fehlen benötigte Face-Manager-Daten.",
+                detail="In der ausgewählten Datei fehlen benötigte PeopleGallery-Daten.",
             )
         return {
             "photos": conn.execute("SELECT COUNT(*) FROM image").fetchone()[0],
@@ -364,7 +369,7 @@ def validate_database_file(path: Path) -> dict[str, int]:
     except sqlite3.DatabaseError as exc:
         raise HTTPException(
             status_code=400,
-            detail="Die ausgewählte Datei ist keine gültige Face-Manager-Sicherung.",
+            detail="Die ausgewählte Datei ist keine gültige PeopleGallery-Sicherung.",
         ) from exc
     finally:
         if conn is not None:
@@ -437,6 +442,7 @@ if not library.recovery_required and _recovered_at_startup is None:
     except LibraryNewerThanAppError as error:
         _refuse_newer_library(error)
 if not library.recovery_required:
+    activate_face_profile()
     _refresh_embedding_space_status()
 
 _import_activity_lock = threading.Lock()
@@ -633,6 +639,8 @@ def notify_clusters_changed(reason: str, *, source: str | None = None) -> None:
     Args:
         reason: Short label describing what triggered the change.
     """
+    if reason in {"manual_face_created", "face_rectangle_changed"}:
+        embedding_refresh.wake()
     if reason != "background_progress":
         _import_progress_review_cache.clear()
         shared_library_preview.library_changed()
@@ -742,7 +750,7 @@ def _suggestion_blocking_import_job_id() -> str | None:
 
 def _source_scan_generation(expected=None):
     if photo_work.installing:
-        raise HTTPException(409, "Face Manager wird für das Update geschlossen.")
+        raise HTTPException(409, "PeopleGallery wird für das Update geschlossen.")
     return library.get_generation(expected)
 
 
@@ -1226,6 +1234,9 @@ def _refresh_assignment_background() -> bool:
     if now >= _next_face_calibration_check:
         _next_face_calibration_check = now + 30.0
         refresh_face_calibration(_person_suggestion_work_ready)
+        refresh_automatic_profile(
+            lambda: _review_work_may_continue(assignment_review_worker) and is_backend_idle_for_reclustering()
+        )
     return review(profile_comparisons=True)
 
 
@@ -1272,6 +1283,7 @@ _VISUAL_BACKGROUND_POLLING = {
     "/api/assignment-review/status",
     "/api/assignment-review/activity",
     "/api/maintenance/image-paths",
+    "/api/maintenance/local-health",
     "/api/database/export-status",
     "/api/person-suggestions/status",
 }
@@ -1299,6 +1311,9 @@ def _visual_scan_may_run() -> bool:
     return _source_scan_idle() and photo_work.may_start()
 
 
+local_health = LocalHealthWorker(library, _visual_scan_may_run, invalidate_image_query_cache)
+
+
 def _visual_index_slot(name: str):
     return photo_work.background_slot(
         lambda: _index_library_blocker() is None,
@@ -1311,31 +1326,14 @@ def _visual_index_parallelism() -> int:
     return photo_work.parallelism(sharing_import=_index_shares_import())
 
 
-_index_pixels = RegisteredPhotoPixels()
-
-
-visual_search = VisualSearchService(
+_siglip_index = VisualSearchService(
     get_data_root(),
+    index_name=PHOTO_INDEX_NAME,
+    model_ready=lambda: semantic_model_health(get_data_root()) == "ready",
+    fingerprints=True,
+    warm_text_encoder=False,
     is_idle=_visual_analysis_may_run,
     can_scan=_visual_scan_may_run,
-    decoded_pixels=_index_pixels,
-    generation=library.get_generation,
-    model_loader=lambda: load_visual_encoder(get_data_root()),
-    encoder_version=VISUAL_ENCODER_VERSION,
-    vector_dimensions=1280,
-    on_unavailable=lambda path: photo_source_monitor.observe_failure(path),
-    source_available=lambda path: not photo_source_monitor.is_unavailable(path),
-    parallelism=_visual_index_parallelism,
-    work_slot=partial(_visual_index_slot, "similarity-index"),
-    preparation_slot=lambda: photo_work.index_preparation_slot(_visual_scan_may_run, "similarity-index"),
-)
-semantic_search = VisualSearchService(
-    get_data_root(),
-    index_name="semantic-search",
-    fingerprints=False,
-    is_idle=_visual_analysis_may_run,
-    can_scan=_visual_scan_may_run,
-    decoded_pixels=_index_pixels,
     generation=library.get_generation,
     model_loader=lambda: load_semantic_encoder(get_data_root(), reserve_memory=photo_work.reserve_model_memory),
     encoder_version=SEMANTIC_ENCODER_VERSION,
@@ -1348,8 +1346,12 @@ semantic_search = VisualSearchService(
 )
 
 
+_search_modes = PhotoSearchModes(get_data_root(), _siglip_index)
+visual_search, semantic_search = _search_modes.visual, _search_modes.semantic
+
+
 def _photo_indexes():
-    return visual_search, semantic_search
+    return (_siglip_index,)
 
 
 def _wake_photo_indexes() -> None:
@@ -1574,6 +1576,7 @@ def _stop_background_workers(assist_thread: threading.Thread | None, timeout: fl
         *_photo_indexes(),
         person_suggestion_worker,
         assignment_review_worker,
+        local_health,
         geo_backfill,
         image_path_cleanup,
         face_thumbnail_warmup_queue,
@@ -1642,6 +1645,7 @@ async def lifespan(_app: FastAPI):
         face_thumbnail_warmup_queue.start()
         person_suggestion_worker.start()
         assignment_review_worker.start()
+        local_health.start()
         shared_library_preview.start()
         if shared_library_preview.analysis_available():
             assist_thread = threading.Thread(
@@ -1729,13 +1733,20 @@ def configure_cors(application: FastAPI) -> None:
     )
 
 
-app = FastAPI(title="Face Manager API", version=APP_VERSION, lifespan=lifespan)
+app = FastAPI(title="PeopleGallery API", version=APP_VERSION, lifespan=lifespan)
 configure_cors(app)
 install_media_revision_header(app)
 app.include_router(create_visual_search_router(visual_search))
 app.include_router(create_semantic_search_router(semantic_search, get_data_root()))
-app.include_router(create_face_model_setup_router())
-app.include_router(create_visual_model_setup_router(get_data_root(), visual_search.wake))
+
+
+def _face_model_installed():
+    activate_face_profile()
+    embedding_refresh.wake()
+
+
+app.include_router(create_face_model_setup_router(on_installed=_face_model_installed))
+app.include_router(create_visual_model_setup_router(get_data_root()))
 
 
 def _photo_work_pending() -> bool:
@@ -1877,7 +1888,7 @@ async def log_unhandled_request_errors(request: Request, call_next):
         and path not in _PHOTO_WORK_CONTROLS
     )
     if not photo_work.begin_request(foreground=track_foreground, mutation=mutation, interactive_read=interactive_read):
-        return JSONResponse(status_code=409, content={"detail": "Face Manager wird geschlossen."})
+        return JSONResponse(status_code=409, content={"detail": "PeopleGallery wird geschlossen."})
     started = monotonic()
     slow_request = slow_requests.begin(request.method, path)
     read_admitted = False
@@ -2102,7 +2113,7 @@ def api_install_update(data: dict = Body(...)):
         library.get_generation()
         if not photo_work.reserve_installer():
             raise HTTPException(
-                409, "Face Manager beendet gerade noch einen Arbeitsschritt. Versuche es gleich erneut."
+                409, "PeopleGallery beendet gerade noch einen Arbeitsschritt. Versuche es gleich erneut."
             )
     try:
         activity = _describe_background_activity()
@@ -2386,14 +2397,11 @@ def api_get_settings():
     def load_settings():
         block_separator = get_filename_person_block_separator()
         joiner = get_filename_person_joiner()
-        clustering_profile = get_clustering_profile()
         ui_theme, ui_accent = get_ui_appearance()
         return {
-            "cluster_distance_threshold": get_cluster_distance_threshold(),
+            **read_clustering_settings(),
             "cluster_distance_threshold_default": DEFAULT_CLUSTER_DISTANCE_THRESHOLD,
-            "clustering_strictness": clustering_profile["strictness"],
             "clustering_strictness_default": DEFAULT_CLUSTER_STRICTNESS,
-            "clustering_profile": clustering_profile,
             "filename_person_suffix_format": build_filename_person_format_summary(
                 block_separator=block_separator,
                 joiner=joiner,
@@ -2482,6 +2490,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
         | {
             "cluster_distance_threshold",
             "clustering_strictness",
+            "clustering_automatic",
             "file_log_level",
             "ui_theme",
             "ui_accent_color",
@@ -2493,17 +2502,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
             detail="Es wurde keine Einstellung zum Speichern übermittelt.",
         )
 
-    requested_threshold = (
-        validate_cluster_distance_threshold(data["cluster_distance_threshold"])
-        if "cluster_distance_threshold" in data
-        else None
-    )
-    requested_strictness = (
-        validate_cluster_distance_threshold(data["clustering_strictness"]) if "clustering_strictness" in data else None
-    )
     with _handle_sqlite_write_contention():
-        threshold = get_cluster_distance_threshold()
-        clustering_profile = get_clustering_profile()
         block_separator = get_filename_person_block_separator()
         joiner = get_filename_person_joiner()
         name_form = get_filename_person_name_form()
@@ -2513,12 +2512,7 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
         try:
             with library_settings_transaction(renames_changed=bool(data.keys() & rename_keys)) as conn:
                 ui_theme, ui_accent = get_ui_appearance(conn=conn)
-                if requested_strictness is not None:
-                    clustering_profile = set_clustering_strictness(requested_strictness, conn=conn)
-                    threshold = clustering_profile["neighbor_threshold"]
-                elif requested_threshold is not None:
-                    threshold = set_cluster_distance_threshold(requested_threshold, conn=conn)
-                    clustering_profile = get_clustering_profile(conn)
+                clustering_settings = update_clustering_settings(data, validate_cluster_distance_threshold, conn)
                 if "filename_person_block_separator" in data:
                     block_separator = set_filename_person_block_separator(
                         str(data["filename_person_block_separator"]), conn=conn
@@ -2545,11 +2539,9 @@ def _update_library_settings(data: dict, expected_library_id: str | None = None)
 
     return {
         "library_id": identity,
-        "cluster_distance_threshold": threshold,
+        **clustering_settings,
         "cluster_distance_threshold_default": DEFAULT_CLUSTER_DISTANCE_THRESHOLD,
-        "clustering_strictness": clustering_profile["strictness"],
         "clustering_strictness_default": DEFAULT_CLUSTER_STRICTNESS,
-        "clustering_profile": clustering_profile,
         "filename_person_suffix_format": build_filename_person_format_summary(
             block_separator=block_separator,
             joiner=joiner,
@@ -2756,6 +2748,7 @@ def api_undo_archive_repair(selection: _ArchiveRepairUndo):
 
 def _initialize_restored_library(*, from_backup: bool = True) -> int:
     init_db(recover=False, scan_sources=False)
+    activate_face_profile()
     _refresh_embedding_space_status()
     rename_quarantined_count = 0
     if from_backup:
@@ -3547,6 +3540,7 @@ _AssignmentReviewId = Annotated[int, Field(gt=0, le=2**63 - 1)]
 _AssignmentReviewFingerprint = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
 
+app.include_router(create_recognition_quality_router(get_library_epoch))
 app.include_router(create_assignment_review_router(shared_library_preview, _SHARED_FACE_HISTORY_BLOCK))
 
 
@@ -4234,6 +4228,7 @@ def get_folders(request: Request):
 
 
 app.include_router(create_image_path_cleanup_router(image_path_cleanup))
+app.include_router(create_local_health_router(local_health, APP_VERSION))
 
 
 def _stored_image_geometry(row) -> tuple[int, int, int] | None:

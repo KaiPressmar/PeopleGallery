@@ -23,9 +23,6 @@ module.exports = async function semanticSearchFlow(browser, errors, newPage, web
   const boostResponse = new Promise((resolve) => {
     releaseBoost = resolve;
   });
-  const zip = Buffer.from("mock pack for the upload contract");
-  const modelDownloadUrl =
-    "https://media.githubusercontent.com/media/example/project/model-assets/model.zip";
   const status = () => ({
     enabled,
     paused,
@@ -38,7 +35,6 @@ module.exports = async function semanticSearchFlow(browser, errors, newPage, web
     model_installed: installed,
     model_bytes: 377366538,
     model_health: installed ? "ready" : "missing",
-    model_download_url: modelDownloadUrl,
     ...(activeDownload && {
       model_operation: {
         id: "download-test",
@@ -95,12 +91,8 @@ module.exports = async function semanticSearchFlow(browser, errors, newPage, web
           json: { detail: "Status vorübergehend nicht erreichbar." },
         });
       }
-      if (endpoint === "model") {
-        assert.equal(request.method(), "POST");
-        assert.equal(request.headers()["content-type"], "application/zip");
-        assert.deepEqual(request.postDataBuffer(), zip);
-        installed = true;
-      } else if (endpoint === "download") {
+      assert.notEqual(endpoint, "model");
+      if (endpoint === "download") {
         assert.equal(request.method(), "POST");
         if (++downloadAttempts === 1) {
           activeDownload = true;
@@ -184,18 +176,10 @@ module.exports = async function semanticSearchFlow(browser, errors, newPage, web
     await dialog
       .getByText("Das Modellpaket ist gerade nicht erreichbar.", { exact: true })
       .waitFor();
-    await dialog.getByText("Modellpaket manuell installieren", { exact: true }).click();
-    const manualDownload = dialog.getByRole("link", {
-      name: "passende ZIP-Paket von GitHub laden",
-    });
-    assert.equal(await manualDownload.getAttribute("href"), modelDownloadUrl);
+    assert.equal(await dialog.locator('input[type="file"], a[href$=".zip"]').count(), 0);
     assert.ok(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
-    await dialog
-      .locator('input[type="file"]')
-      .setInputFiles({ name: "Modell.zip", mimeType: "application/zip", buffer: zip });
-    await dialog.getByRole("button", { name: "Modellpaket installieren" }).click();
-    await dialog.getByText("Modell reparieren", { exact: true }).click();
     await dialog.getByRole("button", { name: "Modell herunterladen und installieren" }).click();
+    assert.equal(await dialog.getByText("Modell reparieren", { exact: true }).count(), 0);
     await dialog.getByRole("button", { name: "Inhaltssuche aktivieren" }).click();
     assert.equal(downloadAttempts, 2);
     await dialog.getByText("Inhaltssuche verwalten", { exact: true }).click();

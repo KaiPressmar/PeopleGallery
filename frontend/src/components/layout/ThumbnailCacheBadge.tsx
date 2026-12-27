@@ -1,3 +1,5 @@
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 
 import { ThumbnailWarmupState, ThumbnailWarmupTask } from "../../utils/api";
@@ -11,14 +13,15 @@ export type CacheBadge = {
 
 /** Derive the preview-cache badge state from the warmup task snapshot. */
 export function buildCacheBadge(task: ThumbnailWarmupTask | null): CacheBadge | null {
+  const t = i18n.getFixedT(null, "shell");
   if (!task || task.status === "stopped") {
     return null;
   }
   if (task.cache_complete) {
     return {
       tone: "complete",
-      text: "Vorschauen ✓",
-      title: "Alle Gesichtsvorschauen sind vorbereitet.",
+      text: t("cacheStatus.ready"),
+      title: t("cacheStatus.readyHint"),
     };
   }
   const percent =
@@ -27,13 +30,14 @@ export function buildCacheBadge(task: ThumbnailWarmupTask | null): CacheBadge | 
       : null;
   return {
     tone: "building",
-    text: percent != null ? `Vorschauen ${percent}%` : "Vorschauen …",
-    title: "Fehlende Gesichtsvorschauen werden vorbereitet.",
+    text: percent != null ? t("cacheStatus.percent", { percent }) : t("cacheStatus.running"),
+    title: t("cacheStatus.runningHint"),
   };
 }
 
 /** Live preview-cache badge, e.g. for the top bar. */
 const ThumbnailCacheBadge: React.FC = () => {
+  useTranslation("shell");
   const [task, setTask] = useState<ThumbnailWarmupTask | null>(null);
 
   useEffect(() => {

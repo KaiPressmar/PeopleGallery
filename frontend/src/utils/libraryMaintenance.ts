@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import {
   API_BASE,
   apiFetch,
@@ -10,7 +11,7 @@ import {
 
 export async function fetchLibraryExportStatus(): Promise<{ generated_at: string | null }> {
   const response = await apiFetch(`${API_BASE}/database/export-status`);
-  if (!response.ok) throw new Error("Der letzte Sicherungsexport konnte nicht geladen werden.");
+  if (!response.ok) throw new Error(i18next.t("tasks:loadLastExportFailed"));
   return await response.json();
 }
 
@@ -45,7 +46,7 @@ async function requestCleanup(
         body: JSON.stringify({ token }),
       }),
     },
-    "Die Bereinigung konnte nicht vorbereitet oder gestartet werden.",
+    i18next.t("tasks:startCleanupFailed"),
   );
 }
 
@@ -65,7 +66,7 @@ export function requestFolderImagePathCleanup(
       body: JSON.stringify({ ...scope, ...(token && { token }) }),
       signal,
     },
-    "Die Speicherortprüfung konnte nicht vorbereitet oder gestartet werden.",
+    i18next.t("tasks:prepareLocationsFailed"),
   );
 }
 
@@ -84,7 +85,7 @@ export async function previewDatabaseRestore(file: File): Promise<RestorePreview
       headers: { "Content-Type": "application/octet-stream" },
       body: file,
     },
-    "Die Sicherung konnte nicht geprüft werden.",
+    i18next.t("tasks:verifyBackupFailed"),
   );
 }
 
@@ -96,9 +97,7 @@ export async function hasRestoreBackup(): Promise<boolean> {
 export async function downloadRestoreBackup(): Promise<Blob> {
   const response = await apiFetch(`${API_BASE}/database/restore-backup/file`);
   if (!response.ok) {
-    throw new Error(
-      await readApiError(response, "Die vorherige Bibliothek konnte nicht heruntergeladen werden."),
-    );
+    throw new Error(await readApiError(response, i18next.t("tasks:downloadPreviousFailed")));
   }
   return await response.blob();
 }
@@ -136,7 +135,7 @@ async function archiveRepairRequest<Result>(suffix = "", data?: object): Promise
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     },
-    "Die Zuordnungen konnten nicht geprüft oder geändert werden.",
+    i18next.t("tasks:changeAssignmentsFailed"),
   );
 }
 
@@ -150,7 +149,7 @@ export async function addArchiveRepairSnapshot(file: File): Promise<void> {
       headers: { "Content-Type": "application/octet-stream" },
       body: file,
     },
-    "Die Sicherung konnte nicht zum Vergleich gespeichert werden.",
+    i18next.t("tasks:saveComparisonFailed"),
   );
 }
 

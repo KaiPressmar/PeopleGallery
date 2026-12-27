@@ -22,6 +22,15 @@ def encoded(data):
 
 
 class AlbumPngExportTest(unittest.TestCase):
+    def test_empty_album_name_suggests_the_product_name_for_both_formats(self):
+        picker = Mock(return_value=None)
+        exporter = album_export.AlbumPngExport(picker)
+        page = encoded(png_page((1200, 1200)))
+        self.assertEqual(exporter.save_album_png("", page), {"status": "cancelled"})
+        picker.assert_called_with("PeopleGallery-Album.png")
+        self.assertEqual(exporter.save_album_zip("", [page, page]), {"status": "cancelled"})
+        picker.assert_called_with("PeopleGallery-Album.zip")
+
     def test_zip_contains_numbered_pngs_and_rejects_invalid_or_oversized_batches_before_picker(self):
         first, second = png_page((1200, 1200)), png_page((1500, 1200))
         pages = [encoded(first), encoded(second)]

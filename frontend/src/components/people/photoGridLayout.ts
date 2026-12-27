@@ -6,12 +6,14 @@ export const PHOTO_WINDOW_BAND = 128;
 export const GROUP_HEADER_HEIGHT = 44;
 export type PhotoGrouping = "none" | "year" | "month" | "day" | "folder";
 
-const monthFormat = new Intl.DateTimeFormat("de-DE", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const dayFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" });
+export function groupFormats(locale: string, noFolder: string, noDate: string) {
+  return {
+    noFolder,
+    noDate,
+    month: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }),
+    day: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }),
+  };
+}
 
 // Match the file-date prefix used for sorting and timeline jumps, even across time zones.
 function groupKey(image: FaceImage, grouping: PhotoGrouping) {
@@ -21,13 +23,17 @@ function groupKey(image: FaceImage, grouping: PhotoGrouping) {
   return date.slice(0, grouping === "year" ? 4 : grouping === "month" ? 7 : 10);
 }
 
-function groupLabel(key: string, grouping: PhotoGrouping) {
-  if (grouping === "folder") return key || "Ohne Ordner";
-  if (!key) return "Ohne Datum";
+function groupLabel(
+  key: string,
+  grouping: PhotoGrouping,
+  formats: ReturnType<typeof groupFormats>,
+) {
+  if (grouping === "folder") return key || formats.noFolder;
+  if (!key) return formats.noDate;
   if (grouping === "year") return key;
   const date = Date.parse(key);
-  if (!Number.isFinite(date)) return "Ohne Datum";
-  return (grouping === "month" ? monthFormat : dayFormat).format(date);
+  if (!Number.isFinite(date)) return formats.noDate;
+  return (grouping === "month" ? formats.month : formats.day).format(date);
 }
 
 export function photoWindowBand(top: number) {
@@ -65,7 +71,8 @@ export function positionPhotos(
   width: number,
   columnCount: number,
   previews: ReadonlyMap<string, CachedPreview>,
-  grouping: PhotoGrouping = "none",
+  grouping: PhotoGrouping,
+  formats: ReturnType<typeof groupFormats>,
 ) {
   const columnWidth = Math.max(1, (width - CARD_GAP * (columnCount - 1)) / columnCount);
   const columns: PositionedPhoto[][] = Array.from({ length: columnCount }, () => []);
@@ -80,7 +87,7 @@ export function positionPhotos(
       if (key !== previousKey) {
         previousKey = key;
         groupStart = index;
-        heading = groupLabel(key, grouping);
+        heading = groupLabel(key, grouping, formats);
         // Every column resumes below the tallest photo of the preceding group.
         ends.fill(Math.max(...ends) + GROUP_HEADER_HEIGHT);
       }

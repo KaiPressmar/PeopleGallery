@@ -1,11 +1,14 @@
+import { useTranslation } from "react-i18next";
 import { WinterScene } from "./WinterScene";
 import { useTheme } from "../../theme/ThemeContext";
 import { preloadWorkspace } from "./workspaceModules";
+import { focusMenuEntry, moveMenuFocus, openWithArrow } from "../shared/menuKeyboard";
 import { Icon } from "../shared/Icon";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AppPage } from "../../App";
 import { navigationHash } from "../../utils/navigation";
 import { useBoundedPanel } from "./useBoundedPanel";
+import { ThemeMenu } from "./Topbar";
 import {
   COLLECTION_ITEM,
   MANAGEMENT_ITEMS,
@@ -17,16 +20,23 @@ type NavItem = (typeof PRIMARY_ITEMS)[number] | (typeof SECONDARY_ITEMS)[number]
 
 const Sidebar: React.FC<{
   page: AppPage;
+  showThemeMenu: boolean;
   onChangePage: (p: AppPage) => void;
   onShowReleaseNotes?: () => void;
   onShowUpdate?: () => void;
-}> = ({ page, onChangePage, onShowReleaseNotes, onShowUpdate }) => {
+}> = ({ page, showThemeMenu, onChangePage, onShowReleaseNotes, onShowUpdate }) => {
+  const { t } = useTranslation("shell");
+
   const { holidayLook, snowPaused } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const secondaryRef = useRef<HTMLDivElement>(null);
   const additionalRef = useRef<HTMLDivElement>(null);
   useBoundedPanel(moreOpen, moreRef, additionalRef);
+  const menuEdge = useRef<"first" | "last">("first");
+  useLayoutEffect(() => {
+    if (moreOpen) focusMenuEntry(additionalRef.current, menuEdge.current);
+  }, [moreOpen]);
   const secondaryPage = SECONDARY_ITEMS.find((item) => item.page === page);
 
   useEffect(() => {
@@ -65,8 +75,8 @@ const Sidebar: React.FC<{
       )}
       className={`neon-card${page === item.page ? " neon-card--active" : ""}`}
       aria-current={page === item.page ? "page" : undefined}
-      aria-label={item.label}
-      title={item.hint}
+      aria-label={t(item.page)}
+      title={t(item.page)}
       onClick={(event) => {
         if (
           event.defaultPrevented ||
@@ -84,7 +94,7 @@ const Sidebar: React.FC<{
       <span aria-hidden="true">
         <Icon name={item.icon} size={20} />
       </span>
-      <strong>{item.label}</strong>
+      <strong>{t(item.page)}</strong>
     </a>
   );
 
@@ -130,25 +140,25 @@ const Sidebar: React.FC<{
           <button
             type="button"
             className="sidebar__rail-info"
-            aria-label="Änderungsprotokoll anzeigen"
-            title={`Face Manager ${__APP_VERSION__} · Änderungsprotokoll`}
+            aria-label={t("notes")}
+            title={`PeopleGallery ${__APP_VERSION__} · ${t("notes")}`}
             onClick={onShowReleaseNotes}
           />
         )}
         <div className="sidebar__brand-copy">
-          <div className="sidebar__title">Face Manager</div>
+          <div className="sidebar__title">PeopleGallery</div>
           <div className="sidebar__brand-meta">
             {onShowReleaseNotes ? (
               <button
                 type="button"
                 className="sidebar__version"
-                title="Änderungsprotokoll anzeigen"
+                title={t("notes")}
                 onClick={onShowReleaseNotes}
               >
                 v{__APP_VERSION__}
               </button>
             ) : (
-              <span className="sidebar__version" title="Installierte Version">
+              <span className="sidebar__version" title={t("version")}>
                 v{__APP_VERSION__}
               </span>
             )}
@@ -157,7 +167,7 @@ const Sidebar: React.FC<{
                 type="button"
                 className="sidebar__update-button"
                 onClick={onShowUpdate}
-                title="Verfügbares Update anzeigen"
+                title={t("update")}
               >
                 <span aria-hidden="true" />
                 Update
@@ -167,8 +177,14 @@ const Sidebar: React.FC<{
         </div>
       </div>
 
-      <nav className="sidebar__nav workflow-sidebar__nav" aria-label="Hauptnavigation">
-        <div className="sidebar__section-label">Bibliothek</div>
+      <nav
+        className="sidebar__nav workflow-sidebar__nav"
+        aria-label={t("nav")}
+        onKeyDown={(event) => {
+          if (!moreOpen) moveMenuFocus(event, !!moreRef.current?.getClientRects().length);
+        }}
+      >
+        <div className="sidebar__section-label">{t("library")}</div>
         {PRIMARY_ITEMS.map(renderItem)}
         <div
           className="workflow-sidebar__secondary"
@@ -195,23 +211,44 @@ const Sidebar: React.FC<{
             className={`neon-card workflow-sidebar__more${secondaryPage ? " neon-card--active" : ""}`}
             aria-expanded={moreOpen}
             aria-controls="additional-navigation"
-            aria-label={secondaryPage ? `Mehr, aktuelle Ansicht: ${secondaryPage.label}` : "Mehr"}
-            onClick={() => setMoreOpen((open) => !open)}
+            aria-keyshortcuts="ArrowDown ArrowUp"
+            onKeyDown={(event) =>
+              openWithArrow(event, (edge) => {
+                if (moreOpen) focusMenuEntry(additionalRef.current, edge);
+                else {
+                  menuEdge.current = edge;
+                  setMoreOpen(true);
+                }
+              })
+            }
+            aria-label={secondaryPage ? t("current", { page: t(secondaryPage.page) }) : t("more")}
+            onClick={() => {
+              menuEdge.current = "first";
+              setMoreOpen((open) => !open);
+            }}
           >
             <span aria-hidden="true">
               <Icon name="more" />
             </span>
-            <strong>Mehr</strong>
+            <strong>{t("more")}</strong>
           </button>
           <div
             id="additional-navigation"
             className="workflow-sidebar__additional"
             ref={additionalRef}
+            onKeyDown={(event) => {
+              if (moreOpen) moveMenuFocus(event);
+            }}
           >
             {renderItem(COLLECTION_ITEM)}
-            <div className="sidebar__section-label sidebar__management">Verwaltung</div>
+            <div className="sidebar__section-label sidebar__management">{t("manage")}</div>
             {MANAGEMENT_ITEMS.map(renderItem)}
             <div className="workflow-sidebar__compact-info">
+              {showThemeMenu && moreOpen && (
+                <div className="workspace-more-theme">
+                  <ThemeMenu showLabel />
+                </div>
+              )}
               {onShowReleaseNotes ? (
                 <button
                   type="button"
@@ -222,10 +259,10 @@ const Sidebar: React.FC<{
                     onShowReleaseNotes();
                   }}
                 >
-                  Face Manager {__APP_VERSION__}
+                  PeopleGallery {__APP_VERSION__}
                 </button>
               ) : (
-                <span>Face Manager {__APP_VERSION__}</span>
+                <span>PeopleGallery {__APP_VERSION__}</span>
               )}
               {onShowUpdate && (
                 <button
@@ -237,7 +274,7 @@ const Sidebar: React.FC<{
                     onShowUpdate();
                   }}
                 >
-                  Update verfügbar
+                  {t("available")}
                 </button>
               )}
             </div>

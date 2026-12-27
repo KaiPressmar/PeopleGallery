@@ -1,0 +1,45 @@
+.settings-page .recognition-quality {
+  font-size: var(--font-control);
+  line-height: 1.5;
+}
+.recognition-quality__content {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px;
+  margin-top: 6px;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.recognition-quality__content :is(ul, p) {
+  margin: 0;
+}
+.recognition-quality__content strong {
+  color: var(--text);
+}
+.recognition-quality__content small {
+  color: var(--theme-text-secondary);
+  font-size: var(--font-meta);
+}
+.recognition-quality__content ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+}
+.recognition-quality__content a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--accent-text);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  text-underline-offset: 3px;
+}
+.recognition-quality__content a:hover {
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}

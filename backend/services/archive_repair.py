@@ -335,7 +335,7 @@ def _same_library(connection, active_lineage, active_anchors):
 
 def register_archive_repair_snapshot(payload: bytes):
     """Register an exported copy as evidence, without restoring its contents."""
-    invalid_message = "Die ausgewählte Datei ist keine gültige Face-Manager-Sicherung für den Vergleich."
+    invalid_message = "Die ausgewählte Datei ist keine gültige PeopleGallery-Sicherung für den Vergleich."
     if not payload.startswith(b"SQLite format 3\x00"):
         raise ValueError(invalid_message)
 

@@ -69,6 +69,7 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     });
     await page.goto(`${webBase}/#/bilder`);
     await cards.nth(1).waitFor();
+    assert.equal((await selectButton.innerText()).trim(), "Fotos auswählen");
     const chosen = (await photoIds()).slice(0, 2).sort((left, right) => left - right);
 
     const first = cards.first().getByRole("button", { name: /in Galerie öffnen$/ });
@@ -211,7 +212,82 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
       });
     await page.waitForTimeout(250);
     const beforeSaving = await onScreen();
-    await page.getByRole("button", { name: "Zum Album hinzufügen", exact: true }).click();
+    const addToAlbum = page.getByRole("button", { name: "Zum Album hinzufügen", exact: true });
+    assert.equal((await addToAlbum.innerText()).trim(), "Zum Album hinzufügen");
+    await addToAlbum.click();
+    const findTrips = picker.getByRole("button", { name: "Passende Reisen suchen" });
+    const reverse = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === "/api/album-suggestions/find",
+    );
+    await findTrips.click();
+    const lookup = (await reverse).postDataJSON();
+    assert.deepEqual(
+      lookup.image_ids.slice().sort((a, b) => a - b),
+      chosen,
+    );
+    assert.ok(lookup.expected_library_id);
+    await picker.locator(".trip-finder").waitFor();
+    await findTrips.click();
+    // A reverse hit need not retrieve both selected photos in the forward search.
+    const reverseId = "cd".repeat(16);
+    const match = {
+      id: reverseId,
+      kind: "trip",
+      year: 2024,
+      from_date: "2024-06-01",
+      to_date: "2024-06-03",
+      title: "Rückblick",
+      reason: "Test",
+      cover_image_id: chosen[0],
+      photo_count: 1,
+    };
+    const matchRoute = /\/api\/album-suggestions(?:\/|\?|$)/;
+    let reviewWrite;
+    await page.route(matchRoute, (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/find"))
+        return route.fulfill({ json: { suggestions: [match], search_status: "limited" } });
+      if (pathname.endsWith("/review")) {
+        reviewWrite = route.request().postDataJSON();
+        return route.fulfill({ json: { ...reviewWrite, revision: 1 } });
+      }
+      return route.fulfill({
+        json: {
+          ...match,
+          expected_library_id: lookup.expected_library_id,
+          evidence_id: "test-snapshot",
+          image_ids: [chosen[0]],
+          inferred_ids: [],
+          optional_images: [],
+          review: { revision: 0, included: [], excluded: [], rejected: false },
+        },
+      });
+    });
+    await findTrips.click();
+    await picker.getByRole("button", { name: "Vorschlag Rückblick prüfen" }).click();
+    const found = page.getByRole("dialog", { name: "Rückblick" });
+    const manual = found.getByRole("checkbox", { name: /Weitere Fotos aus deiner Auswahl/ });
+    assert.equal(await manual.isChecked(), false);
+    await manual.check();
+    await found.getByRole("button", { name: "Album mit 2 Fotos erstellen" }).waitFor();
+    await found
+      .getByRole("checkbox", { name: /Foto 1 aus/ })
+      .last()
+      .uncheck();
+    await found.getByRole("button", { name: "Auswahl merken" }).click();
+    await found.getByText("Auswahl für diesen Vorschlag gespeichert.").waitFor();
+    assert.deepEqual(reviewWrite, {
+      expected_library_id: lookup.expected_library_id,
+      evidence_id: "test-snapshot",
+      revision: 0,
+      rejected: false,
+      excluded: [chosen[0]],
+      included: [],
+    });
+    await page.keyboard.press("Escape");
+    await picker.waitFor();
+    await page.unroute(matchRoute);
+    await findTrips.click();
     await create("Sommerwege");
     await page.getByRole("status").filter({ hasText: "Album „Sommerwege“ erstellt." }).waitFor();
     const afterSaving = await onScreen();
@@ -416,12 +492,26 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await page.getByRole("button", { name: /^Mehr/ }).first().click();
     await page.getByRole("link", { name: "Alben", exact: true }).click();
     const albumSearch = page.getByRole("searchbox", { name: "Album suchen" });
+    await albumSearch.fill("Kein Album mit diesem Namen");
+    await page
+      .locator(".albums-empty")
+      .getByRole("button", { name: "Suche leeren" })
+      .press("Enter");
+    await albumSearch.and(page.locator(":focus")).waitFor();
+    assert.equal(await albumSearch.inputValue(), "");
     await albumSearch.fill("Nur ein Foto");
     const cover = page.getByRole("button", { name: "Album Nur ein Foto anzeigen" });
     await cover.waitFor();
-    const switcher = page
-      .getByRole("navigation", { name: "Sammlungen" })
-      .locator("[data-section-switch]");
+    assert.match(await cover.ariaSnapshot(), /1 Foto/);
+    const sections = page.getByRole("navigation", { name: "Sammlungen" });
+    const switcher = sections.locator("[data-section-switch]");
+    const allAlbums = sections.getByRole("button", { name: "Alle Alben", exact: true });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await switcher.waitFor({ state: "hidden" });
+    await albumSearch.and(page.locator(":focus")).waitFor();
+    await allAlbums.focus();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await switcher.and(page.locator(":focus")).waitFor();
     await switcher.press("ArrowDown");
     await page.getByRole("button", { name: "Reisealben" }).and(page.locator(":focus")).waitFor();
     await page.keyboard.press("End");
@@ -434,8 +524,19 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await page.getByText("Kein passendes Album gefunden.").waitFor();
-    await switcher.click();
-    await page.getByRole("button", { name: "Alle Alben", exact: true }).click();
+    await switcher.press("ArrowDown");
+    await allAlbums.and(page.locator(":focus")).waitFor();
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await switcher.waitFor({ state: "hidden" });
+    await allAlbums.and(page.locator(":focus")).waitFor();
+    assert.equal(
+      await sections.locator('[aria-current="page"]').innerText(),
+      "Reisealben",
+      "Resizing must not select the focused option",
+    );
+    await allAlbums.press("Enter");
+    await page.setViewportSize({ width: 320, height: 720 });
+    await switcher.waitFor();
     await cover.click();
     await page.getByRole("heading", { name: "Bilder", exact: true }).waitFor();
     await page.goBack();
@@ -466,8 +567,14 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
               ...albumSuggestion,
               image_ids: firstPhotos.slice(0, 2).map(({ id }) => id),
               inferred_ids: [firstPhotos[1].id],
+              review: { rejected: false, revision: 0, included: [], excluded: [] },
+              search_status: "limited",
               optional_images: [
-                { id: firstPhotos[2].id, reason: "Ähnliches Motiv zur selben Zeit" },
+                {
+                  id: firstPhotos[2].id,
+                  evidence: ["clock", "missing_location", "conflict"],
+                  clock_offset_seconds: -7620,
+                },
               ],
               expected_library_id,
             }
@@ -481,12 +588,32 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     const type = page.getByRole("combobox", { name: "Vorschlagstyp" });
     await type.selectOption("event");
     await page.getByText("Keine passenden Albumvorschläge gefunden.").waitFor();
+    await page.getByRole("button", { name: "Filter zurücksetzen", exact: true }).press("Enter");
+    await page.locator(".albums-search input:focus").waitFor();
+    assert.equal(await type.inputValue(), "");
     await type.selectOption("vacation");
     await card.click();
     const review = page.getByRole("dialog", { name: "Testreise" });
     const extra = review.getByRole("checkbox", { name: /Mögliche Ergänzungen/ });
     await extra.waitFor();
     assert.equal(await extra.isChecked(), false);
+    await page.setViewportSize({ width: 320, height: 568 });
+    assert.ok(
+      await review
+        .locator(".album-suggestion-photos")
+        .evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
+      "Short windows must scroll the review as one surface",
+    );
+    await page.setViewportSize({ width: 320, height: 720 });
+    await review.getByText("Warum dieses Foto?").click();
+    await review.getByText(/−2:07/).waitFor();
+    await review.getByText("Ort unbekannt").waitFor();
+    await review.getByRole("button", { name: /Foto .* ausschließen/ }).click();
+    await review.getByText("Ausgeschlossen", { exact: true }).waitFor();
+    await review.getByRole("button", { name: "Rückgängig" }).click();
+    await review.getByRole("button", { name: /Foto .* ausschließen/ }).waitFor();
+    assert.equal(await extra.isChecked(), false);
+    assert.ok(await review.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
     await page.keyboard.press("Escape");
     await card.and(page.locator(":focus")).waitFor();
     await card.click();

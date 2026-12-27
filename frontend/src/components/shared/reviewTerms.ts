@@ -1,3 +1,4 @@
+import locale from "i18next";
 /**
  * Central wording of the review areas (#321): the visible names and the one-sentence explanations the
  * „?“ buttons (`GlossaryHint`) show. Labels, help topics and the README use the same words; change them
@@ -12,66 +13,92 @@ export interface ReviewTerm {
 
 export const REVIEW_TERMS = {
   faceGroup: {
-    label: "Gesichtsgruppe",
-    explanation:
-      "Gesichter, die Face Manager als ähnlich erkannt hat. Meist zeigt eine Gruppe dieselbe Person; " +
-      "du gibst ihr einen Namen oder nimmst einzelne Gesichter heraus.",
+    get label() {
+      return locale.t("workspace:faceGroupLabel");
+    },
+    get explanation() {
+      return locale.t("workspace:facesThatLookAlikeUsuallyBelongTo");
+    },
   },
   suggestions: {
-    label: "Vorschläge",
-    explanation:
-      "Gesichter ohne Namen, die einer deiner Personen ähnlich sehen. Du bestätigst den Vorschlag " +
-      "oder wählst ab, was nicht passt.",
+    get label() {
+      return locale.t("workspace:suggestions");
+    },
+    get explanation() {
+      return locale.t("workspace:unnamedFacesThatResemblePeopleInYour");
+    },
   },
   possibleErrors: {
-    label: "Mögliche Fehler",
-    explanation:
-      "Zuordnungen, bei denen Face Manager Zweifel hat, zum Beispiel zwei Gesichter derselben Person " +
-      "auf einem Foto. Prüfe sie und korrigiere, was nicht stimmt.",
+    get label() {
+      return locale.t("workspace:possibleMistakes");
+    },
+    get explanation() {
+      return locale.t("workspace:checkAssignmentsThatMayBeWrongSuch");
+    },
   },
   /** Person-scoped list of the same findings, in the profile navigation. */
   toReview: {
-    label: "Zu prüfen",
-    explanation:
-      "Mögliche Fehler bei dieser Person, die Face Manager gefunden hat. Prüfe sie und korrigiere, " +
-      "was nicht stimmt.",
+    get label() {
+      return locale.t("workspace:toReview");
+    },
+    get explanation() {
+      return locale.t("workspace:checkPossibleMistakesForThisPersonAnd");
+    },
   },
   allToReview: {
-    label: "Alles zu prüfen",
+    get label() {
+      return locale.t("workspace:reviewAll");
+    },
   },
   faceFit: {
-    label: "Passt das Gesicht?",
-    explanation:
-      "Gesichter dieser Person, die am wenigsten zu ihren übrigen Gesichtern passen. " +
-      "Oft ist alles richtig; manchmal wurde ein fremdes Gesicht zugeordnet.",
+    get label() {
+      return locale.t("workspace:doesThisFaceMatch");
+    },
+    get explanation() {
+      return locale.t("workspace:theseFacesLookLeastLikeTheOther");
+    },
   },
   leastCertainFirst: {
-    label: "Unsicherste zuerst",
+    get label() {
+      return locale.t("workspace:leastCertainFirst");
+    },
   },
   archive: {
-    label: "Aussortiert",
-    explanation:
-      "Gesichter, die du als unbekannte Person oder als ‚kein Gesicht‘ abgelegt hast. Sie werden nicht " +
-      "mehr vorgeschlagen; mit „Erneut prüfen“ holst du sie zurück.",
+    get label() {
+      return locale.t("workspace:setAside");
+    },
+    get explanation() {
+      return locale.t("workspace:facesMarkedAsUnknownOrNotA");
+    },
   },
   archivedFaces: {
-    label: "Aussortierte Gesichter",
+    get label() {
+      return locale.t("workspace:facesSetAside");
+    },
   },
   removeFromSelection: {
-    label: "Aus der Auswahl nehmen",
-    explanation:
-      "Markierte Gesichter aus dieser Gruppe entfernen, als unbekannt ablegen oder als ‚kein Gesicht‘ markieren.",
+    get label() {
+      return locale.t("workspace:removeFromSelection");
+    },
+    get explanation() {
+      return locale.t("workspace:removeSelectedFacesFromTheGroupMark");
+    },
   },
   nameParts: {
-    label: "Namensteile prüfen",
-    explanation:
-      "Face Manager ist nicht sicher, was Vor- und was Nachname ist. Öffne die Person und prüfe die Aufteilung.",
+    get label() {
+      return locale.t("workspace:checkNameParts");
+    },
+    get explanation() {
+      return locale.t("workspace:openThePersonAndCheckWhichPart");
+    },
   },
   groupingPrecision: {
-    label: "Wie genau soll gruppiert werden?",
-    explanation:
-      "Weiter rechts („Vorsichtiger trennen“) kommen nur sehr ähnliche Gesichter in eine Gruppe: weniger Fehler, " +
-      "aber mehr kleine Gruppen. Weiter links („Mehr zusammenfassen“) entstehen weniger, größere Gruppen mit öfter fremden Gesichtern.",
+    get label() {
+      return locale.t("workspace:howCloselyShouldFacesMatch");
+    },
+    get explanation() {
+      return locale.t("workspace:moveRightToGroupOnlyCloseMatches");
+    },
   },
 } as const satisfies Record<string, ReviewTerm>;
 
@@ -84,5 +111,7 @@ export type ExplainedTermKey = {
 /** „3 Gesichter, die nicht passen könnten“ */
 export const facesThatMightNotFit = (count: number) =>
   count === 1
-    ? "1 Gesicht, das nicht passen könnte"
-    : `${count.toLocaleString("de-DE")} Gesichter, die nicht passen könnten`;
+    ? locale.t("workspace:show1PossibleMismatch")
+    : locale.t("workspace:valuePossibleMismatches", {
+        value: count.toLocaleString(locale.language),
+      });

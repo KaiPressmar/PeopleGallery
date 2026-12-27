@@ -24,11 +24,21 @@ from ..error_logging import configure_error_logging
 from ..services.face_model_setup import (
     FaceModelUnavailable,
     ModelWeightsInvalid,
-    resolve_face_model_weights,
     weight_sha256,
     weight_identity as _weight_identity,
 )
-from .embedding_space import CANONICAL_EMBEDDING_SPACE, PREPROCESSING_VERSION, embedding_space_for
+from ..services.inference_timing import InferenceTimings, timed_inference
+from ..services.opencv_face_setup import (
+    enable_mandatory_space as enable_mandatory_space,
+    mandatory_space,
+    opencv_weights,
+)
+from .embedding_space import (
+    SFACE_SPACE,
+    CANONICAL_EMBEDDING_SPACE,
+    PREPROCESSING_VERSION,
+    embedding_space_for,
+)
 
 configure_error_logging()
 logger = logging.getLogger("face_manager.face_model")
@@ -119,12 +129,20 @@ def get_active_embedding_space() -> str | None:
     active_model_ref = _active_model
     active_model = active_model_ref() if active_model_ref is not None else None
     if active_model is None or getattr(active_model, "_active", None) is None:
-        return None
+        return SFACE_SPACE if mandatory_space() else None
     try:
         return active_model.embedding_space
     except (OSError, RuntimeError):
         logger.warning("Could not identify the active embedding space", exc_info=True)
         return None
+
+
+def get_analysis_timing_status():
+    active_model_ref = _active_model
+    model = active_model_ref() if active_model_ref is not None else None
+    if model is None or model._active is None:
+        return "unknown"
+    return model._inference_timings.status(model._active[1])
 
 
 def get_runtime_provider_details():
@@ -179,6 +197,12 @@ def _find_intel_gpu():
 
 def _check_accelerated_sessions(app, provider):
     """Exercise both real ONNX sessions before reporting GPU acceleration."""
+    from .opencv_face import OpenCVFace
+
+    if isinstance(app, OpenCVFace):
+        # OpenCVFace exercises both networks when loading on CPU.
+        app.signature()
+        return
     for task in FACE_MODELS:
         model = app.models[task]
         session = model.session
@@ -271,6 +295,8 @@ def _retry_small_photo(app, image):
 class FaceModel:
     """Detect faces and create normalized recognition embeddings."""
 
+    _opencv = False
+
     def _new_face_analysis(self, weights, providers, *, session_options=None):
         # Build upstream wrappers without the constructor's implicit download.
         # Only the existing local custom cache uses model discovery.
@@ -304,7 +330,7 @@ class FaceModel:
         if len(app.models) != len(FACE_MODELS):
             raise FaceModelUnavailable(
                 "Im vorhandenen lokalen Modellpaket fehlen unterstützte Dateien für die Gesichtserkennung. "
-                "Öffne „Einstellungen → Daten und Wartung → Modelle“."
+                "Öffne „Einstellungen → Modelle und Suche“."
             )
         app.det_model = app.models["detection"]
         return app
@@ -328,11 +354,22 @@ class FaceModel:
             app._face_manager_weight_assets = None
         return app
 
+    def _load_runtime(self):
+        from .opencv_face import OpenCVFace
+
+        with self._measure("model_assets"):
+            self._weights = opencv_weights()
+            self._opencv = True
+            self._cpu_only = True
+            self._activate((OpenCVFace(self._weights), CPU_PROVIDER))
+            enable_mandatory_space()
+
     def __init__(self):
-        """Load the two supported InsightFace modules from verified local files."""
+        """Load the verified YuNet and SFace pair without auto-downloading weights."""
         global _active_model, _last_provider_error
         self._lock = Lock()
         self._provider_lock = Lock()
+        self._inference_timings = InferenceTimings()
         self._active = None
         self._status = ("checking", "initializing", None)
         self._attempts = []
@@ -344,11 +381,7 @@ class FaceModel:
         _last_provider_error = None
 
         try:
-            with self._measure("model_assets"):
-                self._weights = resolve_face_model_weights()
-            with self._measure("provider_probe"):
-                self._remaining_providers = iter(self._accelerated_providers())
-            self._activate(self._load_next_provider())
+            self._load_runtime()
         except ModelWeightsInvalid:
             self._publish("error", "model_weights_invalid")
             _last_provider_error = self._provider_snapshot()
@@ -461,6 +494,8 @@ class FaceModel:
     @property
     def embedding_space(self) -> str:
         """Name the space of the embeddings this model writes."""
+        if self._opencv:
+            return SFACE_SPACE
         if isinstance(self._weights, dict):
             return CANONICAL_EMBEDDING_SPACE
         assets = getattr(self._active[0], "_face_manager_weight_assets", None)
@@ -478,6 +513,8 @@ class FaceModel:
         """Fingerprint the model assets and preprocessing used for shared results."""
         with self._lock:
             app, provider = self._active
+            if self._opencv:
+                return app.signature()
             assets = getattr(app, "_face_manager_weight_assets", None)
             if assets is None:
                 raise RuntimeError("Shared analysis requires identifiable model weights")
@@ -539,6 +576,8 @@ class FaceModel:
             raise FaceDetectionBusy()
         try:
             app, provider = self._active
+            if self._opencv:
+                return app.infer(image_np, SUGGESTION_SCORE_THRESHOLD)
             detector = app.det_model
             candidate_detector = copy(detector)
             if candidate_detector is detector or not hasattr(candidate_detector, "det_thresh"):
@@ -569,12 +608,22 @@ class FaceModel:
         Returns:
             Face dictionaries containing bounding boxes and embeddings.
         """
+        if self._opencv:
+            with self._lock:
+                try:
+                    faces = timed_inference(self, CPU_PROVIDER, self._active[0].infer, image_np)
+                except RuntimeError:
+                    self._publish("error", "cpu_inference_failed")
+                    raise
+                if self._status[0] == "error":
+                    self._activate(self._active)
+                return faces
         while True:
             active = self._active
             app, provider = active
             if provider == CPU_PROVIDER:
                 try:
-                    faces = app.get(image_np)
+                    faces = timed_inference(self, provider, app.get, image_np)
                 except (EPFail, Fail, RuntimeException, RuntimeError):
                     self._publish("error", "cpu_inference_failed")
                     raise
@@ -587,7 +636,7 @@ class FaceModel:
                 if self._active is not active:
                     continue
                 try:
-                    faces = app.get(image_np)
+                    faces = timed_inference(self, provider, app.get, image_np)
                     break
                 except (EPFail, Fail, RuntimeException, RuntimeError):
                     logger.warning("%s failed during inference; retrying the image", provider, exc_info=True)

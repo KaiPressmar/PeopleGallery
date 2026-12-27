@@ -88,6 +88,7 @@
 }
 
 .lan-access__body,
+.lan-access__setup,
 .lan-access__section {
   display: grid;
   gap: 10px;
@@ -98,10 +99,36 @@
 }
 
 .lan-access__section {
+  min-inline-size: 0;
+  margin: 0;
   padding: 12px;
   border: 1px solid var(--theme-border);
   border-radius: var(--radius-lg);
   background: var(--theme-group);
+}
+
+.lan-access__section legend {
+  padding-inline: 5px;
+  color: var(--theme-text);
+  font-weight: 650;
+}
+
+.lan-access__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lan-access__duration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lan-access__permissions {
+  margin: 0;
+  padding-inline-start: 1.25em;
 }
 
 .lan-access__section summary {
@@ -159,9 +186,6 @@
   font: inherit;
 }
 
-.lan-access__target {
-  margin-inline-end: auto;
-}
 .lan-access__dialog footer {
   justify-content: flex-end;
 }

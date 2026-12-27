@@ -53,7 +53,7 @@ LEGACY_EMBEDDING_SPACE = "det-5838f7fe0536+rec-4c06341c33c2+exif-upright-pillow-
 
 
 class LibraryNewerThanAppError(RuntimeError):
-    """The library was written by a newer Face Manager and must stay untouched."""
+    """The library was written by a newer PeopleGallery and must stay untouched."""
 
     reason = LIBRARY_NEWER_THAN_APP
 
@@ -332,6 +332,93 @@ def _add_album_suggestion_metadata(conn: sqlite3.Connection) -> None:
     )
 
 
+def _prepare_face_upgrade(conn: sqlite3.Connection) -> None:
+    from ..services.face_calibration import initialize_face_calibration
+
+    # Libraries created by this release have no photos yet. Older libraries
+    # retain this marker across restarts and restores, even without local weights.
+    conn.execute("""
+        INSERT OR IGNORE INTO app_settings(key,value)
+        SELECT 'model_upgrade_v14','1' WHERE EXISTS (SELECT 1 FROM image)
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS face_refresh_skip (
+            face_id INTEGER PRIMARY KEY REFERENCES face(id) ON DELETE CASCADE,
+            space TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS face_confirmation_transfer (
+            fingerprint TEXT PRIMARY KEY REFERENCES face_pair_confirmation(fingerprint) ON DELETE CASCADE,
+            crop_identity TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS confirmation_crop ON face_confirmation_transfer(crop_identity)")
+    for table, fields, predicate in (
+        ("face", ("image_id", "bbox_x", "bbox_y", "bbox_w", "bbox_h", "video_time_ms"), "face_id=OLD.id"),
+        (
+            "image",
+            ("content_hash", "exif_orientation", "raw_width", "raw_height"),
+            "face_id IN (SELECT id FROM face WHERE image_id=OLD.id)",
+        ),
+    ):
+        changed = " OR ".join(f"OLD.{field} IS NOT NEW.{field}" for field in fields)
+        conn.execute(f"""
+            CREATE TRIGGER IF NOT EXISTS retry_{table}_after_edit
+            AFTER UPDATE OF {", ".join(fields)} ON {table} WHEN {changed}
+            BEGIN
+                DELETE FROM face_refresh_skip WHERE {predicate};
+            END
+        """)
+    # Replace pre-v14 triggers. An outer UPSERT can override INSERT OR IGNORE.
+    for table, events in (
+        ("face_assignment_metadata", ("insert", "update", "delete")),
+        ("face_person_rejection", ("insert", "delete")),
+    ):
+        for event in events:
+            conn.execute(f"DROP TRIGGER IF EXISTS face_calibration_{table}_{event}")
+    initialize_face_calibration(conn)
+
+
+def _add_trip_reviews(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS trip_review (
+        suggestion_id TEXT PRIMARY KEY, rejected INTEGER NOT NULL, revision INTEGER NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS trip_choice (
+        suggestion_id TEXT NOT NULL REFERENCES trip_review ON DELETE CASCADE,
+        image_id INTEGER NOT NULL REFERENCES image(id) ON DELETE CASCADE,
+        included INTEGER NOT NULL, PRIMARY KEY (suggestion_id, image_id)
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS trip_choice_image ON trip_choice(image_id)")
+
+
+def _refresh_adaptive_suggestions(conn):
+    """Expire machine proposals once, retaining accepted and dismissed decisions."""
+    for name, event in (
+        ("separation_insert", "AFTER INSERT ON face_pair_separation"),
+        ("separation_delete", "AFTER DELETE ON face_pair_separation"),
+        ("separation_update", "AFTER UPDATE ON face_pair_separation"),
+        ("mode_insert", "AFTER INSERT ON app_settings WHEN NEW.key = 'cluster_profile_source'"),
+        ("mode_delete", "AFTER DELETE ON app_settings WHEN OLD.key = 'cluster_profile_source'"),
+        (
+            "mode_update",
+            """AFTER UPDATE ON app_settings
+            WHEN (NEW.key = 'cluster_profile_source' OR OLD.key = 'cluster_profile_source')
+            AND (NEW.key IS NOT OLD.key OR NEW.value IS NOT OLD.value)""",
+        ),
+        (
+            "location",
+            """AFTER UPDATE OF latitude, longitude ON image
+            WHEN (NEW.latitude IS NOT OLD.latitude OR NEW.longitude IS NOT OLD.longitude)
+            AND EXISTS (SELECT 1 FROM face WHERE image_id = NEW.id AND review_status = 'active')""",
+        ),
+    ):
+        conn.execute(f"""CREATE TRIGGER IF NOT EXISTS person_suggestion_{name} {event}
+            BEGIN UPDATE person_suggestion_state SET generation = generation + 1 WHERE id = 1; END""")
+    conn.execute("DELETE FROM cluster_person_suggestion WHERE status = 'pending'")
+    conn.execute("UPDATE person_suggestion_state SET generation = generation + 1 WHERE processed_generation > 0")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -347,6 +434,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(11, "Keep imported photos awaiting face analysis", create_pending_face_analysis_schema),
     Migration(12, "Record video duration and the time of each detected face", _add_motion_media),
     Migration(13, "Keep album categories and suggestion links", _add_album_suggestion_metadata),
+    Migration(14, "Prepare the local face model upgrade", _prepare_face_upgrade),
+    Migration(15, "Preserve explicit album suggestion reviews", _add_trip_reviews),
+    Migration(16, "Reassess person suggestions using confirmed examples", _refresh_adaptive_suggestions),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

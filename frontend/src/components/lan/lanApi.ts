@@ -1,8 +1,27 @@
+import locale from "i18next";
+
+export interface LanPermissions {
+  people: boolean;
+  locations: boolean;
+  favorites: boolean;
+  restricted: boolean;
+  count: number;
+}
+
+export const LEGACY_LAN_PERMISSIONS: LanPermissions = {
+  people: true,
+  locations: true,
+  favorites: true,
+  restricted: false,
+  count: 0,
+};
+
 export interface LanSession {
   state: "authorized";
   target: string;
   expiresAt: string;
   resumeToken?: string;
+  permissions?: LanPermissions;
 }
 
 export type LanPairing = LanSession | { state: "pending"; code: string };
@@ -122,7 +141,7 @@ async function readFrame(reader: ReadableStreamDefaultReader<Uint8Array>, signal
     const { done, value } = await abortable(reader.read(), signal);
     if (done) break;
     length += value.byteLength;
-    if (length > MAX_FRAME_BYTES) throw new Error("Die Geräteantwort ist zu groß.");
+    if (length > MAX_FRAME_BYTES) throw new Error(locale.t("lan:deviceResponseTooLarge"));
     chunks.push(value);
   }
   const frame = new Uint8Array(length);
@@ -132,13 +151,13 @@ async function readFrame(reader: ReadableStreamDefaultReader<Uint8Array>, signal
     offset += chunk.byteLength;
   }
   const end = frame.indexOf(10);
-  if (end < 1 || end >= MAX_FRAME_HEADER) throw new Error("Die Geräteantwort ist ungültig.");
+  if (end < 1 || end >= MAX_FRAME_HEADER) throw new Error(locale.t("lan:invalidDeviceResponse"));
   const { status, contentType } = JSON.parse(decoder.decode(frame.subarray(0, end))) as {
     status?: unknown;
     contentType?: unknown;
   };
   if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) {
-    throw new Error("Die Geräteantwort ist ungültig.");
+    throw new Error(locale.t("lan:invalidDeviceResponse"));
   }
   if (status >= 300) throw new LanRequestError(status);
   return { status, contentType, bytes: frame.subarray(end + 1) };
@@ -201,7 +220,7 @@ export class LanClient {
     path: string,
     { method = "GET", body, signal: abortSignal }: LanRequest = {},
   ) {
-    if (!this.isOpen) throw new Error("Die Verbindung wurde getrennt.");
+    if (!this.isOpen) throw new Error(locale.t("lan:connectionClosed"));
     const signal = withTimeout(abortSignal);
     signal.throwIfAborted();
     const opening = this.transport.createBidirectionalStream().then((stream) => {
@@ -232,7 +251,7 @@ export class LanClient {
     const { status, contentType, bytes } = await this.exchange(path, init);
     if (status === 204) return undefined as T;
     if (typeof contentType !== "string" || contentType.split(";", 1)[0] !== "application/json") {
-      throw new Error("Die Geräteantwort enthält keine Bibliotheksdaten.");
+      throw new Error(locale.t("lan:theDeviceReturnedNoLibraryData"));
     }
     return JSON.parse(decoder.decode(bytes)) as T;
   }
@@ -250,7 +269,7 @@ export class LanClient {
     );
     const { contentType, bytes } = await abortable(request, signal);
     if (contentType !== "image/jpeg" || !bytes.length)
-      throw new Error("Die Fotovorschau ist ungültig.");
+      throw new Error(locale.t("lan:invalidPhotoPreview"));
     return new Blob([bytes], { type: "image/jpeg" });
   }
 }

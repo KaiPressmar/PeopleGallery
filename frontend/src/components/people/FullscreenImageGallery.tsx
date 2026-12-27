@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import React, {
   Suspense,
   lazy,
@@ -34,7 +36,7 @@ import { FaceVisibility, useFaceVisibility } from "./FaceVisibility";
 import { personAccessibleName } from "../../utils/personNameCore";
 import { usePersonLabeler, usePersonStoreReady } from "../../utils/personNames";
 import { copyTextToClipboard } from "../../utils/clipboard";
-import { lanApi } from "../layout/LanAccessButton";
+import { lanApi, openLanAccess } from "../layout/LanAccessButton";
 import type { NormalizedFaceRectangle, SavedManualFace } from "../../utils/manualFaces";
 import { ActionButton } from "../shared/ActionButton";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
@@ -141,7 +143,7 @@ interface FullscreenImageGalleryProps {
     onChange: (index: number) => void;
     wrap?: boolean;
     highlightedFaceId?: number;
-    itemLabel?: string;
+    itemKind?: "photo" | "face";
     contextLabel?: string;
     groupLabel?: string;
     loading?: boolean;
@@ -165,14 +167,15 @@ async function imageBlobAsPng(source: Blob) {
   const context = canvas.getContext("2d");
   if (!context) {
     bitmap.close();
-    throw new Error("Canvas wird nicht unterstützt.");
+    throw new Error(locale.t("workspace:canvasIsNotSupported"));
   }
   context.drawImage(bitmap, 0, 0);
   bitmap.close();
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("PNG-Konvertierung fehlgeschlagen."))),
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error(locale.t("workspace:pngConversionFailed"))),
       "image/png",
     );
   });
@@ -180,8 +183,8 @@ async function imageBlobAsPng(source: Blob) {
 
 function formatCoordinates(latitude: number, longitude: number) {
   const part = (value: number, positive: string, negative: string) =>
-    `${Math.abs(value).toLocaleString("de-DE", { maximumFractionDigits: 4 })}° ${value >= 0 ? positive : negative}`;
-  return `${part(latitude, "N", "S")}, ${part(longitude, "O", "W")}`;
+    `${Math.abs(value).toLocaleString(locale.language, { maximumFractionDigits: 4 })}° ${value >= 0 ? positive : negative}`;
+  return `${part(latitude, "N", "S")}, ${part(longitude, locale.t("workspace:east"), "W")}`;
 }
 
 function closeActionMenu(menu: HTMLDetailsElement | null, restoreFocus = false) {
@@ -199,7 +202,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
   onNavigateToCluster,
   onChange,
   onClose,
-  closeLabel = "Galerie schließen",
+  closeLabel: suppliedCloseLabel,
   returnFocusRef,
   onDelete,
   onManualFaceSaved,
@@ -208,6 +211,11 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
   preferredPersonName,
   sequence,
 }) => {
+  const { t: copy } = useTranslation("workspace");
+  const closeLabel = suppliedCloseLabel ?? copy("closeGallery");
+
+  const { t, i18n } = useTranslation("media");
+
   const [message, setMessage] = useState("");
   const faceOverlayMode = useFaceVisibility();
   const [media, setMedia] = useState<GalleryMediaState | null>(null);
@@ -245,6 +253,9 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     setPreference,
   } = useUiPreferences();
   const [detailsOpen, setDetailsOpen] = useState(rememberDetails);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const hintsToggle = useRef<HTMLButtonElement>(null);
+  const hintsId = useId();
   useModalFocus(
     dialogRef,
     onClose,
@@ -252,6 +263,13 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     true,
     undefined,
     () => {
+      // Escape and native Back dismiss the compact overlay before the inspector
+      // or the current photo. Wide layouts always display the hints inline.
+      if (hintsOpen && hintsToggle.current?.getClientRects().length) {
+        setHintsOpen(false);
+        hintsToggle.current.focus({ preventScroll: true });
+        return true;
+      }
       if (closeActionMenu(faceArchiveActions.current, true)) return true;
       if (closeActionMenu(photoActions.current, true)) return true;
       if (!detailsOpen) return false;
@@ -343,7 +361,6 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
   const photoLocation = onOpenPhotoMap
     ? (knownLocations.current.get(image.id) ?? undefined)
     : undefined;
-  const [hintsOpen, setHintsOpen] = useState(false);
   const locationPaths =
     image.locations.length > 0
       ? image.locations.map((location) => location.path)
@@ -352,7 +369,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
   const capturedAt = image.created_at ? new Date(image.created_at) : undefined;
   const capturedLabel =
     capturedAt && Number.isFinite(capturedAt.getTime())
-      ? capturedAt.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })
+      ? capturedAt.toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" })
       : undefined;
   const originalUrl = imageDisplayUrl(image.id);
   // A return to a photo starts a new visit even if the intervening photo
@@ -500,38 +517,38 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     width: displaySize.width * scale,
     height: displaySize.height * scale,
   };
-  const photoLabel = image.filename || pathBasename(image.image_path) || "Foto";
+  const photoLabel = image.filename || pathBasename(image.image_path) || t("photo");
 
   const copyImage = async () => {
     try {
       if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
-        throw new Error("Die Bild-Zwischenablage wird von diesem Browser nicht unterstützt.");
+        throw new Error(copy("thisBrowserCantCopyImagesToThe"));
       }
       const response = await fetch(imageDisplayUrl(image.id));
-      if (!response.ok) throw new Error("Das Bild konnte nicht geladen werden.");
+      if (!response.ok) throw new Error(copy("couldntLoadTheImage"));
       const png = await imageBlobAsPng(await response.blob());
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      setMessage("Bild kopiert");
+      setMessage(copy("imageCopied"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Kopieren fehlgeschlagen");
+      setMessage(error instanceof Error ? error.message : copy("copyFailed"));
     }
   };
 
   const revealImage = async (path: string) => {
     try {
       await openImageLocation(image.id, path);
-      setMessage("Dateispeicherort geöffnet");
+      setMessage(t("fileLocationOpened"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Öffnen fehlgeschlagen");
+      setMessage(error instanceof Error ? error.message : copy("couldntOpenFile"));
     }
   };
 
   const copyImagePath = async (path: string) => {
     try {
       await copyTextToClipboard(path);
-      setMessage("Dateipfad kopiert");
+      setMessage(t("filePathCopied"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Dateipfad konnte nicht kopiert werden");
+      setMessage(error instanceof Error ? error.message : t("couldNotCopyFilePath"));
     }
   };
 
@@ -541,7 +558,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
     try {
       await onDelete(photoToDelete);
       setDetailsOpen(false);
-      setMessage("Foto aus der Bibliothek entfernt.");
+      setMessage(copy("photoRemovedFromTheLibrary"));
     } finally {
       setIsDeleting(false);
     }
@@ -573,7 +590,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
       contentHash: image.content_hash,
       mediaUrl: originalUrl,
       allowSuggestions: !canUsePreview,
-      label: image.filename || pathBasename(image.image_path) || "Foto",
+      label: image.filename || pathBasename(image.image_path) || t("photo"),
       existing,
     });
   };
@@ -595,7 +612,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
       },
     ]);
     setFaceEditor(undefined);
-    setMessage("Gesicht gespeichert");
+    setMessage(copy("faceSaved"));
     void fetchImageDetail(editor.imageId, undefined, { resolveGeometry: true })
       .then((detail) => {
         if (
@@ -670,7 +687,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
         onEdit={(id) => {
           const face = image.faces.find((item) => item.id === id);
           if (face) setEditing({ image, face });
-          else setMessage("Öffne das Foto erneut, um die neue Zuordnung zu bearbeiten.");
+          else setMessage(copy("reopenThePhotoToEditTheNew"));
         }}
       />
     );
@@ -694,9 +711,9 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           type="button"
           disabled={!canMarkFace || nestedDialogOpen}
           onClick={markFace}
-          title="Ein Gesicht auf diesem Foto markieren"
+          title={t("markAFaceInThisPhoto")}
         >
-          Gesicht markieren
+          {t("markFace")}
         </button>
       )}
       <FavoriteToggle
@@ -710,7 +727,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
         disabled={isDeleting || nestedDialogOpen || sequence?.loading}
         onClick={() => setAlbumPhotoId(image.id)}
       >
-        Zum Album
+        {t("toAlbum")}
       </button>
       {!isVideo && (
         <button
@@ -719,7 +736,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           disabled={isDeleting || nestedDialogOpen || sequence?.loading}
           onClick={() => setShowVisualSearch(true)}
         >
-          Ähnliche Fotos
+          {t("similarPhotos")}
         </button>
       )}
       {onOpenPhotoMap && photoLocation && !detailsOpen && (
@@ -728,7 +745,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           disabled={isDeleting || nestedDialogOpen || sequence?.loading}
           onClick={() => onOpenPhotoMap(image.id)}
         >
-          Auf Karte zeigen
+          {t("showOnMap")}
         </button>
       )}
     </>
@@ -743,7 +760,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
         data-details-width={detailsWidth}
         role="dialog"
         aria-modal="true"
-        aria-label="Bildansicht"
+        aria-label={t("imageView")}
         aria-hidden={nestedDialogOpen || undefined}
         aria-busy={isDeleting}
         {...(nestedDialogOpen ? { inert: "" } : {})}
@@ -772,12 +789,19 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
             event.preventDefault();
             const wasFavorite = isFavorite(image.id, image.is_favorite);
             toggleFavorite(image.id, image.is_favorite);
-            setMessage(wasFavorite ? "Aus Favoriten entfernt" : "Zu Favoriten hinzugefügt");
+            setMessage(wasFavorite ? t("removedFromFavorites") : t("addedToFavorites"));
             return;
           }
           if (
             (event.key !== "ArrowLeft" && event.key !== "ArrowRight") ||
-            target.closest("select, .gallery-details, .gallery-motion")
+            event.ctrlKey ||
+            event.altKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing ||
+            target.closest(
+              'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .gallery-details, .gallery-motion',
+            )
           )
             return;
           event.preventDefault();
@@ -793,22 +817,31 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
             {sequence?.contextLabel && sequence?.groupLabel && (
               <div className="gallery-sequence-context">
                 <b>{sequence.contextLabel}</b>
-                <span>Gesichtsgruppe: {sequence.groupLabel}</span>
+                <span>
+                  {copy("faceGroup")} {sequence.groupLabel}
+                </span>
               </div>
             )}
             <span>
-              {sequence
-                ? `${sequence.itemLabel || "Eintrag"} ${navigationIndex + 1} von ${navigationLength}`
-                : isVideo
-                  ? `Video · ${(navigationIndex + 1).toLocaleString("de-DE")} von ${(totalPhotos || navigationLength).toLocaleString("de-DE")}`
-                  : hasMorePhotos
-                    ? totalPhotos && totalPhotos > navigationLength
-                      ? `Foto ${(navigationIndex + 1).toLocaleString("de-DE")} von ${totalPhotos.toLocaleString("de-DE")}`
-                      : `Foto ${(navigationIndex + 1).toLocaleString("de-DE")} von mehr als ${navigationLength.toLocaleString("de-DE")}`
-                    : `Foto ${navigationIndex + 1} von ${navigationLength}`}
-              {image.location_count > 1 && ` · ${image.location_count} Speicherorte`}
+              {!sequence &&
+              !isVideo &&
+              hasMorePhotos &&
+              !(totalPhotos && totalPhotos > navigationLength)
+                ? t("morePosition", { current: navigationIndex + 1, total: navigationLength })
+                : t("position", {
+                    kind: sequence
+                      ? t(sequence.itemKind ?? "entry")
+                      : isVideo
+                        ? copy("video")
+                        : t("photo"),
+                    current: navigationIndex + 1,
+                    total: sequence ? navigationLength : totalPhotos || navigationLength,
+                  })}
+              {image.location_count > 1 && (
+                <> · {t("locationCount", { count: image.location_count })}</>
+              )}
             </span>
-            {image.face_analysis_pending && <span>Gesichtsanalyse ausstehend</span>}
+            {image.face_analysis_pending && <span>{t("faceAnalysisPending")}</span>}
           </div>
           <div className="gallery-actions">
             <FaceVisibility />
@@ -820,8 +853,8 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 aria-haspopup="dialog"
                 title={
                   highlightReady
-                    ? "Nur das markierte Gesicht zuweisen"
-                    : "Das markierte Gesicht ist noch nicht sichtbar"
+                    ? copy("assignOnlyTheMarkedFace")
+                    : copy("theMarkedFaceIsntVisibleYet")
                 }
                 disabled={
                   isDeleting ||
@@ -835,7 +868,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   assignHighlightedFace();
                 }}
               >
-                Person zuweisen
+                {t("assignPerson")}
               </button>
             )}
             {sequence?.onArchiveFace && (
@@ -853,38 +886,36 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 }}
               >
                 <summary
-                  aria-label="Dieses Gesicht aussortieren"
+                  aria-label={t("dismissThisFace")}
                   aria-disabled={archiveUnavailable || undefined}
-                  title={
-                    highlightReady ? undefined : "Das markierte Gesicht ist noch nicht sichtbar"
-                  }
+                  title={highlightReady ? undefined : copy("theMarkedFaceIsntVisibleYet")}
                   onClick={(event) => {
                     if (archiveUnavailable) event.preventDefault();
                   }}
                 >
-                  Aussortieren
+                  {t("dismiss")}
                 </summary>
-                <div role="group" aria-label="Dieses Gesicht aussortieren">
+                <div role="group" aria-label={t("dismissThisFace")}>
                   <button
                     type="button"
                     disabled={archiveUnavailable}
                     onClick={() => archiveHighlightedFace("mark_unknown_person")}
                   >
-                    Als unbekannte Person aussortieren
+                    {t("dismissAsUnknown")}
                   </button>
                   <button
                     type="button"
                     disabled={archiveUnavailable}
                     onClick={() => archiveHighlightedFace("mark_not_face")}
                   >
-                    Als Fehlerkennung aussortieren
+                    {t("dismissAsFalseDetection")}
                   </button>
                 </div>
               </details>
             )}
             {sequence?.highlightedFaceId !== undefined ? (
               <details ref={photoActions} className="gallery-photo-actions">
-                <summary>{isVideo ? "Weitere Videoaktionen" : "Weitere Fotoaktionen"}</summary>
+                <summary>{isVideo ? t("moreVideoActions") : t("morePhotoActions")}</summary>
                 <div>{wholePhotoTools}</div>
               </details>
             ) : (
@@ -902,7 +933,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 setDetailsOpen((open) => !open);
               }}
             >
-              {isVideo ? "Videodetails" : "Bilddetails"}
+              {isVideo ? t("videoDetails") : t("imageDetails")}
             </button>
             <button
               type="button"
@@ -921,35 +952,35 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
         <section
           id={detailsId}
           className="gallery-details"
-          aria-label={isVideo ? "Videodetails" : "Bilddetails"}
+          aria-label={isVideo ? t("videoDetails") : t("imageDetails")}
           hidden={!detailsOpen}
         >
           {(capturedLabel || (imageWidth && imageHeight) || photoLocation || image.duration_ms) && (
             <dl className="gallery-facts">
               {capturedLabel && (
                 <div>
-                  <dt>Aufnahmedatum</dt>
+                  <dt>{t("dateTaken")}</dt>
                   <dd>{capturedLabel}</dd>
                 </div>
               )}
               {imageWidth && imageHeight && (
                 <div>
-                  <dt>Bildgröße</dt>
+                  <dt>{t("imageSize")}</dt>
                   <dd>
-                    {imageWidth.toLocaleString("de-DE")} × {imageHeight.toLocaleString("de-DE")}{" "}
-                    Pixel
+                    {imageWidth.toLocaleString(i18n.language)} ×{" "}
+                    {imageHeight.toLocaleString(i18n.language)} {copy("pixels")}
                   </dd>
                 </div>
               )}
               {image.duration_ms != null && image.duration_ms > 0 && (
                 <div>
-                  <dt>Dauer</dt>
+                  <dt>{t("duration")}</dt>
                   <dd>{formatMediaTime(image.duration_ms)}</dd>
                 </div>
               )}
               {photoLocation && (
                 <div>
-                  <dt>Ort</dt>
+                  <dt>{t("place")}</dt>
                   <dd>
                     {formatCoordinates(photoLocation.latitude, photoLocation.longitude)}
                     {onOpenPhotoMap && (
@@ -961,7 +992,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                           disabled={isDeleting || nestedDialogOpen}
                           onClick={() => onOpenPhotoMap(image.id)}
                         >
-                          Auf Karte zeigen
+                          {t("showOnMap")}
                         </button>
                       </>
                     )}
@@ -973,7 +1004,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           <div className="gallery-actions">
             {!motion && (
               <button type="button" onClick={copyImage} disabled={!originalSize}>
-                Bild kopieren
+                {t("copyImage")}
               </button>
             )}
             {lanApi() && (
@@ -984,20 +1015,18 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   const area = window.location.hash.startsWith("#/weltkarte")
                     ? "weltkarte"
                     : "bilder";
-                  window.dispatchEvent(
-                    new CustomEvent("face-manager:open-lan-access", {
-                      detail: `#/${area}/foto/${image.id}`,
-                    }),
-                  );
+                  openLanAccess(`#/${area}/foto/${image.id}`);
                 }}
               >
-                Auf anderem Gerät öffnen
+                {t("openOnAnotherDevice")}
               </button>
             )}
           </div>
           {image.faces.length > 0 && (
             <div className="gallery-face-list">
-              <strong>Gesichter im Foto · {image.faces.length}</strong>
+              <strong>
+                {t("facesInPhoto")} · {image.faces.length}
+              </strong>
               {detailsOpen &&
                 image.faces.map((face, index) => {
                   const name = faceLabelText(face, labelOf);
@@ -1019,7 +1048,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                         type="button"
                         className="gallery-face-summary"
                         disabled={faceEditBusy}
-                        aria-label={`${fullName}${suffix}: Dieses Gesicht bearbeiten`}
+                        aria-label={copy("editNamedFace", { name: fullName + suffix })}
                         onClick={() => setEditing({ image, face })}
                       >
                         <img src={faceCropUrl(face.id)} alt="" loading="lazy" />
@@ -1028,7 +1057,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                             {name}
                             {suffix}
                           </strong>
-                          <small>Dieses Gesicht bearbeiten</small>
+                          <small>{t("editThisFace")}</small>
                         </span>
                       </button>
                       {face.cluster_id !== null &&
@@ -1038,7 +1067,10 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                             variant="quiet"
                             icon="inspect"
                             disabled={faceEditBusy}
-                            aria-label={`${fullName}${suffix}: Zuordnung prüfen`}
+                            aria-label={copy("valueSecondReviewAssignment", {
+                              value: fullName,
+                              second: suffix,
+                            })}
                             onClick={() =>
                               onNavigateToCluster(
                                 face.cluster_id!,
@@ -1049,7 +1081,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                               )
                             }
                           >
-                            Zuordnung prüfen
+                            {t("reviewAssignment")}
                           </ActionButton>
                         )}
                       {face.cluster_id !== null && (
@@ -1057,7 +1089,10 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                           variant="quiet"
                           icon="people"
                           disabled={faceEditBusy}
-                          aria-label={`${fullName}${suffix}: Gesichtsgruppe öffnen`}
+                          aria-label={copy("valueSecondOpenFaceGroup", {
+                            value: fullName,
+                            second: suffix,
+                          })}
                           onClick={() =>
                             onNavigateToCluster(
                               face.cluster_id!,
@@ -1068,7 +1103,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                             )
                           }
                         >
-                          Gesichtsgruppe öffnen
+                          {t("openFaceGroup")}
                         </ActionButton>
                       )}
                     </div>
@@ -1078,24 +1113,24 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           )}
           {locationPaths.length > 0 && (
             <div className="gallery-locations">
-              <strong>Speicherorte</strong>
+              <strong>{t("locations")}</strong>
               {locationPaths.map((path) => (
                 <div className="gallery-location-row" key={path}>
                   <code>{path}</code>
                   <div>
                     <button
                       type="button"
-                      aria-label={`Pfad kopieren: ${path}`}
+                      aria-label={copy("copyPathValue", { value: path })}
                       onClick={() => void copyImagePath(path)}
                     >
-                      Pfad kopieren
+                      {t("copyPath")}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Speicherort öffnen: ${path}`}
+                      aria-label={copy("openLocationValue", { value: path })}
                       onClick={() => void revealImage(path)}
                     >
-                      Speicherort öffnen
+                      {t("openLocation")}
                     </button>
                   </div>
                 </div>
@@ -1103,7 +1138,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
             </div>
           )}
           <details className="gallery-details__view">
-            <summary>Darstellung</summary>
+            <summary>{t("appearance")}</summary>
             <label className="gallery-details__preference">
               <input
                 type="checkbox"
@@ -1112,10 +1147,10 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   setPreference("photo_gallery_details_open", event.target.checked)
                 }
               />
-              Details beim Öffnen anzeigen
+              {t("showDetailsOnOpening")}
             </label>
             <label className="gallery-details__preference gallery-details__width">
-              Breite der Bilddetails
+              {t("imageDetailsWidth")}
               <select
                 value={detailsWidth}
                 onChange={(event) => {
@@ -1125,9 +1160,9 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   }
                 }}
               >
-                <option value="narrow">Schmal</option>
-                <option value="medium">Mittel</option>
-                <option value="wide">Breit</option>
+                <option value="narrow">{t("narrow")}</option>
+                <option value="medium">{t("medium")}</option>
+                <option value="wide">{t("wide")}</option>
               </select>
             </label>
           </details>
@@ -1140,11 +1175,11 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 disabled={isDeleting}
                 aria-describedby={`${detailsId}-danger`}
               >
-                {isDeleting ? "Wird entfernt …" : "Aus Bibliothek entfernen"}
+                {isDeleting ? t("removing") : t("removeFromLibrary")}
               </button>
-              <p id={`${detailsId}-danger`}>Die Originaldatei bleibt am Speicherort.</p>
+              <p id={`${detailsId}-danger`}>{t("theOriginalFileStaysInPlace")}</p>
               <a href="#/einstellungen/speicherorte" onClick={onClose}>
-                Bibliotheksweite Speicherortprüfung öffnen
+                {copy("checkFileLocationsAcrossTheLibrary")}
               </a>
             </div>
           )}
@@ -1170,11 +1205,11 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 (sequence?.wrap === false && navigationIndex === 0)
               }
               aria-label={
-                sequence?.itemLabel === "Foto"
-                  ? "Vorheriges Bild"
+                sequence?.itemKind === "photo"
+                  ? t("previousPhoto")
                   : sequence
-                    ? "Vorheriges Gesicht der Gruppe"
-                    : "Vorheriges Bild"
+                    ? t("previousFaceInGroup")
+                    : t("previousPhoto")
               }
             >
               ‹
@@ -1201,7 +1236,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                         {
                           id: face.id,
                           timeMs: face.video_time_ms,
-                          label: face.person_name ? labelOf(face.person_name) : "Ohne Namen",
+                          label: face.person_name ? labelOf(face.person_name) : t("unnamed"),
                         },
                       ],
                 )
@@ -1256,7 +1291,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   className="gallery-image gallery-image--preview"
                   src={previewSrc}
                   hidden={!previewSize}
-                  alt={`Vorschau von ${photoLabel}`}
+                  alt={copy("previewOfValue", { value: photoLabel })}
                   draggable={false}
                   {...HIGH_FETCH_PRIORITY}
                   onLoad={(event) => {
@@ -1284,7 +1319,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
               className={`gallery-original-loading${previewSize ? "" : " gallery-original-loading--center"}`}
               role="status"
             >
-              Original wird geladen …
+              {t("loadingOriginal")}
             </p>
           )}
           {sequence?.loading && (
@@ -1292,7 +1327,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
               className={`gallery-original-loading${scale ? "" : " gallery-original-loading--center"}`}
               role="status"
             >
-              Nächstes Bild wird geladen …
+              {t("loadingNextPhoto")}
             </p>
           )}
           {navigationLength > 1 && (
@@ -1307,11 +1342,11 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                 (sequence?.wrap === false && navigationIndex >= navigationLength - 1)
               }
               aria-label={
-                sequence?.itemLabel === "Foto"
-                  ? "Nächstes Bild"
+                sequence?.itemKind === "photo"
+                  ? t("nextPhoto")
                   : sequence
-                    ? "Nächstes Gesicht der Gruppe"
-                    : "Nächstes Bild"
+                    ? t("nextFaceInGroup")
+                    : t("nextPhoto")
               }
             >
               ›
@@ -1325,17 +1360,13 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
           {originalUnavailable && (
             <div className="gallery-source-feedback">
               <p role={activeMedia?.retryingOriginal ? "status" : "alert"}>
-                {activeMedia?.retryingOriginal
-                  ? "Original wird erneut geladen …"
-                  : "Die Bilddatei konnte nicht geöffnet werden."}{" "}
+                {activeMedia?.retryingOriginal ? t("reloadingOriginal") : t("couldNotOpenImage")}{" "}
                 {previewSize
-                  ? "Die lokale Vorschau wird angezeigt. Verbinde den Bilderordner, um das Original zu öffnen."
+                  ? copy("showingALocalPreviewConnectThePhoto")
                   : activeMedia?.preview === "error"
-                    ? "Auch die Vorschau ist nicht verfügbar."
-                    : "Vorschau wird geladen …"}
-                {previewSize &&
-                  !canUsePreview &&
-                  " Zum Markieren wird das Original benötigt, weil sich die Bildmaße der Vorschau nicht bestätigen lassen."}
+                    ? t("thePreviewIsAlsoUnavailable")
+                    : t("loadingPreview")}
+                {previewSize && !canUsePreview && copy("openTheOriginalToMarkAFace")}
               </p>
               <button
                 type="button"
@@ -1349,7 +1380,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                   });
                 }}
               >
-                Original erneut laden
+                {t("reloadOriginal")}
               </button>
               {activeMedia?.preview === "error" && (
                 <button
@@ -1362,26 +1393,29 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                     });
                   }}
                 >
-                  Vorschau erneut laden
+                  {t("reloadPreview")}
                 </button>
               )}
             </div>
           )}
           <button
             type="button"
+            ref={hintsToggle}
             className="gallery-hints-toggle"
+            aria-controls={hintsId}
+            aria-describedby={hintsOpen ? hintsId : undefined}
             aria-expanded={hintsOpen}
-            aria-label="Tastenkürzel"
+            onBlur={() => setHintsOpen(false)}
+            aria-label={t("keyboardShortcuts")}
             onClick={() => setHintsOpen((open) => !open)}
           >
             ?
           </button>
-          <small className={hintsOpen ? "gallery-hints--open" : undefined}>
+          <small id={hintsId} className={hintsOpen ? "gallery-hints--open" : undefined}>
             ← →{" "}
-            {sequence && sequence.itemLabel !== "Foto"
-              ? "durch die Gruppe navigieren"
-              : "navigieren"}{" "}
-            · F Favorit · Esc {detailsOpen ? "Details schließen" : "Galerie schließen"}
+            {sequence && sequence.itemKind !== "photo" ? copy("navigateGroup") : copy("navigate")}{" "}
+            {copy("fFavoriteEsc")}{" "}
+            {hintsOpen ? t("close") : detailsOpen ? t("closeDetails") : copy("closeGallery")}
           </small>
         </footer>
 
@@ -1395,7 +1429,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
             {sequence.error}{" "}
             {sequence.onRetry && (
               <button type="button" className="gallery-action" onClick={sequence.onRetry}>
-                Erneut versuchen
+                {t("tryAgain")}
               </button>
             )}
           </div>
@@ -1403,25 +1437,26 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
       </div>
       {photoToDelete && (
         <ConfirmActionDialog
-          title="Foto aus der Bibliothek entfernen?"
-          confirmLabel="Foto entfernen"
+          title={t("removePhotoFromLibrary")}
+          confirmLabel={t("removePhoto")}
           onConfirm={removeCurrentImage}
           onClose={() => setPhotoToDelete(undefined)}
           returnFocusRef={detailsToggle}
-          errorMessage="Das Foto konnte nicht entfernt werden."
+          errorMessage={t("couldNotRemovePhoto")}
         >
           <p>
-            „{photoToDelete.filename || pathBasename(photoToDelete.image_path) || "Foto"}“ und seine
-            Personenzuordnungen werden aus Face Manager entfernt.
+            {copy("removePhoto", {
+              name: photoToDelete.filename || pathBasename(photoToDelete.image_path) || t("photo"),
+            })}
           </p>
-          <p>Deine Originaldatei bleibt am Speicherort.</p>
+          <p>{t("yourOriginalFileStaysInPlace")}</p>
         </ConfirmActionDialog>
       )}
       {albumPhotoId !== undefined && (
         <AlbumPickerDialog
           imageIds={[albumPhotoId]}
           onClose={() => setAlbumPhotoId(undefined)}
-          onSaved={(album) => setMessage(`Im Album „${album.name}“ gespeichert`)}
+          onSaved={(album) => setMessage(copy("savedToValue", { value: album.name }))}
         />
       )}
       {(faceEditor || editing) && (
@@ -1440,9 +1475,7 @@ const FullscreenImageGallery: React.FC<FullscreenImageGalleryProps> = ({
                     if (detail.id === source.id && detail.content_hash === source.content_hash)
                       setCorrection({ source, detail });
                   })
-                  .catch(() =>
-                    setMessage("Gespeichert. Öffne das Foto erneut, um die Änderung zu sehen."),
-                  );
+                  .catch(() => setMessage(t("savedReopenThePhotoToSee")));
               }}
             />
           )}

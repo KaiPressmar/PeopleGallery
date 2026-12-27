@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 
-const invitationText = "Möchtest du Face Manager kennenlernen?";
+const invitationText = "Möchtest du PeopleGallery kennenlernen?";
 const topicNames = [
   "Bilder hinzufügen",
   "Gesichtern Namen geben",
@@ -281,7 +281,7 @@ async function checkDesktopTour(browser, errors, newPage, webBase) {
     await importDialog
       .getByRole("button", { name: "Ordnerauswahl schließen", exact: true })
       .click();
-    const update = page.getByRole("dialog", { name: "Face Manager 99.0.0", exact: true });
+    const update = page.getByRole("dialog", { name: "PeopleGallery 99.0.0", exact: true });
     await update.waitFor();
     await update.getByRole("button", { name: "Update-Hinweis schließen", exact: true }).click();
 
@@ -647,13 +647,13 @@ async function checkPendingUpdate(browser, errors, newPage, webBase) {
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
     assert.equal(
-      await page.getByRole("dialog", { name: "Face Manager 99.0.0", exact: true }).count(),
+      await page.getByRole("dialog", { name: "PeopleGallery 99.0.0", exact: true }).count(),
       0,
     );
     assert.equal(await page.getByTitle("Verfügbares Update anzeigen", { exact: true }).count(), 0);
 
     await page.getByRole("button", { name: "Jetzt nach Updates suchen", exact: true }).click();
-    await page.getByRole("dialog", { name: "Face Manager 99.1.0", exact: true }).waitFor();
+    await page.getByRole("dialog", { name: "PeopleGallery 99.1.0", exact: true }).waitFor();
   } finally {
     releaseAutomatic();
     await page.close();

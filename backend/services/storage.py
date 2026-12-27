@@ -286,7 +286,7 @@ def set_last_seen_changelog_version(version: str) -> str:
 
 
 def get_automatic_update_checks() -> bool:
-    """Return whether Face Manager may contact GitHub for update metadata."""
+    """Return whether PeopleGallery may contact GitHub for update metadata."""
     conn = get_conn()
     try:
         row = conn.execute(

@@ -1,26 +1,23 @@
+import locale from "i18next";
 import type { ModelActivity } from "./useSemanticSearchStatus";
-
-const mb = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 
 export function semanticModelProgress(activity: Extract<ModelActivity, { state: "running" }>) {
   const operation = activity.operation;
   if (operation?.phase === "connecting")
-    return { text: "Verbindung zur Modellquelle wird aufgebaut …" };
+    return { text: locale.t("workspace:connectingToModelSource") };
   if (operation?.phase === "installing")
-    return { text: "Modellpaket wird geprüft und installiert …" };
+    return { text: locale.t("workspace:checkingAndInstallingModelPackage") };
   if (operation?.phase === "transferring" && operation.total_bytes > 0) {
     const received = Math.min(operation.total_bytes, Math.max(0, operation.received_bytes));
-    const format = (bytes: number) => mb.format(bytes / 1_000_000);
-    const verb = activity.method === "download" ? "heruntergeladen" : "übertragen";
+    const format = (bytes: number) =>
+      (bytes / 1_000_000).toLocaleString(locale.language, { maximumFractionDigits: 1 });
     return {
-      text: `${format(received)} von ${format(operation.total_bytes)} MB ${verb}`,
+      text: locale.t("workspace:downloadProgress", {
+        received: format(received),
+        total: format(operation.total_bytes),
+      }),
       percent: (received * 100) / operation.total_bytes,
     };
   }
-  return {
-    text:
-      activity.method === "download"
-        ? "Suchmodell wird heruntergeladen und installiert …"
-        : "Modellpaket wird übertragen, geprüft und installiert …",
-  };
+  return { text: locale.t("workspace:downloadingAndInstallingSearchModel") };
 }

@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import { archivedFaces } from "./useReviewTotals";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -132,8 +134,6 @@ import { SavedReviewFilters } from "../shared/SavedFilters";
 import type { ReviewFilter } from "../../utils/savedFilters";
 import "./cluster-workspace.css";
 
-const UNKNOWN_PERSON_LABEL = "Noch zu prüfen";
-
 interface ClusterPageProps {
   navigationTarget: ClusterNavigationTarget | null;
   sharedLibrary: SharedLibraryController;
@@ -194,10 +194,10 @@ interface SortOutConfirmation {
   clearsGroupSelection: boolean;
 }
 
-const SORT_OUT_LABELS: Record<SortOutAction, string> = {
-  mark_unknown_person: "Als unbekannte Person aussortieren",
-  mark_not_face: "Als Fehlerkennung aussortieren",
-};
+const SORT_OUT_LABELS = {
+  mark_unknown_person: "archiveUnknownAction",
+  mark_not_face: "archiveFalseAction",
+} as const satisfies Record<SortOutAction, string>;
 const SORT_OUT_REASONS = ["mark_unknown_person", "mark_not_face"] as const;
 
 type SelectionTarget =
@@ -245,6 +245,7 @@ function ArchiveLoadMore({
   missing: number;
   onLoad: () => void;
 }) {
+  const { t } = useTranslation("review");
   const button = useRef<HTMLButtonElement>(null);
   const load = useRef(onLoad);
   load.current = onLoad;
@@ -262,9 +263,7 @@ function ArchiveLoadMore({
   }, [loading, loaded]);
   return (
     <div className="cluster-archive-more">
-      <p role="status">
-        {formatCount(loaded)} von {formatCount(loaded + missing)} Gesichtern geladen
-      </p>
+      <p role="status">{t("facesLoadedProgress", { loaded, total: loaded + missing })}</p>
       <button
         ref={button}
         className="cluster-nav-load-more"
@@ -273,8 +272,10 @@ function ArchiveLoadMore({
         onClick={onLoad}
       >
         {loading
-          ? "Weitere Gesichter werden geladen …"
-          : `Weitere ${formatCount(Math.min(FACE_REVIEW_GROUP_PAGE_SIZE, missing))} Gesichter laden`}
+          ? t("loadingMoreFaces")
+          : i18next.t("review:loadMoreFaceCount", {
+              total: formatCount(Math.min(FACE_REVIEW_GROUP_PAGE_SIZE, missing), i18next.language),
+            })}
       </button>
     </div>
   );
@@ -298,8 +299,8 @@ const WIDE_EVIDENCE_WIDTH = 1240;
 const INITIAL_COMPACT_REVIEW_QUERY = "(max-width: 1050px), (max-height: 660px)";
 
 const DEFAULT_REVIEW_GROUPS: FaceReviewGroupSummary[] = [
-  { group_key: "unknown_person", label: "Unbekannte Personen", face_count: 0, cluster_count: 0 },
-  { group_key: "not_face", label: "Keine Gesichter", face_count: 0, cluster_count: 0 },
+  { group_key: "unknown_person", label: "", face_count: 0, cluster_count: 0 },
+  { group_key: "not_face", label: "", face_count: 0, cluster_count: 0 },
 ];
 
 /** Pick which target should stay/become selected after a list refresh. */
@@ -365,6 +366,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   active = true,
   useShortcuts,
 }) => {
+  const { t } = useTranslation("review");
   const labelOf = usePersonLabeler();
   const personStore = usePersonStore();
   const sharedReviewActive = navigationTarget?.reviewView === "shared";
@@ -388,7 +390,16 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   const [clusters, setClusters] = useState<ClusterSummary[]>([]);
   const importJobId =
     navigationTarget?.reviewView === "open" ? navigationTarget.importJobId : undefined;
-  const [reviewGroups, setReviewGroups] = useState<FaceReviewGroupSummary[]>(DEFAULT_REVIEW_GROUPS);
+  const [storedReviewGroups, setReviewGroups] =
+    useState<FaceReviewGroupSummary[]>(DEFAULT_REVIEW_GROUPS);
+  const reviewGroups = useMemo(
+    () =>
+      storedReviewGroups.map((group) => ({
+        ...group,
+        label: t(group.group_key === "not_face" ? "nonFaces" : "unknownPeople"),
+      })),
+    [storedReviewGroups, t],
+  );
   const [selectedTarget, setSelectedTarget] = useState<SelectionTarget | null>(null);
   const [reviewGroupDetails, setReviewGroupDetails] = useState<FaceReviewGroupDetails | null>(null);
   const reviewGroupDetailsRef = useRef(reviewGroupDetails);
@@ -519,13 +530,18 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setWorkflowFeedback({
         kind: "success",
         undoActionId: historyAction?.id,
-        undoLabel: parts > 1 ? undefined : "Zuordnung rückgängig",
+        undoLabel: parts > 1 ? undefined : t("undoAssignment"),
         message:
-          `${countWithLabel(count, "Gesicht", "Gesichter")} „${labelOf(personName)}“ zugeordnet.` +
+          i18next.t("review:assignedToNamed", {
+            faces: countWithLabel(count, t("face"), t("faces"), i18next.language),
+            name: labelOf(personName),
+          }) +
           (parts > 1
-            ? ` Rückgängig machen kannst du das im Änderungsverlauf in ${parts} Schritten.` +
+            ? i18next.t("review:undoHistorySteps", { steps: parts }) +
               (count > MAX_HISTORY_STEP_FACES
-                ? ` Ein Schritt umfasst höchstens ${MAX_HISTORY_STEP_FACES.toLocaleString("de-DE")} Gesichter.`
+                ? i18next.t("review:maxFacesPerStep", {
+                    limit: MAX_HISTORY_STEP_FACES.toLocaleString(i18next.language),
+                  })
                 : "")
             : ""),
       });
@@ -540,7 +556,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   const suggestionMode = proposalDetail ? "groups" : suggestionModeChoice;
   const referenceHint = personReferenceHint(
     batch.state.references,
-    suggestionPersonName ? labelOf(suggestionPersonName) : "dieser Person",
+    suggestionPersonName ? labelOf(suggestionPersonName) : t("thisPerson"),
     perGroupCount,
   );
   const nextBatchVisible =
@@ -825,7 +841,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     return sortedOpenGroups.filter((group) => {
       const name = suggestedNames.get(group.cluster_id);
       return (
-        [groupTitle(group), groupNumberLabel(group.cluster_id), UNKNOWN_PERSON_LABEL].some(
+        [groupTitle(group), groupNumberLabel(group.cluster_id), t("needsReviewLabel")].some(
           (label) => label.toLocaleLowerCase("de").includes(openSearch),
         ) || Boolean(name && matchesPerson(personStore.index.find(name) ?? { name }, openSearch))
       );
@@ -856,15 +872,15 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         kind: "person" as const,
         label: personName,
         displayLabel: labelOf(personName),
-        description: "Alle Gesichtsgruppen dieser Person",
+        description: t("allFaceGroupsForThisPerson"),
         clusters: clusters.filter((cluster) => (cluster.person_name || "").trim() === personName),
       };
     }
     // The unnamed queue is ordered independently of the single group shown on the right.
     return {
       kind: "unknown" as const,
-      label: UNKNOWN_PERSON_LABEL,
-      description: "Alle neuen Gesichtsgruppen",
+      label: t("needsReviewLabel"),
+      description: t("allNewFaceGroups"),
       clusters: listedOpenClusters,
     };
   }, [
@@ -915,13 +931,15 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         const summary = clusters.find((cluster) => cluster.cluster_id === clusterId);
         return {
           key: `cluster-${clusterId}`,
-          label: summary?.cluster_label?.trim() || `Gruppe ${clusterId}`,
+          label:
+            summary?.cluster_label?.trim() ||
+            i18next.t("review:numberedGroup", { groupId: clusterId }),
           faces,
         };
       });
 
     if (ungrouped.length > 0) {
-      sections.push({ key: "ungrouped", label: "Einzelne Gesichter", faces: ungrouped });
+      sections.push({ key: "ungrouped", label: t("individualFaces"), faces: ungrouped });
     }
     return sections;
   }, [selectedReviewGroupKey, reviewGroupDetails, clusters]);
@@ -1095,10 +1113,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   ]);
   const faceGalleryContextLabel =
     selectedTarget?.type === "group"
-      ? `Kategorie: ${selectedReviewGroupSummary?.label || "Gesichter prüfen"}`
+      ? i18next.t("review:categoryName", {
+          category: selectedReviewGroupSummary?.label || t("reviewFaces"),
+        })
       : currentScope?.kind === "person"
-        ? `Person: ${currentScope.displayLabel}`
-        : `Kategorie: ${currentScope?.label || UNKNOWN_PERSON_LABEL}`;
+        ? i18next.t("review:personNameLabel", { person: currentScope.displayLabel })
+        : i18next.t("review:categoryName", {
+            category: currentScope?.label || t("needsReviewLabel"),
+          });
 
   useLayoutEffect(() => {
     const appended = appendedSectionFocus.current;
@@ -1219,7 +1241,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             face_count: actionSection?.faceCount ?? selectedSummary.face_count,
           })
         : groupNumberLabel(selectedTarget.clusterId)
-      : actionSection?.label || selectedReviewGroupSummary?.label || "Arbeitsliste";
+      : actionSection?.label || selectedReviewGroupSummary?.label || t("workList");
 
   const assignedClusters = useMemo(
     () => clusters.filter((cluster) => (cluster.person_name || "").trim()),
@@ -1288,7 +1310,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           ) {
             scheduleListRefreshRef.current?.(FINAL_REFRESH_DELAY_MS);
           }
-          throw new Error("Diese Gesichtsgruppe ist nicht mehr verfügbar.");
+          throw new Error(t("thisFaceGroupIsNoLongerAvailable"));
         }
         mergeClusterDetails({ [clusterId]: normalizeClusterDetails(details) });
         setClusterErrors((current) =>
@@ -1298,10 +1320,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         if (!signal.aborted)
           setClusterErrors((current) => ({
             ...current,
-            [clusterId]:
-              error instanceof Error
-                ? error.message
-                : "Die Gesichtsgruppe konnte nicht geladen werden.",
+            [clusterId]: error instanceof Error ? error.message : t("couldNotLoadTheFaceGroup"),
           }));
       } finally {
         if (!signal.aborted) updateLoadingClusterIds([clusterId], false);
@@ -1334,7 +1353,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         if (signal.aborted) return;
         personsLoadedRef.current = false;
         setPeopleStatus("error");
-        console.error("Fehler beim Laden der Personenliste:", error);
+        console.error("Could not load the people list:", error);
       })
       .finally(() => {
         if (!signal.aborted) personsLoadingRef.current = false;
@@ -1455,7 +1474,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       } catch {
         if (!request.signal.aborted) {
           captureSuggestionAnchor();
-          setSuggestionsError("Die Vorschläge konnten nicht geladen werden.");
+          setSuggestionsError(t("couldNotLoadSuggestions"));
         }
       } finally {
         if (suggestionRequest.current === request) {
@@ -1511,8 +1530,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setPersonSuggestionList(next);
       if (next.generation !== list.generation) setSuggestionRevision((revision) => revision + 1);
     } catch {
-      if (!request.signal.aborted)
-        setSuggestionsMoreError("Weitere Vorschläge konnten nicht geladen werden.");
+      if (!request.signal.aborted) setSuggestionsMoreError(t("couldNotLoadMoreSuggestions"));
     } finally {
       if (moreSuggestionsRequest.current === request) {
         moreSuggestionsRequest.current = null;
@@ -1588,7 +1606,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         cancelPendingNavigation();
         setWorkflowFeedback({
           kind: "error",
-          message: "Diese Gesichtsgruppe ist nicht mehr verfügbar. Die Übersicht ist geöffnet.",
+          message: t("thisFaceGroupIsNoLongerAvailableShowingThe"),
         });
         replaceWithOverview();
       }
@@ -1652,11 +1670,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         );
       } catch (error) {
         if (!signal.aborted && listRequestIdRef.current === requestId) {
-          setListError(
-            error instanceof Error
-              ? error.message
-              : "Die Gesichtsgruppen konnten nicht geladen werden.",
-          );
+          setListError(error instanceof Error ? error.message : t("couldNotLoadTheFaceGroups"));
         }
       } finally {
         if (!signal.aborted && listRequestIdRef.current === requestId) setIsListLoading(false);
@@ -1694,17 +1708,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           FACE_REVIEW_GROUP_PAGE_SIZE,
         );
         if (signal.aborted || detailsRequestIdRef.current !== requestId) return;
-        if (!details) throw new Error("Diese Archivkategorie ist nicht mehr verfügbar.");
+        if (!details) throw new Error(t("thisArchiveCategoryIsNoLongerAvailable"));
         setReviewGroupDetails(details);
         setArchiveError(undefined);
       } catch (error) {
         if (!signal.aborted && detailsRequestIdRef.current === requestId) {
           setArchiveError({
             group: groupKey,
-            text:
-              error instanceof Error
-                ? error.message
-                : "Die Gesichter im Archiv konnten nicht geladen werden.",
+            text: error instanceof Error ? error.message : t("couldNotLoadArchivedFaces"),
           });
         }
       } finally {
@@ -1740,7 +1751,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       if (!signal.aborted && detailsRequestIdRef.current === requestId) {
         setArchiveError({
           group: groupKey,
-          text: "Weitere Gesichter im Archiv konnten nicht geladen werden.",
+          text: t("couldNotLoadMoreArchivedFaces"),
         });
       }
     } finally {
@@ -2177,7 +2188,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       return;
     }
     setClusterLabelInput(
-      selectedSummary?.cluster_label?.trim() || `Gruppe ${selectedTarget.clusterId}`,
+      selectedSummary?.cluster_label?.trim() ||
+        i18next.t("review:numberedGroup", { groupId: selectedTarget.clusterId }),
     );
   }, [selectedSummary, selectedTarget]);
 
@@ -2350,7 +2362,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setArchiveSelection(null);
       setWorkflowFeedback({
         kind: "error",
-        message: "Diese Gesichtsgruppe ist im Archiv nicht mehr verfügbar.",
+        message: t("thisFaceGroupIsNoLongerAvailableInThe"),
       });
       replaceWithOverview();
     });
@@ -2563,8 +2575,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         if (selected.length)
           setWorkflowFeedback({
             kind: "success",
-            message:
-              "Die Gesichter wurden im Hintergrund neu gruppiert. Die geöffnete Gruppe und deine Auswahl bleiben erhalten.",
+            message: t("facesWereRegroupedInTheBackgroundYourOpenGroup"),
           });
       }
       setRemapVersion((version) => version + 1);
@@ -2649,8 +2660,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       }
       const detail = error instanceof Error ? error.message : "";
       const message = /stale|no longer|not found/i.test(detail)
-        ? "Mindestens ein Vorschlag hat sich geändert. Prüfe die aktualisierte Liste."
-        : detail || "Die Änderung konnte nicht gespeichert werden.";
+        ? t("atLeastOneSuggestionHasChangedCheckTheUpdated")
+        : detail || t("saveFailed");
       captureSuggestionAnchor();
       setWorkflowFeedback({ kind: "error", message });
       setSuggestionsPending(true);
@@ -2694,10 +2705,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         return {
           message:
             count === 1
-              ? "Ein Gesicht wurde zugeordnet."
-              : `${countWithLabel(count, "Gesicht", "Gesichter")} wurden zugeordnet.`,
+              ? t("oneFaceWasAssigned")
+              : i18next.t("review:assignedCount", {
+                  faces: countWithLabel(count, t("face"), t("faces"), i18next.language),
+                }),
           undoActionId: result.history_action?.id,
-          undoLabel: "Zuordnung rückgängig",
+          undoLabel: t("undoAssignment"),
         };
       },
       onPhotoConflict,
@@ -2743,9 +2756,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       rememberAssignedPerson(name);
       ensurePersonsLoaded(true);
       return {
-        message: `${countWithLabel(selected.length, "Gesicht", "Gesichter")} „${name}“ zugeordnet.`,
+        message: i18next.t("review:assignedToNamed", {
+          faces: countWithLabel(selected.length, t("face"), t("faces"), i18next.language),
+          name: name,
+        }),
         undoActionId: result.history_action?.id,
-        undoLabel: "Zuordnung rückgängig",
+        undoLabel: t("undoAssignment"),
       };
     });
   };
@@ -2760,7 +2776,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setPersonSuggestionList((current) =>
         withoutSuggestions(current, (listed) => listed.proposal_token !== item.proposal_token),
       );
-      return { message: "Vorschlag verworfen. Die Gruppe bleibt unter „Ohne Namen“." };
+      return { message: t("suggestionDismissedTheGroupStaysUnderUnnamed") };
     });
   };
 
@@ -2776,10 +2792,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       return {
         message:
           accepted === 1
-            ? "Eine Gruppe wurde aussortiert."
-            : `${countWithLabel(accepted, "Gruppe", "Gruppen")} wurden aussortiert.`,
+            ? t("oneGroupWasSetAside")
+            : i18next.t("review:archivedCount", {
+                faces: countWithLabel(accepted, t("group"), t("groups"), i18next.language),
+              }),
         undoActionId: history_action?.id,
-        undoLabel: "Änderung rückgängig",
+        undoLabel: t("undoChange"),
       };
     });
   };
@@ -2793,7 +2811,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setReviewSuggestions((items) =>
         items.filter((current) => current.cluster_id !== item.cluster_id),
       );
-      return { message: "Vorschlag verworfen. Die Gruppe bleibt unter „Ohne Namen“." };
+      return { message: t("suggestionDismissedTheGroupStaysUnderUnnamed") };
     });
   };
 
@@ -2851,8 +2869,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         if (!request.signal.aborted)
           setWorkflowFeedback({
             kind: "error",
-            message:
-              error instanceof Error ? error.message : "Das Foto konnte nicht geöffnet werden.",
+            message: error instanceof Error ? error.message : t("couldNotOpenThePhoto"),
           });
       }
     },
@@ -2869,20 +2886,20 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       const initialImage = await fetchFaceImage(faceId, token, request.signal);
       if (request.signal.aborted || !opener.isConnected || !opener.getClientRects().length) return;
       const face = initialImage.faces.find((item) => item.id === faceId);
-      if (!face) throw new Error("Das Gesicht wurde im Foto nicht gefunden.");
+      if (!face) throw new Error(t("couldNotFindTheFaceInThePhoto"));
       setFaceGallery({
         faces: [{ ...face, image_id: initialImage.id }],
         initialFaceId: faceId,
         initialImage,
         groupLabel: "",
-        contextLabel: "Vorschlag prüfen",
+        contextLabel: t("reviewSuggestion"),
         opener,
       });
     } catch (error) {
       if (request.signal.aborted || !opener.isConnected || !opener.getClientRects().length) return;
       setWorkflowFeedback({
         kind: "error",
-        message: error instanceof Error ? error.message : "Das Foto konnte nicht geöffnet werden.",
+        message: error instanceof Error ? error.message : t("couldNotOpenThePhoto"),
       });
     } finally {
       if (suggestionPhotoRequest.current === request) suggestionPhotoRequest.current = null;
@@ -3001,8 +3018,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     if (libraryIds.size !== 1 || libraryIds.has(undefined)) {
       const message =
         libraryIds.size > 1
-          ? "Die Auswahl enthält Gesichter aus unterschiedlichen Bibliotheksständen. Lade die Ansicht neu."
-          : "Der Bibliotheksstand dieser Auswahl konnte nicht geprüft werden. Lade die Gesichter erneut.";
+          ? t("theSelectedFacesComeFromDifferentLibraryStatesReload")
+          : t("couldNotVerifyTheLibraryForThisSelectionReload");
       setWorkflowFeedback({
         kind: "error",
         message,
@@ -3042,7 +3059,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           message: `${describeFaceAction(result.history_action)}.`,
           undoActionId: result.history_action.id,
           openSuggestions: action === "assign_person" && workspaceView === "open",
-          undoLabel: action === "assign_person" ? "Zuordnung rückgängig" : "Änderung rückgängig",
+          undoLabel: action === "assign_person" ? t("undoAssignment") : t("undoChange"),
           openUnnamed: action === "restore_to_manual_review",
         });
       } else if (action === "assign_person") {
@@ -3051,25 +3068,51 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           openSuggestions: workspaceView === "open",
           message:
             faceIds.length === 1
-              ? "Ein Gesicht wurde „" + personLabel(payload.person_name) + "“ zugewiesen."
-              : `${countWithLabel(faceIds.length, "Gesicht", "Gesichter")} wurden „${personLabel(payload.person_name)}“ zugewiesen.`,
+              ? t("oneFaceAssigned", { name: personLabel(payload.person_name) })
+              : i18next.t("review:assignedTargetCount", {
+                  faces: countWithLabel(faceIds.length, t("face"), t("faces"), i18next.language),
+                  name: personLabel(payload.person_name),
+                }),
         });
       } else if (action === "mark_unknown_person" || action === "mark_not_face") {
-        const reason = action === "mark_unknown_person" ? "unbekannte Person" : "Fehlerkennung";
+        const reason =
+          action === "mark_unknown_person" ? t("unknownPersonLabel") : t("falseDetection");
         setWorkflowFeedback({
           kind: "success",
-          message: `${countWithLabel(result.updated_count ?? faceIds.length, "Gesicht", "Gesichter")} als ${reason} aussortiert.`,
+          message: i18next.t("review:archivedAs", {
+            faces: countWithLabel(
+              result.updated_count ?? faceIds.length,
+              t("face"),
+              t("faces"),
+              i18next.language,
+            ),
+            category: reason,
+          }),
         });
       } else if (action === "restore_to_manual_review") {
         setWorkflowFeedback({
           kind: "success",
           openUnnamed: true,
-          message: `${countWithLabel(result.updated_count ?? faceIds.length, "Gesicht", "Gesichter")} erneut zur Prüfung vorgelegt.`,
+          message: i18next.t("review:queuedForReviewAgain", {
+            faces: countWithLabel(
+              result.updated_count ?? faceIds.length,
+              t("face"),
+              t("faces"),
+              i18next.language,
+            ),
+          }),
         });
       } else if (action === "remove_from_cluster") {
         setWorkflowFeedback({
           kind: "success",
-          message: `${countWithLabel(result.updated_count ?? faceIds.length, "Gesicht", "Gesichter")} aus der Gruppe gelöst.`,
+          message: i18next.t("review:detachedFromGroup", {
+            faces: countWithLabel(
+              result.updated_count ?? faceIds.length,
+              t("face"),
+              t("faces"),
+              i18next.language,
+            ),
+          }),
         });
       }
       if (action === "assign_person") {
@@ -3090,17 +3133,13 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         // Keep the marks and show them where they are now.
         setWorkflowFeedback({
           kind: "error",
-          message:
-            "Die Gesichter wurden inzwischen neu gruppiert. Deine Auswahl bleibt erhalten – prüfe sie und bestätige erneut.",
+          message: t("theFacesWereRegroupedYourSelectionHasBeenKept"),
         });
-        onFailure?.(
-          "Dieses Gesicht oder das Zielprofil hat sich geändert. Öffne das Gesicht erneut, bevor du es zuweist.",
-        );
+        onFailure?.(t("thisFaceOrTheTargetProfileHasChangedReopen"));
         await reloadSelection();
         return;
       }
-      const message =
-        error instanceof Error ? error.message : "Die Änderung konnte nicht gespeichert werden.";
+      const message = error instanceof Error ? error.message : t("saveFailed");
       setWorkflowFeedback({ kind: "error", message });
       onFailure?.(message);
     } finally {
@@ -3132,7 +3171,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       setGalleryAssignment({
         gallery,
         face,
-        error: "Dieses Gesicht ist nicht mehr in der offenen Gruppe.",
+        error: t("thisFaceIsNoLongerInTheOpenGroup"),
       });
       return;
     }
@@ -3146,7 +3185,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           gallery,
           ids: new Set([...(previous?.gallery === gallery ? previous.ids : []), face.id]),
           lastFaceId: face.id,
-          notice: `Gesicht „${labelOf(name)}“ zugeordnet.`,
+          notice: i18next.t("review:assignedSingleFace", { name: labelOf(name) }),
         }));
       },
       onFailure: (error) => setGalleryAssignment({ gallery, face, error }),
@@ -3273,8 +3312,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         kind: "error",
         message:
           lost === 1
-            ? "Eine ausgewählte Gruppe wurde im Hintergrund neu gruppiert. Prüfe die Auswahl."
-            : `${lost} ausgewählte Gruppen wurden im Hintergrund neu gruppiert. Prüfe die Auswahl.`,
+            ? t("aSelectedGroupWasRegroupedInTheBackgroundCheck")
+            : i18next.t("review:selectedGroupsRegrouped", { groups: lost }),
       });
     // Only a changed list can make a selected group vanish.
   }, [clusters, listReady]);
@@ -3350,15 +3389,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         faces.some((face) => !canArchiveUnnamedFace(face))
       ) {
         await loadSidebarData(true);
-        throw new Error("Die gewählten Gruppen haben sich geändert. Prüfe die Auswahl erneut.");
+        throw new Error(t("theSelectedGroupsHaveChangedCheckYourSelectionAgain"));
       }
       confirmSortOut(action, faces, groups.length, true);
     } catch (error) {
       if (!signal.aborted && currentSortOutContext.current === requestContext)
         setWorkflowFeedback({
           kind: "error",
-          message:
-            error instanceof Error ? error.message : "Die Gruppen konnten nicht geprüft werden.",
+          message: error instanceof Error ? error.message : t("couldNotCheckTheGroups"),
         });
     } finally {
       preparingSortOut.current = false;
@@ -3385,8 +3423,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           kind: "error",
           message:
             changed.length === 1
-              ? "Eine ausgewählte Gruppe wurde inzwischen geändert. Prüfe die Auswahl und versuche es erneut."
-              : `${formatCount(changed.length)} ausgewählte Gruppen wurden inzwischen geändert. Prüfe die Auswahl und versuche es erneut.`,
+              ? t("aSelectedGroupHasChangedCheckYourSelectionAnd")
+              : i18next.t("review:selectedGroupsChanged", {
+                  groups: formatCount(changed.length, i18next.language),
+                }),
         });
         await loadSidebarData(true);
         return;
@@ -3395,7 +3435,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       if (faces.length > MAX_GROUP_ACTION_FACES) {
         setWorkflowFeedback({
           kind: "error",
-          message: `Wähle Gruppen mit höchstens ${formatCount(MAX_GROUP_ACTION_FACES)} Gesichtern auf einmal aus.`,
+          message: i18next.t("review:selectionFaceLimit", {
+            limit: formatCount(MAX_GROUP_ACTION_FACES, i18next.language),
+          }),
         });
         return;
       }
@@ -3403,8 +3445,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       if (libraryIds.size !== 1 || libraryIds.has(undefined)) {
         setWorkflowFeedback({
           kind: "error",
-          message:
-            "Die Auswahl stammt aus unterschiedlichen Bibliotheksständen. Lade die Ansicht neu.",
+          message: t("theSelectionComesFromDifferentLibraryStatesReloadThis"),
         });
         await loadSidebarData(true);
         return;
@@ -3431,15 +3472,19 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       if (signal.aborted) return;
       clearGroupSelection();
       setAssignmentRevision((value) => value + 1);
-      const groups = countWithLabel(ids.length, "Gruppe", "Gruppen");
+      const groups = countWithLabel(ids.length, t("group"), t("groups"), i18next.language);
       setWorkflowFeedback({
         kind: "success",
         undoActionId: result.history_action?.id,
-        undoLabel: "Zuordnung rückgängig",
+        undoLabel: t("undoAssignment"),
         openSuggestions: true,
         message: result.history_action
           ? `${describeFaceAction(result.history_action)} (${groups}).`
-          : `${countWithLabel(faces.length, "Gesicht", "Gesichter")} aus ${groups} „${personLabel(name)}“ zugewiesen.`,
+          : i18next.t("review:assignedFacesFromGroups", {
+              faces: countWithLabel(faces.length, t("face"), t("faces"), i18next.language),
+              groups,
+              name: personLabel(name),
+            }),
       });
       rememberAssignedPerson(name);
       ensurePersonsLoaded(true);
@@ -3455,16 +3500,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       if ((error as { status?: number }).status === 409) {
         setWorkflowFeedback({
           kind: "error",
-          message:
-            "Die ausgewählten Gruppen wurden inzwischen geändert. Deine Auswahl bleibt erhalten – prüfe sie und bestätige erneut.",
+          message: t("theSelectedGroupsHaveChangedYourSelectionHasBeen"),
         });
         await loadSidebarData(true);
         return;
       }
       setWorkflowFeedback({
         kind: "error",
-        message:
-          error instanceof Error ? error.message : "Die Änderung konnte nicht gespeichert werden.",
+        message: error instanceof Error ? error.message : t("saveFailed"),
       });
     } finally {
       setGroupProgress(undefined);
@@ -3637,10 +3680,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       await refreshAfterWrite(write, refreshAllData);
       return true;
     } catch (error) {
-      console.error("Fehler beim Umbenennen des Clusters:", error);
-      setModalError(
-        error instanceof Error ? error.message : "Die Gruppe konnte nicht umbenannt werden.",
-      );
+      console.error("Could not rename the face group:", error);
+      setModalError(error instanceof Error ? error.message : t("couldNotRenameTheGroup"));
       return false;
     } finally {
       setIsMutating(false);
@@ -3669,17 +3710,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         profile.name !== sourceName ||
         (libraryId !== undefined && profile.assignment_library_id !== libraryId)
       ) {
-        throw new Error("Die Zuordnung hat sich geändert. Prüfe die aktualisierte Gesichtsgruppe.");
+        throw new Error(t("theAssignmentChangedCheckTheUpdatedFaceGroup"));
       }
       setManagedPerson(profile);
     } catch (error) {
       if (!request.signal.aborted && !librarySignal.aborted)
         setWorkflowFeedback({
           kind: "error",
-          message:
-            error instanceof Error
-              ? error.message
-              : "Das Personenprofil konnte nicht geladen werden.",
+          message: error instanceof Error ? error.message : t("couldNotLoadTheProfile"),
         });
     } finally {
       if (!request.signal.aborted) setManagementLoading(false);
@@ -3697,23 +3735,21 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     const actions: Array<{ action: BatchActionType; label: string; description: string }> = [
       {
         action: "mark_unknown_person",
-        label: SORT_OUT_LABELS.mark_unknown_person,
-        description:
-          "Legt die Gesichter als unbekannte Person ab und berücksichtigt diese Entscheidung künftig.",
+        label: t(SORT_OUT_LABELS.mark_unknown_person),
+        description: t("marksTheFacesAsUnknownAndRemembersThisDecision"),
       },
       {
         action: "mark_not_face",
-        label: SORT_OUT_LABELS.mark_not_face,
-        description: "Legt Fehlerkennungen ab und berücksichtigt diese Entscheidung künftig.",
+        label: t(SORT_OUT_LABELS.mark_not_face),
+        description: t("marksFalseDetectionsAndRemembersThisDecision"),
       },
     ];
 
     if (selectedTarget.type === "cluster") {
       actions.push({
         action: "remove_from_cluster",
-        label: "Aus Gesichtsgruppe lösen",
-        description:
-          "Löst die ausgewählten Gesichter aus dieser Gruppe und legt sie erneut zur Prüfung vor.",
+        label: t("removeFromFaceGroup"),
+        description: t("removesTheSelectedFacesFromThisGroupAndReturns"),
       });
     }
 
@@ -3723,8 +3759,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     ) {
       actions.push({
         action: "restore_to_manual_review",
-        label: "Erneut prüfen",
-        description: "Legt die Gesichter erneut unter „Ohne Namen“ zur Prüfung vor.",
+        label: t("reviewAgain"),
+        description: t("returnsTheFacesToUnnamedForReview"),
       });
     }
 
@@ -3876,23 +3912,25 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         className={primary ? "primary-button" : "cluster-action-button"}
         title={
           requiresSelection && removableFaceIds.length === 0
-            ? "Zuerst Gesichter dieser Gruppe markieren"
+            ? t("selectFacesFromThisGroupFirst")
             : item.description
         }
         disabled={isMutating || actionCount === 0}
         onClick={() => runQuickAction(item.action)}
       >
         {item.label}
-        {actionCount > 0 && ` (${countWithLabel(actionCount, "Gesicht", "Gesichter")})`}
+        {actionCount > 0 &&
+          ` (${countWithLabel(actionCount, t("face"), t("faces"), i18next.language)})`}
       </button>
     );
   };
 
   const groupSelectionPanel = workspaceView === "open" && selectedGroupIds.length > 0 && (
-    <section className="cluster-group-selection" aria-label="Ausgewählte Gruppen">
+    <section className="cluster-group-selection" aria-label={t("selectedGroups")}>
       <p role="status">
-        {countWithLabel(selectedGroupIds.length, "Gruppe", "Gruppen")} ausgewählt ·{" "}
-        {countWithLabel(selectedGroupFaceCount, "Gesicht", "Gesichter")}
+        {countWithLabel(selectedGroupIds.length, t("group"), t("groups"), i18next.language)}{" "}
+        {t("selectedLabelLabel")}{" "}
+        {countWithLabel(selectedGroupFaceCount, t("face"), t("faces"), i18next.language)}
         {groupLimit && (
           <span className="cluster-group-selection__limit"> {groupLimitText(groupLimit)}</span>
         )}
@@ -3905,9 +3943,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           disabled={isMutating}
           onClick={() => setGroupAssignmentOpen(true)}
         >
-          Person zuweisen
+          {t("assign")}
         </button>
-        <ActionPopover label="Aussortieren…">
+        <ActionPopover label={t("discard")}>
           {SORT_OUT_REASONS.map((action) => (
             <button
               key={action}
@@ -3916,7 +3954,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               disabled={isMutating}
               onClick={() => void prepareGroupSortOut(action)}
             >
-              {SORT_OUT_LABELS[action]}
+              {t(SORT_OUT_LABELS[action])}
             </button>
           ))}
         </ActionPopover>
@@ -3932,11 +3970,11 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     workspaceView !== "suggestions" &&
     !sharedReviewActive;
   const correctionHeading = correctionName
-    ? `Zuordnungen von ${labelOf(correctionName)}`
-    : "Zuordnungen korrigieren";
+    ? t("personAssignments", { name: labelOf(correctionName) })
+    : t("correctAssignments");
   const suggestionHeading = suggestionPersonName
-    ? `Vorschläge für ${labelOf(suggestionPersonName)}`
-    : "Vorschläge für diese Person";
+    ? t("forPerson", { name: labelOf(suggestionPersonName) })
+    : t("personSuggestions");
   const correctionLoading =
     profileCorrection &&
     (workspaceView !== "people" ||
@@ -4017,15 +4055,15 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     isMutating && {
       kind: "saving",
       text: groupProgress
-        ? `Gesichter werden geladen … ${formatCount(groupProgress.done)} von ${formatCount(groupProgress.total)} Gruppen`
-        : "Änderung wird gespeichert …",
+        ? i18next.t("review:loadingFacesFromGroups", {
+            loaded: formatCount(groupProgress.done, i18next.language),
+            total: formatCount(groupProgress.total, i18next.language),
+          })
+        : t("savingChange"),
     },
     autoReviewStatus && {
       kind: "refreshing",
-      text:
-        listReady && suggestionCount > 0
-          ? "Hinweise werden aktualisiert …"
-          : "Prüfbereiche werden geladen …",
+      text: listReady && suggestionCount > 0 ? t("updatingFindings") : t("loadingReviewScopes"),
     },
   ]);
   const feedbackShown = Boolean(workflowFeedback) && reviewStatus === feedbackStatus;
@@ -4033,7 +4071,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     faceGallery &&
     faceGallery === lastGalleryArchiveAttempt.current &&
     workflowFeedback?.kind === "error"
-      ? `${workflowFeedback.message} Schließe das Original und prüfe das Gesicht erneut.`
+      ? i18next.t("review:recheckAfterOriginal", { change: workflowFeedback.message })
       : undefined;
   const suggestionPaneShown =
     workspaceView === "suggestions" && !sharedReviewActive && !profileCorrection;
@@ -4110,10 +4148,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   disabled={isMutating}
                   aria-label={workflowFeedback.undoLabel}
                   aria-keyshortcuts="Control+Z"
-                  title="Strg+Z macht die letzte Änderung rückgängig."
+                  title={t("ctrlZUndoesTheLastChange")}
                   onClick={noticeUndo}
                 >
-                  Rückgängig
+                  {t("undo")}
                 </button>
               )}
             {workflowFeedback.openUnnamed &&
@@ -4125,7 +4163,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   disabled={isMutating}
                   onClick={() => selectWorkspaceView("open")}
                 >
-                  Ohne Namen öffnen
+                  {t("openUnnamed")}
                 </button>
               )}
             {workflowFeedback.openSuggestions &&
@@ -4135,10 +4173,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   type="button"
                   className="secondary-button"
                   disabled={isMutating}
-                  aria-label="Weitere passende Gesichter prüfen"
+                  aria-label={t("reviewMoreMatchingFaces")}
                   onClick={() => selectWorkspaceView("suggestions")}
                 >
-                  Vorschläge prüfen
+                  {t("reviewSuggestions")}
                 </button>
               )}
           </>
@@ -4152,7 +4190,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
     (importJobs.length > 0 || importJobId) && (
       <div className="review-import-scope">
         <label>
-          <span>Gesichtsgruppen filtern</span>
+          <span>{t("filterFaceGroups")}</span>
           <select
             value={importJobId ?? ""}
             disabled={isMutating}
@@ -4162,13 +4200,13 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               onNavigateReview?.({ reviewView: "open", importJobId: jobId || undefined });
             }}
           >
-            <option value="">Alle offenen</option>
+            <option value="">{t("allOpen")}</option>
             {importJobId && !importJobs.some((job) => job.id === importJobId) && (
-              <option value={importJobId}>Aus diesem Import</option>
+              <option value={importJobId}>{t("fromThisImport")}</option>
             )}
             {importJobs.map((job) => (
               <option key={job.id} value={job.id}>
-                Import: {importReviewLabel(job)}
+                {t("importScope", { folder: importReviewLabel(job) })}
               </option>
             ))}
           </select>
@@ -4178,13 +4216,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
   const importScopeStatus = importReview?.review_ready && !partialImportShown && (
     <p className="review-load-status" role="status">
       {importGroupsPending
-        ? "Gesichtsgruppen werden geladen …"
+        ? t("loadingFaceGroups")
         : openClusters.length === 0
-          ? "Keine offenen Gesichter aus diesem Import."
+          ? t("noOpenFacesFromThisImport")
           : countWithLabel(
               openClusters.length,
-              "Gruppe aus diesem Import",
-              "Gruppen aus diesem Import",
+              t("groupFromThisImport"),
+              t("groupsFromThisImport"),
+              i18next.language,
             )}
     </p>
   );
@@ -4222,6 +4261,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
       peopleStatus={peopleStatus}
       busy={isMutating}
       faceCount={assignFaceIds.length}
+      previewFaceIds={assignFaceIds}
       wholeGroup={wholeGroupSelected || wholeGroupByDefault}
       currentPersonName={profileCorrection ? profileName : undefined}
       explicitScope
@@ -4256,7 +4296,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         focusAssignmentEntry();
       }}
     >
-      Ganze Gruppe auswählen ({countWithLabel(actionSectionFaceIds.length, "Gesicht", "Gesichter")})
+      {t("wholeGroupSelect", { faces: t("faces", { count: actionSectionFaceIds.length }) })}
     </button>
   );
   return (
@@ -4282,12 +4322,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         <header className="review-page__header">
           <h1 tabIndex={-1} data-workspace-entry-heading>
             {partialImportShown
-              ? "Verarbeitete Gesichter prüfen"
+              ? t("reviewProcessed")
               : profileCorrection
                 ? correctionHeading
                 : suggestionPersonId !== undefined
                   ? suggestionHeading
-                  : "Personen"}
+                  : t("people")}
           </h1>
         </header>
         {!sharedReviewActive && !proposalDetail && (
@@ -4303,7 +4343,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                 className="secondary-button cluster-compact-back"
                 onClick={() => onNavigateReview?.({ reviewView: "open" })}
               >
-                <span aria-hidden="true">←</span> Zu offenen Gruppen
+                <span aria-hidden="true">←</span> {t("goToOpenGroups")}
               </button>
             ) : (
               (hasCompactDetail ||
@@ -4328,7 +4368,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   }}
                 >
                   <span aria-hidden="true">←</span>{" "}
-                  {hasCompactDetail ? "Zur Gruppenliste" : "Gruppenübersicht"}
+                  {hasCompactDetail ? t("toList") : t("groupOverview")}
                 </button>
               )
             )}
@@ -4406,7 +4446,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           <div className="review-load-error" role="alert">
             <p>
               {listError}
-              {listReady && " Die zuletzt geladenen Gruppen bleiben sichtbar."}
+              {listReady && t("theLastGroupsLoadedRemainVisible")}
             </p>
             <button
               type="button"
@@ -4414,7 +4454,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               disabled={isListLoading}
               onClick={() => void loadSidebarData(false, true)}
             >
-              Gesichtsgruppen erneut laden
+              {t("reloadFaceGroups")}
             </button>
           </div>
         )}
@@ -4432,7 +4472,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               className="secondary-button"
               onClick={() => setSuggestionModeChoice("groups")}
             >
-              Zur Vorschlagsliste
+              {t("backToSuggestionList")}
             </button>
             {savedReviewFilters}
           </div>
@@ -4465,7 +4505,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                       className="secondary-button review-queue__batch-entry"
                       onClick={() => setSuggestionModeChoice("person")}
                     >
-                      Sammelprüfung nach Person
+                      {t("batchReviewByPerson")}
                     </button>
                   )}
                 </>
@@ -4532,7 +4572,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           className="review-import-context"
           title={selectedImport ? importReviewLabel(selectedImport) : undefined}
         >
-          {selectedImport ? `Import: ${importReviewLabel(selectedImport)}` : "Aus diesem Import"}
+          {selectedImport
+            ? i18next.t("review:importScope", { folder: importReviewLabel(selectedImport) })
+            : t("fromThisImport")}
         </p>
       )}
       {importJobId && !sharedReviewActive && workspaceView === "open" && partialImportShown && (
@@ -4549,7 +4591,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                 kind: "success",
                 message: `${describeFaceAction(action)}.`,
                 undoActionId: action.id,
-                undoLabel: "Zuordnung rückgängig",
+                undoLabel: t("undoAssignment"),
               });
             }}
           />
@@ -4565,14 +4607,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           <div className="review-load-error" role="alert">
             <p>{importReviewError}</p>
             <button type="button" className="secondary-button" onClick={refreshImportReview}>
-              Erneut laden
+              {t("retry")}
             </button>
           </div>
         ) : (
           <p className="review-load-status" role="status">
-            {importReview
-              ? "Gesichter werden verarbeitet."
-              : "Gesichter aus dem Import werden geladen …"}
+            {importReview ? t("processingFaces") : t("loadingFacesFromThisImport")}
           </p>
         ))}
       {workspaceView !== "suggestions" &&
@@ -4589,7 +4629,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               ref={sidebarRef}
               hidden={compactDetail || profileCorrection}
               tabIndex={-1}
-              aria-label="Gesichtsgruppen und Suche"
+              aria-label={t("faceGroupsAndSearch")}
             >
               {importScopeInQueue && importScopeStatus}
               <ClusterList
@@ -4660,17 +4700,17 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
               <div className="cluster-workspace__main">
                 {compactRoutePending || correctionLoading || (isListLoading && !listReady) ? (
                   <div role="status" style={{ opacity: 0.7, paddingTop: 24, textAlign: "center" }}>
-                    Ansicht wird geladen…
+                    {t("loadingView")}
                   </div>
                 ) : evidenceFirst && openSearch && listedOpenClusters.length === 0 ? (
                   <div role="status" className="cluster-nav-empty-state">
-                    <p>Keine Gesichtsgruppe passt zur Suche „{clusterSearch.trim()}“.</p>
+                    <p>{t("noGroupSearch", { query: clusterSearch.trim() })}</p>
                     <button
                       type="button"
                       className="secondary-button"
                       onClick={() => setClusterSearch("")}
                     >
-                      Suche zurücksetzen
+                      {t("resetSearch")}
                     </button>
                   </div>
                 ) : evidenceFirst && listedOpenClusters.length === 0 && !listError ? (
@@ -4682,10 +4722,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   >
                     <p>
                       {openSize !== "all"
-                        ? "Keine offenen Gruppen in dieser Größe."
+                        ? t("noOpenGroupsOfThisSize")
                         : importJobId
-                          ? "Keine offenen Gruppen aus diesem Import."
-                          : "Keine offenen Gruppen mehr."}
+                          ? t("noOpenGroupsFromThisImport")
+                          : t("noOpenGroupsLeft")}
                     </p>
                     {openSize !== "all" && (
                       <button
@@ -4693,7 +4733,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                         className="secondary-button"
                         onClick={() => setOpenSize("all")}
                       >
-                        Alle Größen anzeigen
+                        {t("showAllSizes")}
                       </button>
                     )}
                   </div>
@@ -4717,7 +4757,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                       <div className="cluster-detail-topbar__summary">
                         {selectingFaces ? (
                           <span className="cluster-detail-selection" role="status">
-                            {formatCount(checkedFaceIds.length)} ausgewählt
+                            {formatCount(checkedFaceIds.length, i18next.language)}{" "}
+                            {t("selectedLabel")}
                           </span>
                         ) : (
                           <div className="cluster-detail-topbar__identity">
@@ -4750,11 +4791,12 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                         !selectedSummary.cluster_label?.trim()
                                       ? countWithLabel(
                                           actionSection?.faceCount ?? selectedSummary.face_count,
-                                          "Gesicht",
-                                          "Gesichter",
+                                          t("face"),
+                                          t("faces"),
+                                          i18next.language,
                                         )
                                       : selectedReviewGroupKey === "not_face"
-                                        ? "Fehlerkennungen"
+                                        ? t("falseDetections")
                                         : selectedClusterLabel}
                                 </strong>
                                 {workspaceView === "open" &&
@@ -4763,8 +4805,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                       {" · "}
                                       {countWithLabel(
                                         actionSection?.faceCount ?? selectedSummary.face_count,
-                                        "Gesicht",
-                                        "Gesichter",
+                                        t("face"),
+                                        t("faces"),
+                                        i18next.language,
                                       )}
                                     </span>
                                   )}
@@ -4782,14 +4825,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                           <div
                             className="cluster-queue-step"
                             role="group"
-                            aria-label="Gruppen wechseln"
+                            aria-label={t("groupNavigation")}
                           >
                             <button
                               className="cluster-queue-step__button"
                               type="button"
-                              aria-label="Vorherige Gruppe"
+                              aria-label={t("prevGroup")}
                               aria-keyshortcuts="K"
-                              title="Vorherige Gruppe (K)"
+                              title={t("previousGroupK")}
                               aria-disabled={previousGroup === undefined || isMutating}
                               onClick={() => {
                                 if (previousGroup !== undefined && !isMutating)
@@ -4803,16 +4846,20 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                             <span
                               className="cluster-queue-step__position"
                               role="status"
-                              aria-label={`Gruppe ${formatCount(queueIndex + 1)} von ${formatCount(scopedClusterIds.length)}`}
+                              aria-label={i18next.t("review:groupPosition", {
+                                position: formatCount(queueIndex + 1, i18next.language),
+                                total: formatCount(scopedClusterIds.length, i18next.language),
+                              })}
                             >
-                              {formatCount(queueIndex + 1)} / {formatCount(scopedClusterIds.length)}
+                              {formatCount(queueIndex + 1, i18next.language)} /{" "}
+                              {formatCount(scopedClusterIds.length, i18next.language)}
                             </span>
                             <button
                               className="cluster-queue-step__button"
                               type="button"
-                              aria-label="Nächste Gruppe"
+                              aria-label={t("nextGroup")}
                               aria-keyshortcuts="J"
-                              title="Nächste Gruppe ohne Änderung (J)"
+                              title={t("nextGroupWithoutChangesJ")}
                               aria-disabled={nextGroup === undefined || isMutating}
                               onClick={() => {
                                 if (nextGroup !== undefined && !isMutating)
@@ -4837,10 +4884,14 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               type="button"
                               data-review-primary
                               disabled={isMutating}
-                              title={`Ganze Gruppe „${labelOf(matchingSuggestion.person_name)}“ zuweisen`}
+                              title={i18next.t("review:assignWholeNamedGroup", {
+                                group: labelOf(matchingSuggestion.person_name),
+                              })}
                               onClick={acceptMatchingSuggestion}
                             >
-                              <span>Das ist {labelOf(matchingSuggestion.person_name)}</span>
+                              <span>
+                                {t("thisIsLabel")} {labelOf(matchingSuggestion.person_name)}
+                              </span>
                             </button>
                           )}
                           {assignFaceIds.length > 0 && (
@@ -4853,27 +4904,26 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               type="button"
                               data-review-primary={!showQuickSuggestion || undefined}
                               aria-haspopup="dialog"
-                              aria-label={
-                                showQuickSuggestion ? "Andere Person zuweisen" : undefined
-                              }
+                              aria-label={showQuickSuggestion ? t("assignOther") : undefined}
                               disabled={isMutating}
                               onClick={openAssignmentEditor}
                             >
-                              {showQuickSuggestion ? "Andere Person…" : "Person zuweisen"}
+                              {showQuickSuggestion ? t("otherPerson") : t("assign")}
                             </button>
                           )}
 
                           {workspaceView === "open" &&
                             (hasFaceSelection || canSortOutEntireGroup) && (
-                              <ActionPopover key={actionSection?.key} label="Aussortieren…">
+                              <ActionPopover key={actionSection?.key} label={t("discard")}>
                                 <p className="cluster-secondary-actions__scope">
-                                  {hasFaceSelection ? "Auswahl" : "Ganze Gruppe"} ·{" "}
+                                  {hasFaceSelection ? t("selection") : t("wholeGroup")} ·{" "}
                                   {countWithLabel(
                                     hasFaceSelection
                                       ? checkedFaceIds.length
                                       : entireGroupFaces.length,
-                                    "Gesicht",
-                                    "Gesichter",
+                                    t("face"),
+                                    t("faces"),
+                                    i18next.language,
                                   )}
                                 </p>
                                 {SORT_OUT_REASONS.map((action) => (
@@ -4888,7 +4938,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                         : confirmSortOut(action, entireGroupFaces, 1)
                                     }
                                   >
-                                    {SORT_OUT_LABELS[action]}
+                                    {t(SORT_OUT_LABELS[action])}
                                   </button>
                                 ))}
                               </ActionPopover>
@@ -4899,8 +4949,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                             data-face-selection-toggle
                             disabled={isMutating}
                             aria-pressed={selectingFaces}
-                            aria-label={!selectingFaces ? "Gesichter auswählen" : undefined}
-                            title={!selectingFaces ? "Gesichter auswählen" : undefined}
+                            aria-label={!selectingFaces ? t("selectFaces") : undefined}
+                            title={!selectingFaces ? t("selectFaces") : undefined}
                             onClick={() => {
                               if (selectingFaces) setSelectedFaceIds([]);
                               setFaceSelectionMode(!selectingFaces);
@@ -4910,7 +4960,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               <rect x="4" y="4" width="16" height="16" rx="3" />
                               <path d="m8 12 3 3 5-6" />
                             </svg>
-                            <span>{selectingFaces ? "Auswahl beenden" : "Auswählen"}</span>
+                            <span>{selectingFaces ? t("endSelect") : t("select")}</span>
                           </button>
                           {!profileCorrection && selectedSummary?.person_name?.trim() && (
                             <button
@@ -4921,9 +4971,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                 void openPersonManagement(selectedSummary.person_name!.trim())
                               }
                             >
-                              {managementLoading
-                                ? "Personenprofil wird geladen …"
-                                : "Person bearbeiten"}
+                              {managementLoading ? t("loadingProfile") : t("editPerson")}
                             </button>
                           )}
                           {secondaryActions.length > 0 &&
@@ -4931,8 +4979,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               <ActionPopover
                                 label={
                                   workspaceView === "open"
-                                    ? "Weitere Gruppenaktionen"
-                                    : "Weitere Aktionen"
+                                    ? t("moreGroupActions")
+                                    : t("moreActionsLabel")
                                 }
                                 triggerText={workspaceView === "open" ? "…" : undefined}
                                 key={selectedClusterId ?? selectedReviewGroupKey ?? "default"}
@@ -4945,7 +4993,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                     disabled={isMutating}
                                     onClick={() => setDetailModal({ type: "rename_cluster" })}
                                   >
-                                    Gesichtsgruppe umbenennen
+                                    {t("renameFaceGroup")}
                                   </button>
                                 )}
                                 {secondaryActions
@@ -4960,8 +5008,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                 {selectedTarget.type === "cluster" &&
                                   checkedFaceIds.length > removableFaceIds.length && (
                                     <p className="cluster-secondary-actions__scope">
-                                      „Aus Gesichtsgruppe lösen“ betrifft nur die markierten
-                                      Gesichter der geöffneten Gruppe.
+                                      {t("removeFromFaceGroupAffectsOnlyTheSelectedFaces")}
                                     </p>
                                   )}
                               </ActionPopover>
@@ -4982,13 +5029,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                                       focusAssignmentEntry();
                                     }}
                                   >
-                                    Nur neue auswählen (
-                                    {countWithLabel(
-                                      actionSectionNewFaceIds.length,
-                                      "Gesicht",
-                                      "Gesichter",
-                                    )}
-                                    )
+                                    {t("newFacesSelect", {
+                                      faces: t("faces", { count: actionSectionNewFaceIds.length }),
+                                    })}
                                   </button>
                                 )}
                             </div>
@@ -5006,8 +5049,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                         <div className="review-load-error" role="alert">
                           <p>
                             {selectedArchiveError}
-                            {detailSections.length > 0 &&
-                              " Die zuletzt geladenen Gesichter bleiben sichtbar."}
+                            {detailSections.length > 0 && t("theLastFacesLoadedRemainVisible")}
                           </p>
                           <button
                             type="button"
@@ -5015,13 +5057,13 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                             disabled={isDetailsLoading}
                             onClick={() => void loadTargetDetails(selectedTarget, true)}
                           >
-                            Archivgesichter erneut laden
+                            {t("reloadArchivedFaces")}
                           </button>
                         </div>
                       )}
                       {isDetailsLoading && detailSections.length === 0 && !selectedArchiveError ? (
                         <div role="status" className="review-load-status">
-                          Gesichter werden geladen…
+                          {t("loadingFacesLabel")}
                         </div>
                       ) : (
                         <div className="cluster-group-stack">
@@ -5031,7 +5073,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               type="button"
                               onClick={showEarlierSections}
                             >
-                              Frühere Gruppen anzeigen
+                              {t("showEarlierGroups")}
                             </button>
                           )}
                           {visibleSections.map((section) => (
@@ -5077,8 +5119,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                               type="button"
                               onClick={showLaterSections}
                             >
-                              Weitere {Math.min(SECTION_BATCH_SIZE, hiddenSectionCount)} Gruppen
-                              anzeigen
+                              {t("more")} {Math.min(SECTION_BATCH_SIZE, hiddenSectionCount)}{" "}
+                              {t("showGroups")}
                             </button>
                           )}
                           {selectedTarget.type === "group" &&
@@ -5105,13 +5147,13 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                             className="secondary-button"
                             onClick={() => ensurePersonsLoaded(true)}
                           >
-                            Personenliste erneut laden
+                            {t("reloadPeople")}
                           </button>
                         ) : (
-                          "Für diese Person sind keine Zuordnungen verfügbar."
+                          t("noAssignmentsAreAvailableForThisPerson")
                         )
                       ) : (
-                        "Kein Eintrag ausgewählt."
+                        t("noEntrySelected")
                       )}
                     </div>
                   )
@@ -5140,18 +5182,15 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             >
               <header className="cluster-action-modal__header">
                 <div>
-                  <span className="cluster-control-card__eyebrow">Gesichtsgruppe verwalten</span>
-                  <h2 id="cluster-rename-title">Gesichtsgruppe umbenennen</h2>
-                  <p>
-                    Gib der Gruppe bei Bedarf einen kurzen Namen, zum Beispiel „Kindheit“ oder
-                    „Profil“.
-                  </p>
+                  <span className="cluster-control-card__eyebrow">{t("manageFaceGroup")}</span>
+                  <h2 id="cluster-rename-title">{t("renameFaceGroup")}</h2>
+                  <p>{t("giveTheGroupAShortNameIfNeededSuch")}</p>
                 </div>
                 <button
                   className="modal-close-button"
                   onClick={() => setDetailModal(null)}
                   disabled={isMutating}
-                  aria-label="Schließen"
+                  aria-label={t("close")}
                   type="button"
                 >
                   ×
@@ -5178,7 +5217,9 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                       });
                     }
                   }}
-                  placeholder={`Gruppe ${selectedTarget.clusterId}`}
+                  placeholder={i18next.t("review:numberedGroup", {
+                    groupId: selectedTarget.clusterId,
+                  })}
                   disabled={isMutating}
                 />
               </div>
@@ -5194,7 +5235,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   disabled={isMutating}
                   type="button"
                 >
-                  Abbrechen
+                  {t("cancel")}
                 </button>
                 <button
                   className="primary-button"
@@ -5206,7 +5247,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                   }
                   type="button"
                 >
-                  Speichern
+                  {t("save")}
                 </button>
               </footer>
             </section>
@@ -5241,7 +5282,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             }}
           >
             <DialogFrame
-              title="Person zuweisen"
+              title={t("assign")}
               className="review-person-picker"
               busy={isMutating}
               onClose={() => setGroupAssignmentOpen(false)}
@@ -5254,7 +5295,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
                 faceCount={selectedGroupFaceCount}
                 wholeGroup={false}
                 explicitScope
-                inputLabel="Person für die ausgewählten Gruppen suchen oder neuen Namen eingeben"
+                inputLabel={t("assignGroupLabel")}
                 onRetry={() => ensurePersonsLoaded(true)}
                 onCancel={() => setGroupAssignmentOpen(false)}
                 onAssign={(name, id) => void assignSelectedGroups(name, id)}
@@ -5281,7 +5322,7 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             }}
           >
             <DialogFrame
-              title="Person zuweisen"
+              title={t("assign")}
               className="review-person-picker"
               busy={isMutating}
               onClose={() => setAssignmentEditorOpen(false)}
@@ -5298,8 +5339,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
         )}
       {wholeGroupConfirm && (
         <ConfirmActionDialog
-          title="Ganze Gruppe zuordnen?"
-          confirmLabel={`Alle ${formatCount(wholeGroupConfirm.count)} Gesichter zuordnen`}
+          title={t("assignTheWholeGroup")}
+          confirmLabel={i18next.t("review:assignAllFaces", {
+            total: formatCount(wholeGroupConfirm.count, i18next.language),
+          })}
           onClose={() => setWholeGroupConfirm(undefined)}
           onConfirm={() => {
             const confirmed = wholeGroupConfirm;
@@ -5308,10 +5351,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           }}
         >
           <p>
-            Ohne Markierung gilt „{wholeGroupConfirm.personName}“ für alle{" "}
-            {formatCount(wholeGroupConfirm.count)} Gesichter dieser Gruppe. Große Gruppen enthalten
-            oft auch andere Personen: Markiere nur die passenden Gesichter oder ordne die ganze
-            Gruppe zu. Du kannst die Zuordnung danach rückgängig machen.
+            {t("wholeGroupWarning", {
+              name: wholeGroupConfirm.personName,
+              total: wholeGroupConfirm.count,
+            })}
           </p>
         </ConfirmActionDialog>
       )}
@@ -5325,10 +5368,10 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           <ConfirmActionDialog
             title={
               sortOutConfirmation.groups === 1
-                ? "Ganze Gruppe aussortieren?"
-                : "Gewählte Gruppen aussortieren?"
+                ? t("setTheWholeGroupAside")
+                : t("setSelectedGroupsAside")
             }
-            confirmLabel={SORT_OUT_LABELS[sortOutConfirmation.action]}
+            confirmLabel={t(SORT_OUT_LABELS[sortOutConfirmation.action])}
             onClose={() => setSortOutConfirmation(undefined)}
             onConfirm={async () => {
               const { action, faces, librarySignal } = sortOutConfirmation;
@@ -5346,12 +5389,20 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
             }}
           >
             <p>
-              {countWithLabel(sortOutConfirmation.faces.length, "Gesicht", "Gesichter")} aus{" "}
-              {countWithLabel(sortOutConfirmation.groups, "Gruppe", "Gruppen")} werden{" "}
-              {sortOutConfirmation.action === "mark_unknown_person"
-                ? "als unbekannte Personen"
-                : "als Fehlerkennungen"}{" "}
-              aussortiert. Die Originalfotos bleiben unverändert.
+              {t(
+                sortOutConfirmation.action === "mark_unknown_person"
+                  ? "archiveUnknownSummary"
+                  : "archiveFalseSummary",
+                {
+                  faces: t("faces", { count: sortOutConfirmation.faces.length }),
+                  groups: countWithLabel(
+                    sortOutConfirmation.groups,
+                    t("group"),
+                    t("groups"),
+                    i18next.language,
+                  ),
+                },
+              )}
             </p>
           </ConfirmActionDialog>
         )}
@@ -5406,7 +5457,8 @@ const ClusterPage: React.FC<ClusterPageProps> = ({
           busy={isMutating}
           faceCount={1}
           wholeGroup={false}
-          scopeLabel="Markiertes Gesicht im Original"
+          scopeLabel={t("originalMarked")}
+          previewFaceIds={[activeGalleryAssignment.face.id]}
           error={activeGalleryAssignment.error}
           onClose={() => setGalleryAssignment(undefined)}
           onRetry={() => ensurePersonsLoaded(true)}

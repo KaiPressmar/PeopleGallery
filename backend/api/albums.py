@@ -224,6 +224,7 @@ class _AlbumCreateBody(_AlbumPhotoSelectionBody):
     journey: _AlbumJourneyBody | None = None
     layout_draft: _AlbumLayoutDraftBody | None = None
     kind: albums.AlbumKind | None = None
+    review_revision: Annotated[int, Field(strict=True, ge=0)] | None = None
     suggestion_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")] | None = None
 
     @model_validator(mode="after")
@@ -312,6 +313,7 @@ def create_album(data: _AlbumCreateBody):
         **data.photo_kwargs(),
         kind=data.kind,
         suggestion_id=data.suggestion_id,
+        review_revision=data.review_revision,
         journey=data.journey.metadata() if data.journey is not None else None,
         layout_draft=data.layout_draft.model_dump(exclude_none=True) if data.layout_draft is not None else None,
     )

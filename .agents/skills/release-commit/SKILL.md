@@ -1,9 +1,9 @@
 ---
 name: release-commit
 description: >
-  Commit and push local changes the Face Manager way, then open and merge
+  Commit and push local changes the PeopleGallery way, then open and merge
   a pull request into develop. Classifies the diff (user-visible / internal-only /
-  mixed), routes user outcomes to CHANGELOG.md Unreleased in German and technical
+  mixed), routes user outcomes to both changelogs in English and German and technical
   detail to the PR Developer Notes, writes a Conventional Commit, runs the
   validation gate, and fills the PR template. Use when the user says "commit and
   push", "commit my changes", "open a PR", "ship this work", "/release-commit".
@@ -19,7 +19,7 @@ prescribes, so users get clean release notes and developers keep the detail.
   `develop`.
 - Reserve changes to `VERSION` and the app version fields in the frontend
   manifests for `release-cut`. Dependency and script edits are ordinary work.
-- Never edit a released `CHANGELOG.md` section. Only touch `## [Unreleased]`.
+- Never edit a released section in either changelog. Only touch `## [Unreleased]`.
 - Never `git tag` or `gh release create` — publishing is automated by CI.
 - The in-app changelog is for users; the PR is for developers. Keep them separate.
 - Refresh the affected README screenshots in the same PR as a visible UI
@@ -49,20 +49,20 @@ notes"):
 - **Mixed** — has both. → changelog for the visible outcome only; classify the PR
   as **User-visible**.
 
-### 2. Route user outcomes to the changelog (German)
+### 2. Route user outcomes to the changelogs (German and English)
 
 For user-visible / mixed work, add or refine consolidated bullets under
-`## [Unreleased]` in `CHANGELOG.md`, in the correct category:
+`## [Unreleased]` in `CHANGELOG.md` and `CHANGELOG.en.md`. Match meaning and order, not word-for-word phrasing:
 
-- `Neu` — new capability
-- `Verbessert` — better existing behavior
-- `Behoben` — corrected user-facing problem
+- `Neu` / `New` — new capability
+- `Verbessert` / `Improved` — better existing behavior
+- `Behoben` / `Fixed` — corrected user-facing problem
 
 **Write for a non-technical user. The entry must make it obvious what changes for
 them.** Someone who has never seen the code should read the bullet and immediately
 understand what is now different when they use the app.
 
-- **German, everyday words.** No technical terms — no `Endpoint`, `Cache`, `SSE`,
+- **Everyday German and English.** No technical terms — no `Endpoint`, `Cache`, `SSE`,
   `Backend`, `Queue`, `Datenbank`, `API`, class/file names, or feature-flag names.
   If a normal user wouldn't say the word, don't use it.
 - **Describe what the user notices, from their side.** State the concrete benefit

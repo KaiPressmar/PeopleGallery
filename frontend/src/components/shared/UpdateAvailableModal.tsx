@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { ReleaseSections } from "./ReleaseSections";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchUpdateDownloadState,
@@ -25,6 +27,8 @@ function formatBytes(value?: number | null): string {
 }
 
 const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
+  const { t: copy } = useTranslation("workspace");
+
   const [downloadState, setDownload] = useState<UpdateDownloadState>({ status: "idle" });
   const [confirmInstall, setConfirmInstall] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,7 +92,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
     try {
       setDownload(await startUpdateDownload(version));
     } catch (downloadError) {
-      setError(downloadError instanceof Error ? downloadError.message : "Download fehlgeschlagen.");
+      setError(downloadError instanceof Error ? downloadError.message : copy("downloadFailed"));
     } finally {
       setBusy(false);
     }
@@ -106,7 +110,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
         .catch(() => undefined);
       setBusy(false);
       setConfirmInstall(false);
-      setError(installError instanceof Error ? installError.message : "Update fehlgeschlagen.");
+      setError(installError instanceof Error ? installError.message : copy("updateFailed"));
     }
   };
 
@@ -117,11 +121,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
       await skipUpdate(version);
       onSkip();
     } catch (skipError) {
-      setError(
-        skipError instanceof Error
-          ? skipError.message
-          : "Version konnte nicht übersprungen werden.",
-      );
+      setError(skipError instanceof Error ? skipError.message : copy("couldntSkipThisVersion"));
       setBusy(false);
     }
   };
@@ -131,9 +131,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
     try {
       await openUpdateRelease(version);
     } catch (openError) {
-      setError(
-        openError instanceof Error ? openError.message : "Die GitHub-Seite ist nicht verfügbar.",
-      );
+      setError(openError instanceof Error ? openError.message : copy("githubIsUnavailable"));
     }
   };
 
@@ -154,39 +152,30 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
       >
         <header className="update-modal__header">
           <div>
-            <span className="update-modal__eyebrow">Neue Version verfügbar</span>
-            <h2 id="update-title">Face Manager {version}</h2>
+            <span className="update-modal__eyebrow">{copy("newVersionAvailable")}</span>
+            <h2 id="update-title">PeopleGallery {version}</h2>
             <p>
-              Installiert: Version {update.current_version}
-              {update.build_variant && ` · Ausgabe für ${update.build_variant.toUpperCase()}`}
+              {copy("installedVersion")} {update.current_version}
+              {update.build_variant && ` · ${update.build_variant.toUpperCase()}`}
             </p>
           </div>
           <button
             type="button"
             className="modal-close-button"
             onClick={onClose}
-            aria-label="Update-Hinweis schließen"
+            aria-label={copy("closeUpdateNotice")}
           >
             ×
           </button>
         </header>
 
         <div className="update-modal__content">
-          {(update.sections ?? []).map((section) => (
-            <section className="whats-new-section" key={section.title}>
-              <h3>{section.title}</h3>
-              <ul>
-                {section.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <ReleaseSections sections={update.sections ?? []} />
 
           {download.status === "downloading" && (
             <div className="update-download" role="status">
               <div>
-                <strong>Update wird heruntergeladen…</strong>
+                <strong>{copy("downloadingUpdate")}</strong>
                 <span>
                   {progress === null ? formatBytes(download.downloaded_bytes) : `${progress} %`}
                 </span>
@@ -199,7 +188,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
           )}
           {download.status === "ready" && (
             <div className="update-download update-download--ready" role="status">
-              <strong>Update vollständig heruntergeladen und geprüft</strong>
+              <strong>{copy("updateDownloadedAndVerified")}</strong>
               <span>
                 {download.installer_name} · {formatBytes(download.total_bytes)}
               </span>
@@ -214,11 +203,11 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
 
           {confirmInstall && (
             <div className="update-confirm">
-              <strong>Update jetzt starten?</strong>
+              <strong>{copy("startTheUpdateNow")}</strong>
               <p>
                 {isLinux
-                  ? "Face Manager wird geschlossen. Folge anschließend den Anweisungen im Ubuntu-Terminal. Ubuntu kann dich nach deinem Administratorkennwort fragen."
-                  : "Face Manager wird geschlossen und die Installation geöffnet. Da die Installationsdatei noch nicht digital signiert ist, kann Windows weiterhin eine Sicherheitswarnung anzeigen."}
+                  ? copy("faceManagerWillCloseFollowTheInstructions")
+                  : copy("faceManagerWillCloseAndTheInstaller")}
               </p>
               <div className="update-confirm__actions">
                 <button
@@ -227,7 +216,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
                   onClick={() => setConfirmInstall(false)}
                   disabled={busy}
                 >
-                  Abbrechen
+                  {copy("cancel")}
                 </button>
                 <button
                   type="button"
@@ -235,7 +224,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
                   onClick={handleInstall}
                   disabled={busy}
                 >
-                  {busy ? "Wird gestartet…" : "Face Manager schließen und installieren"}
+                  {busy ? copy("starting") : copy("closeFaceManagerAndInstall")}
                 </button>
               </div>
             </div>
@@ -251,13 +240,13 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
                 onClick={handleSkip}
                 disabled={busy || download.status === "downloading"}
               >
-                Diese Version überspringen
+                {copy("skipThisVersion")}
               </button>
               <button type="button" className="settings-text-button" onClick={onClose}>
-                Später
+                {copy("later")}
               </button>
               <button type="button" className="settings-text-button" onClick={handleOpenRelease}>
-                GitHub öffnen
+                {copy("openGitHub")}
               </button>
             </div>
             {canDownload ? (
@@ -267,7 +256,7 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
                   className="primary-button"
                   onClick={() => setConfirmInstall(true)}
                 >
-                  Update installieren
+                  {copy("installUpdate")}
                 </button>
               ) : (
                 <button
@@ -277,17 +266,17 @@ const UpdateAvailableModal: React.FC<Props> = ({ update, onClose, onSkip }) => {
                   disabled={busy || isDownloading}
                 >
                   {isDownloading
-                    ? "Download läuft…"
+                    ? copy("downloading")
                     : download.status === "error"
-                      ? "Erneut herunterladen"
-                      : "Update herunterladen"}
+                      ? copy("downloadAgain")
+                      : copy("downloadUpdate")}
                 </button>
               )
             ) : (
               <span className="update-modal__availability">
                 {isLinux && update.download_available
-                  ? "Lade das Ubuntu-Paket auf GitHub herunter. Schließe Face Manager vor der Installation über APT."
-                  : "Öffne die Release-Seite für die Downloads zu dieser Version."}
+                  ? copy("downloadTheUbuntuPackageFromGitHubClose")
+                  : copy("openTheReleasePageToDownloadThis")}
               </span>
             )}
           </footer>

@@ -1,3 +1,4 @@
+import i18next from "i18next";
 /** Limits of one shared action on several „Ohne Namen“ groups. Pure, so the limits can be tested. */
 
 /** Most groups one action may change, so a mistaken click stays recoverable. */
@@ -59,7 +60,7 @@ export function groupSelectionBlock(
   return null;
 }
 
-const number = new Intl.NumberFormat("de-DE");
+const formatNumber = (value: number) => value.toLocaleString(i18next.language);
 
 /** Explanation of a reached limit, naming it. */
 export function groupLimitText(
@@ -68,8 +69,8 @@ export function groupLimitText(
   maxFaces = MAX_GROUP_ACTION_FACES,
 ) {
   return limit === "groups"
-    ? `Eine gemeinsame Aktion umfasst höchstens ${number.format(maxGroups)} Gruppen.`
-    : `Eine gemeinsame Aktion umfasst höchstens ${number.format(maxFaces)} Gesichter.`;
+    ? i18next.t("review:bulkGroupLimit", { limit: formatNumber(maxGroups) })
+    : i18next.t("review:bulkFaceLimit", { limit: formatNumber(maxFaces) });
 }
 
 /** Label of the button that chooses the listed groups. */
@@ -82,18 +83,18 @@ export function selectGroupsLabel(
   if (!plan.limitedBy) {
     if (alreadyChosen > 0)
       return adding === 1
-        ? "Die restliche sichtbare Gruppe auswählen"
-        : `Die restlichen ${number.format(adding)} sichtbaren Gruppen auswählen`;
+        ? i18next.t("review:selectTheRemainingVisibleGroup")
+        : i18next.t("review:selectRemainingGroups", { limit: formatNumber(adding) });
     return visibleCount === 1
-      ? "Die sichtbare Gruppe auswählen"
-      : `Alle ${number.format(visibleCount)} sichtbaren Gruppen auswählen`;
+      ? i18next.t("review:selectTheVisibleGroup")
+      : i18next.t("review:selectVisibleGroups", { limit: formatNumber(visibleCount) });
   }
-  if (adding === 0) return "Keine weitere Gruppe auswählbar";
+  if (adding === 0) return i18next.t("review:noOtherGroupsCanBeSelected");
   if (alreadyChosen > 0)
     return adding === 1
-      ? "Die nächste Gruppe auswählen"
-      : `Die nächsten ${number.format(adding)} Gruppen auswählen`;
+      ? i18next.t("review:selectTheNextGroup")
+      : i18next.t("review:selectNextGroups", { limit: formatNumber(adding) });
   return adding === 1
-    ? "Die erste Gruppe auswählen"
-    : `Die ersten ${number.format(adding)} Gruppen auswählen`;
+    ? i18next.t("review:selectTheFirstGroup")
+    : i18next.t("review:selectFirstGroups", { limit: formatNumber(adding) });
 }

@@ -1,3 +1,5 @@
+import i18next from "i18next";
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useMemo } from "react";
 
 import type { ClusterFace } from "../../utils/api";
@@ -61,6 +63,7 @@ function GroupSectionCardView({
   suppressRepeatedHeader,
   actions,
 }: GroupSectionCardProps) {
+  const { t } = useTranslation("review");
   const sectionFaceIds = useMemo(
     () => faces.filter((face) => !newFaceIds || newFaceIds.has(face.id)).map((face) => face.id),
     [faces, newFaceIds],
@@ -79,9 +82,10 @@ function GroupSectionCardView({
   );
   const metadata = [
     label !== groupTitle({ face_count: faceCount }) &&
-      countWithLabel(faceCount, "Gesicht", "Gesichter"),
-    newCount > 0 && `${formatCount(newCount)} neu`,
-    placementPending && "Wird einsortiert …",
+      countWithLabel(faceCount, t("face"), t("faces"), i18next.language),
+    newCount > 0 &&
+      i18next.t("review:newCount", { total: formatCount(newCount, i18next.language) }),
+    placementPending && t("sorting"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -124,10 +128,10 @@ function GroupSectionCardView({
               onClick={() => actions.markFaces(sectionFaceIds, !allMarked)}
             >
               {allMarked
-                ? "Markierung entfernen"
+                ? t("clearSelectionLabel")
                 : newFaceIds
-                  ? "Neue auswählen"
-                  : "Alle auswählen"}
+                  ? t("selectNewFaces")
+                  : t("selectAll")}
             </button>
           )}
         </header>
@@ -136,7 +140,7 @@ function GroupSectionCardView({
         <div className="review-load-error" role="alert">
           <p>
             {loadError}
-            {loaded && " Die zuletzt geladenen Gesichter bleiben sichtbar."}
+            {loaded && t("theLastFacesLoadedRemainVisible")}
           </p>
           <button
             type="button"
@@ -144,7 +148,7 @@ function GroupSectionCardView({
             disabled={faceLoading}
             onClick={() => actions.reloadFaces(clusterId)}
           >
-            Gesichter erneut laden
+            {t("reloadFaces")}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchSharedLibrary, sharedLibraryFolders, type SharedLibraryState } from "../utils/api";
 import { subscribeToTopic } from "../utils/events";
@@ -35,9 +36,7 @@ export function useSharedLibrary() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setReadError(
-            error instanceof Error
-              ? error.message
-              : "Der gemeinsame Stand konnte nicht geladen werden.",
+            error instanceof Error ? error.message : i18next.t("tasks:sharedLoadFailed"),
           );
         }
         return null;

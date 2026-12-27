@@ -47,6 +47,7 @@ from .person_suggestions import (
     _same_photo_keys,
     _validate_proposal_photo_choices,
 )
+from .suggestion_profiles import closer_rejection, rejection_examples
 from .suggestion_inputs import cached_inputs, read_suggestion_inputs
 from .storage import (
     _create_cluster_for_faces,
@@ -992,6 +993,7 @@ class _Prepared:
     excluded: set
     separations: list
     foreign_groups: dict
+    negatives: dict
     refs: _References = None
     columns: np.ndarray = None
 
@@ -1005,7 +1007,7 @@ def _prepare(conn, can_continue):
     foreign_groups = _detect_foreign_groups(named, can_continue)
     if foreign_groups is None:
         return None
-    prepared = _Prepared(named, excluded, separations, foreign_groups)
+    prepared = _Prepared(named, excluded, separations, foreign_groups, rejection_examples(conn))
     if (named.is_reference & named.core).any():
         prepared.refs, prepared.columns = _references(named)
     return prepared
@@ -1076,6 +1078,18 @@ def _finish(prepared, index, outliers, can_continue, generation, epoch, clock, s
     """
     named, refs, foreign_groups = prepared.named, prepared.refs, prepared.foreign_groups
     candidates = [index.candidates[face_id] for face_id in sorted(index.candidates)]
+    # Apply to the complete candidate set on every pass. A new rejection can
+    # affect a neighbour even when neither its vote nor its references changed.
+    if prepared.negatives:
+        kept = []
+        for row, item in candidates:
+            negatives = prepared.negatives.get(item.person_id)
+            if negatives is not None:
+                vector = np.frombuffer(row["embedding"], dtype=np.float32)
+                if closer_rejection(negatives, vector / np.linalg.norm(vector), item.distance):
+                    continue
+            kept.append((row, item))
+        candidates = kept
     proposals = defaultdict(list)
     for item in _respect_decisions(candidates, named, prepared.excluded, prepared.separations):
         proposals[item.person_id].append(item)
@@ -1606,6 +1620,9 @@ def _check_continuation(cur, snapshot, person_id, face_ids, generation):
     )
     proposals = [snapshot.proposal(person_id, face_id) for face_id in face_ids]
     if len(selected) != len(face_ids) or any(boxes.get(item.face_id) != item.box for item in proposals):
+        raise StalePersonBatchError(OUTDATED_MESSAGE)
+    negatives = rejection_examples(cur, person_id).get(person_id)
+    if any(closer_rejection(negatives, selected[item.face_id], item.distance) for item in proposals):
         raise StalePersonBatchError(OUTDATED_MESSAGE)
     current = _current_named(cur)
     before = snapshot.named

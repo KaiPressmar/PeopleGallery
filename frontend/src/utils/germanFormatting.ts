@@ -1,10 +1,17 @@
+import i18n from "i18next";
+
 const germanNumber = new Intl.NumberFormat("de-DE");
 
-/** A count with German digit grouping, whatever the browser's language: 1493 → „1.493“. */
-export function formatCount(count: number): string {
-  return germanNumber.format(count);
+/** Use the active UI language; standalone callers can supply a regional locale. */
+export function formatCount(count: number, locale = i18n.language || "de-DE"): string {
+  return locale === "de-DE" ? germanNumber.format(count) : count.toLocaleString(locale);
 }
 
-export function countWithLabel(count: number, singular: string, plural: string): string {
-  return `${formatCount(count)} ${count === 1 ? singular : plural}`;
+export function countWithLabel(
+  count: number,
+  singular: string,
+  plural: string,
+  locale = i18n.language || "de-DE",
+): string {
+  return `${formatCount(count, locale)} ${count === 1 ? singular : plural}`;
 }

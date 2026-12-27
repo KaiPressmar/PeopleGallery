@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import "../shared/SearchField.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -5,6 +6,7 @@ import {
   isExactPersonMatch,
   orderWithRecent,
   personKey,
+  resolveAssignmentTarget,
   searchPersons,
 } from "../../utils/personNameCore";
 import { recentPersonIds } from "../../utils/recentPersons";
@@ -25,12 +27,12 @@ export interface PersonOption {
 export { personKey };
 
 /** Second line of an option: full name and nickname, when they add information. */
-export function personSecondLine(person: PersonOption): string {
+function personSecondLine(person: PersonOption, nicknameLabel: string): string {
   const label = person.label ?? person.name;
   const parts: string[] = [];
   if (label !== person.name) parts.push(person.name);
   if (person.nickname && person.nickname !== label && person.nickname !== person.name) {
-    parts.push(`Spitzname ${person.nickname}`);
+    parts.push(nicknameLabel);
   }
   return parts.join(" · ");
 }
@@ -69,6 +71,7 @@ export default function PersonCombobox({
   onSelect,
   onConfirm,
 }: Props) {
+  const { t } = useTranslation("review");
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -171,8 +174,11 @@ export default function PersonCombobox({
               closeOptions();
               onConfirm();
             } else {
-              const exact = options.find((person) => isExactMatch(person, search));
+              // A shared nickname must not silently choose a profile or merge target.
+              // Resolve against all matches, including those past the display limit.
+              const { exact } = resolveAssignmentTarget(matchingOptions, value);
               if (exact) choosePerson(exact);
+              else if (options.length > 0) setOpen(true);
             }
           }
         }}
@@ -181,7 +187,7 @@ export default function PersonCombobox({
         <button
           type="button"
           className="search-field__clear"
-          aria-label="Suche leeren"
+          aria-label={t("clearSearch")}
           disabled={disabled}
           onClick={() => {
             onChange("");
@@ -197,33 +203,37 @@ export default function PersonCombobox({
           id={listId}
           className="cluster-person-combobox__menu"
           role="listbox"
-          aria-label="Passende Personen"
+          aria-label={t("matches")}
           tabIndex={-1}
           onFocus={() => inputRef.current?.focus({ preventScroll: true })}
         >
-          {options.map((person, index) => (
-            <li
-              id={optionId(index)}
-              key={person.id}
-              role="option"
-              aria-selected={activeIndex === index}
-              className="cluster-person-combobox__option"
-              onMouseDown={(event) => event.preventDefault()}
-              aria-label={
-                personSecondLine(person)
-                  ? `${person.label ?? person.name}, ${personSecondLine(person)}`
-                  : undefined
-              }
-              onClick={() => choosePerson(person)}
-            >
-              <span className="cluster-person-combobox__label">{person.label ?? person.name}</span>
-              {personSecondLine(person) && (
-                <span className="cluster-person-combobox__detail" aria-hidden="true">
-                  {personSecondLine(person)}
+          {options.map((person, index) => {
+            const detail = personSecondLine(
+              person,
+              person.nickname ? t("nickname", { name: person.nickname }) : "",
+            );
+            return (
+              <li
+                id={optionId(index)}
+                key={person.id}
+                role="option"
+                aria-selected={activeIndex === index}
+                className="cluster-person-combobox__option"
+                onMouseDown={(event) => event.preventDefault()}
+                aria-label={detail ? `${person.label ?? person.name}, ${detail}` : undefined}
+                onClick={() => choosePerson(person)}
+              >
+                <span className="cluster-person-combobox__label">
+                  {person.label ?? person.name}
                 </span>
-              )}
-            </li>
-          ))}
+                {detail && (
+                  <span className="cluster-person-combobox__detail" aria-hidden="true">
+                    {detail}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

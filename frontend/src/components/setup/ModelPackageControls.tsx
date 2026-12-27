@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useState } from "react";
 import { showActivity } from "../import/activityNavigation";
 import LoadingStatus from "../shared/LoadingStatus";
 import { modelPackageActivityId, modelPackageProgress } from "./modelPackageActivity";
@@ -6,6 +7,7 @@ import type { ModelPackage } from "./useModelPackage";
 import "./model-setup.css";
 
 function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () => void }) {
+  const { t } = useTranslation("settings");
   const operation = model.operation;
   const progress =
     operation?.state === "running" && !model.readError
@@ -18,7 +20,7 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
           {model.error}{" "}
           {(model.installed === undefined || model.readError) && (
             <button type="button" className="secondary-button" onClick={model.retry}>
-              Status erneut laden
+              {t("setup.retryStatus")}
             </button>
           )}
         </p>
@@ -28,17 +30,17 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
           <LoadingStatus>{progress.label}</LoadingStatus>
           {progress.transfer && <p>{progress.transfer}</p>}
           {progress.percent !== null && (
-            <progress max={100} value={progress.percent} aria-label="Modellübertragung" />
+            <progress max={100} value={progress.percent} aria-label={t("setup.transfer")} />
           )}
         </>
       )}
       {model.pending && !operation && !model.error && (
-        <LoadingStatus>Modelleinrichtung wird gestartet …</LoadingStatus>
+        <LoadingStatus>{t("setup.starting")}</LoadingStatus>
       )}
       {model.installed === undefined && !model.busy && !model.error && (
-        <LoadingStatus>Modellstatus wird geprüft …</LoadingStatus>
+        <LoadingStatus>{t("setup.checking")}</LoadingStatus>
       )}
-      {model.installed && !model.busy && <p role="status">Modell installiert.</p>}
+      {model.installed && !model.busy && <p role="status">{t("setup.modelInstalled")}</p>}
       {operation?.state === "running" && (
         <button
           type="button"
@@ -48,161 +50,113 @@ function PackageStatus({ model, onLeave }: { model: ModelPackage; onLeave?: () =
             showActivity(modelPackageActivityId(operation));
           }}
         >
-          In Aktivitäten ansehen
+          {t("setup.activity")}
         </button>
       )}
     </>
   );
 }
 
-export function FaceModelSetup({
-  model,
-  collapsible = false,
-  allowReplacement = false,
-  onLeave,
+export function Cleanup({
+  label,
+  description,
+  busy,
+  remove,
 }: {
-  model: ModelPackage;
-  collapsible?: boolean;
-  allowReplacement?: boolean;
-  onLeave?: () => void;
+  label: string;
+  description: string;
+  busy: boolean;
+  remove: () => Promise<boolean>;
 }) {
-  const [authorized, setAuthorized] = useState(false);
-  const [file, setFile] = useState<File>();
-  const input = useRef<HTMLInputElement>(null);
-  const canImport = model.installed === false || (model.installed === true && allowReplacement);
-
-  const importFile = async () => {
-    if (!file?.size || !authorized) return;
-    if (await model.install(file)) {
-      if (input.current) input.current.value = "";
-      setFile(undefined);
-      setAuthorized(false);
-    }
-  };
-
-  const fileControls = (
-    <>
-      <p>
-        Wenn du für deine Nutzung berechtigt bist, kannst du dein lokales ZIP-Paket hier
-        importieren.
-        {model.installed &&
-          " Wenn die Gesichtserkennung bereits läuft, starte Face Manager danach neu."}
-      </p>
-      <div className="model-package-fields">
-        <label>
-          Gesichtsmodell (ZIP){" "}
-          <input
-            ref={input}
-            type="file"
-            accept=".zip,application/zip"
-            disabled={model.busy}
-            onChange={(event) => {
-              setFile(event.currentTarget.files?.[0]);
-              setAuthorized(false);
-            }}
-          />
-        </label>
-        <label className="model-package-fields__check">
-          <input
-            type="checkbox"
-            checked={authorized}
-            disabled={model.busy}
-            onChange={(event) => setAuthorized(event.currentTarget.checked)}
-          />
-          Ich bin zur vorgesehenen Nutzung berechtigt.
-        </label>
-        <div>
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={!file?.size || !authorized || model.busy}
-            onClick={() => void importFile()}
-          >
-            Gesichtsmodell importieren
-          </button>
-        </div>
+  const { t } = useTranslation("settings");
+  const [confirm, setConfirm] = useState(false);
+  return confirm ? (
+    <div>
+      <p>{description}</p>
+      <div className="settings-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy}
+          onClick={async () => {
+            if (await remove()) setConfirm(false);
+          }}
+        >
+          {t("setup.remove")}
+        </button>
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={busy}
+          onClick={() => setConfirm(false)}
+        >
+          {t("restore.cancel")}
+        </button>
       </div>
-    </>
-  );
-
-  return (
-    <>
-      <PackageStatus model={model} onLeave={onLeave} />
-      {model.installed === false && (
-        <>
-          <p>
-            Für die Gesichtsanalyse neuer Fotos wird <code>buffalo_l</code> benötigt. Die
-            öffentliche Freigabe von{" "}
-            <a
-              href="https://github.com/deepinsight/insightface#license"
-              target="_blank"
-              rel="noreferrer"
-            >
-              InsightFace
-            </a>{" "}
-            gilt nur für nichtkommerzielle Forschung. Face Manager lädt das Modell nicht herunter.
-          </p>
-        </>
-      )}
-      {canImport &&
-        (collapsible || model.installed ? (
-          <details className="model-package-import">
-            <summary>Berechtigtes ZIP-Paket importieren</summary>
-            {fileControls}
-          </details>
-        ) : (
-          fileControls
-        ))}
-    </>
+    </div>
+  ) : (
+    <div>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={busy}
+        onClick={() => setConfirm(true)}
+      >
+        {label}
+      </button>
+    </div>
   );
 }
 
-export function VisualModelSetup({
+export function FaceModelSetup({
   model,
-  showInstalled = true,
-  onInstalled,
+  combined = false,
   onLeave,
 }: {
   model: ModelPackage;
-  showInstalled?: boolean;
-  onInstalled?: () => void;
+  combined?: boolean;
   onLeave?: () => void;
 }) {
-  if (model.installed && showInstalled === false) return null;
+  const { t } = useTranslation("settings");
+  const migration = model.migration;
   return (
     <>
       <PackageStatus model={model} onLeave={onLeave} />
-      {model.installed === false && (
+      {model.installed !== undefined && (
         <>
-          <p>
-            Einmaliger Download: etwa 14 MB. Modell:{" "}
-            <a
-              href="https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.mobilenet_v2.html"
-              target="_blank"
-              rel="noreferrer"
-            >
-              MobileNetV2 von TorchVision
-            </a>
-            .{" "}
-            <a
-              href="https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Hinweise zu den Gewichten
-            </a>
-            .
-          </p>
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={model.busy}
-            onClick={async () => {
-              if (await model.install()) onInstalled?.();
-            }}
-          >
-            Modell für ähnliche Fotos herunterladen
-          </button>
+          <p>{combined ? t("setup.faceModels") : t("setup.faceDetails")}</p>
+          {!model.installed && !combined && (
+            <div className="settings-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={model.busy || Boolean(model.readError)}
+                onClick={() => void model.install()}
+              >
+                {t("setup.getFace")}
+              </button>
+              <span>
+                {t("setup.downloadSize", { size: Math.round(model.downloadBytes / 1e6) })}
+              </span>
+            </div>
+          )}
+          {model.installed && migration?.required && !migration.complete && (
+            <p role="status">{t("setup.pendingFaces", { count: migration.pending })}</p>
+          )}
+          {model.installed && migration && migration.unavailable > 0 && (
+            <p role="status">{t("setup.unavailable", { count: migration.unavailable })}</p>
+          )}
+          {model.legacy_cleanup_available &&
+            model.installed &&
+            migration?.complete &&
+            !migration.pending && (
+              <Cleanup
+                label={t("setup.oldFace")}
+                description={t("setup.oldFaceHelp")}
+                busy={model.busy}
+                remove={model.cleanup}
+              />
+            )}
         </>
       )}
     </>

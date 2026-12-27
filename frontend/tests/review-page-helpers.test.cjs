@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const load = require("./load-typescript.cjs");
+require("./init-test-language.cjs")();
 const { pickReviewStatus } = load("src/components/clusters/reviewStatus.ts");
 const { chooseAutoReviewView } = load("src/components/clusters/autoReviewStart.ts");
 const limits = load("src/components/clusters/groupSelectionLimits.ts");
@@ -175,7 +176,7 @@ test("the person reference hint explains missing single-face proposals", () => {
   const { personReferenceHint } = load("src/components/clusters/personReferenceHint.ts");
   const few = { person_id: 4, captures: 3, needed: 7 };
   const base =
-    "Für Einzelvorschläge braucht Face Manager mindestens 7 Gesichter von Anna aus verschiedenen Aufnahmen " +
+    "Für Einzelvorschläge braucht PeopleGallery mindestens 7 Gesichter von Anna aus verschiedenen Aufnahmen " +
     "(bisher 3; Kopien und Serienbilder zählen einmal).";
   assert.equal(personReferenceHint(few, "Anna", 0), base);
   assert.equal(

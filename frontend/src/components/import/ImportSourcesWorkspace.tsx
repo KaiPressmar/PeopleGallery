@@ -1,7 +1,7 @@
+import { useTranslation } from "react-i18next";
 import LoadingStatus from "../shared/LoadingStatus";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { fetchRuntimeInfo, selectImportFolder } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import {
   cancelImportSourceRelink,
   configureImportSource,
@@ -23,17 +23,6 @@ import SourceFolderExclusions from "./SourceFolderExclusions";
 import FolderPathCleanup from "./FolderPathCleanup";
 import "./import-sources.css";
 
-const statusLabels: Record<ImportSource["status"], string> = {
-  idle: "Noch nicht geprüft",
-  queued: "Prüfung eingereiht",
-  running: "Wird geprüft",
-  completed: "Prüfung abgeschlossen",
-  offline: "Nicht erreichbar",
-  failed: "Prüfung fehlgeschlagen",
-  preview_ready: "Neuer Speicherort geprüft",
-};
-
-const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 const scanPending = (source: ImportSource) =>
   source.status === "running" || source.status === "queued";
 
@@ -47,11 +36,6 @@ type SourceFeedback = {
   tone: "pending" | "success" | "error";
 };
 
-const timestamp = (value: string | null) => {
-  const date = value ? Date.parse(value) : NaN;
-  return Number.isFinite(date) ? dateFormat.format(date) : "Noch nie";
-};
-
 function SourceConflictChoice({
   conflict,
   working,
@@ -61,13 +45,14 @@ function SourceConflictChoice({
   working: boolean;
   onConfirm: (path: string) => void;
 }) {
+  const { t } = useTranslation("tasks");
   const group = useId();
   const [selected, setSelected] = useState("");
   const choice = conflict.candidate_paths.includes(selected) ? selected : "";
   return (
     <fieldset className="managed-sources__conflict">
       <legend className="managed-sources__path">
-        Bisheriger Speicherort: {conflict.original_path}
+        {t("oldLocation", { path: conflict.original_path })}
       </legend>
       {conflict.candidate_paths.map((path) => (
         <label key={path} className="managed-sources__path">
@@ -85,10 +70,10 @@ function SourceConflictChoice({
         type="button"
         className="secondary-button"
         disabled={!choice || working}
-        aria-label={`Verknüpfung prüfen: ${conflict.original_path}`}
+        aria-label={t("checkLinkFor", { path: conflict.original_path })}
         onClick={() => onConfirm(choice)}
       >
-        Verknüpfung prüfen
+        {t("checkLink")}
       </button>
     </fieldset>
   );
@@ -101,6 +86,13 @@ export default function ImportSourcesWorkspace({
   sourceId?: string;
   onBack: () => void;
 }) {
+  const { t, i18n } = useTranslation("tasks");
+  const timestamp = (value: string | null) => {
+    const date = value ? new Date(value) : null;
+    return date && Number.isFinite(date.getTime())
+      ? date.toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" })
+      : t("never");
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   const targetHeading = useRef<HTMLHeadingElement>(null);
   const focusedSource = useRef<string>();
@@ -191,9 +183,7 @@ export default function ImportSourcesWorkspace({
         if (result.sources.some(scanPending)) delay = 1000;
       } catch (error) {
         if (!controller.signal.aborted)
-          setReadError(
-            error instanceof Error ? error.message : "Die Bilderordner sind nicht erreichbar.",
-          );
+          setReadError(error instanceof Error ? error.message : t("thePhotoFoldersAreUnavailable"));
       } finally {
         if (!controller.signal.aborted) timer = window.setTimeout(load, delay);
       }
@@ -218,7 +208,7 @@ export default function ImportSourcesWorkspace({
     try {
       await operation();
     } catch (error) {
-      reportError(error instanceof Error ? error.message : "Die Aktion ist fehlgeschlagen.");
+      reportError(error instanceof Error ? error.message : t("actionFailed"));
     } finally {
       performing.current = false;
       setWorking(false);
@@ -244,7 +234,7 @@ export default function ImportSourcesWorkspace({
       : undefined;
     void run(
       async () => {
-        report?.("Änderung wird gespeichert …", "pending");
+        report?.(t("saving"), "pending");
         const updated = await operation(libraryId);
         focusAfterSave.current = options.focusSource;
         setSnapshot((current) => {
@@ -280,7 +270,7 @@ export default function ImportSourcesWorkspace({
     void run(async () => {
       const selected = await selectImportFolder();
       if (selected) setPath(selected);
-      else setNotice("Kein Ordner ausgewählt.");
+      else setNotice(t("noFolderChosen"));
     });
 
   const pathEditor = (onSubmit: (folder: string) => void, label: string) => (
@@ -293,7 +283,7 @@ export default function ImportSourcesWorkspace({
     >
       {manualPath && (
         <label className="folder-picker-modal__dev-input">
-          Pfad zum Bilderordner
+          {t("folderPath")}
           <input
             ref={editorField}
             type="text"
@@ -312,7 +302,7 @@ export default function ImportSourcesWorkspace({
           aria-disabled={working}
           onClick={chooseFolder}
         >
-          Ordner auswählen
+          {t("chooseFolder")}
         </button>
         <OpenPathFolder path={path} disabled={working} />
         <button type="submit" className="primary-button" disabled={!path.trim() || working}>
@@ -326,7 +316,7 @@ export default function ImportSourcesWorkspace({
             if (!working) dismissEditor();
           }}
         >
-          Abbrechen
+          {t("cancel")}
         </button>
       </div>
     </form>
@@ -345,11 +335,11 @@ export default function ImportSourcesWorkspace({
       <header className="people-page-heading people-page-heading--with-actions">
         <div>
           <h1 id="managed-sources-title" ref={heading} tabIndex={-1} data-workspace-entry-heading>
-            Bilderordner verwalten
+            {t("manageFolders")}
           </h1>
         </div>
         <button type="button" className="secondary-button" onClick={onBack} disabled={working}>
-          Zu den Bildern
+          {t("toPhotos")}
         </button>
       </header>
       <div className="managed-sources-workspace__content">
@@ -361,11 +351,11 @@ export default function ImportSourcesWorkspace({
               className="secondary-button"
               onClick={() => setRefresh((value) => value + 1)}
             >
-              Erneut laden
+              {t("reload")}
             </button>
           </div>
         )}
-        {!snapshot && !readError && <LoadingStatus>Bilderordner werden geladen …</LoadingStatus>}
+        {!snapshot && !readError && <LoadingStatus>{t("loadingFolders")}</LoadingStatus>}
         <div className="managed-sources__actions">
           <button
             ref={addButton}
@@ -375,20 +365,16 @@ export default function ImportSourcesWorkspace({
             disabled={!snapshot || working}
             onClick={() => setPickerLibraryId(snapshot?.library_id)}
           >
-            Ordner hinzufügen
+            {t("addFolder")}
           </button>
           <a
             className="secondary-button managed-sources-workspace__link"
             href="#/einstellungen/speicherorte"
           >
-            Bibliotheksweite Speicherortprüfung öffnen
+            {t("wholeLibraryCheck")}
           </a>
         </div>
-        {sourceId && snapshot && !targetSource && (
-          <p role="status">
-            Dieser Ordner ist nicht mehr in der Verwaltung. Alle Ordner werden angezeigt.
-          </p>
-        )}
+        {sourceId && snapshot && !targetSource && <p role="status">{t("removedFolder")}</p>}
         {actionError && (
           <p className="folder-picker-modal__error" role="alert">
             {actionError}
@@ -399,7 +385,7 @@ export default function ImportSourcesWorkspace({
             {notice}
           </p>
         )}
-        {snapshot?.sources.length === 0 && <p>Hier erscheinen deine hinzugefügten Bilderordner.</p>}
+        {snapshot?.sources.length === 0 && <p>{t("foldersEmpty")}</p>}
         {snapshot && snapshot.sources.length > 0 && (
           <ul className="managed-sources__list">
             {snapshot.sources.map((source) => {
@@ -435,52 +421,46 @@ export default function ImportSourcesWorkspace({
                       data-status={source.status}
                       role="status"
                     >
-                      {statusLabels[source.status]}
-                      {!source.auto_scan && " · Automatische Prüfung pausiert"}
+                      {t(`source_${source.status}`)}
+                      {!source.auto_scan && ` · ${t("autoPaused")}`}
                     </p>
                   </div>
                   <dl className="managed-sources__dates">
                     <div>
-                      <dt>Letzte Prüfung</dt>
+                      <dt>{t("lastCheck")}</dt>
                       <dd>{timestamp(source.last_scan_at)}</dd>
                     </div>
                     <div>
-                      <dt>Zuletzt erfolgreich geprüft</dt>
+                      <dt>{t("lastSuccess")}</dt>
                       <dd>{timestamp(source.last_success_at)}</dd>
                     </div>
                   </dl>
                   {source.error && <p className="folder-picker-modal__error">{source.error}</p>}
                   {source.status === "running" && source.scanned_files > 0 && (
-                    <p>
-                      {countWithLabel(source.scanned_files, "Datei geprüft", "Dateien geprüft")}
-                    </p>
+                    <p>{t("scanned", { count: source.scanned_files })}</p>
                   )}
                   {source.status === "completed" && (
                     <p>
                       {source.new_files > 0
-                        ? countWithLabel(source.new_files, "neues Foto", "neue Fotos")
+                        ? t("newPhotos", { count: source.new_files })
                         : source.error
-                          ? "Keine neuen Fotos in den geprüften Pfaden"
-                          : "Keine neuen Fotos"}
+                          ? t("noNewChecked")
+                          : t("noNewPhotos")}
                       {source.new_folders > 0 &&
-                        ` · ${countWithLabel(source.new_folders, "neuer Unterordner", "neue Unterordner")}`}
+                        ` · ${t("newFolders", { count: source.new_folders })}`}
                       {source.relinked_files > 0 &&
-                        ` · ${countWithLabel(source.relinked_files, "erneut verknüpftes Foto", "erneut verknüpfte Fotos")}`}
+                        ` · ${t("relinked", { count: source.relinked_files })}`}
                       {source.unavailable_files > 0 &&
-                        ` · ${countWithLabel(source.unavailable_files, "fehlende Datei", "fehlende Dateien")}`}
-                      {source.conflicts > 0 &&
-                        ` · ${countWithLabel(source.conflicts, "unklarer Treffer", "unklare Treffer")}`}
+                        ` · ${t("missing", { count: source.unavailable_files })}`}
+                      {source.conflicts > 0 && ` · ${t("unclear", { count: source.conflicts })}`}
                     </p>
                   )}
                   {source.status === "completed" &&
                     !source.pending_path &&
                     !!source.conflict_candidates?.length && (
                       <details className="managed-sources__editor">
-                        <summary>Unklare Speicherorte prüfen</summary>
-                        <p>
-                          Wähle den passenden neuen Pfad. Face Manager prüft die Datei vor der
-                          Verknüpfung erneut.
-                        </p>
+                        <summary>{t("checkUnclear")}</summary>
+                        <p>{t("verifyBeforeLink")}</p>
                         {source.conflict_candidates.map((conflict) => (
                           <SourceConflictChoice
                             key={conflict.original_path}
@@ -495,7 +475,7 @@ export default function ImportSourcesWorkspace({
                                     conflict.original_path,
                                     candidate,
                                   ),
-                                "Verknüpfung zur Prüfung eingereiht.",
+                                t("linkCheckQueued"),
                                 { focusSource: source.id },
                               )
                             }
@@ -532,7 +512,7 @@ export default function ImportSourcesWorkspace({
                       saveSource(
                         (libraryId) =>
                           setImportSourceExclusion(source.id, libraryId, relativePath, excluded),
-                        excluded ? "Unterordner ausgeschlossen." : "Ausnahme entfernt.",
+                        excluded ? t("excludedSaved") : t("excludedRemoved"),
                         { feedback: { sourceId: source.id, field: "exclusions" } },
                       )
                     }
@@ -549,7 +529,7 @@ export default function ImportSourcesWorkspace({
                     <div
                       className="managed-sources__settings"
                       role="group"
-                      aria-label={`Automatik für ${folder}`}
+                      aria-label={t("autoFor", { path: folder })}
                     >
                       <label>
                         <input
@@ -563,12 +543,12 @@ export default function ImportSourcesWorkspace({
                                   configureImportSource(source.id, libraryId, {
                                     auto_scan: event.target.checked,
                                   }),
-                                "Einstellung zur automatischen Prüfung gespeichert.",
+                                t("saveScan"),
                                 { feedback: { sourceId: source.id, field: "automation" } },
                               );
                           }}
                         />
-                        Automatisch prüfen
+                        {t("scanAuto")}
                       </label>
                       <label>
                         <input
@@ -582,12 +562,12 @@ export default function ImportSourcesWorkspace({
                                   configureImportSource(source.id, libraryId, {
                                     auto_import: event.target.checked,
                                   }),
-                                "Einstellung zum automatischen Import gespeichert.",
+                                t("saveImport"),
                                 { feedback: { sourceId: source.id, field: "automation" } },
                               );
                           }}
                         />
-                        Neue Fotos automatisch importieren
+                        {t("autoImport")}
                       </label>
                     </div>
                     {automation && (
@@ -601,22 +581,22 @@ export default function ImportSourcesWorkspace({
                     )}
                     {source.auto_import_blocked && (
                       <div className="managed-sources__auto-resume">
-                        <p>Nach dem Abbruch wartet der Import auf deinen nächsten Start.</p>
+                        <p>{t("afterCancel")}</p>
                         <button
                           type="button"
                           className="secondary-button"
                           aria-disabled={working}
-                          aria-label={`Automatischen Import wieder aktivieren: ${folder}`}
+                          aria-label={t("resumeAutoFor", { path: folder })}
                           onClick={() =>
                             saveSource(
                               (libraryId) =>
                                 configureImportSource(source.id, libraryId, { auto_import: true }),
-                              "Automatischer Import wieder aktiviert.",
+                              t("autoEnabled"),
                               { focusSource: source.id },
                             )
                           }
                         >
-                          Automatischen Import wieder aktivieren
+                          {t("resumeAuto")}
                         </button>
                       </div>
                     )}
@@ -625,7 +605,7 @@ export default function ImportSourcesWorkspace({
                     <div
                       className="managed-sources__actions managed-sources__source-actions"
                       role="group"
-                      aria-label="Prüfen und importieren"
+                      aria-label={t("checkImport")}
                     >
                       <button
                         type="button"
@@ -635,7 +615,7 @@ export default function ImportSourcesWorkspace({
                           if (button) scanButtons.current.set(source.id, button);
                           else scanButtons.current.delete(source.id);
                         }}
-                        aria-label={`Jetzt prüfen: ${folder}`}
+                        aria-label={t("checkFor", { path: folder })}
                         aria-describedby={
                           source.pending_path && !pending ? previewHintId : undefined
                         }
@@ -643,89 +623,80 @@ export default function ImportSourcesWorkspace({
                           if (!scanBlocked)
                             saveSource(
                               (libraryId) => scanImportSource(source.id, libraryId, false),
-                              "Ordnerprüfung eingereiht.",
+                              t("scanQueued"),
                             );
                         }}
                       >
-                        Jetzt prüfen
+                        {t("scanNow")}
                       </button>
                       {canImport && (
                         <button
                           type="button"
                           className="primary-button"
                           aria-disabled={working}
-                          aria-label={`Neue Fotos importieren: ${folder}`}
+                          aria-label={t("importFor", { path: folder })}
                           onClick={() =>
                             saveSource(
                               (libraryId) => scanImportSource(source.id, libraryId, true),
-                              "Neue Fotos zum Import eingereiht.",
+                              t("photosQueued"),
                               { focusSource: source.id },
                             )
                           }
                         >
-                          Neue Fotos importieren
+                          {t("importNew")}
                         </button>
                       )}
                     </div>
                     <div
                       className="managed-sources__actions managed-sources__source-actions managed-sources__maintenance"
                       role="group"
-                      aria-label="Speicherort und Verwaltung"
+                      aria-label={t("locationManagement")}
                     >
                       <OpenPathFolder path={folder} disabled={working} />
                       <button
                         type="button"
                         className="secondary-button"
                         aria-disabled={working || pending}
-                        aria-label={`Speicherort ändern: ${folder}`}
+                        aria-label={t("changeFor", { path: folder })}
                         onClick={(event) => {
                           if (!pending)
                             startEditor(event.currentTarget, { type: "relink", id: source.id });
                         }}
                       >
-                        Speicherort ändern
+                        {t("changeLocation")}
                       </button>
                       <button
                         type="button"
                         className="secondary-button managed-sources__remove"
                         aria-disabled={working || pending}
-                        aria-label={`Aus der Verwaltung entfernen: ${folder}`}
+                        aria-label={t("removeFor", { path: folder })}
                         onClick={(event) => {
                           if (!pending)
                             startEditor(event.currentTarget, { type: "remove", id: source.id });
                         }}
                       >
-                        Aus Verwaltung entfernen
+                        {t("removeManaged")}
                       </button>
                     </div>
                   </div>
                   {source.pending_path && (
                     <div className="managed-sources__editor">
-                      <h4>Neuer Speicherort</h4>
+                      <h4>{t("newLocation")}</h4>
                       <p className="managed-sources__path">{source.pending_path}</p>
-                      {!pending && (
-                        <p id={previewHintId}>
-                          Übernimm oder verwirf den neuen Speicherort, bevor du den bisherigen
-                          Ordner erneut prüfst.
-                        </p>
-                      )}
+                      {!pending && <p id={previewHintId}>{t("finishPreview")}</p>}
                       {preview && (
                         <p>
-                          {countWithLabel(
-                            source.relinked_files,
-                            "verifiziertes Foto",
-                            "verifizierte Fotos",
-                          )}
-                          {` · ${countWithLabel(source.unavailable_files, "nicht verifizierte Datei", "nicht verifizierte Dateien")}`}
+                          {t("verified", { count: source.relinked_files })}
+                          {` · ${t("unverified", { count: source.unavailable_files })}`}
                           {source.conflicts > 0 &&
-                            ` · ${countWithLabel(source.conflicts, "unklarer Treffer", "unklare Treffer")}`}
-                          {` · ${countWithLabel(source.new_files, "neues Foto", "neue Fotos")}`}
+                            ` · ${t("unclear", { count: source.conflicts })}`}
+                          {` · ${t("newPhotos", { count: source.new_files })}`}
                         </p>
                       )}
                       <div className="managed-sources__actions">
                         <OpenPathFolder
                           path={source.pending_path}
-                          label="Neuen Ordner öffnen"
+                          label={t("openNewFolder")}
                           disabled={working}
                         />
                         {preview && (
@@ -733,17 +704,17 @@ export default function ImportSourcesWorkspace({
                             type="button"
                             className="primary-button"
                             aria-disabled={working}
-                            aria-label={`Neuen Speicherort übernehmen: ${preview}`}
+                            aria-label={t("useFor", { path: preview })}
                             onClick={() =>
                               saveSource(
                                 (libraryId) =>
                                   relinkImportSource(source.id, libraryId, preview, true),
-                                "Die Verknüpfung wird erneut geprüft.",
+                                t("checkingLink"),
                                 { focusSource: source.id },
                               )
                             }
                           >
-                            Neuen Speicherort übernehmen
+                            {t("acceptLocation")}
                           </button>
                         )}
                         {!pending && (
@@ -751,16 +722,16 @@ export default function ImportSourcesWorkspace({
                             type="button"
                             className="secondary-button"
                             aria-disabled={working}
-                            aria-label={`Neuen Speicherort verwerfen: ${source.pending_path}`}
+                            aria-label={t("discardFor", { path: source.pending_path })}
                             onClick={() =>
                               saveSource(
                                 (libraryId) => cancelImportSourceRelink(source.id, libraryId),
-                                "Der bisherige Speicherort bleibt verbunden.",
+                                t("previousKept"),
                                 { focusSource: source.id },
                               )
                             }
                           >
-                            Vorschau verwerfen
+                            {t("discardPreview")}
                           </button>
                         )}
                       </div>
@@ -771,17 +742,15 @@ export default function ImportSourcesWorkspace({
                       (folderPath) =>
                         saveSource(
                           (libraryId) => relinkImportSource(source.id, libraryId, folderPath),
-                          "Der neue Speicherort wird geprüft.",
+                          t("checkingNew"),
                           { dismiss: true },
                         ),
-                      "Neuen Speicherort prüfen",
+                      t("checkNewLocation"),
                     )}
                   {edit === "remove" && (
                     <div className="managed-sources__editor">
-                      <p>Importierte Fotos und ihre Zuordnungen bleiben in der Bibliothek.</p>
-                      {!!source.catalog_hidden_folders?.length && (
-                        <p>Ausblendungen dieses Bilderordners werden aufgehoben.</p>
-                      )}
+                      <p>{t("keepPhotos")}</p>
+                      {!!source.catalog_hidden_folders?.length && <p>{t("clearHidden")}</p>}
                       <div className="managed-sources__actions">
                         <button
                           ref={editorAction}
@@ -792,7 +761,7 @@ export default function ImportSourcesWorkspace({
                             if (!working) dismissEditor();
                           }}
                         >
-                          Abbrechen
+                          {t("cancel")}
                         </button>
                         <button
                           type="button"
@@ -801,12 +770,12 @@ export default function ImportSourcesWorkspace({
                           onClick={() =>
                             saveSource(
                               (libraryId) => removeImportSource(source.id, libraryId),
-                              "Ordner aus der Verwaltung entfernt.",
+                              t("folderRemoved"),
                               { dismiss: true, removeId: source.id },
                             )
                           }
                         >
-                          Ordner entfernen
+                          {t("removeFolder")}
                         </button>
                       </div>
                     </div>
@@ -825,12 +794,8 @@ export default function ImportSourcesWorkspace({
           onClose={(queued, remembered) => {
             setPickerLibraryId(undefined);
             if (queued.length || remembered) setRefresh((value) => value + 1);
-            if (queued.length)
-              setNotice(
-                "Der Import wurde eingereiht. Den Fortschritt findest du in den Aktivitäten.",
-              );
-            else if (remembered)
-              setNotice("Bilderordner gespeichert. Es wurde kein Import gestartet.");
+            if (queued.length) setNotice(t("importQueued"));
+            else if (remembered) setNotice(t("savedWithoutImport"));
           }}
         />
       )}

@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import type { ImportJob } from "../../utils/api";
 
 export function importSkippedImages(job: ImportJob): string {
@@ -8,13 +9,10 @@ export function importSkippedImages(job: ImportJob): string {
     const unreadable = (counts.image_unreadable ?? 0) + (counts.analysis_interrupted ?? 0);
     const other = (counts.image_changed ?? 0) + (counts.image_failed ?? 0);
     return [
-      folders > 0 && `${folders.toLocaleString("de-DE")} Ordner nicht erreichbar`,
-      unavailable > 0 &&
-        `${unavailable.toLocaleString("de-DE")} ${unavailable === 1 ? "Datei" : "Dateien"} nicht erreichbar`,
-      unreadable > 0 &&
-        `${unreadable.toLocaleString("de-DE")} ${unreadable === 1 ? "Datei" : "Dateien"} nicht lesbar`,
-      other > 0 &&
-        `${other.toLocaleString("de-DE")} ${other === 1 ? "weitere Datei" : "weitere Dateien"} übersprungen`,
+      folders > 0 && i18next.t("tasks:foldersOffline", { count: folders }),
+      unavailable > 0 && i18next.t("tasks:filesOffline", { count: unavailable }),
+      unreadable > 0 && i18next.t("tasks:filesUnreadable", { count: unreadable }),
+      other > 0 && i18next.t("tasks:moreSkipped", { count: other }),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -22,17 +20,7 @@ export function importSkippedImages(job: ImportJob): string {
   const unavailable = job.unavailable_images ?? 0;
   const unreadable = job.unreadable_images ?? 0;
   const details = [];
-  if (unavailable > 0) {
-    details.push(
-      unavailable === 1 ? "1 Datei nicht erreichbar" : `${unavailable} Dateien nicht erreichbar`,
-    );
-  }
-  if (unreadable > 0) {
-    details.push(
-      unreadable === 1
-        ? "1 Datei konnte nicht als Bild gelesen werden"
-        : `${unreadable} Dateien konnten nicht als Bilder gelesen werden`,
-    );
-  }
+  if (unavailable > 0) details.push(i18next.t("tasks:filesOffline", { count: unavailable }));
+  if (unreadable > 0) details.push(i18next.t("tasks:unreadableAsPhotos", { count: unreadable }));
   return details.join(" · ");
 }

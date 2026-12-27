@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import { albumTransports, type AlbumTransport } from "./journeyTransport";
 import { streetAttribution, type StreetPath, type StreetTileData } from "./streetTiles";
 import type { PrintRasterResult, PrintRasterTile } from "./MapPrintRaster";
@@ -81,6 +82,7 @@ export interface AlbumFraming {
 export const defaultAlbumFraming: AlbumFraming = { zoom: 100, horizontal: 0, vertical: 0 };
 
 export interface MapAlbumArtworkInput {
+  locale?: string;
   format: AlbumFormat;
   dimensions?: AlbumDimensions;
   dpi?: AlbumDpi;
@@ -808,6 +810,7 @@ function scaleBar(
   right: number,
   baseline: number,
   palette: Palette,
+  locale: string,
 ) {
   const latitude = (bounds.north + bounds.south) / 2;
   const metersPerUnit =
@@ -817,7 +820,7 @@ function scaleBar(
   const unit = 10 ** Math.floor(Math.log10(target));
   const meters = (target >= 5 * unit ? 5 : target >= 2 * unit ? 2 : 1) * unit;
   if (!Number.isFinite(meters) || meters <= 0) return "";
-  const label = meters >= 1000 ? `${(meters / 1000).toLocaleString("de-DE")} km` : `${meters} m`;
+  const label = meters >= 1000 ? `${(meters / 1000).toLocaleString(locale)} km` : `${meters} m`;
   const width = number(meters / metersPerUnit);
   return `<g data-album-scale="true" transform="translate(${number(right - width)} ${baseline - 9})">
     ${text(-22, 9, label, `text-anchor="end" fill="${palette.ink}" font-family="${sans}" font-size="34" font-weight="600"`)}
@@ -833,11 +836,13 @@ function stationList(
   continued: boolean,
   { ink, muted, rule, routeInk, paper }: Palette,
   markerNumbers: ReadonlyMap<string, number>,
+  locale: string,
   formatting?: AlbumFormatting,
 ) {
+  const t = mapCopy(locale);
   if (!stops.length) return "";
   const { margin, width } = layout;
-  const heading = continued ? "Weitere Stationen" : "Stationen";
+  const heading = t(continued ? "print.moreStops" : "print.stops");
   const columns = formatting?.listColumns ?? 2;
   const typeface = formatting?.typeface === "serif" ? serif : sans;
   const numberInk = readableOn(paper, routeInk);
@@ -855,13 +860,17 @@ function stationList(
         const col = index % columns;
         const x = margin + col * (columnWidth + 68);
         const y = top + 81 + Math.floor(index / columns) * rowHeight;
-        const label = stop.title.trim() || `Stopp ${stop.number}`;
+        const label = stop.title.trim() || t("stopNumber", { number: stop.number });
         const titleSize = Math.min(51, (columnWidth - 120) / Math.max(1, textWidth(label, 1)));
         const arrival = stop.arrivalMode
-          ? `Anreise: ${albumTransports[stop.arrivalMode].label}`
+          ? t("print.arriveBy", { mode: t(`book.transport_${stop.arrivalMode}`) })
           : "";
         const markerNumber = markerNumbers.get(stop.id);
-        const subtitle = [stop.subtitle, arrival, markerNumber ? `Kartenpunkt ${markerNumber}` : ""]
+        const subtitle = [
+          stop.subtitle,
+          arrival,
+          markerNumber ? t("print.marker", { number: markerNumber }) : "",
+        ]
           .filter(Boolean)
           .join(" · ");
         const subSize = Math.min(37, (columnWidth - 120) / Math.max(1, textWidth(subtitle, 1)));
@@ -883,7 +892,7 @@ function frameShape(frame: Frame, attrs: string, rounded = true) {
 
 function albumPageSvg(size: AlbumDimensions, layout: Layout, title: string, content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${layout.width} ${layout.height}" preserveAspectRatio="none">
-    <title>${xml(title.trim() || "Meine Fotokarte")}</title>${content}</svg>`;
+    <title>${xml(title)}</title>${content}</svg>`;
 }
 
 interface Detail {
@@ -1012,12 +1021,14 @@ function transportKey(
   { margin, width }: Layout,
   y: number,
   { paper, routeInk, ink, muted }: Palette,
+  locale: string,
 ) {
+  const t = mapCopy(locale);
   if (!modes.size) return "";
   const color = readableOn(paper, routeInk);
   const entries = [...modes].map(([mode, count]) => {
-    const label = albumTransports[mode].label;
-    const description = count === 1 ? "1 Etappe" : `${count} Etappen`;
+    const label = t(`book.transport_${mode}`);
+    const description = t("print.legs", { count });
     return {
       mode,
       label,
@@ -1351,7 +1362,9 @@ function countryNames(
   frame: Frame,
   markers: readonly (Pixel & { radius: number })[],
   { labelInk, labelHalo }: Palette,
+  locale: string,
 ) {
+  const names = new Intl.DisplayNames(locale, { type: "region", fallback: "none" });
   const center = (bounds.west + bounds.east) / 2;
   const zoom = 360 / (bounds.east - bounds.west);
   const used = markers.map(({ x, y, radius }) => ({
@@ -1370,7 +1383,9 @@ function countryNames(
         nearLongitude(country.longitude, center),
         country.latitude,
       );
-      const halfWidth = textWidth(country.label, 35) / 2 + 11;
+      const code = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
+      const label = (!locale.startsWith("de") && code && names.of(code)) || country.label;
+      const halfWidth = textWidth(label, 35) / 2 + 11;
       const box = { left: x - halfWidth, right: x + halfWidth, top: y - 22, bottom: y + 22 };
       if (
         !inside({ x: box.left, y: box.top }, frame, 11) ||
@@ -1391,7 +1406,7 @@ function countryNames(
       return text(
         x,
         y + 11,
-        country.label,
+        label,
         `fill="${labelInk}" paint-order="stroke" stroke="${labelHalo}" stroke-width="6"
       stroke-linejoin="round" text-anchor="middle" font-family="${sans}" font-weight="600" font-size="35"`,
       );
@@ -1404,7 +1419,7 @@ const embeddedRasters = new Map<"landscape" | "satellite", Promise<string>>();
 async function embedMapRaster(style: "landscape" | "satellite") {
   const asset = style === "satellite" ? satelliteSource.path : "map/world-relief.webp";
   const response = await fetch(new URL(asset, document.baseURI));
-  if (!response.ok) throw new Error("Die Kartenebene konnte nicht geladen werden.");
+  if (!response.ok) throw new Error(mapCopy()("print.mapLayerLoad"));
   const data = await response.blob();
   const url = URL.createObjectURL(data);
   try {
@@ -1417,7 +1432,7 @@ async function embedMapRaster(style: "landscape" | "satellite") {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Die Kartenebene konnte nicht gelesen werden."));
+    reader.onerror = () => reject(new Error(mapCopy()("print.mapLayerRead")));
     reader.readAsDataURL(new Blob([data], { type: "image/webp" }));
   });
 }
@@ -1433,14 +1448,15 @@ function readMapRaster(style: "landscape" | "satellite") {
   return embedded;
 }
 
-const streetCredit = [
-  streetAttribution[0].label,
-  streetAttribution[0].url.replace("https://www.", ""),
-  ...streetAttribution.slice(1).map(({ label }) => label),
-].join(" · ");
-const onlineSatelliteCredits = [
+const streetCredit = (locale: string) =>
+  [
+    mapCopy(locale)("print.osm"),
+    streetAttribution[0].url.replace("https://www.", ""),
+    ...streetAttribution.slice(1).map(({ label }) => label),
+  ].join(" · ");
+const onlineSatelliteCredits = (locale: string) => [
   "EOxCloudless · EOX IT Services GmbH · cloudless.eox.at",
-  "Modifizierte Copernicus-Sentinel-Daten 2016/2017 · Ausschnitt bearbeitet",
+  mapCopy(locale)("print.copernicus"),
   "CC BY 4.0 · creativecommons.org/licenses/by/4.0",
 ];
 
@@ -1558,9 +1574,11 @@ function printStreetArtwork(
 }
 
 export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise<MapAlbumPage[]> {
+  const locale = input.locale || "de-DE";
+  const t = mapCopy(locale);
   const dpi = input.dpi ?? 300;
   const size = albumOutputSize(input.format, dpi, input.dimensions);
-  if (!size) throw new Error("Die Bildgröße wird nicht unterstützt.");
+  if (!size) throw new Error(t("print.sizeError"));
   const layout = drawingLayout(input.format, size, input.formatting?.margins);
   const palette = artworkPalette(input);
   const { width, height, margin, mapHeight } = layout;
@@ -1606,9 +1624,9 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
   const creditSize = input.fullBleed ? 33 : 31;
   const extraCredits = wrapCredits(
     [
-      ...(style === "satellite" ? [`Satellitenbild von ${satelliteSource.name}`] : []),
-      ...(input.loadDetails ? [streetCredit] : []),
-      ...(satelliteLoader ? onlineSatelliteCredits : []),
+      ...(style === "satellite" ? [t("print.satelliteBy", { name: satelliteSource.name })] : []),
+      ...(input.loadDetails ? [streetCredit(locale)] : []),
+      ...(satelliteLoader ? onlineSatelliteCredits(locale) : []),
     ],
     creditWidthForLayout,
     creditSize,
@@ -1711,9 +1729,9 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
     : undefined;
   const credits = wrapCredits(
     [
-      ...(style === "satellite" ? [`Satellitenbild von ${satelliteSource.name}`] : []),
-      ...(streetArtwork ? [streetCredit] : []),
-      ...(hasOnlineSatellite ? onlineSatelliteCredits : []),
+      ...(style === "satellite" ? [t("print.satelliteBy", { name: satelliteSource.name })] : []),
+      ...(streetArtwork ? [streetCredit(locale)] : []),
+      ...(hasOnlineSatellite ? onlineSatelliteCredits(locale) : []),
     ],
     creditWidthForLayout,
     creditSize,
@@ -1752,7 +1770,7 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
   const plate = `<defs><clipPath id="album-map-clip">${frameShape(frame, "", !input.fullBleed)}</clipPath></defs>
     <g clip-path="url(#album-map-clip)">
       ${baseMap(detail, frame, bounds, style, raster, mapPalette, satelliteTiles, loadedRelief?.tiles)}${wash}${streetArtwork}
-      ${input.showCountryNames ? countryNames(bounds, frame, markers.positions, mapPalette) : ""}
+      ${input.showCountryNames ? countryNames(bounds, frame, markers.positions, mapPalette, locale) : ""}
       ${input.showRoute === false ? "" : journeyLines(connections, bounds, frame, palette, clipFrame, markers)}${markers.svg}
     </g>
     ${input.fullBleed ? "" : frameShape(frame, `fill="none" stroke="${palette.rule}" stroke-width="3"`)}`;
@@ -1765,7 +1783,7 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
     ? { visibleStopCount: stops.length }
     : { visiblePhotoCount: points?.reduce((count, point) => count + (point.count ?? 1), 0) ?? 0 };
   if (input.fullBleed) {
-    const creditLines = ["Kartendaten von Natural Earth", ...credits];
+    const creditLines = [t("print.naturalEarth"), ...credits];
     const creditWidth = Math.max(...creditLines.map((line) => textWidth(line, creditSize))) + 42;
     const creditHeight = 58 + credits.length * 38;
     const corners = [
@@ -1788,7 +1806,7 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
     const svg = albumPageSvg(
       size,
       layout,
-      input.title,
+      input.title.trim() || t("print.myMap"),
       `
       <rect data-album-bleed="true" width="${width}" height="${height}" fill="${mapPalette.sea}"/>
       ${plate}
@@ -1808,17 +1826,17 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
     const grouped = markers.markerNumbers.size > 0;
     const markerLegend = allStops.length
       ? grouped
-        ? "+ Mehrere Stopps am selben Ort"
+        ? t("print.multipleStops")
         : transportOnly && input.markerStyle !== "dots" && markers.hasGroupedStops
-          ? "Anzahl der Stopps je Ort"
+          ? t("print.stopsPerPlace")
           : ""
       : points?.length && input.markerStyle !== "dots" && input.markerStyle !== "none"
-        ? "Anzahl der Fotos je Ort"
+        ? t("print.photosPerPlace")
         : "";
     const showLineKey = !continuation && connections.length > 0 && input.showRoute !== false;
     const legend = continuation
       ? ""
-      : [showLineKey && "Luftlinie", markerLegend].filter(Boolean).join(" · ");
+      : [showLineKey && t("print.straightLine"), markerLegend].filter(Boolean).join(" · ");
     const pageNumber = groups.length > 1 ? `${index + 1} / ${groups.length}` : "";
     const footerLines = continuation ? [] : credits;
     const footerBaseline = height - Math.max(92, 47 + footerLines.length * 38);
@@ -1832,18 +1850,18 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
     );
     const keyColor = readableOn(palette.paper, palette.routeInk, 3);
     const footer = `<line x1="${margin}" x2="${width - margin}" y1="${footerRule}" y2="${footerRule}" stroke="${palette.rule}" stroke-width="2"/>
-      ${text(margin, footerBaseline, continuation ? "Fotokarte · Stationen" : "Kartendaten von Natural Earth", footerText)}
+      ${text(margin, footerBaseline, continuation ? t("print.continued") : t("print.naturalEarth"), footerText)}
       ${showLineKey ? `<g transform="translate(${legendX} ${footerBaseline - 11})"><path d="M0 0H89" stroke="${keyColor}" stroke-dasharray="21 15" stroke-width="9" stroke-linecap="round"/><path d="M80 -15L115 0 80 15 89 0Z" fill="${keyColor}"/></g>` : ""}
       ${legend ? text(legendTextX, footerBaseline, legend, `fill="${palette.ink}" font-family="${sans}" font-size="${number(legendFont)}" font-weight="600"`) : ""}
-      ${!pageNumber ? scaleBar(bounds, frame, width - margin, footerBaseline, palette) : ""}
+      ${!pageNumber ? scaleBar(bounds, frame, width - margin, footerBaseline, palette, locale) : ""}
       ${footerLines.map((line, lineIndex) => text(margin, height - 47 - (footerLines.length - lineIndex - 1) * 38, line, footerText)).join("")}
       ${pageNumber ? text(width - margin, footerBaseline, pageNumber, `fill="${palette.ink}" font-family="${sans}" font-size="31" text-anchor="end"`) : ""}`;
     const svg = albumPageSvg(
       size,
       layout,
-      input.title,
+      input.title.trim() || t("print.myMap"),
       `
-      ${head.svg}${index === 0 ? plate : ""}${transportKey(modes, layout, footerRule - 88, palette)}${stationList(
+      ${head.svg}${index === 0 ? plate : ""}${transportKey(modes, layout, footerRule - 88, palette, locale)}${stationList(
         group,
         layout,
         listTop,
@@ -1851,6 +1869,7 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
         continuation,
         palette,
         markers.markerNumbers,
+        locale,
         input.formatting,
       )}${footer}`,
     );
@@ -1894,7 +1913,7 @@ export async function setMapAlbumPngDensity(png: Blob, dpi: AlbumDpi = 300): Pro
     const length = view.getUint32(offset);
     const type = view.getUint32(offset + 4);
     const end = offset + 12 + length;
-    if (end > data.byteLength) throw new Error("Die PNG-Datei ist unvollständig.");
+    if (end > data.byteLength) throw new Error(mapCopy()("print.pngIncomplete"));
     if (type !== 0x70485973) chunks.push(png.slice(offset, end)); // pHYs
     if (type === 0x49484452) chunks.push(densityChunk(dpi)); // IHDR
     offset = end;
@@ -1913,12 +1932,12 @@ export async function mapAlbumPageToPng(page: MapAlbumPage): Promise<Blob> {
     image.src = url;
     await image.decode();
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Das Bild konnte nicht gerendert werden.");
+    if (!context) throw new Error(mapCopy()("print.renderError"));
     context.drawImage(image, 0, 0);
     png = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
-        else reject(new Error("Die PNG-Datei konnte nicht erstellt werden."));
+        else reject(new Error(mapCopy()("print.pngError")));
       }, "image/png"),
     );
   } finally {

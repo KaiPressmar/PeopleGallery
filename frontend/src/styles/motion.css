@@ -1,0 +1,82 @@
+/* A change of workspace should not move the scroll origin or create a
+   containing block for fixed menus. Leave the photo and map surfaces alone. */
+@keyframes workspace-title-in {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@keyframes surface-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-pane--active .page-content h1 {
+    animation: workspace-title-in var(--dur) var(--ease);
+  }
+
+  .topbar-theme__menu,
+  .activity-center__popover,
+  .runtime-status__panel,
+  .model-upgrade,
+  .image-grid-file-toast,
+  .person-directory__notice,
+  .rename-selection-notice,
+  .topbar-import-notice,
+  .glossary-hint__panel,
+  .section-nav__secondary,
+  .review-action-popover__panel,
+  .filter-bar__panel[data-open="true"],
+  :root[data-workspace-compact] .workflow-sidebar--expanded .workflow-sidebar__additional {
+    animation: surface-in var(--dur-fast) var(--ease);
+  }
+
+  /* Draw the check in its reserved space without resizing the chip. */
+  .filter-bar .person-filter__chip[aria-pressed]::before {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path var(--dur) var(--ease);
+  }
+  .filter-bar .person-filter__chip[aria-pressed="true"]::before {
+    clip-path: inset(0);
+  }
+
+  .section-nav [data-section-switch] svg:last-child {
+    transition: rotate var(--dur) var(--ease);
+  }
+
+  /* Animate the glyph, keeping the hit area and focus ring stationary. */
+  .favorite-toggle__icon,
+  .sidebar__nav .neon-card > span:first-child,
+  .workspace-history button > svg,
+  .topbar-import-button__icon,
+  .activity-center__trigger-icon,
+  .topbar-help-icon,
+  .topbar-theme__icon {
+    transition: scale var(--dur-fast) var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .favorite-toggle:enabled:hover .favorite-toggle__icon,
+    .sidebar__nav .neon-card:hover > span:first-child,
+    .workspace-history button:enabled:hover > svg,
+    .topbar-import-button:enabled:hover .topbar-import-button__icon,
+    .activity-center > button:enabled:hover .activity-center__trigger-icon,
+    .theme-toggle:enabled:hover .topbar-help-icon,
+    .topbar-theme__trigger:enabled:hover .topbar-theme__icon {
+      scale: 1.1;
+    }
+  }
+
+  .favorite-toggle:enabled:active .favorite-toggle__icon,
+  .sidebar__nav .neon-card:active > span:first-child,
+  .workspace-history button:enabled:active > svg,
+  .topbar-import-button:enabled:active .topbar-import-button__icon,
+  .activity-center > button:enabled:active .activity-center__trigger-icon,
+  .theme-toggle:enabled:active .topbar-help-icon,
+  .topbar-theme__trigger:enabled:active .topbar-theme__icon {
+    scale: 0.9;
+    transition-duration: 65ms;
+  }
+}

@@ -65,7 +65,7 @@ class UbuntuUpdateTest(unittest.TestCase):
                 ):
                     command = ("/usr/bin/ptyxis", "--new-window", "--")
                     launch_ubuntu_installer(command, package, checksum, "1.2.0")
-                # The shell must finish even after Face Manager removes the temporary script.
+                # The shell must finish even after PeopleGallery removes the temporary script.
                 application.terminate()
                 application.wait(timeout=5)
             self.assertIsNotNone(terminal_process)

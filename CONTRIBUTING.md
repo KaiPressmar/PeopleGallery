@@ -105,14 +105,26 @@ Run the complete local check before pushing:
 ./scripts/check-all.sh
 ```
 
-That command runs, in order:
+For UI development, use `./scripts/check-all.sh --frontend` to run ESLint,
+frontend behavior tests, TypeScript and both builds without Python or packaging.
+For a single backend change, run the affected unittest module in an isolated
+library. Neither replaces the full check before pushing. Documentation-only
+edits need only relevant link, text and formatting checks during development.
+
+The full command reports elapsed time per stage. On hosts with `setsid`,
+backend tests overlap lint and frontend checks. Each backend worker gets a
+disposable home and library. The decoder leak check runs separately because
+it observes system-wide shared memory. The default is one worker per two
+available CPUs, up to four. Set `CHECK_WORKERS` to 1–4 to choose the group count,
+`CHECK_SERIAL=1` to disable it, or `CHECK_DURATIONS=1` to list slow tests
+per group (Python 3.12+). No test result is cached.
 
 1. Semantic-version consistency checks.
 2. Changelog format checks.
 3. Packaging metadata and dependency-inventory checks.
 4. Formatting and lint checks.
 5. Python dependency validation, compilation, and the backend unit tests.
-6. Frontend behavior tests, TypeScript checking, and a production Vite build.
+6. Frontend behavior tests, TypeScript checking, and production builds for desktop and LAN.
 
 Run `./scripts/check-code-quality.sh` (or **Check: Formatting and lint** in VS
 Code) for a faster, read-only check. Ruff formats and lints Python; Prettier
@@ -136,7 +148,7 @@ Also test user-visible behavior manually where applicable. Update documentation
 in the same pull request when commands, configuration, UI behavior, or release
 outputs change.
 
-Face Manager targets Windows and Ubuntu PCs and laptops. Validate UI changes in
+PeopleGallery targets Windows and Ubuntu PCs and laptops. Validate UI changes in
 a desktop window and a smaller laptop window with a mouse and keyboard. Include
 window resizing and text zoom where the change affects layout or navigation.
 Use the [UI guidelines](docs/ui-guidelines.md) when designing and reviewing new or
@@ -188,11 +200,12 @@ comment, internal log, dependency refresh without changed behavior, or release
 automation.
 
 For every user-visible outcome, add or refine an entry under `## [Unreleased]`
-in `CHANGELOG.md`:
+in `CHANGELOG.md` (German) and `CHANGELOG.en.md` (English):
 
-- Write concise German for people using the application, not for developers.
-- Use `Neu` for new capabilities, `Verbessert` for better existing behavior, and
-  `Behoben` for corrected user-facing problems.
+- Write for people using the app. Keep meaning and order aligned across both files.
+  The existing changelog check compares versions, dates, categories and bullet counts; reviewers check meaning.
+- Use `Neu` / `New` for new capabilities, `Verbessert` / `Improved` for better existing behavior, and
+  `Behoben` / `Fixed` for corrected user-facing problems.
 - Describe the outcome rather than files, endpoints, database changes, classes,
   algorithms, dependencies, tests, or internal architecture.
 - Combine related changes and update existing bullets instead of producing a
@@ -223,7 +236,7 @@ python3 scripts/changelog.py check
 ```
 
 Classify each pull request in its description. User-visible application changes
-must update `CHANGELOG.md`; internal-only changes may omit it. On release pull
+must update both changelogs; internal-only changes may omit them. On release pull
 requests into `main`, **Metadata and scripts** checks the classification and
 changelog against the base branch.
 
@@ -231,7 +244,8 @@ changelog against the base branch.
 
 Review the README, screenshots, and related in-app help whenever a user-facing
 workflow or label changes. Update the affected material in the same pull request.
-Use the labels people see in the app and short German instructions. Replace
+Write repository documentation and the README in English. Capture only the English UI for the [README tour](docs/screenshots/maintenance.md). Verify the German interface separately
+and use actual labels for each locale and keep in-app help concise in both English and German. Replace
 screenshots when the controls or steps they illustrate change. Mention in the
 pull request what you checked and which material you updated.
 
@@ -301,7 +315,7 @@ change has one integration commit.
   ```bash
   python3 scripts/update-signing-key.py generate \
     --private-key-out ~/face-manager-update-signing.key
-  gh secret set UPDATE_SIGNING_KEY --repo KaiPressmar/face-manager \
+  gh secret set UPDATE_SIGNING_KEY --repo KaiPressmar/PeopleGallery \
     < ~/face-manager-update-signing.key
   ```
 
@@ -357,7 +371,7 @@ and does not commit or tag anything:
 - `VERSION`
 - `frontend/package.json`
 - `frontend/package-lock.json`
-- `CHANGELOG.md`: moves non-empty `Unreleased` categories into a dated
+- `CHANGELOG.md` and `CHANGELOG.en.md`: moves non-empty `Unreleased` categories into a dated
   `vX.Y.Z` section and creates a new empty `Unreleased` template.
 
 Release preparation fails if `Unreleased` has no user-facing item or if the
@@ -367,14 +381,14 @@ changelog.
 Review and validate the release preparation:
 
 ```bash
-git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git diff -- VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 ./scripts/check-all.sh
 ```
 
 Commit and push the version bump on the preparation branch:
 
 ```bash
-git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md
+git add VERSION frontend/package.json frontend/package-lock.json CHANGELOG.md CHANGELOG.en.md
 git commit -m "Release v$(cat VERSION)"
 git push -u origin HEAD
 ```
@@ -425,7 +439,7 @@ commit and proceeds only after that CI run succeeds.
 The publication then performs these steps:
 
 1. Check out the exact successful `main` commit and validate its version.
-2. Extract the curated `vX.Y.Z` section from `CHANGELOG.md`.
+2. Extract the curated `vX.Y.Z` sections from both changelogs.
 3. Create and push the annotated `vX.Y.Z` tag if it does not exist.
 4. Create a GitHub Release draft from the curated notes or refresh the draft
    for an unchanged retry.
@@ -447,9 +461,15 @@ The publication then performs these steps:
 Users continue to see the previous latest release until these checks succeed.
 
 GitHub Release notes are never maintained as a separate changelog. The workflow
-always renders them from the matching released section in `CHANGELOG.md`. On a
+always renders them from the matching released sections in both changelogs. On a
 retry for the same unchanged release commit, it synchronizes the draft title
 and notes before continuing with the artifacts.
+
+### Upgrade compatibility
+
+PeopleGallery previously shipped as Face Manager. Publish 0.34.0 at the former address before renaming the original repository to `KaiPressmar/PeopleGallery`. Keep the old URL free for GitHub redirects. The 0.33.0 updater checks the complete release URL. Anyone who misses the transition can install a signed PeopleGallery update manually over the existing installation. Redeploy the WLAN start page at the new project path after the move.
+
+Keep the Windows AppId and executable, Debian package name, data directories, browser storage keys, update signing keys and signed asset filenames stable. A new release must update existing installations in place.
 
 ### Published artifacts
 
@@ -472,9 +492,9 @@ or package was built by this repository's release workflow with GitHub CLI:
 
 ```bash
 gh attestation verify FaceManager-Setup-X.Y.Z.exe \
-  --repo KaiPressmar/face-manager
+  --repo KaiPressmar/PeopleGallery
 gh attestation verify face-manager_X.Y.Z_amd64.deb \
-  --repo KaiPressmar/face-manager
+  --repo KaiPressmar/PeopleGallery
 ```
 
 The adjacent checksum can be verified from Linux/WSL2 with:
@@ -487,7 +507,7 @@ The dependency inventory generated under `build/` is a local review aid. It is
 not packaged into the application or uploaded to the GitHub Release.
 
 The same curated version section is bundled with the desktop application. On
-the first start after an update, the UI shows it once as **Neu in Face Manager**.
+the first start after an update, the UI shows it once as **Neu in PeopleGallery**.
 After dismissal, users can reopen it by clicking the version number beside the
 application name in the sidebar.
 

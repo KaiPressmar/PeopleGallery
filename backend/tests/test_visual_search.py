@@ -19,6 +19,7 @@ from backend.services import visual_search as visual_search_module
 from backend.services.geo_query import GeoPhotoSelection
 from backend.services.photo_identity import file_identity, open_registered_photo
 from backend.services.photo_index_changes import read_state
+from backend.services.photo_search_modes import PHOTO_INDEX_NAME, PhotoSearchModes
 from backend.services.photo_work import PhotoWork
 from backend.services.visual_search import (
     PhotoSearchScope,
@@ -93,6 +94,286 @@ class VisualSearchTest(unittest.TestCase):
     @staticmethod
     def ids(result):
         return [item["id"] for item in result["items"]]
+
+    def modes(self, encoder=ColourEncoder, ready=lambda: True):
+        return PhotoSearchModes(
+            self.data_root,
+            self.service(
+                encoder, index_name=PHOTO_INDEX_NAME, fingerprints=True, warm_text_encoder=False, model_ready=ready
+            ),
+        )
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_shared_search_switches_restart_and_deletion(self, _health):
+        red, _ = self.photo("red", (255, 0, 0))
+        blue, _ = self.photo("blue", (0, 0, 255))
+
+        class DualEncoder(ColourEncoder):
+            prepare_text = Mock()
+
+            def encode_text(self, texts):
+                vector = np.zeros(1280, dtype=np.float32)
+                vector[0] = 1
+                return [vector]
+
+        encoder = DualEncoder()
+        modes = self.modes(lambda: encoder)
+        self.assertFalse(modes.visual.enabled or modes.semantic.enabled)
+        self.assertFalse(self.data_root.exists())
+        modes.visual.set_enabled(True)
+        self.wait(modes.visual, lambda status: status["state"] == "ready")
+        self.assertEqual(self.ids(modes.visual.similar(red)), [blue])
+        self.assertEqual(modes.semantic.status()["state"], "disabled")
+        self.assertEqual(modes.semantic.warm(), "skipped")
+        encoder.prepare_text.assert_not_called()
+        with self.assertRaises(VisualSearchError):
+            modes.semantic.search_text("Rot")
+        modes.semantic.set_enabled(True)
+        self.wait(modes.semantic, lambda _: encoder.prepare_text.called)
+        self.assertEqual(self.ids(modes.semantic.search_text("Rot")), [red, blue])
+        self.assertFalse((self.data_root / "visual-search.sqlite").exists())
+        self.assertTrue(modes.visual.set_paused(True)["paused"])
+        self.assertTrue(modes.semantic.status()["paused"])
+        with self.assertRaises(VisualSearchError):
+            modes.visual.clear_index()
+        self.assertFalse(modes.visual.set_enabled(False)["enabled"])
+        with self.assertRaises(VisualSearchError):
+            modes.visual.similar(red)
+        self.assertTrue(modes.siglip.stop())
+
+        restarted = self.modes(lambda: encoder)
+        self.assertFalse(restarted.visual.enabled)
+        self.assertTrue(restarted.semantic.status()["paused"])
+        self.assertEqual(self.ids(restarted.semantic.search_text("Rot")), [red, blue])
+        self.assertTrue(restarted.semantic.clear_index()["paused"])
+        self.assertFalse(restarted.siglip._index_path.exists())
+        restarted.semantic.set_enabled(False)
+        self.assertFalse(restarted.siglip.enabled)
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_existing_siglip_transfers_once_and_only_cleans_up_explicitly(self, _health):
+        source, _ = self.photo("red", (255, 0, 0))
+        other, _ = self.photo("blue", (0, 0, 255))
+        previous = self.service(index_name="semantic-search", fingerprints=False)
+        previous.set_enabled(True)
+        self.wait(previous, lambda status: status["state"] == "ready")
+        previous.set_paused(True)
+        previous.stop()
+        original = previous._index_path.read_bytes()
+        encoder = ColourEncoder()
+        encoder.encode = Mock(wraps=encoder.encode)
+        modes = self.modes(lambda: encoder)
+        self.assertTrue(modes.semantic.enabled)
+        self.assertFalse(modes.visual.enabled)
+        self.assertTrue(modes.semantic.status()["migration_required"])
+        self.assertTrue(modes.semantic.status()["paused"])
+        self.assertEqual(modes.semantic.status()["indexed"], 0)
+        self.assertNotEqual(modes.siglip._index_path, previous._index_path)
+        with self.assertRaises(VisualSearchError):
+            modes.semantic.cleanup()
+        # A concurrent wake can interrupt the optional background backfill.
+        # Cache transfer must finish the fingerprints in the same batch.
+        with patch.object(modes.siglip, "_backfill_can_continue", return_value=False):
+            modes.semantic.set_paused(False)
+            self.wait(modes.semantic, lambda status: status["cleanup_available"])
+        self.assertEqual(encoder.encode.call_count, 0)
+        self.assertFalse(modes.semantic.status()["migration_required"])
+        self.assertEqual(previous._index_path.read_bytes(), original)
+        with closing(sqlite3.connect(modes.siglip._index_path)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM photo_fingerprint").fetchone()[0], 2)
+        modes.siglip.stop()
+
+        restarted = self.modes(lambda: encoder)
+        self.assertFalse(restarted.semantic.status()["migration_required"])
+        restarted.siglip.wake()
+        self.wait(restarted.semantic, lambda status: status["cleanup_available"])
+        restarted.visual.set_enabled(True)
+        self.assertEqual(self.ids(restarted.visual.similar(source)), [other])
+        self.assertEqual(encoder.encode.call_count, 0)
+        self.assertTrue(previous._index_path.exists())
+        restarted.siglip.stop()
+        self.photo("later", (25, 50, 80))
+        self.assertFalse(restarted.semantic.status()["cleanup_available"])
+        with self.assertRaises(VisualSearchError):
+            restarted.semantic.cleanup()
+        restarted.siglip.wake()
+        self.wait(restarted.semantic, lambda status: status["cleanup_available"])
+        self.assertEqual(encoder.encode.call_count, 1)
+        self.assertFalse(restarted.semantic.cleanup()["cleanup_available"])
+        self.assertFalse(previous._index_path.exists())
+        self.assertTrue(restarted.siglip.has_index)
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_upgrade_combines_verified_caches_even_offline(self, _health):
+        key, path = self.photo("red", (255, 0, 0))
+        for name in ("visual-search", "semantic-search"):
+            old = self.service(index_name=name, fingerprints=name == "visual-search")
+            old.set_enabled(True)
+            self.wait(old, lambda status: status["state"] == "ready")
+            old.stop()
+        path.unlink()
+        encoder = ColourEncoder()
+        encoder.encode = Mock(side_effect=AssertionError("Must not re-encode"))
+        modes = self.modes(lambda: encoder)
+        modes.siglip.wake()
+        self.wait(modes.semantic, lambda status: status["cleanup_available"])
+        with closing(sqlite3.connect(modes.siglip._index_path)) as conn:
+            self.assertEqual(conn.execute("SELECT image_id,raster FROM photo_fingerprint").fetchone(), (key, b""))
+        encoder.encode.assert_not_called()
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_upgrade_recomputes_only_stale_missing_or_corrupt_vectors(self, _health):
+        for i in range(5):
+            self.photo(str(i), (255, i, 0))
+        old = self.service(index_name="semantic-search", fingerprints=False)
+        old.set_enabled(True)
+        self.wait(old, lambda status: status["state"] == "ready")
+        old.stop()
+        with closing(sqlite3.connect(old._index_path)) as conn, conn:
+            conn.execute("UPDATE photo_vector SET encoder_version='obsolete' WHERE image_id=2")
+            conn.execute("UPDATE photo_vector SET content_hash='stale' WHERE image_id=3")
+            conn.execute("UPDATE photo_vector SET vector=zeroblob(length(vector)) WHERE image_id=4")
+            conn.execute("UPDATE photo_vector SET vector=zeroblob(3) WHERE image_id=5")
+        self.photo("new", (0, 255, 0))
+        encoder = ColourEncoder()
+        encoder.encode = Mock(wraps=encoder.encode)
+        modes = self.modes(lambda: encoder)
+        modes.siglip.wake()
+        self.wait(modes.semantic, lambda status: status["cleanup_available"])
+        self.assertEqual(encoder.encode.call_count, 5)
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="missing")
+    def test_old_visual_index_never_serves_as_fallback(self, health):
+        red, _ = self.photo("red", (255, 0, 0))
+        blue, _ = self.photo("blue", (0, 0, 255))
+        previous = self.service()
+        previous.set_enabled(True)
+        self.wait(previous, lambda status: status["state"] == "ready")
+        previous.stop()
+        modes = self.modes(ready=lambda: health.return_value == "ready")
+        self.assertTrue(modes.visual.enabled)
+        self.assertTrue(modes.visual.status()["migration_required"])
+        self.assertFalse(modes.visual.status()["migration_active"])
+        self.assertFalse(modes.visual.status()["model_installed"])
+        modes.siglip.wake()
+        self.wait(modes.visual, lambda status: status["state"] == "unavailable")
+        with self.assertRaises(VisualSearchError):
+            modes.visual.similar(red)
+        self.assertFalse(modes.siglip.has_index)
+        self.assertTrue(previous._index_path.exists())
+        health.return_value = "ready"
+        modes.semantic.wake()
+        self.wait(modes.visual, lambda status: status["cleanup_available"])
+        self.assertFalse(modes.semantic.enabled)
+        self.assertEqual(self.ids(modes.visual.similar(red)), [blue])
+        self.assertTrue(previous._index_path.exists())
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_cleanup_rejects_links_unrelated_files_and_non_model_archives(self, _health):
+        self.data_root.mkdir()
+        target = self.data_root / "private.sqlite"
+        target.write_bytes(b"untouched")
+        (self.data_root / "visual-search.sqlite").symlink_to(target)
+        (self.data_root / "semantic-search.sqlite").write_bytes(b"not an application index")
+        weights = self.data_root / "visual-model" / "mobilenet-v2-imagenet1k-v1-v1"
+        weights.mkdir(parents=True)
+        (weights / "mobilenet.weights").write_bytes(b"unknown weights")
+        (weights / "original.zip").write_bytes(b"archive")
+        modes = self.modes()
+        self.assertTrue(modes.visual.status()["migration_required"])
+        modes.visual.set_enabled(True)
+        self.wait(modes.visual, lambda status: status["state"] == "ready")
+        self.assertEqual(modes.visual.status()["legacy_bytes"], 0)
+        with self.assertRaises(VisualSearchError):
+            modes.visual.cleanup()
+        self.assertEqual(target.read_bytes(), b"untouched")
+        self.assertTrue((weights / "original.zip").is_file())
+        self.assertTrue((weights / "mobilenet.weights").is_file())
+
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    @patch("backend.services.photo_search_modes.semantic_model_installed", return_value=True)
+    def test_existing_siglip_without_index_prompts_even_if_off(self, _installed, _health):
+        modes = self.modes()
+        self.assertFalse(modes.semantic.enabled or modes.visual.enabled)
+        self.assertTrue(modes.visual.status()["migration_required"])
+        self.assertFalse(modes.visual.status()["migration_active"])
+        self.assertFalse(modes.siglip.has_index)
+
+    @patch("backend.api.semantic_search.semantic_model_health", return_value="ready")
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_api_switches_do_not_enable_the_other_mode(self, _health, _api_health):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from backend.api.semantic_search import create_semantic_search_router
+        from backend.api.visual_search import create_visual_search_router
+
+        modes = self.modes()
+        app = FastAPI()
+        app.include_router(create_visual_search_router(modes.visual))
+        app.include_router(create_semantic_search_router(modes.semantic, self.data_root))
+        visual, text = "/api/visual-search", "/api/semantic-search"
+        with TestClient(app) as client:
+            for visual_on, text_on in ((False, False), (True, False), (True, True), (False, True), (False, False)):
+                for route, enabled in ((visual, visual_on), (text, text_on)):
+                    response = client.patch(route + "/status", json={"enabled": enabled})
+                    self.assertEqual(response.status_code, 200)
+                for route, enabled in ((visual, visual_on), (text, text_on)):
+                    status = client.get(route + "/status").json()
+                    self.assertEqual(status["enabled"], enabled)
+                    self.assertEqual(status["model_kind"], "siglip")
+                    self.assertTrue(status["shared_index"])
+                if not text_on:
+                    self.assertEqual(client.post(text + "/query", json={"text": "Rot"}).status_code, 409)
+                if not visual_on:
+                    self.assertEqual(client.post(visual + "/query", json={"image_id": 1}).status_code, 409)
+                if text_on and visual_on:
+                    self.assertEqual(client.delete(visual + "/index").status_code, 409)
+                    self.assertEqual(client.delete(text + "/index").status_code, 409)
+
+    @patch("backend.api.semantic_search.semantic_model_health", return_value="ready")
+    @patch("backend.services.photo_search_modes.semantic_model_health", return_value="ready")
+    def test_cleanup_api_requires_confirmation_and_keeps_user_files(self, _health, _api_health):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from backend.api.semantic_search import create_semantic_search_router
+        from backend.services import legacy_search_files
+
+        old = self.data_root / legacy_search_files._MOBILE
+        old.mkdir(parents=True)
+        weights = old / "mobilenet.weights"
+        weights.write_bytes(b"pinned")
+        archive = old / "user.zip"
+        archive.write_bytes(b"archive")
+        modes = self.modes()
+        app = FastAPI()
+        app.include_router(create_semantic_search_router(modes.semantic, self.data_root))
+        route = "/api/semantic-search/cleanup"
+        with (
+            patch.dict(legacy_search_files._MOBILE_DIGESTS, {weights.name: hashlib.sha256(b"pinned").hexdigest()}),
+            TestClient(app) as client,
+        ):
+            self.assertEqual(client.post(route, headers={"X-Model-Setup": "1"}).status_code, 409)
+            modes.visual.set_enabled(True)
+            self.wait(modes.visual, lambda status: status["cleanup_available"])
+            self.assertEqual(client.post(route).status_code, 400)
+            self.assertTrue(weights.exists())
+            result = client.post(route, headers={"X-Model-Setup": "1"})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["legacy_bytes"], 0)
+            self.assertFalse(weights.exists())
+            self.assertEqual(archive.read_bytes(), b"archive")
+            self.assertTrue(modes.siglip.has_index)
+
+    def test_busy_siglip_image_tower_is_retryable(self):
+        encoder = ColourEncoder()
+        encoder.encode = Mock(side_effect=SemanticModelBusy("Arbeitsspeicher"))
+        service = self.service(lambda: encoder, idle=lambda: False)
+        service.set_enabled(True)
+        with Image.new("RGB", (20, 20)) as example, self.assertRaises(VisualSearchError) as error:
+            service.search_image(example)
+        self.assertEqual(error.exception.status_code, 503)
 
     def test_disabled_does_not_create_index_or_prepare_model(self):
         loader = Mock(side_effect=AssertionError("Model should not be loaded"))

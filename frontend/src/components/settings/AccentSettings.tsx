@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ActionButton } from "../shared/ActionButton";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useTheme } from "../../theme/ThemeContext";
@@ -6,10 +7,11 @@ import { accentVariables } from "../../utils/theme";
 import "./accent-settings.css";
 
 const standardAccent = "#006761";
-const standard = { label: "Standard", value: null };
+const standard = { label: "Standard", value: null } as const;
 const options = [standard, ...ACCENT_PRESETS];
 
 export default function AccentSettings() {
+  const { t } = useTranslation("settings");
   const { accent, setAccent } = useTheme();
   const custom = accent !== null && !ACCENT_PRESETS.some(({ value }) => value === accent);
   const [editing, setEditing] = useState(custom);
@@ -27,7 +29,7 @@ export default function AccentSettings() {
   return (
     <>
       <fieldset className="settings-accent">
-        <legend>Akzentfarbe</legend>
+        <legend>{t("accent.title")}</legend>
         <div className="settings-accent__choices">
           {options.map(({ label, value }) => (
             <label key={label} className="settings-accent__choice">
@@ -45,7 +47,7 @@ export default function AccentSettings() {
                 style={{ backgroundColor: value ?? standardAccent }}
                 aria-hidden="true"
               />
-              <span>{label}</span>
+              <span>{t(`accent.names.${label}`)}</span>
             </label>
           ))}
           <label className="settings-accent__choice">
@@ -55,13 +57,13 @@ export default function AccentSettings() {
               checked={showCustom}
               onChange={() => setEditing(true)}
             />
-            Eigene Farbe
+            {t("accent.custom")}
           </label>
         </div>
         {showCustom && (
           <div className="settings-accent__custom">
             <label>
-              Farbwähler{" "}
+              {t("accent.picker")}{" "}
               <input
                 type="color"
                 value={validDraft ?? accent ?? standardAccent}
@@ -71,7 +73,7 @@ export default function AccentSettings() {
               />
             </label>
             <label>
-              Hex-Wert{" "}
+              {t("accent.hex")}{" "}
               <input
                 type="text"
                 value={draft}
@@ -87,11 +89,11 @@ export default function AccentSettings() {
               disabled={!validDraft || validDraft === accent}
               onClick={() => validDraft && setAccent(validDraft)}
             >
-              Farbe übernehmen
+              {t("accent.apply")}
             </ActionButton>
             {!validDraft && (
               <p className="settings-feedback settings-feedback--error" role="status">
-                Gib die Farbe im Format #RRGGBB an.
+                {t("accent.invalid")}
               </p>
             )}
           </div>
@@ -99,12 +101,12 @@ export default function AccentSettings() {
         <div
           className="settings-accent-preview"
           role="group"
-          aria-label="Vorschau der Akzentfarbe"
+          aria-label={t("accent.preview")}
           style={previewStyle}
         >
-          <span className="settings-accent-preview__action">Aktion</span>
-          <span className="settings-accent-preview__selected">Ausgewählt</span>
-          <span className="settings-accent-preview__focus">Tastaturfokus</span>
+          <span className="settings-accent-preview__action">{t("accent.action")}</span>
+          <span className="settings-accent-preview__selected">{t("accent.selected")}</span>
+          <span className="settings-accent-preview__focus">{t("accent.focus")}</span>
         </div>
         {accent && (
           <button
@@ -115,7 +117,7 @@ export default function AccentSettings() {
               setAccent(null);
             }}
           >
-            Akzent zurücksetzen
+            {t("accent.reset")}
           </button>
         )}
       </fieldset>

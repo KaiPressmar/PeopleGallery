@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { useSyncExternalStore } from "react";
 import {
   getVerifiedWorkspaceLibraryId,
@@ -15,11 +16,11 @@ interface OperationOptions {
 }
 
 type Outcome = "completed" | "failed" | "attention";
-const labels: Record<Outcome, string> = {
-  completed: "Abgeschlossen",
-  failed: "Nicht abgeschlossen",
-  attention: "Handlung nötig",
-};
+const labels = {
+  completed: "tasks:done",
+  failed: "tasks:notDone",
+  attention: "tasks:operationAttention",
+} as const satisfies Record<Outcome, string>;
 const listeners = new Set<() => void>();
 let activities: readonly BackgroundTaskView[] = [];
 let libraryId = getVerifiedWorkspaceLibraryId();
@@ -67,7 +68,7 @@ export function beginOperationActivity({ title, summary, target, linkLabel }: Op
       kind: "library",
       controlState: outcome ? "terminal" : "running",
       title,
-      status: outcome ? labels[outcome] : "In Arbeit",
+      status: outcome ? i18next.t(labels[outcome]) : i18next.t("tasks:inProgress"),
       summary: message,
       tone: outcome ?? "active",
       progress: null,

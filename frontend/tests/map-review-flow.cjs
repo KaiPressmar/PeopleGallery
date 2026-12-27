@@ -305,6 +305,7 @@ async function checkPhotobook(page) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
+      locale: "de-DE",
       viewport: { width: 1280, height: 820 },
       acceptDownloads: true,
     });

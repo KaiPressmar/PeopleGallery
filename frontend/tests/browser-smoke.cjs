@@ -83,7 +83,7 @@ async function newPage(
     ...options
   } = {},
 ) {
-  const page = await browser.newPage({ viewport: { width, height }, ...options });
+  const page = await browser.newPage({ locale: "de-DE", viewport: { width, height }, ...options });
   page.setDefaultTimeout(Number(process.env.UI_SMOKE_TIMEOUT_MS) || 12000);
   page.on("pageerror", (error) => errors.push(error.message));
   guards.attachConsoleGuard(page, errors);
@@ -126,7 +126,7 @@ async function newPage(
   if (!persistentPreferences) {
     // Each flow starts with fresh presentation preferences unless it exercises
     // installation-wide persistence against the actual test backend.
-    const preferences = freshModelSetup ? {} : { model_setup_v1_dismissed: true };
+    const preferences = freshModelSetup ? {} : { model_setup_v3_dismissed: true };
     // Only the tile fixture exercises the online default. Other tests stay local.
     if (!defaultMapDetails) preferences.map_online_details = false;
     await page.route("**/api/ui-preferences", (route) => {
@@ -1286,7 +1286,7 @@ async function existingFlow(browser, errors) {
       await importTrigger.evaluate((element) => element === document.activeElement),
       "Import dialog did not restore its trigger",
     );
-    const changelogTrigger = page.getByTitle("Änderungsprotokoll anzeigen");
+    const changelogTrigger = page.getByTitle("Änderungsprotokoll anzeigen", { exact: true });
     await page.route("**/api/changelog", (route) => route.fulfill({ status: 503, json: {} }));
     await changelogTrigger.click();
     const changelog = page.getByRole("dialog", { name: "Änderungsprotokoll" });
@@ -1627,6 +1627,10 @@ async function durablePreferencesFlow(browser, errors) {
   const reopened = await newPage(browser, 1440, 1000, errors, options);
   try {
     await reopened.addInitScript(() => Reflect.deleteProperty(window, "localStorage"));
+    // This preference check represents a fresh installation, without a pending model migration.
+    await reopened.route("**/api/setup/face-model", (route) =>
+      route.fulfill({ json: { installed: false } }),
+    );
     await reopened.goto(`${webBase}/#/weltkarte`);
     await reopened.locator(".gps-map__svg--landscape").waitFor();
     await openMapDisplay(reopened);
@@ -1635,6 +1639,9 @@ async function durablePreferencesFlow(browser, errors) {
       .getByRole("navigation", { name: "Hauptnavigation" })
       .getByRole("link", { name: "Bilder", exact: true })
       .click();
+    const dismissed = waitForPreferenceWrite(reopened, 200);
+    await reopened.getByRole("button", { name: "Später einrichten" }).click();
+    assert.equal((await (await dismissed).json()).model_setup_v3_dismissed, true);
     await reopened.getByRole("button", { name: "Ansicht", exact: true }).click();
     assert.equal(
       await reopened
@@ -1643,7 +1650,7 @@ async function durablePreferencesFlow(browser, errors) {
       "Groß",
     );
     assert.equal(
-      await reopened.getByText("Möchtest du Face Manager kennenlernen?", { exact: true }).count(),
+      await reopened.getByText("Möchtest du PeopleGallery kennenlernen?", { exact: true }).count(),
       0,
     );
   } finally {
@@ -2575,10 +2582,12 @@ async function liveWorkflowFlow(browser, errors) {
     await fileSelection.getByRole("button", { name: "Auswahl aufheben", exact: true }).click();
     await bulk.click();
     await selectPage.click();
-    await page.getByRole("button", { name: "Sortierung", exact: true }).click();
+    await page.getByRole("button", { name: /^Sortierung · .+/ }).click();
     await page.getByRole("button", { name: "Älteste zuerst", exact: true }).click();
     const pageSize = pagination.getByRole("combobox", { name: "Pro Seite", exact: true });
     await pageSize.selectOption("50");
+    await pagination.getByText("Seite 1 von 1").waitFor();
+    assert.ok(await pageSize.isVisible(), "Page size remains available when all files fit");
     await pageSize.selectOption("25");
     await page.getByRole("button", { name: "Umbenennung prüfen", exact: true }).click();
     const confirmRename = page.getByRole("dialog", { name: "Dateinamen prüfen" });
@@ -2695,6 +2704,7 @@ async function settingsFlow(browser, errors) {
     await themeChoice("Dunkel").press("Escape");
     await themeMenu.and(page.locator(":focus")).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".workflow-sidebar__more").click();
     await themeMenu.click();
     const themeBounds = await page
       .getByRole("menu", { name: "Farbschema der Anwendung" })
@@ -3079,7 +3089,7 @@ async function responsiveFlow(browser, errors) {
       name: "Filter",
       exact: true,
     });
-    await renameFilters.getByRole("button", { name: "Sortierung", exact: true }).waitFor();
+    await renameFilters.getByRole("button", { name: /^Sortierung · .+/ }).waitFor();
     const renameFolder = renameFilters.getByRole("button", { name: "Ordner", exact: true });
     await renameToggle.press("Enter");
     await renameFolder.waitFor();
@@ -3677,7 +3687,8 @@ async function denseJourneyReview(browser, errors) {
     await page.getByRole("button", { name: "Berlin als Heimatort wählen" }).click();
     await page.getByText("Reisen entdecken", { exact: true }).click();
     await discovery.getByRole("button", { name: /5 Stopps/ }).click();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    // The photo without a location is still shown in the timeline but needs explicit album review.
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page
       .getByRole("region", { name: "Ausgewählte Reise" })
       .getByRole("button", { name: "Zurück zu den Reisen" })
@@ -3689,18 +3700,18 @@ async function denseJourneyReview(browser, errors) {
     await screenshot(page, "ausgewaehlte-reiseroute");
     await discovery.locator("summary").click();
     await discovery.getByLabel("Anreise einbeziehen").check();
-    await page.getByText("6 Stopps · 30 Fotos", { exact: true }).waitFor();
+    await page.getByText("6 Stopps · 29 Fotos", { exact: true }).waitFor();
     await discovery.getByLabel("Rückreise einbeziehen").check();
-    await page.getByText("7 Stopps · 35 Fotos", { exact: true }).waitFor();
+    await page.getByText("7 Stopps · 34 Fotos", { exact: true }).waitFor();
     await discovery.getByLabel("Rückreise einbeziehen").uncheck();
     await discovery.getByLabel("Anreise einbeziehen").uncheck();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await discovery.getByRole("button", { name: "Reisealbum erstellen" }).click();
     const travelPicker = page.getByRole("dialog", { name: "Reisealbum erstellen" });
     await travelPicker.getByLabel("Albumname", { exact: true }).fill("Wien zu Fuß");
     await travelPicker.getByRole("button", { name: "Reisealbum erstellen", exact: true }).click();
     await page.getByRole("button", { name: "Reisealbum öffnen", exact: true }).click();
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Fotobuchbild gestalten" }).click();
     await album.getByLabel("Titel", { exact: true }).fill("Wiener Spaziergang");
     await album.getByRole("button", { name: "Entwurf im Album speichern", exact: true }).click();
@@ -3842,7 +3853,7 @@ async function denseJourneyReview(browser, errors) {
     await album.getByText("Entwurf im Album gespeichert.", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     await album.waitFor({ state: "hidden" });
-    await page.getByText("5 Stopps · 25 Fotos", { exact: true }).waitFor();
+    await page.getByText("5 Stopps · 24 Fotos", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Fotobuchentwurf öffnen" }).click();
     await album.getByText("Stopps beschriften", { exact: true }).click();
     await album.getByText("Darstellung", { exact: true }).click();
@@ -3964,7 +3975,7 @@ async function freshInstallFlow(browser, errors) {
     await page.waitForFunction(
       () => !document.querySelector('[aria-labelledby="whats-new-title"]'),
     );
-    assert.equal(await page.getByRole("dialog", { name: /Neu in Face Manager/ }).count(), 0);
+    assert.equal(await page.getByRole("dialog", { name: /Neu in PeopleGallery/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.unroute("**/api/changelog/current");
     await page.route("**/api/changelog/current", (route) =>
@@ -3999,10 +4010,10 @@ async function freshInstallFlow(browser, errors) {
     await page.reload();
     const news = page.getByRole("button", { name: "Was ist neu?" });
     await news.waitFor();
-    assert.equal(await page.getByRole("dialog", { name: /Neu in Face Manager/ }).count(), 0);
+    assert.equal(await page.getByRole("dialog", { name: /Neu in PeopleGallery/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await news.click();
-    const release = page.getByRole("dialog", { name: /Neu in Face Manager/ });
+    const release = page.getByRole("dialog", { name: /Neu in PeopleGallery/ });
     await release.waitFor();
     await release.getByRole("button", { name: "Gesamtes Änderungsprotokoll anzeigen" }).click();
     const changelog = page.getByRole("dialog", { name: "Änderungsprotokoll" });
@@ -4165,6 +4176,10 @@ async function suggestionRefreshFlow(browser, errors) {
                 webBase,
                 apiBase,
               ),
+            desktopLanFlow: (browser, errors) =>
+              require("./desktop-lan-flow.cjs")(browser, errors, newPage, webBase),
+            workspaceLoad: (browser, errors) =>
+              require("./workspace-load-flow.cjs")(browser, errors, newPage, webBase),
             workspaceNavigation: (browser, errors) =>
               workspaceNavigationFlow(browser, errors, newPage, webBase, true),
             durablePreferencesFlow,
@@ -4207,6 +4222,8 @@ async function suggestionRefreshFlow(browser, errors) {
             clusterSafety: (browser, errors) =>
               clusterSafetyFlow(browser, errors, newPage, webBase),
             existingFlow,
+            renameOutcome: (browser, errors) =>
+              require("./rename-outcome-flow.cjs")(browser, errors, newPage, webBase),
             settingsFlow,
             settingsOrder: (browser, errors) =>
               settingsOrderFlow(browser, errors, newPage, webBase),

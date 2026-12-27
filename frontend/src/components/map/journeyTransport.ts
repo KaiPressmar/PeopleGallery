@@ -1,3 +1,4 @@
+import { mapCopy } from "./mapLocale";
 import type { JourneyStop } from "./mapData";
 import { kilometers } from "./journeyTrips";
 
@@ -38,7 +39,6 @@ export type JourneyTransportHint = "walk" | "plane" | "bike" | "train" | "road-o
 
 const instant = (value?: string | null) =>
   value && /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? Date.parse(value) : NaN;
-const decimal = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 
 function classify(distance: number, hours: number): JourneyTransportHint | undefined {
   const speed = distance / hours;
@@ -68,7 +68,7 @@ function classify(distance: number, hours: number): JourneyTransportHint | undef
   return undefined;
 }
 
-export function journeyTransportSuggestion(from: Endpoint, to: Endpoint) {
+export function journeyTransportSuggestion(from: Endpoint, to: Endpoint, locale = "de-DE") {
   if (from.uncertain || to.uncertain) return undefined;
   const hours = (instant(to.start_utc) - instant(from.end_utc)) / 3600000;
   if (!(hours > 0 && hours <= 10)) return undefined;
@@ -77,12 +77,18 @@ export function journeyTransportSuggestion(from: Endpoint, to: Endpoint) {
   if (!hint) return undefined;
   const modes: AlbumTransport[] = hint === "road-or-rail" ? ["car", "motorcycle", "train"] : [hint];
   const minutes = Math.round(hours * 60);
+  const t = mapCopy(locale);
   const duration =
-    minutes < 60 ? `${minutes} Min.` : `${Math.floor(minutes / 60)} Std. ${minutes % 60} Min.`;
+    minutes < 60
+      ? t("print.minutes", { minutes })
+      : t("print.hours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   return {
     hint,
     modes,
-    evidence: `${decimal.format(distance)} km Luftlinie · ${duration} zwischen Fotos`,
+    evidence: t("print.evidence", {
+      distance: distance.toLocaleString(locale, { maximumFractionDigits: 1 }),
+      duration,
+    }),
   };
 }
 

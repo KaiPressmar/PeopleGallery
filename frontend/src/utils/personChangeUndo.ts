@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { fetchFaceActionHistory, replayFaceAction } from "./api";
 
 /**
@@ -8,10 +9,7 @@ export async function undoRecordedPersonChange(actionId: string): Promise<void> 
   const history = await fetchFaceActionHistory();
   const action = history.undo;
   if (!action || action.id !== actionId) {
-    throw new Error(
-      "Diese Änderung lässt sich nicht mehr rückgängig machen, weil danach etwas anderes geändert wurde. " +
-        "Im Änderungsverlauf siehst du die letzten Schritte.",
-    );
+    throw new Error(i18next.t("review:undoOvertaken"));
   }
   await replayFaceAction("undo", history, action);
 }

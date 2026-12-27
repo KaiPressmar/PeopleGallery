@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { findNearbyPlace, loadJourneyPlaces } from "./journeyPlaces";
 import { Icon } from "../shared/Icon";
 import React, {
@@ -83,7 +84,6 @@ const projectY = (latitude: number) => ((90 - latitude) / 180) * HEIGHT;
 const unprojectX = (x: number) => (x / WIDTH) * 360 - 180;
 const unprojectY = (y: number) => 90 - (y / HEIGHT) * 180;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-const scaleDistance = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 
 export function mapScale(bounds: MapBounds, width: number) {
   const latitude = (bounds.north + bounds.south) / 2;
@@ -469,13 +469,17 @@ function projectLine(positions: number[][]) {
 const landPaths = land.map((ring) => projectLine(ring) + "Z").join(" ");
 const countryBorders = borders.international.map(projectLine).join(" ");
 const otherBorders = borders.other.map(projectLine).join(" ");
-const coordinates = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
-const countryCandidates: LabelCandidate[] = countryLabels.map((label) => ({
-  ...label,
-  name: label.label,
-  id: label.code,
-  kind: "country",
-}));
+export function localizedCountries(locale: string) {
+  const names = new Intl.DisplayNames(locale, { type: "region", fallback: "none" });
+  return countryLabels
+    .map((country) => {
+      const code = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
+      const name = code && !locale.startsWith("de") ? names.of(code) : undefined;
+      return { ...country, name: name ?? country.name, label: name ?? country.label };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
 const noJourneyStops: readonly JourneyStop[] = [];
 const noJourneyConnections: readonly JourneyConnection[] = [];
 const MapRasterDetail = React.lazy(() => import("./MapRasterDetail"));
@@ -573,6 +577,26 @@ const WorldMap: React.FC<Props> = ({
   onJourneyStopClick,
   onJourneyGroupClick,
 }) => {
+  const { t, i18n } = useTranslation("map");
+  const locale = i18n.language || "de";
+  const coordinates = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }),
+    [locale],
+  );
+  const scaleDistance = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const countryCandidates = useMemo<LabelCandidate[]>(
+    () =>
+      localizedCountries(locale).map((country) => ({
+        ...country,
+        name: country.label,
+        id: country.code,
+        kind: "country",
+      })),
+    [locale],
+  );
   const landClipId = `gps-map-land-${useId()}`;
   const landscape = style === "landscape";
   const satellite = style === "satellite";
@@ -1042,32 +1066,27 @@ const WorldMap: React.FC<Props> = ({
     <>
       <button
         type="button"
-        aria-label="Nach Norden verschieben"
-        title="Nach Norden"
+        aria-label={t("panNorth")}
+        title={t("north")}
         onClick={() => pan(0, 0.2)}
       >
         ↑
       </button>
       <button
         type="button"
-        aria-label="Nach Westen verschieben"
-        title="Nach Westen"
+        aria-label={t("panWest")}
+        title={t("west")}
         onClick={() => pan(-0.2, 0)}
       >
         ←
       </button>
-      <button
-        type="button"
-        aria-label="Nach Osten verschieben"
-        title="Nach Osten"
-        onClick={() => pan(0.2, 0)}
-      >
+      <button type="button" aria-label={t("panEast")} title={t("east")} onClick={() => pan(0.2, 0)}>
         →
       </button>
       <button
         type="button"
-        aria-label="Nach Süden verschieben"
-        title="Nach Süden"
+        aria-label={t("panSouth")}
+        title={t("south")}
         onClick={() => pan(0, -0.2)}
       >
         ↓
@@ -1078,8 +1097,8 @@ const WorldMap: React.FC<Props> = ({
     <>
       <button
         type="button"
-        aria-label="Vergrößern"
-        title="Vergrößern"
+        aria-label={t("zoomIn")}
+        title={t("zoomIn")}
         disabled={view.zoom >= MAX_ZOOM}
         onClick={() => onViewChange(normalizedView({ ...view, zoom: view.zoom * 1.5 }))}
       >
@@ -1087,8 +1106,8 @@ const WorldMap: React.FC<Props> = ({
       </button>
       <button
         type="button"
-        aria-label="Verkleinern"
-        title="Verkleinern"
+        aria-label={t("zoomOut")}
+        title={t("zoomOut")}
         disabled={view.zoom <= 1}
         onClick={() => onViewChange(normalizedView({ ...view, zoom: view.zoom / 1.5 }))}
       >
@@ -1096,8 +1115,8 @@ const WorldMap: React.FC<Props> = ({
       </button>
       <button
         type="button"
-        aria-label="Weltkarte anzeigen"
-        title="Weltkarte anzeigen"
+        aria-label={t("showWorld")}
+        title={t("showWorld")}
         onClick={() => onViewChange({ longitude: 0, latitude: 0, zoom: 1 })}
       >
         <Icon name="globe" size={18} />
@@ -1107,12 +1126,12 @@ const WorldMap: React.FC<Props> = ({
   const mapControls = workspaceControls ? (
     workspaceControls(zoomControls, panControls)
   ) : (
-    <div className="gps-map__controls" role="group" aria-label="Kartensteuerung">
+    <div className="gps-map__controls" role="group" aria-label={t("mapControls")}>
       {zoomControls}
       {compactControls ? (
         <details className="gps-map__pan-controls">
-          <summary>Verschieben</summary>
-          <div role="group" aria-label="Karte verschieben">
+          <summary>{t("pan")}</summary>
+          <div role="group" aria-label={t("panMap")}>
             {panControls}
           </div>
         </details>
@@ -1133,7 +1152,7 @@ const WorldMap: React.FC<Props> = ({
           viewBox={`${vb.x} ${vb.y} ${vb.width} ${vb.height}`}
           preserveAspectRatio="none"
           role="group"
-          aria-label="Weltkarte mit Fotostandorten"
+          aria-label={t("worldMap")}
           tabIndex={0}
           aria-describedby="gps-map-keyboard-hint"
           aria-keyshortcuts="Shift+Enter Escape"
@@ -1221,9 +1240,7 @@ const WorldMap: React.FC<Props> = ({
           }}
         >
           <desc id="gps-map-keyboard-hint">
-            {selectionMode
-              ? "Mit den Pfeiltasten verschieben, mit Plus und Minus zoomen. Enter übernimmt den sichtbaren Bereich, Escape beendet die Auswahl."
-              : "Mit den Pfeiltasten verschieben. Mit Plus und Minus oder Strg und Mausrad zoomen. Mit Umschalt und Enter den Ausschnitt fixieren. Mit gedrückter Umschalttaste einen Bereich ziehen. Escape bricht die Bewegung ab. Mit Tab zu den Markierungen wechseln, dort mit den Pfeiltasten auswählen und mit Enter öffnen."}
+            {selectionMode ? t("drawKeyboardHint") : t("mapKeyboardHint")}
           </desc>
           <rect width={WIDTH} height={HEIGHT} className="gps-map__sea" />
           {[0, 1, 2, 3, 4, 5].map((line) => (
@@ -1411,7 +1428,7 @@ const WorldMap: React.FC<Props> = ({
           )}
           {grid &&
             markers.map(({ marker, x, y }) => {
-              const countLabel = marker.count.toLocaleString("de-DE");
+              const countLabel = marker.count.toLocaleString(locale);
               // Large counts widen the circle (up to 22) and shrink the digits so they stay inside.
               const radius = Math.min(
                 22,
@@ -1421,7 +1438,7 @@ const WorldMap: React.FC<Props> = ({
                 ),
               );
               const countFontSize = Math.min(11, (radius * 2 - 6) / (countLabel.length * 0.6));
-              const photoCount = `${countLabel} Foto${marker.count === 1 ? "" : "s"}`;
+              const photoCount = t("photoCount", { count: marker.count });
               const markerKey = locationMarkerKey(marker);
               // Bound image requests on dense maps. Zooming into a group reveals its previews.
               const src =
@@ -1444,10 +1461,14 @@ const WorldMap: React.FC<Props> = ({
                     marker.south === selection.south &&
                     marker.north === selection.north
                   }
-                  aria-label={`${photoCount} anzeigen, Breitengrad ${coordinates.format(marker.latitude)}, Längengrad ${coordinates.format(marker.longitude)}`}
+                  aria-label={t("markerAction", {
+                    photos: photoCount,
+                    latitude: coordinates.format(marker.latitude),
+                    longitude: coordinates.format(marker.longitude),
+                  })}
                   {...markerInteractions(() => onMarkerClick(marker))}
                 >
-                  <title>{photoCount} an diesem Ort anzeigen</title>
+                  <title>{t("markerTitle", { photos: photoCount })}</title>
                   <circle
                     r={MARKER_HIT_RADIUS}
                     className="gps-map__marker-hit"
@@ -1467,8 +1488,8 @@ const WorldMap: React.FC<Props> = ({
             const markerKey = `stop:${first.id}`;
             const grouped = stops.length > 1;
             const label = grouped
-              ? `${stops.length} Stopps an dieser Stelle`
-              : `Reisestopp ${first.number}`;
+              ? t("groupStops", { count: stops.length })
+              : t("tripStop", { number: first.number });
             const activate =
               grouped && onJourneyGroupClick
                 ? () => onJourneyGroupClick(stops.map((stop) => stop.id))
@@ -1499,7 +1520,11 @@ const WorldMap: React.FC<Props> = ({
             );
           })}
         </svg>
-        <div className="gps-map__scale" role="img" aria-label={`Maßstab ${scaleLabel}`}>
+        <div
+          className="gps-map__scale"
+          role="img"
+          aria-label={t("scale", { distance: scaleLabel })}
+        >
           <span>{scaleLabel}</span>
           <span aria-hidden="true" style={{ width: scale.pixels }} />
         </div>
@@ -1509,9 +1534,7 @@ const WorldMap: React.FC<Props> = ({
         <div className="gps-map__details-info">
           {!onlineDetails && (
             <>
-              <span>
-                Offline-Übersicht · Straßen und feinere Kartenbilder sind online verfügbar.
-              </span>
+              <span>{t("offlineMap")}</span>
               {onEnableOnlineDetails && (
                 <button
                   type="button"
@@ -1521,22 +1544,18 @@ const WorldMap: React.FC<Props> = ({
                   }}
                   aria-describedby={`${landClipId}-online-note`}
                 >
-                  Online-Kartendetails einblenden
+                  {t("showOnlineDetails")}
                 </button>
               )}
               {onEnableOnlineDetails && (
-                <span id={`${landClipId}-online-note`}>
-                  Lädt den sichtbaren Bereich bei Kartenanbietern.
-                </span>
+                <span id={`${landClipId}-online-note`}>{t("mapProviderNotice")}</span>
               )}
             </>
           )}
-          {detailLoading && <span role="status">Kartendetails werden geladen …</span>}
+          {detailLoading && <span role="status">{t("loadingDetails")}</span>}
           {detailUnavailable && (
             <>
-              <span role="status">
-                Kartendetails sind gerade nur teilweise oder offline verfügbar.
-              </span>
+              <span role="status">{t("partialDetails")}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -1546,7 +1565,7 @@ const WorldMap: React.FC<Props> = ({
                   svgRef.current?.focus({ preventScroll: true });
                 }}
               >
-                Kartendetails erneut laden
+                {t("retryDetails")}
               </button>
             </>
           )}
@@ -1561,7 +1580,7 @@ const WorldMap: React.FC<Props> = ({
                 <React.Fragment key={url}>
                   {index > 0 && " · "}
                   <a href={url} target="_blank" rel="noreferrer">
-                    {label}
+                    {index === 0 ? t("print.osm") : label}
                   </a>
                 </React.Fragment>
               ))}
@@ -1571,7 +1590,7 @@ const WorldMap: React.FC<Props> = ({
       )}
       {satellite && satelliteState === "failed" && !rasterReady && (
         <p role="status" className="gps-map__raster-status">
-          Satellitenbild nicht verfügbar. Die Standardkarte wird angezeigt.
+          {t("noSatellite")}
         </p>
       )}
     </div>

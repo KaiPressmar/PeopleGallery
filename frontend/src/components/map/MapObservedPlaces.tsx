@@ -1,10 +1,11 @@
+import { mapMessage } from "./mapMessages";
+import { useTranslation } from "react-i18next";
 import SearchField from "../shared/SearchField";
 import { useEffect, useMemo, useRef, useState, type RefObject, type KeyboardEvent } from "react";
 import { formatMapDate, parseMapDate } from "./mapDates";
 import { ModeSwitch } from "../shared/ModeSwitch";
 import { Icon } from "../shared/Icon";
 import { API_BASE, apiFetch, readApiError } from "../../utils/api";
-import { countWithLabel } from "../../utils/germanFormatting";
 import LoadingStatus from "../shared/LoadingStatus";
 import { findNearbyPlace, loadJourneyPlaces, type JourneyPlace } from "./journeyPlaces";
 import type { TravelHome } from "./journeyTrips";
@@ -23,7 +24,7 @@ type Cell = {
 type PlaceYear = { count: number; bounds: MapBounds };
 export type ObservedPlace = TravelHome & { count: number; bounds: MapBounds };
 export type ObservedPlacePeriod = { from: string; to: string };
-type PlaceGroup = ObservedPlace & { years: Record<string, PlaceYear> };
+type PlaceGroup = ObservedPlace & { unnamed: boolean; years: Record<string, PlaceYear> };
 type PlacePage = {
   scope: string;
   revision: number;
@@ -53,7 +54,6 @@ function placeRank(name: string, term: string) {
   return variants.some((value) => value.includes(term)) ? 2 : -1;
 }
 
-const photoCount = (count: number) => countWithLabel(count, "Foto", "Fotos");
 const wrapLongitude = (longitude: number) => ((((longitude + 180) % 360) + 360) % 360) - 180;
 
 function cellBounds(cell: Cell, anchor: number, pad: number): MapBounds {
@@ -98,6 +98,7 @@ function groupCells(
       };
     }
     groups.set(key, {
+      unnamed: !nearby,
       name,
       latitude,
       longitude,
@@ -144,8 +145,10 @@ export default function MapObservedPlaces({
   onSelect,
   onSetHome,
 }: Props) {
+  const { t, i18n } = useTranslation("map");
+  const photoCount = (count: number) => t("photoCount", { count });
   useEffect(() => {
-    if (active && compact) searchField.current?.focus({ preventScroll: true });
+    if (active) searchField.current?.focus({ preventScroll: true });
   }, [active, compact, searchField]);
   const results = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<SearchMode>("place");
@@ -230,8 +233,19 @@ export default function MapObservedPlaces({
 
   const visible = useMemo(() => {
     if (!showPlaces || !displayed) return [];
+    const coordinate = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
     return [...displayed.groups]
-      .flatMap(([key, place]) => {
+      .flatMap(([key, group]) => {
+        const place = group.unnamed
+          ? {
+              ...group,
+              name:
+                coordinate.format(group.latitude) +
+                "°, " +
+                coordinate.format(group.longitude) +
+                "°",
+            }
+          : group;
         const year = searchYear ? place.years[searchYear] : undefined;
         if (searchYear && !year) return [];
         const rank = placeRank(place.name, placeTerm);
@@ -239,9 +253,11 @@ export default function MapObservedPlaces({
       })
       .sort(
         (a, b) =>
-          a.rank - b.rank || b.count - a.count || a.place.name.localeCompare(b.place.name, "de"),
+          a.rank - b.rank ||
+          b.count - a.count ||
+          a.place.name.localeCompare(b.place.name, i18n.language),
       );
-  }, [displayed, showPlaces, placeTerm, searchYear]);
+  }, [displayed, showPlaces, placeTerm, searchYear, i18n.language]);
 
   const choose = (place: PlaceGroup, year = searchYear) => {
     if (partialSearch) return;
@@ -285,7 +301,7 @@ export default function MapObservedPlaces({
   };
   const chooseTrip = () => {
     reset();
-    onTrips(day ? formatMapDate(day) : query.trim());
+    onTrips(day ? formatMapDate(day, i18n.language) : query.trim());
   };
 
   const switchMode = (next: SearchMode) => {
@@ -294,7 +310,7 @@ export default function MapObservedPlaces({
       setText("");
     }
     if (next === "place" && mode !== "day" && looksLikeDate) setText("");
-    if (mode === "day" && next === "trip" && day) setText(formatMapDate(day));
+    if (mode === "day" && next === "trip" && day) setText(formatMapDate(day, i18n.language));
     setMode(next);
     setVisibleLimit(RESULTS_PER_PAGE);
     results.current?.scrollTo(0, 0);
@@ -331,15 +347,15 @@ export default function MapObservedPlaces({
       <SearchField
         pageSearch
         className="map-search-field"
-        label="Fotoorte suchen"
+        label={t("searchPlaces")}
         anchor={compact ? undefined : "map-search"}
-        clearLabel="Fotoorte suchen – Suche leeren"
+        clearLabel={t("clearPlaceSearch")}
         placeholder={
           selectedMode === "trip"
-            ? "Ort, Jahr oder Reisetitel"
+            ? t("tripPlaceholder")
             : selectedMode === "day"
-              ? "TT.MM.JJJJ"
-              : "Ort, Tag oder Reise"
+              ? t("datePlaceholder")
+              : t("placePlaceholder")
         }
         inputRef={searchField}
         value={query}
@@ -366,27 +382,22 @@ export default function MapObservedPlaces({
   const dropdown = active && (
     <section
       id="gps-map-places"
-      aria-label="Kartensuche"
+      aria-label={t("mapSearch")}
       className="gps-page__workspace-popover gps-observed-places"
     >
       {compact && field}
       <div className="gps-observed-places__tools">
         <ModeSwitch<SearchMode>
-          label="Suchbereich"
+          label={t("searchScope")}
           value={selectedMode}
           options={[
-            { value: "place", label: "Ort" },
-            { value: "day", label: "Tag" },
-            { value: "trip", label: "Reise" },
+            { value: "place", label: t("place") },
+            { value: "day", label: t("day") },
+            { value: "trip", label: t("trip") },
           ]}
           onChange={switchMode}
         />
-        <button
-          type="button"
-          aria-label="Kartensuche schließen"
-          title="Schließen"
-          onClick={onClose}
-        >
+        <button type="button" aria-label={t("closeSearch")} title={t("close")} onClick={onClose}>
           <Icon name="close" size={16} />
         </button>
       </div>
@@ -403,7 +414,7 @@ export default function MapObservedPlaces({
               type="button"
               onClick={() => chooseDay(day)}
             >
-              {formatMapDate(day)} anzeigen
+              {t("showDate", { day: formatMapDate(day, i18n.language) })}
             </button>
           ) : (
             <form
@@ -416,13 +427,11 @@ export default function MapObservedPlaces({
             >
               {searchAll && (
                 <p role="status" className="gps-observed-places__hint">
-                  {looksLikeDate
-                    ? "Ungültiges Datum. Wähle einen gültigen Tag."
-                    : "Datum als TT.MM.JJJJ eingeben oder im Kalender wählen."}
+                  {looksLikeDate ? t("invalidDay") : t("dateSearchHint")}
                 </p>
               )}
               <label>
-                Aufnahmetag
+                {t("captureDay")}
                 <input
                   type="date"
                   name="day"
@@ -432,36 +441,30 @@ export default function MapObservedPlaces({
                   max="9999-12-31"
                 />
               </label>
-              <button type="submit">Anzeigen</button>
+              <button type="submit">{t("show")}</button>
             </form>
           ))}
         {selectedMode === "trip" && (
           <>
-            <p className="gps-observed-places__hint">
-              Im Verlauf nach Ort, Jahr oder Reisetitel suchen.
-            </p>
+            <p className="gps-observed-places__hint">{t("searchTripsHint")}</p>
             <button type="button" className="gps-observed-places__action" onClick={chooseTrip}>
               <Icon name="history" size={16} />{" "}
               <span>
-                {searchAll ? `Reisen suchen · „${query.trim()}“` : "Alle Reisen entdecken"}
+                {searchAll ? t("namedTripSearch", { query: query.trim() }) : t("allTrips")}
               </span>
             </button>
           </>
         )}
         {showPlaces && (
           <>
-            {!searchAll && (
-              <p className="gps-observed-places__hint">
-                Suche nach Ort oder Ort und Jahr, etwa „Paris 2025“.
-              </p>
-            )}
+            {!searchAll && <p className="gps-observed-places__hint">{t("searchPlaceHint")}</p>}
             {loading && (
               <LoadingStatus>
                 {partialSearch && visible.length
-                  ? "Erste Treffer gefunden. Die Auswahl ist verfügbar, sobald alle Fotoorte geprüft sind."
+                  ? t("partialPlaces")
                   : searchAll
-                    ? "Alle passenden Fotoorte werden gesucht …"
-                    : "Fotoorte werden geladen …"}
+                    ? t("searchingPlaces")
+                    : t("loadingPlaces")}
               </LoadingStatus>
             )}
             <div>
@@ -492,7 +495,7 @@ export default function MapObservedPlaces({
                           {place.name}
                         </strong>{" "}
                         <small>
-                          {partialSearch ? "Fotoanzahl wird ermittelt" : photoCount(count)}
+                          {partialSearch ? t("countingPhotos") : photoCount(count)}
                           {years.length === 1 ? ` · ${years[0]}` : ""}
                         </small>
                       </button>
@@ -500,9 +503,9 @@ export default function MapObservedPlaces({
                         <button
                           type="button"
                           onClick={() => onSetHome(place)}
-                          aria-label={`${place.name} als Heimatort wählen`}
+                          aria-label={t("chooseHome", { place: place.name })}
                         >
-                          Als Heimatort
+                          {t("setHome")}
                         </button>
                       )}
                     </div>
@@ -510,13 +513,13 @@ export default function MapObservedPlaces({
                       <div
                         className="gps-observed-places__years"
                         role="group"
-                        aria-label={`Aufnahmejahre in ${place.name}`}
+                        aria-label={t("placeYears", { place: place.name })}
                       >
                         {years.map((year) => (
                           <button
                             type="button"
                             key={year}
-                            aria-label={`${place.name} im Jahr ${year} anzeigen`}
+                            aria-label={t("placeYear", { place: place.name, year })}
                             aria-disabled={partialSearch || undefined}
                             onClick={() => choose(place, year)}
                           >
@@ -532,19 +535,19 @@ export default function MapObservedPlaces({
             </div>
             {error && (
               <p role="alert">
-                {error}{" "}
+                {mapMessage(error, t)}{" "}
                 <button type="button" onClick={() => setFailure(undefined)}>
-                  Erneut versuchen
+                  {t("retry")}
                 </button>
               </p>
             )}
             {!loading && !error && current?.nextOffset === null && visible.length === 0 && (
               <div>
                 <p className="gps-observed-places__hint" role="status">
-                  Keine Fotoorte gefunden.{" "}
+                  {t("noPlaces")}{" "}
                   {from || to || albumId || favoritesOnly
-                    ? "Prüfe die aktiven Kartenfilter."
-                    : "Hier erscheinen nur Fotos mit Standort."}
+                    ? t("checkFilters")
+                    : t("onlyLocatedPhotos")}
                 </p>
                 {searchAll && (
                   <>
@@ -553,7 +556,7 @@ export default function MapObservedPlaces({
                       type="button"
                       onClick={chooseTrip}
                     >
-                      <Icon name="history" size={16} /> In Reisen weitersuchen
+                      <Icon name="history" size={16} /> {t("searchInTrips")}
                     </button>
                     <button
                       type="button"
@@ -562,7 +565,7 @@ export default function MapObservedPlaces({
                         searchField.current?.focus();
                       }}
                     >
-                      Suche zurücksetzen
+                      {t("resetSearch")}
                     </button>
                   </>
                 )}
@@ -579,7 +582,7 @@ export default function MapObservedPlaces({
                   }
                 }}
               >
-                Weitere Orte anzeigen
+                {t("morePlaces")}
               </button>
             )}
           </>
@@ -587,8 +590,7 @@ export default function MapObservedPlaces({
       </div>
       {!compact && showPlaces && visiblePlaces.length > 0 && !partialSearch && (
         <p className="gps-observed-places__hint gps-observed-places__keys">
-          ↑ ↓ Auswählen · Enter {searchAll ? "Öffnen" : "Zum Treffer"} · Esc{" "}
-          {searchAll ? "Leeren" : "Schließen"}
+          {searchAll ? t("placeSearchKeys") : t("placeKeys")}
         </p>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef, type RefObject } from "react";
 import { Icon } from "./Icon";
 import "./SearchField.css";
@@ -25,7 +26,7 @@ export default function SearchField({
   className = "",
   anchor,
   pageSearch,
-  clearLabel = "Suche leeren",
+  clearLabel: customClearLabel,
   initialFocus,
   maxLength,
   onKeyDown,
@@ -38,6 +39,9 @@ export default function SearchField({
   disabled,
   onClear,
 }: Props) {
+  const { t } = useTranslation("common");
+
+  const clearLabel = customClearLabel ?? t("clear");
   const localRef = useRef<HTMLInputElement>(null);
   const field = inputRef ?? localRef;
   const clear = () => {
@@ -74,7 +78,7 @@ export default function SearchField({
         placeholder={placeholder}
         aria-label={label}
         aria-keyshortcuts={pageSearch ? "Control+F" : undefined}
-        title={[label, pageSearch && "Strg+F", value && "Esc leert die Suche"]
+        title={[label, pageSearch && t("shortcut"), value && t("escape")]
           .filter(Boolean)
           .join(" · ")}
         data-help-anchor={anchor}
@@ -82,6 +86,7 @@ export default function SearchField({
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.value)}
       />
+      {pageSearch && !value && <kbd aria-hidden="true">{t("shortcut")}</kbd>}
       {value && (
         <button
           type="button"
@@ -93,7 +98,7 @@ export default function SearchField({
           aria-keyshortcuts="Escape"
           onClick={clear}
         >
-          <span aria-hidden="true">×</span>
+          <Icon name="close" size={16} />
         </button>
       )}
     </div>

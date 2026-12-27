@@ -262,7 +262,7 @@ def build_person_filename_preview(
 
     ``detected_names`` are written in this order. ``known_names`` (default:
     the detected names) are recognized in an existing appendix when no
-    ``stored_suffix`` (the exact text Face Manager appended last time) matches.
+    ``stored_suffix`` (the exact text PeopleGallery appended last time) matches.
     ``short_names`` and ``library_names`` help to recognize appendices that
     older versions or other tools wrote (see ``_extract_trailing_person_names``).
     """

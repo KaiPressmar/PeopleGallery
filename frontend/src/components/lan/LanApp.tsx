@@ -1,32 +1,49 @@
+import { LanguagePicker } from "../../i18n/LanguagePicker";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import LoadingStatus from "../shared/LoadingStatus";
 import LanLibrary from "./LanLibrary";
 import {
   LanClient,
+  LEGACY_LAN_PERMISSIONS,
   parseInvitation,
   sessionEnded,
   type LanInvitation,
   type LanPairing,
+  type LanPermissions,
   type LanSession,
 } from "./lanApi";
 import "./lan.css";
 
 const SESSION_INTERVAL = 15_000;
 const RETRY_INTERVAL = 2_500;
+const MAX_CONNECTION_FAILURES = 3;
+const PAIRING_TIMEOUT = 5 * 60_000;
 
 export function takeInvitation(): LanInvitation | null {
   const fragment = location.hash;
   if (!fragment || fragment.startsWith("#/")) return null;
   history.replaceState(null, "", location.pathname);
-  return parseInvitation(fragment);
+  if (window.self !== window.top) return null;
+  const invitation = parseInvitation(fragment);
+  if (invitation) {
+    // Narrow the static HTTPS policy before opening any transport.
+    const policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = `connect-src https://${invitation.host}:${invitation.port}`;
+    document.head.append(policy);
+  }
+  return invitation;
 }
 
 type Connection =
-  | { state: "loading" | "ended" | "offline" | "unsupported" }
+  | { state: "loading" | "ended" | "offline" | "retry" | "unsupported" }
   | { state: "waiting"; code: string }
-  | { state: "live"; client: LanClient };
+  | { state: "live"; client: LanClient; permissions: LanPermissions; visible: boolean };
 
 function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
+  const { t } = useTranslation("lan");
+
   const supported = window.isSecureContext && typeof WebTransport === "function";
   const [connection, setConnection] = useState<Connection>({
     state: !invitation ? "ended" : supported ? "loading" : "unsupported",
@@ -37,6 +54,7 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
   const stopped = useRef(false);
   const disconnecting = useRef(false);
   const retry = useRef<() => void>();
+  const privateView = useRef<HTMLDivElement>(null);
 
   const closePeer = useCallback(() => {
     const client = peer.current;
@@ -62,16 +80,21 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
     let active = true;
     let stage: "invite" | "pair" | "live" = "invite";
     let resumeToken: string | undefined;
-    let expiresAt = 0;
+    let expiresAt = Date.now() + PAIRING_TIMEOUT;
+    let permissions = LEGACY_LAN_PERMISSIONS;
+    let failures = 0;
+    let visibilityVersion = 0;
     let timer: ReturnType<typeof setTimeout>;
     let request: AbortController | undefined;
 
     function schedule(delay: number) {
       clearTimeout(timer);
-      if (active && !stopped.current) timer = setTimeout(tick, delay);
+      if (active && !stopped.current && failures < MAX_CONNECTION_FAILURES) {
+        timer = setTimeout(tick, Math.min(delay, Math.max(0, expiresAt - Date.now())));
+      }
     }
 
-    function rememberSession(response: LanSession, client: LanClient) {
+    function rememberSession(response: LanSession, client: LanClient, visible: boolean) {
       const expiry = Date.parse(response.expiresAt);
       if (!Number.isFinite(expiry) || expiry <= Date.now()) {
         lock();
@@ -84,19 +107,21 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       }
       stage = "live";
       expiresAt = expiry;
-      setConnection((current) =>
-        current.state === "live" && current.client === client ? current : { state: "live", client },
-      );
+      if (response.permissions) permissions = response.permissions;
+      setConnection({ state: "live", client, permissions, visible });
+      if (privateView.current) privateView.current.hidden = !visible;
     }
 
     async function check() {
       if (!active || stopped.current || request || disconnecting.current) return;
-      if (expiresAt && Date.now() >= expiresAt) {
+      if (Date.now() >= expiresAt) {
         lock();
         return;
       }
+      if (failures >= MAX_CONNECTION_FAILURES) return;
       request = new AbortController();
       const { signal } = request;
+      const version = visibilityVersion;
       let delay = RETRY_INTERVAL;
       try {
         let client = peer.current;
@@ -141,22 +166,29 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
           response = await client.request<LanSession>("session", { signal });
         }
         if (!active || stopped.current) return;
+        if (!client.open) throw new Error("LAN transport closed");
+        failures = 0;
         if (response.state === "pending") {
           setConnection({ state: "waiting", code: response.code });
         } else {
-          rememberSession(response, client);
+          rememberSession(
+            response,
+            client,
+            version === visibilityVersion && document.visibilityState === "visible",
+          );
           delay = Math.min(SESSION_INTERVAL, Math.max(0, expiresAt - Date.now()));
         }
       } catch (error) {
-        if (!active || stopped.current) return;
+        if (!active || stopped.current || signal.aborted) return;
         if (sessionEnded(error)) lock();
         else {
           if (stage !== "pair") closePeer();
-          setConnection({ state: "offline" });
+          failures += 1;
+          setConnection({ state: failures >= MAX_CONNECTION_FAILURES ? "retry" : "offline" });
         }
       } finally {
         request = undefined;
-        schedule(delay);
+        schedule(version === visibilityVersion ? delay : 0);
       }
     }
 
@@ -173,10 +205,27 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       if (event.persisted) recheck();
     }
 
-    retry.current = recheck;
+    function conceal() {
+      visibilityVersion += 1;
+      if (privateView.current) privateView.current.hidden = true;
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") recheck();
+      else conceal();
+    }
+
+    retry.current = () => {
+      if (failures >= MAX_CONNECTION_FAILURES) {
+        failures = 0;
+        setConnection({ state: "offline" });
+      }
+      recheck();
+    };
     void check();
-    document.addEventListener("visibilitychange", recheck);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("online", recheck);
+    window.addEventListener("pagehide", conceal);
     window.addEventListener("pageshow", onPageShow);
     return () => {
       active = false;
@@ -184,8 +233,9 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
       request?.abort();
       closePeer();
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", recheck);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", recheck);
+      window.removeEventListener("pagehide", conceal);
       window.removeEventListener("pageshow", onPageShow);
     };
   }, [invitation, supported, lock, closePeer]);
@@ -211,9 +261,10 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
   return (
     <div className="lan-app">
       <header className="lan-header">
+        <LanguagePicker />
         <div>
-          <strong>Face Manager</strong>
-          {connection.state === "live" && <span>Über WLAN verbunden</span>}
+          <strong>PeopleGallery</strong>
+          {connection.state === "live" && <span>{t("online")}</span>}
         </div>
         {connection.state === "live" && (
           <button
@@ -223,72 +274,72 @@ function LanConnection({ invitation }: { invitation: LanInvitation | null }) {
             aria-busy={ending || undefined}
             onClick={() => void disconnect(connection.client)}
           >
-            Verbindung beenden
+            {t("disconnect")}
           </button>
         )}
       </header>
       {connection.state === "live" ? (
-        <>
+        <div ref={privateView} hidden={!connection.visible}>
           {(ending || endError) && (
             <div className="lan-feedback">
               {ending ? (
-                <LoadingStatus>WLAN-Verbindung wird beendet …</LoadingStatus>
+                <LoadingStatus>{t("disconnecting")}</LoadingStatus>
               ) : (
                 <p className="lan-error" role="alert">
-                  Die Verbindung konnte noch nicht beendet werden. Versuche es erneut.
+                  {t("disconnectFailed")}
                 </p>
               )}
             </div>
           )}
-          <LanLibrary client={connection.client} onSessionEnded={onLibrarySessionEnded} />
-        </>
+          <LanLibrary
+            client={connection.client}
+            permissions={connection.permissions}
+            onSessionEnded={onLibrarySessionEnded}
+          />
+        </div>
       ) : (
         <main className="lan-status" aria-live="polite">
           {connection.state === "loading" && (
             <>
-              <h1>Verbindung wird geprüft …</h1>
-              <p>Erlaube den Zugriff auf das lokale Netzwerk, falls dein Browser danach fragt.</p>
+              <h1>{t("checking")}</h1>
+              <p>{t("allow")}</p>
             </>
           )}
           {connection.state === "unsupported" && (
             <>
-              <h1>WLAN-Zugriff im Browser nicht verfügbar</h1>
-              <p>
-                Für die verschlüsselte Verbindung braucht Face Manager einen Browser mit
-                WebTransport-Unterstützung. Öffne den Einladungslink in einem aktuellen Browser, der
-                WebTransport unterstützt.
-              </p>
+              <h1>{t("unsupported")}</h1>
+              <p>{t("requires")}</p>
             </>
           )}
           {connection.state === "waiting" && (
             <>
-              <h1>Gerät am Computer bestätigen</h1>
-              <p>Vergleiche den Code mit der Anzeige in Face Manager und wähle dort „Zulassen“.</p>
-              <p className="lan-code" aria-label={`Vergleichscode ${connection.code}`}>
+              <h1>{t("confirm")}</h1>
+              <p>{t("compare")}</p>
+              <p className="lan-code" aria-label={t("code", { code: connection.code })}>
                 {connection.code}
               </p>
             </>
           )}
-          {connection.state === "offline" && (
+          {(connection.state === "offline" || connection.state === "retry") && (
             <>
-              <h1>Verbindung zum Computer wird gesucht …</h1>
-              <p>
-                Prüfe, ob Face Manager am Computer geöffnet ist und du mit dem gleichen Heimnetz
-                verbunden bist.
-              </p>
-              <p>
-                Erlaube den Zugriff auf das lokale Netzwerk in den Browsereinstellungen. Gast-WLAN,
-                VPN oder eine Firewall können direkte Verbindungen blockieren.
-              </p>
-              <button type="button" className="secondary-button" onClick={() => retry.current?.()}>
-                Erneut versuchen
-              </button>
+              <h1>{t(connection.state === "retry" ? "connectionFailed" : "connecting")}</h1>
+              <p>{t("network")}</p>
+              <p>{t("firewall")}</p>
+              {connection.state === "retry" && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => retry.current?.()}
+                >
+                  {t("retry")}
+                </button>
+              )}
             </>
           )}
           {connection.state === "ended" && (
             <>
-              <h1>WLAN-Zugriff beendet</h1>
-              <p>Öffne am Computer einen neuen Link oder scanne einen neuen QR-Code.</p>
+              <h1>{t("ended")}</h1>
+              <p>{t("invite")}</p>
             </>
           )}
         </main>
@@ -302,11 +353,22 @@ export default function LanApp({ invitation }: { invitation: LanInvitation | nul
   useEffect(() => {
     function openInvitation() {
       if (!location.hash || location.hash.startsWith("#/")) return;
+      // CSP policies on one document can only become more restrictive.
+      // A new desktop session may use a different ephemeral port.
+      const candidate = parseInvitation(location.hash);
+      if (
+        candidate &&
+        launch.invitation &&
+        (candidate.port !== launch.invitation.port || candidate.host !== launch.invitation.host)
+      ) {
+        location.reload();
+        return;
+      }
       const next = takeInvitation();
       setLaunch((previous) => ({ invitation: next, number: previous.number + 1 }));
     }
     window.addEventListener("hashchange", openInvitation);
     return () => window.removeEventListener("hashchange", openInvitation);
-  }, []);
+  }, [launch.invitation]);
   return <LanConnection key={launch.number} invitation={launch.invitation} />;
 }

@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -25,9 +26,9 @@ class WindowPreferences:
         self.height = min(self.height, max(height - 64, MIN_WINDOW_SIZE[1]))
 
 
-def _read(name: str):
+def _read(name: str, root: Path | None = None):
     try:
-        return json.loads((get_data_root() / name).read_text(encoding="utf-8"))
+        return json.loads(((root or get_data_root()) / name).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
@@ -35,8 +36,8 @@ def _read(name: str):
         return None
 
 
-def _write(name: str, value: object) -> bool:
-    root = get_data_root()
+def _write(name: str, value: object, root: Path | None = None) -> bool:
+    root = root or get_data_root()
     temp: Path | None = None
     try:
         root.mkdir(parents=True, exist_ok=True)
@@ -87,3 +88,20 @@ def load_desktop_zoom() -> float | None:
 
 def save_desktop_zoom(zoom: object) -> bool:
     return _valid_zoom(zoom) and _write("desktop-zoom.json", zoom)
+
+
+def _user_config_dir() -> Path:
+    if sys.platform == "win32":
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "FaceManager"
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    root = Path(xdg_config) if xdg_config and Path(xdg_config).is_absolute() else Path.home() / ".config"
+    return root / "face-manager"
+
+
+def load_language_preference() -> str:
+    value = _read("language.json", _user_config_dir())
+    return value if value in ("en", "de") else "system"
+
+
+def save_language_preference(value: object) -> bool:
+    return value in ("system", "en", "de") and _write("language.json", value, _user_config_dir())

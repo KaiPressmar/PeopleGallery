@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print aggregate statistics of a real Face Manager library as JSON.
+"""Print aggregate statistics of a real PeopleGallery library as JSON.
 
 Run this LOCALLY against your own library, then hand the output to
 ``scripts/scale-library.py --profile PROFILE.json`` so that the synthetic
@@ -15,7 +15,7 @@ extend this script, keep it that way and review the JSON before sharing it.
 
 The database is opened read-only through a ``file:...?mode=ro`` URI and no
 application code is imported, so nothing in the library can change. If SQLite
-cannot open a library that is currently in use, close Face Manager first or
+cannot open a library that is currently in use, close PeopleGallery first or
 point the script at a copy of the database file.
 """
 
@@ -128,7 +128,7 @@ def profile(conn) -> dict:
     faces_per_photo = column(
         conn, "SELECT COUNT(f.id) FROM image i LEFT JOIN face f ON f.image_id = i.id GROUP BY i.id"
     )
-    # Locations of photos with a named face whose filename has not been renamed by Face Manager yet.
+    # Locations of photos with a named face whose filename has not been renamed by PeopleGallery yet.
     # The application also requires the file to exist, so this is an estimate (usually a slight upper bound).
     rename_estimate = scalar(
         conn,
@@ -173,7 +173,7 @@ def profile(conn) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Aggregate, anonymous statistics of a Face Manager library.")
+    parser = argparse.ArgumentParser(description="Aggregate, anonymous statistics of a PeopleGallery library.")
     parser.add_argument("database", type=Path, help="path to database.sqlite (opened read-only)")
     parser.add_argument("-o", "--output", type=Path, help="write the JSON here instead of stdout")
     args = parser.parse_args()
@@ -185,7 +185,7 @@ def main() -> int:
         conn = sqlite3.connect(uri, uri=True, timeout=30)
         result = profile(conn)
     except sqlite3.DatabaseError as error:
-        print(f"Could not read the library read-only ({error}). Close Face Manager or use a copy.", file=sys.stderr)
+        print(f"Could not read the library read-only ({error}). Close PeopleGallery or use a copy.", file=sys.stderr)
         return 1
     finally:
         try:

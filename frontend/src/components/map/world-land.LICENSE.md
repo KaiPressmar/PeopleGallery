@@ -41,13 +41,13 @@ with NASA attribution. [NASA Earth Observatory dataset and credits](https://scie
 NASA Earth Observatory credits the dataset to Reto Stöckli (NASA Goddard
 Space Flight Center). NASA describes its imagery as generally exempt from
 U.S. copyright and permits informational use, including photo collections,
-with source acknowledgment. NASA does not endorse Face Manager.
+with source acknowledgment. NASA does not endorse PeopleGallery.
 [NASA media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
 ## Optional online map detail
 
 OpenFreeMap serves vector tiles based on OpenStreetMap contributors' data
-(ODbL) and the OpenMapTiles schema. Face Manager projects road, name, water,
+(ODbL) and the OpenMapTiles schema. PeopleGallery projects road, name, water,
 building and green-space geometry into the app's map. [OpenFreeMap terms](https://openfreemap.org/tos/) · [OpenStreetMap contributors and ODbL](https://www.openstreetmap.org/copyright) · [OpenMapTiles](https://openmaptiles.org/)
 
 EOX Terrain Light provides the optional detailed terrain backdrop. [EOX maps and credits](https://maps.eox.at/#data)

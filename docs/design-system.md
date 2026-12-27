@@ -1,214 +1,246 @@
-# Face Manager – Gestaltung und Aufbau
+# PeopleGallery – design and composition
 
-Die Bibliothek gehört den Menschen, die ihre Fotos ordnen. In der Übersicht möchten sie Bilder wiedererkennen, beim Prüfen Unterschiede sehen und vor einer Änderung deren Folgen verstehen. Daraus ergeben sich drei Prioritäten in dieser Reihenfolge.
+1. **Keep the subject in view.** Give photos, faces, maps and print previews the largest continuous area.
+2. **Make context legible.** Show the workspace, source and selection once each. Keep an unfiltered map free of an empty inspector. A scoped album can open with results immediately.
+3. **Make consequences clear.** A proposal is not an assignment. A search result navigates to a setting; it does not change it. Separate immediate preferences from drafts with explicit Save and Cancel.
 
-1. **Das Motiv bleibt sichtbar.** Fotos, Gesichter, Karte oder Druckvorschau bekommen die größte zusammenhängende Fläche.
-2. **Der Kontext bleibt lesbar.** Bereich, Quelle und Auswahl beantworten verschiedene Fragen. Jede Angabe hat genau einen Ort.
-3. **Eine Entscheidung ist nachvollziehbar.** Ein Vorschlag bleibt erkennbar, bis jemand ihn bestätigt. Ein Filter, ein geöffneter Dialog oder ein Seitenwechsel darf keine Zuordnung erzeugen.
+See the [reference analysis](design-research.md), [task architecture](information-architecture.md), [UI review rules](ui-guidelines.md) and [integration evidence](reviews/ui-integration.md).
 
-Die [Referenzanalyse](design-research.md) begründet die Entscheidungen. Der [Seitenplan mit Such- und Menüregeln](information-architecture.md) ordnet bestehende und neue Aufgaben ein. Die [Kurzprüfung](ui-guidelines.md) gehört zum Review. Dieser Leitfaden beschreibt das Ziel für neue und überarbeitete Ansichten. Die verlinkten Bausteine sind ausführbar. Ältere Spezialansichten können noch abweichende Bedienelemente enthalten.
+**Try the components.** Run `npm --prefix frontend run dev` and open the [local style guide](http://127.0.0.1:5173/styleguide.html). The [development entry](../frontend/src/styleguide.tsx) uses local example data, not a library. Compare English and German, both themes, narrow menus, empty search, loading, saving, confirmation and undo. Reuse shared interactions without coupling unrelated feature state.
 
-**Komponenten ausprobieren.** Im Projekt `npm --prefix frontend run dev` starten und [den lokalen Styleguide](http://127.0.0.1:5173/styleguide.html) öffnen. Er zeigt die echten Komponenten für Hell und Dunkel, Sortierung, Suche, leere Treffer, Bestätigung und Rücknahme mit Beispieldaten. Kein Backend nötig. Die [Vorlage](../frontend/src/styleguide.tsx) ist ein eigener Einstieg für die Entwicklung und erscheint nicht in der App.
+<a id="markenbild"></a>
 
-## Markenbild
+## Brand identity
 
-Das [App-Zeichen](../frontend/public/favicon.svg) verbindet zwei versetzte Fotoabzüge, eine Person und einen kleinen korallfarbenen Lichtpunkt. Diese Kombination unterscheidet das Produkt von einer allgemeinen Dateiablage. Das Zeichen unverzerrt auf neutralem Grund verwenden. Bei 36 px Kantenlänge mindestens 6 px Freiraum lassen. Im breiten Fenster stehen „Face Manager“ und die Version rechts daneben, im schmalen Fenster haben die Ziele Vorrang. Kein Wasserzeichen auf Fotos oder Exporten.
+The [app mark](../frontend/public/favicon.svg) places an ivory portrait card over a tilted mint print on a teal tile. Keep the coral sun separate from the portrait so both remain clear at small sizes. Use the same SVG for Linux and the sidebar. The two-tone PeopleGallery wordmark uses outlined letters so it needs no installed font. Below 96 px the web icon and small Windows icons keep the portrait alone for clarity. Export the Windows icon at 16, 24, 32, 48, 64, 128 and 256 px. Use an opaque square background for touch icons and keep the maskable artwork inside the central safe circle (80% diameter). Use it without distortion on a neutral background. At 36 px, leave at least 6 px clear around it. On wide screens place the name and version alongside it; on narrow screens prioritize navigation. Never watermark photos or exports.
 
-Petrol verbindet Navigation und primäre Handlungen. Koralle bleibt im Zeichen. Das Herz hat eine eigene Farbe, Gefahren ebenfalls. Verbindungen zwischen Personen und Markierungen auf Karten erhalten ihre unterscheidbaren Farben auch bei eigener Akzentwahl. Dunkle Flächen bleiben gedämpft, helle wirken wie neutrales Papier. Keine Farbverläufe auf Textflächen, keine farbigen Schatten an Kacheln. Bei der Beurteilung einer Aufnahme gehören Helligkeit und Farbe dem Bild.
+Teal connects navigation and primary actions; coral belongs to the mark. Favorites and danger each have separate colors. People and map markers remain distinguishable with a custom accent. Keep dark surfaces muted and light surfaces paper-neutral. Avoid gradients behind text and colored tile shadows: the photo, not its frame, should determine perceived brightness and color.
 
-**Sprache.** Direktes „du“ verwenden. Ziele heißen „Bilder“, „Personen“, „Karte“ und „Alben“. Handlungen beginnen mit dem Objekt oder dem Verb, etwa „Name speichern“, „3 Fotos auswählen“ oder „Zur Fotoliste springen“. „Gruppe“ bezeichnet gemeinsam gezeigte Gesichter. „Person“ bezeichnet die benannte Identität. „Aus Album entfernen“ und „Datei löschen“ sind verschiedene Vorgänge. Bei einem Fehler zuerst den betroffenen Gegenstand nennen, dann einen möglichen nächsten Schritt. Beispiel „Der Ordner ist nicht erreichbar. Verbinde das Laufwerk und prüfe den Ordner erneut.“
+**Language.** Use concise, direct language in both locales. Address users as “du” in German. Keep navigation consistent: “Photos / Bilder”, “People / Personen”, “Map / Karte”, “Albums / Alben”. Use concrete actions such as “Save name / Name speichern”. A group contains faces; a person is the named identity. Distinguish “Remove from album / Aus Album entfernen” from “Delete file / Datei löschen”. Name the affected item before suggesting recovery: “Folder unavailable. Reconnect the drive and check the folder again.” / „Der Ordner ist nicht erreichbar. Verbinde das Laufwerk und prüfe den Ordner erneut.“
 
-## Aufbau nach Geltungsbereich
+<a id="aufbau-nach-geltungsbereich"></a>
 
-Jede neue Funktion beginnt mit der Frage, worauf sie wirkt. Vom kleinsten passenden Kontext aus nach außen gehen.
+## Organize by scope
 
-| Gilt für                | Ort                                                          | Beispiel                                                                                | Bleibt bei einem Wechsel erhalten                            |
-| ----------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Anwendung               | Kopfleiste rechts, getrennte Gruppen für Arbeit und Hilfe    | Bilder hinzufügen, Aktivitäten, Hilfe, Farbschema                                       | Laufender Import, Theme                                      |
-| Arbeitsbereich          | Hauptnavigation links, kompakt oben                          | Bilder, Personen, Karte und Alben, darunter Verwaltung mit Dateinamen und Einstellungen | Verlauf. Erneutes Öffnen desselben Ziels führt zur Übersicht |
-| Ansicht eines Bereichs  | Am Titel oder unmittelbar darunter                           | Standorte und Verlauf, Verzeichnis und Prüfbereiche                                     | Gültige Quelle, etwa das gewählte Album                      |
-| Aktueller Bestand       | Such- und Filterleiste, aktive Kriterien bei der Trefferzahl | „Porträt“ in einem bestimmten Album                                                     | Kriterien beim Öffnen eines Fotos und bei Rückkehr           |
-| Auswahl                 | Eigene Leiste anstelle der normalen Aktionen                 | „3 Fotos ausgewählt“, Album hinzufügen, Auswahl aufheben                                | Nur weiterhin gültige IDs aus derselben Bibliothek           |
-| Einzelnes Objekt        | An Kachel, Zeile, Detailansicht oder im Inspektor            | Favorit, Dateiname, Person verwalten                                                    | Rücksprung zum Ausgangsobjekt, soweit vorhanden              |
-| Vorübergehender Entwurf | Begrenztes Formular oder Dialog                              | Umbenennung prüfen, Album erstellen                                                     | Bei Fehlern die Eingabe, bei Abbruch der vorherige Stand     |
+Start with what the feature affects. Place it in the smallest context that covers its effect.
 
-### Fenster und Navigation
+| Scope          | Location                                        | Example                                                                 | What survives navigation                                               |
+| -------------- | ----------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Application    | Top bar; separate work and help controls        | Add photos, Activities, Help, theme                                     | Running import and theme                                               |
+| Workspace      | Sidebar, or compact navigation above content    | Photos, People, Map, Albums; management includes Filenames and Settings | History. Choosing the current workspace again returns to its overview. |
+| Workspace view | Beside or directly below the title              | Places/timeline or people directory/review                              | Applicable source, such as the active album                            |
+| Result set     | Search/filter bar; active criteria beside count | “Porträt” within a selected album                                       | Criteria while opening a photo and returning                           |
+| Selection      | Selection toolbar replaces ordinary actions     | “3 photos selected”, add to album, clear                                | Only valid IDs in the same library                                     |
+| Object         | Tile, row, detail screen or inspector           | Favorite, filename, manage person                                       | Return to the originating object if still available                    |
+| Draft          | Bounded local form or dialog                    | Rename preview or new album                                             | Keep input on failure; Cancel restores previous state                  |
+
+<a id="fenster-und-navigation"></a>
+
+### Window and navigation
 
 ```text
 ┌─────────────────┬──────────────────────────────────────────────────────────┐
-│ Zeichen · Name  │ Seitenleiste  ‹  ›      Hinzufügen  Aktivitäten │ Hilfe ◐ │
+│ Mark · Name     │ Sidebar  ‹  ›          Add photos  Activities   Help ◐ │
 │                 ├──────────────────────────────────────────────────────────┤
-│ Bibliothek      │ Titel                                    lokale Aktion │
-│   Bilder        │ [Ansichten, nur wenn es mehrere gibt]                  │
-│   Personen      │ Suche   Filter                  Quelle   Auswahl       │
-│   Karte         │ [Treffer und aktive Kriterien]                         │
-│   Alben         │                                                        │
+│ Library         │ Title                                     Local action │
+│   Photos        │ [View switch only when multiple views exist]           │
+│   People        │ Search   Filters                       Scope   Select  │
+│   Map           │ [Results and applied criteria]                         │
+│   Albums        │                                                        │
 │ ─────────────── │                                                        │
-│ Verwaltung      │ Medienfläche                          [Inspektor]      │
-│   Dateinamen    │                                                        │
-│   Einstellungen │                                                        │
+│ Management      │ Media surface                              [Inspector] │
+│   Filenames     │                                                        │
+│   Settings      │                                                        │
 └─────────────────┴──────────────────────────────────────────────────────────┘
 ```
 
-- **Breit über 900 effektiven Pixeln.** Die Seitenleiste belegt 16 % der Fensterbreite, begrenzt auf 188–224 px. Die 72 px breite Symbolansicht behält alle sechs Ziele, den aktuellen Bereich neben den Pfeilen und das Änderungsprotokoll am Zeichen. Beim nächsten Start sind die Beschriftungen wieder sichtbar. Die Kopfleiste ist regulär mindestens 56 px hoch. Der Titel gehört in den Inhalt.
-- **Bis 900 px.** Oben stehen drei benannte Hauptziele und „Mehr“. Darin liegen Alben, Verwaltung, Version und gegebenenfalls das Update. Die Kopfzeile darunter enthält Verlauf und globale Aktionen. Für weitere lokale Ziele öffnet der Name der aktuellen Unterseite die Liste. „Mehr“ ist für die Hauptnavigation reserviert, lokale Aktionen bekommen eigene Namen.
-- **Bis 540 px.** Symbole stehen über den Zielnamen. Bis 360 px ersetzen beschriftete Symbole die langen globalen Aktionen. Bei weniger als 18 rem innerhalb der Navigation haben zwei Zeilen mit je zwei Namen Vorrang. Die Breite nach App-Zoom zählt. Für lokale Elemente die tatsächlich verfügbare Breite messen, etwa mit Containerabfragen. Fällt ein zweites Panel weg, wechselt ein lokaler Schalter zwischen den Flächen.
-- **Kurze Fenster.** Bis 500 px Höhe Leistenabstände verkleinern. Bei Tastatur und Maus sind 32 px hohe kompakte Ziele möglich. Das aktive Objekt muss per Tastatur vollständig erreichbar bleiben. Keine fixe Mindesthöhe für den gesamten Inhalt.
-- **Rückweg.** Links führen zu stabilen Adressen, Schaltflächen führen Handlungen aus. Strg+F fokussiert die lokale Suche, Strg+O öffnet den Import. Alt+Links und Alt+Rechts folgen dem Verlauf. Nach dem Schließen zur auslösenden Kachel zurückkehren. Ist sie entfallen, das nächste gültige Objekt oder die Überschrift fokussieren.
+- **Above 900 effective pixels:** the sidebar takes 16% of window width, bounded to 188–224 px. The 72 px icon view keeps six destinations, current workspace and release history. Labels return on the next launch. The normal top bar is at least 56 px high; the page title belongs to the content.
+- **At 900 px or less:** show three named primary destinations and More. More contains albums, management, version and available updates. Put history and global actions below. The active local section name opens its peers. Reserve “More” for main navigation; give object actions specific names.
+- **At 540 px or less:** place icons above destination names. At 360 px or less, use labeled icons for long global actions. Below 18 rem of navigation width, prefer two rows of two destinations. Measure effective width after app zoom; use a container query for local controls. When two panes no longer fit, provide a switch.
+- **Short windows:** reduce toolbar gaps at heights below 500 px. Compact 32 px targets may work for mouse/keyboard. Keep every active object reachable by keyboard rather than imposing a page-wide minimum height.
+- **Return.** Use links for stable destinations and buttons for actions. Ctrl+F focuses local search; Ctrl+O opens import. Alt+Left and Alt+Right navigate backward and forward. Closing a detail view returns focus to the tile that opened it. If that tile is gone, focus the next item or the workspace heading.
 
-## Visuelle Werte
+<a id="visuelle-werte"></a>
 
-[theme.css](../frontend/src/styles/theme.css) ist die verbindliche Palette. Neue Komponenten verwenden die Rollen direkt. Werte für benutzerdefinierte Akzente entstehen in [accentColor.ts](../frontend/src/utils/accentColor.ts). Bei Änderungen der neutralen Flächen auch die Kontrastfälle in [accent-color.test.cjs](../frontend/tests/accent-color.test.cjs) anpassen.
+## Visual tokens
 
-| Rolle                                        | Hell              | Dunkel            | Verwendung                                              |
-| -------------------------------------------- | ----------------- | ----------------- | ------------------------------------------------------- |
-| `--theme-canvas`                             | #FFFFFF           | #151719           | Grundfläche und Inhaltskopf                             |
-| `--theme-sidebar`                            | #F3F6F6           | #1B1E21           | Bereichswechsel                                         |
-| `--theme-panel` / `--theme-group`            | #F9FBFB / #E9EFEF | #202427 / #2B3034 | Inspektor, zusammengehörige Regler                      |
-| `--theme-overlay`                            | #F9FBFB           | #262B2F           | Aufklappende Optionen                                   |
-| `--theme-text` / `--theme-text-secondary`    | #162226 / #4F6065 | #F4F6F7 / #B7C1C6 | Name und ergänzende Angaben                             |
-| `--theme-action` / `--theme-on-action`       | #006761 / #FFFFFF | #82DED2 / #062F30 | Hauptaktion und Text darauf                             |
-| `--theme-selected` / `--theme-selected-text` | #D6F2EE / #004F4B | #193F40 / #B5F6EF | Aktive Ansicht mit zusätzlicher Form oder Schriftstärke |
-| `--theme-focus`                              | #006B77           | #80DFED           | Tastaturring mit Abstand zur Auswahl                    |
-| `--theme-danger`                             | #97364A           | #FF9CAD           | Riskante Bestätigung, immer mit eindeutigem Verb        |
+[Theme tokens](../frontend/src/styles/theme.css) are the source of truth. Use semantic roles in new components. [Accent generation](../frontend/src/utils/accentColor.ts) derives colors from a custom choice. If neutral surfaces change, update the [contrast cases](../frontend/tests/accent-color.test.cjs) as well.
 
-- **Schrift.** Systemschrift, deutscher Satzfall, linksbündig. Titel 24–32 px, Abschnitt 18 px, Lesetext 16 px, Bedienelement 14 px, Metadaten 12 px bei 16 px Grundschrift. Dafür `--font-title`, `--font-section`, `--font-body`, `--font-control` und `--font-meta` verwenden. Zeilenhöhe etwa 1,15 bei Titeln und 1,5 im Fließtext. Kurze Zahlen tabellarisch. Bei langen Dateipfaden Anfang und Dateiname zugänglich halten.
-- **Abstände.** 4 px innerhalb eines Paares, 8 px zwischen Werkzeugen, 12–16 px innerhalb von Gruppen, 24–32 px zwischen Abschnitten. Außen `--workspace-inline` mit 14–32 px. Im Fotoraster sind 6 px Fuge ein eigener Wert aus [photoGridLayout.ts](../frontend/src/components/people/photoGridLayout.ts). Maße und Berechnung der sichtbaren Zeilen zusammen ändern.
-- **Form.** Suchfelder, Schaltflächen, Filter, Reiter und ihre Ladeplatzhalter verwenden `--radius-control` (10 px). Auch eine kombinierte Suche mit „Sucharten“ hat nur eine Außenkontur. In einer segmentierten Auswahl folgt die Innenrundung dem Abstand zur gemeinsamen Außenkante. Die übrigen Rollen sind kleine Bildkanten (4 px), Menüs (12 px) und Dialoge (16 px). Runde Formen bleiben Porträts, kleinen Zählern, Farbmusterpunkten und Symbolen direkt auf Fotos vorbehalten. Einfache Trennlinien zwischen Bereichen, Schatten für frei liegende Menüs und Dialoge.
-- **Interaktion.** Optisches Symbol 16–20 px mit runden Strichenden. Klickfläche regulär mindestens 36 px, auf Touchflächen möglichst 44 px. Fokus mindestens 2 px mit 2 px Abstand. Über Bildern hellen und dunklen Rand kombinieren. Hover gibt zusätzliche Orientierung. Sichtbare Namen und Tastaturbedienung bleiben ohne Hover erhalten. Übergänge 130 ms für Farbe, höchstens 200 ms für einen Ebenenwechsel. Bei reduzierter Bewegung ohne Verschiebung wechseln.
+| Role                                         | Light             | Dark              | Use                                                            |
+| -------------------------------------------- | ----------------- | ----------------- | -------------------------------------------------------------- |
+| `--theme-canvas`                             | #FFFFFF           | #151719           | Canvas and content header                                      |
+| `--theme-sidebar`                            | #F3F6F6           | #1B1E21           | Workspace navigation                                           |
+| `--theme-panel` / `--theme-group`            | #F9FBFB / #E9EFEF | #202427 / #2B3034 | Inspector, grouped controls                                    |
+| `--theme-overlay`                            | #F9FBFB           | #262B2F           | Menus and popovers                                             |
+| `--theme-text` / `--theme-text-secondary`    | #162226 / #4F6065 | #F4F6F7 / #B7C1C6 | Names and secondary text                                       |
+| `--theme-action` / `--theme-on-action`       | #006761 / #FFFFFF | #82DED2 / #062F30 | Main action and text on it                                     |
+| `--theme-selected` / `--theme-selected-text` | #D6F2EE / #004F4B | #193F40 / #B5F6EF | Active view, also distinguished by shape or text               |
+| `--theme-focus`                              | #006B77           | #80DFED           | Keyboard focus ring, offset from the selection outline         |
+| `--theme-danger`                             | #97364A           | #FF9CAD           | Destructive confirmation, always labeled with an explicit verb |
 
-## Bausteine und Regeln
+- **Type:** use the system font, left-align text and use sentence case appropriate to the language. At a 16 px base: title 24–32 px, section 18 px, body 16 px, controls 14 px, metadata 12 px. Use `--font-title`, `--font-section`, `--font-body`, `--font-control` and `--font-meta`. Aim for line heights of 1.15 in titles and 1.5 in prose. Align short counts with tabular digits. Let long paths wrap or provide access to the full value.
+- **Spacing:** 4 px within a pair, 8 px between tools, 12–16 px within groups, 24–32 px between sections. Use `--workspace-inline` for 14–32 px outer margins. Photo grid gutters are a distinct 6 px value in [photoGridLayout](../frontend/src/components/people/photoGridLayout.ts); change the layout and virtual-row calculation together.
+- **Shape:** search, buttons, filters, tabs and loading placeholders share `--radius-control` (10 px). A compound search control has a single silhouette. In segments, account for the inset when rounding selected items. Use 4 px corners for small images, 12 px for menus, 16 px for dialogs and circles for portraits.
+- **Interaction:** use 16–20 px icons with round line ends. Standard click targets are at least 36 px; aim for 44 px on touch. Give focus a 2 px ring with at least 2 px separation. Use a two-tone edge over media. Names and functions cannot require hover. Color transitions can take 130 ms; avoid animated relayout and respect reduced motion.
 
-| Baustein                                                                                                                                              | Anatomie und Platz                                                                                                                                                                                          | Verhalten                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Icon](../frontend/src/components/shared/Icon.tsx)                                                                                                    | Einfarbig, links vom Text. Pfeil nach unten für ein Menü, zur Seite für einen nächsten Schritt.                                                                                                             | Dekorativ. Das umgebende Element trägt Namen und gegebenenfalls Tooltip. Keine Emoji als alleinige Befehle.                                                                                           |
-| [ActionButton](../frontend/src/components/shared/ActionButton.tsx)                                                                                    | Pro aktiver Aufgabe höchstens eine gefüllte Hauptaktion rechts. Sekundär für Alternativen, ruhig für Hilfswege, Gefahr für den letzten riskanten Schritt.                                                   | Standardtyp button. Formulare wählen submit explizit. Bei laufender Arbeit Doppelklick sperren, Fortschritt ankündigen. Bei unklarer Sperre den Grund in der Nähe zeigen.                             |
-| [SectionNavigation](../frontend/src/components/shared/SectionNavigation.tsx)                                                                          | Gleichrangige Unterseiten. Geordnete Ziele, Zähleinheit und aktueller Schlüssel. Bei wenig Platz genau ein Schalter mit der aktiven Bezeichnung und Pfeil.                                                  | [Personen](screenshots/people-directory.webp), [Alben](screenshots/albums-compact.webp)                                                                                                               |
-| [OptionGroup](../frontend/src/components/shared/OptionGroup.tsx)                                                                                      | Im geöffneten Menü alle Alternativen direkt anwählbar. Ausgewählte Zeile mit Haken und aria-pressed. Sofortige Einzelwahl schließt, mehrere voneinander unabhängige Gruppen bleiben zur Anpassung geöffnet. | [Sortierung](screenshots/people-order.webp), [Bildansicht](screenshots/photo-view.webp)                                                                                                               |
-| [ModeSwitch](../frontend/src/components/shared/ModeSwitch.tsx)                                                                                        | Zwei bis vier gleichrangige Ansichten direkt am betroffenen Inhalt.                                                                                                                                         | Genau ein gedrückter Wert. Jede Taste per Tab erreichbar, Leertaste oder Enter wechselt. Bei verschiedenen Zielseiten Navigation mit Links verwenden.                                                 |
-| [SearchField](../frontend/src/components/shared/SearchField.tsx) und [LibraryFilterBar](../frontend/src/components/shared/LibraryFilterBar.tsx)       | Lupe links, Eingabe, Löschen rechts. Sucharten und Filter folgen. Quellen und Auswahl bilden eine eigene Gruppe.                                                                                            | Eingabetaste übernimmt sofort. Löschen betrifft nur den Suchtext. Aktive Filter anzeigen. Rastergröße und Sortierung dürfen die Treffermenge nicht verändern.                                         |
-| [ActionPopover](../frontend/src/components/shared/ActionPopover.tsx)                                                                                  | Kurze Liste lokaler Aktionen am Auslöser. 6 px Abstand, mindestens 8 px Fensterrand, intern scrollen.                                                                                                       | Erstes bedienbares Element fokussieren. Tab wechselt die Optionen. Escape kehrt zum Auslöser zurück. Bei Fokuswechsel nach außen schließen. Für mehrteilige Eingaben einen eigenen Entwurf verwenden. |
-| [DialogFrame](../frontend/src/components/shared/DialogFrame.tsx) und [ConfirmActionDialog](../frontend/src/components/shared/ConfirmActionDialog.tsx) | Titel, betroffene Objekte, Folge, etwaige Fehlermeldung, unten rechts Abbrechen und Aktionsverb. Für Bestätigungen höchstens 30 rem, außen 12 px Luft.                                                      | Fokus bleibt im Dialog. Sichere Option zuerst. Beim Speichern warten, bei Fehler Eingaben erhalten und erneut versuchen lassen.                                                                       |
-| [LoadingStatus](../frontend/src/components/shared/LoadingStatus.tsx)                                                                                  | Statt eines noch nicht verfügbaren Inhalts oder bei dessen Überschrift.                                                                                                                                     | Erste Ladung ankündigen, kurze Wartezeit vor Animation. Beim Nachladen vorhandene Treffer stehen lassen und veraltete Aktionen sichern.                                                               |
+<a id="bausteine-und-regeln"></a>
 
-### Gesichter auf Fotos
+## Components and rules
 
-Das Gesichtssymbol wirkt auf alle Fotoansichten. [FaceVisibilityControl](../frontend/src/components/people/FaceVisibilityControl.tsx) kombiniert den Schalter mit einem `ActionPopover`. Die `OptionGroup` verwendet dieselben drei Werte wie „Bilder → Ansicht“. Der Haken zeigt die gespeicherte Wahl. Ausblenden und erneutes Einblenden stellen innerhalb der Sitzung die vorherige Auswahl wieder her. Beim Zeichnen bleibt der bearbeitete Entwurf sichtbar.
+| Component                                                                                                                                             | Placement and purpose                                                                                                                            | Behavior                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Icon](../frontend/src/components/shared/Icon.tsx)                                                                                                    | Monochrome icon beside its label; down arrow for menu, sideways arrow for navigation.                                                            | Decorative icons are hidden from assistive technology. Name the control itself; an emoji alone is not a command.                                                            |
+| [ActionButton](../frontend/src/components/shared/ActionButton.tsx)                                                                                    | At most one filled primary action per active task. Secondary for alternatives, quiet for supporting actions, danger at final confirmation.       | Defaults to button. Forms explicitly use submit. Prevent duplicate writes and announce progress; explain why an unavailable action cannot run.                              |
+| [SectionNavigation](../frontend/src/components/shared/SectionNavigation.tsx)                                                                          | Peer destinations with labels, counts and one current key. When narrow, show the current name and a menu arrow.                                  | [People](screenshots/people-directory.webp) · [Compact albums](screenshots/albums-compact.webp)                                                                             |
+| [OptionGroup](../frontend/src/components/shared/OptionGroup.tsx)                                                                                      | Show actual alternatives in the first menu. A check mark and pressed state indicate the current choice.                                          | A single immediate choice closes; keep independent groups open for further changes. [Sort order](screenshots/people-order.webp) · [Photo view](screenshots/photo-view.webp) |
+| [ModeSwitch](../frontend/src/components/shared/ModeSwitch.tsx)                                                                                        | Two to four peer views of the same content.                                                                                                      | Exactly one value is pressed. Tab to a button, then use Space or Enter. Use links instead for independent destinations.                                                     |
+| [SearchField](../frontend/src/components/shared/SearchField.tsx) and [LibraryFilterBar](../frontend/src/components/shared/LibraryFilterBar.tsx)       | Magnifier, input and clear button; adjacent search modes and filters. Group source and selection separately.                                     | Enter applies immediately. Clear affects only the query. Show active restrictions when the filter panel is closed.                                                          |
+| [ActionPopover](../frontend/src/components/shared/ActionPopover.tsx)                                                                                  | Short local actions beside their trigger. Allow a 6 px gap, at least 8 px to the viewport edge and internal scrolling.                           | Focus the first usable control. Tab reaches options. Escape returns focus. Dismiss on outside interaction without stealing focus. Use a draft form for multi-field input.   |
+| [DialogFrame](../frontend/src/components/shared/DialogFrame.tsx) and [ConfirmActionDialog](../frontend/src/components/shared/ConfirmActionDialog.tsx) | Title, affected objects, consequences, local error, Cancel and a specific action. Confirmation width at most 30 rem, with 12 px outer clearance. | Keep focus inside; focus the safe option first. Prevent duplicate writes; preserve the draft after failure and return focus on close.                                       |
+| [LoadingStatus](../frontend/src/components/shared/LoadingStatus.tsx)                                                                                  | Replace unavailable initial content or its heading.                                                                                              | Announce the initial load. Delay animation. Retain usable results during refresh but disable stale writes.                                                                  |
 
-**Farbschema.** Wer ein Gesicht direkt im Raster öffnet, arbeitet im Farbschema der App. Die Vollbildgalerie hat eine dunkle Bildumgebung. Ihre Menüs, Bilddetails und nachgelagerten Dialoge nutzen durchgehend die dunklen Farbrollen einschließlich der dunklen Variante des gewählten Akzents. Beim Schließen gilt wieder das Schema des Ausgangsbereichs.
+<a id="gesichter-auf-fotos"></a>
 
-| Element                         | Regel                                                                                                                                                                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Foto                            | Neutrale Umgebung. Keine Tönung der Haut oder flächige Abdunklung anderer Personen beim Überfahren.                                                                                                                                                                  |
-| Erkanntes Gesicht               | Vier offene, gerundete Ecken mit dunkler Schattenkante. Die gesamte Fläche innerhalb der Ecken ist bedienbar.                                                                                                                                                        |
-| Beschriftung                    | 28 px hohe dunkle Kapsel mit weißer Schrift und farbigem Symbol. Die 12 px kurze Bildunterschrift hat eine ausführliche Entsprechung in den Bilddetails. Person, Fragezeichen und Archiv unterscheiden die Zustände.                                                 |
-| Aktuelles Gesicht einer Prüfung | Dauerhaft geschlossener, kräftigerer Umriss und ausgefülltes Schild. Die übrigen Personen bleiben auffindbar.                                                                                                                                                        |
-| Tastatur und Maus               | Bei Fokus oder Hover schließen sich die Ecken in 220 ms. Auch das Porträt in den Bilddetails hebt das zugehörige Gesicht hervor. Das Symbol hebt sich einmal kurz. Fokus erhält zusätzlich eine feste Kontur. Bei reduzierter Bewegung wechseln die Zustände sofort. |
-| Dialog                          | Porträt, Name und Dateiname bilden den Bezugspunkt. Eine Person suchen oder neu anlegen, die Auswahl bestätigen und anschließend zum Bild zurückkehren. Die Gruppenaktion steht getrennt darunter.                                                                   |
+### Faces in photos
 
-- **Viele Gesichter.** Ab vier unbenannten Gesichtern im Raster führt ein gemeinsamer Zähler zur Galerie. Dort bekommen einzelne Gesichter wieder eigene Schilder. Bei Platzmangel rücken diese an den Bildrand oder werden zum Symbol. Der Name bleibt in den Bilddetails erreichbar.
-- **Einzelnes Gesicht.** Das Schild und das Porträt in den Bilddetails öffnen denselben `DialogFrame`. Ein unsicherer Vorschlag zeigt Vergleichsbild, Name und Hinweis. Nur der bestätigte Ausschnitt wechselt die Zuordnung. „Als unbekannt markieren“ verschiebt ihn ins Archiv.
-- **Gesichtsgruppe.** „Gesichtsgruppe öffnen“ führt zur gemeinsamen Bearbeitung in „Personen“. Vor einer Zuordnung bleibt erkennbar, welche Gesichter gewählt wurden. Ein fehlgeschlagener Versuch erhält die Eingabe.
-- **Rahmen bearbeiten.** Die Mitte verschiebt den Ausschnitt, die vier Griffe ändern seine Größe. Zwei Berührungen oder die Tastatur bieten Alternativen. „Rahmen speichern“ betrifft nur das aktuelle Gesicht. Die Zuordnung bleibt erhalten. Der Hinweis auf entfallende automatische Vergleiche steht vor dem Speichern.
+The [face visibility control](../frontend/src/components/people/FaceVisibilityControl.tsx) affects all photo surfaces. Its popover shares the three options used in Photos → View; a check mark identifies the saved choice. Hiding and showing markers restores the previous choice for the session. A box currently being drawn stays visible.
 
-[Einzelzuweisung in der Galerie](screenshots/face-assignment.webp) · [Rahmen in der Galerie](screenshots/face-correction.webp) · [Einzelzuweisung im hellen Raster](screenshots/face-assignment-light.webp) · [Rahmen im hellen Raster](screenshots/face-correction-light.webp)
+**Color scheme.** Editing a face from the grid follows the app theme. Full-screen galleries use a dark surround; their menus, details and dialogs use dark roles, including the dark variant of the chosen accent. Closing returns to the originating theme.
 
-### Menü oder Untermenü wählen
+| Element              | Rules                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Photo                | Neutral surround. Do not tint skin or dim other people on hover.                                                                                                                      |
+| Detected face        | Four rounded corner marks with a dark edge. The whole face box is a click target.                                                                                                     |
+| Caption              | Dark 28 px pill with white text and a colored icon. Repeat the 12 px caption in full in photo details. Person, question mark and archive icons distinguish states.                    |
+| Face under review    | Persistent, stronger closed outline and filled badge. Other people remain easy to find.                                                                                               |
+| Keyboard and pointer | On focus or hover, close the corners in 220 ms. Focusing the portrait in details also highlights its face. Add a fixed focus outline; under reduced motion change states immediately. |
+| Dialog               | Anchor the decision to portrait, name and filename. Search or create a person, confirm and return to the image. Keep the group action separate.                                       |
 
-1. Ist es ein dauerhaftes Ziel? In die Hauptnavigation oder die lokale Navigationszeile aufnehmen. „Mehr“ darf seltene Ziele bündeln. Das gewählte Ziel auch bei geschlossenem Menü kenntlich machen.
-2. Gehört es zu einem Objekt? Im Kontextmenü zuerst Öffnen und Anzeigen, dann Bearbeiten, zuletzt durch Abstand getrennt Entfernen. Dieselben Handlungen auch per sichtbarer Schaltfläche oder Tastatur anbieten. Ein Rechtsklick auf ein unmarkiertes Objekt darf keine andere Auswahl verändern.
-3. Ist es ein Befehlssatz mit Pfeiltastennavigation? Das [Farbschema](../frontend/src/components/layout/Topbar.tsx) zeigt den vollständigen Menüvertrag mit Anfang, Ende, Auswahl und Escape. Ein Formular mit Feldern bleibt eine Gruppe mit Tab-Reihenfolge.
-4. Braucht die Option weitere Angaben? Nur eine zusätzliche Ebene. Kurze Alternativen als Liste, zusammengehörige Filterfelder als benannte Gruppe. Beim nächsten Schritt ein fokussiertes Formular oder einen Inspektor öffnen. Kein drittes schwebendes Menü. Im schmalen Fenster den Inhalt derselben Fläche wechseln, mit eindeutigem Rückweg.
-5. Ändert die Arbeit das Bild schrittweise? Inspektor oder Arbeitsansicht mit dauerhaft sichtbarer Vorschau. Die Arbeitsfläche beim Öffnen einer einzelnen Option weder verschieben noch neu zentrieren.
+- **Many faces:** from four unnamed faces in a grid tile, use one count that opens the gallery. In the gallery restore individual badges. If space is tight, move them to the edge or use icons; full names remain available in details.
+- **One face:** the badge and details portrait open the same dialog. An uncertain suggestion shows comparison photo, proposed name and status. Change only the selected crop; marking it unknown moves it to the archive.
+- **Face group:** open the group in People. Identify exactly which faces are selected before assigning. Preserve the input after failure.
+- **Edit a box:** drag the center to move, or a corner to resize. Offer keyboard and two-tap alternatives. Saving changes only the current face box, not its assignment. Explain any limitation on automatic comparisons before saving.
 
-### Auswahl und Suche konsistent gestalten
+[Individual assignment in the gallery](screenshots/face-assignment.webp) · [Adjusting a box in the gallery](screenshots/face-correction.webp) · [Assigning a face in the light grid](screenshots/face-assignment-light.webp) · [Adjusting a box in the light grid](screenshots/face-correction-light.webp)
 
-- Suchfelder tragen eine Lupe, einen dauerhaft zugänglichen Namen und bei Inhalt eine Taste zum Leeren. Der Platzhalter zeigt die erwartete Eingabe. „Dateiname oder Pfad“ und „Ort, Tag oder Reise“ machen den Suchbereich sichtbar. Eine neue Suchart, die auf eine andere Seite führt, nennt das Ziel.
-- Einfache Formularwerte verwenden ein beschriftetes Select. Die [gemeinsame Darstellung](../frontend/src/styles/controls.css) gestaltet die Liste in geeigneten Desktopbrowsern. Touchgeräte und ältere Webviews behalten die Systemauswahl. Ein angehaktes Element markiert den Wert, der Fokusrahmen die aktuelle Tastaturposition.
-- Bei gleichrangigen Zielen bleibt die Schriftstärke konstant. Auswahl per Unterstreichung und Fläche markieren. Bei Menüaktionen erlauben Pfeile und Pos1/Ende den Sprung zwischen den sichtbaren Tasten. Eingabefelder behalten ihre eigenen Tasten.
-- Häufige Aufgaben erhalten eine direkte Auswahl. Ein Aufnahmetag benötigt ein Datum, ein Monat einen Monatswert. Nur für eine Spanne zwei Datumsfelder zeigen. Die Zeitleiste bewegt die Ansicht zum Dateidatum. Sie setzt keinen Aufnahmefilter.
-- Gespeicherte Filter zeigen ab sechs Einträgen eine lokale Suche. Vor dem Löschen fragt der Bestätigungsdialog mit dem konkreten Namen nach. Abbrechen erhält den Fokus am Auslöser. Die Fotos bleiben erhalten.
+<a id="menü-oder-untermenü-wählen"></a>
 
-**Zustände in Leisten.** Ruhende Aktionen erhalten eine neutrale Fläche. Suchfelder haben einen sichtbaren Eingaberand und die Lupe links. Die aktive Unterseite erhält die Auswahlfarbe und `aria-current`. Beim Überfahren eines anderen Ziels hellt sich nur dessen Hintergrund neutral auf. Ein Ansichtsumschalter hebt den gewählten Wert mit Akzentfläche und `aria-pressed` hervor. Der Tastaturfokus bleibt ein eigener Ring. Beim Prüfen die tatsächlich berechneten Radien vergleichen, auch nach dem Laden einer weiteren Unterseite.
+### Choose a menu or submenu
 
-### Tastatur und Suche
+1. For a permanent destination, use main or local navigation. More may group infrequent destinations, but the current one must remain identifiable with the menu closed.
+2. For object actions, order open/view first, edit next and remove last, separated from safer actions. Provide a visible or keyboard alternative to right-click. Right-clicking an unselected item must not silently act on an unrelated selection.
+3. For a command menu, use arrow navigation, Home, End, selection and Escape as in the [theme menu](../frontend/src/components/layout/Topbar.tsx). A form with fields instead uses ordinary tab order.
+4. For further choices, use at most one submenu. Group related filter fields in a named form. If more is required, open a focused form or inspector rather than a third floating menu. In narrow windows replace the panel’s content and provide a clear return.
+5. For editing with a live preview, use an inspector or dedicated workspace. Opening an option must not move or recenter the subject.
 
-- Ein Kürzel gehört zum sichtbaren Werkzeug. Hinweise am Auslöser, `aria-keyshortcuts`, Hilfe und Browsertest gemeinsam aktualisieren. Alt+K zeigt die Übersicht. Kein globaler Befehl darf hinter einem modalen Dialog wirken. Bei Texteingaben bleiben Pfeile und Zeichen im Feld.
-- In Unterseiten bewegt links/rechts den Fokus, in Menüs oben/unten. Pos1 und Ende erreichen die Ränder. Erst Enter oder die Leertaste aktiviert den fokussierten Befehl. Escape leert zuerst ein belegtes Suchfeld, dann schließt es die darüberliegende Ansicht und stellt den Fokus wieder her.
-- Die Kartensuche öffnet jeweils eine Aufgabe. „Ort“ kombiniert Ortsnamen und Aufnahmejahr. „Tag“ zeigt den Kalender. „Reise“ übergibt die Eingabe an die Reisevorschläge. Eingabe und Treffer bleiben räumlich verbunden. Die Fotobuchaktion steht am Desktop in der Titelzeile. Ab 1120 Pixeln Arbeitsbreite passen auch Suche und Kartenfilter in diese Zeile. Darunter bleiben aktive Kriterien sichtbar. Die kompakte Anzeige zählt sie am Filtersymbol. Die Aktionen an der Fotoliste gelten für die Treffer. Ortsmarkierungen zeigen ein Foto aus der gefilterten Gruppe mit Zähler. Bei mehr als 32 Gruppen oder fehlendem Vorschaubild bleibt der Zahlenpunkt. Dateinamen auf Fotokacheln bei Mauszeiger oder Tastaturfokus einblenden, auf Touchflächen dauerhaft zeigen.
+<a id="auswahl-und-suche-konsistent-gestalten"></a>
 
-### Unterseiten, Ansichten und Aufgaben
+### Keep selection and search consistent
 
-Vor dem Einbau einer neuen Taste ihr Ziel, die betroffenen Fotos und den Rückweg aufschreiben. Haben zwei Tasten dasselbe Ziel und dieselbe Menge, bleibt ein Einstieg. Bei abweichenden Mengen die Quelle am Inhalt ausweisen. Ein eigener Befehl für eine andere Menge nennt diese ausdrücklich.
+- Search has a magnifier, accessible name and clear button when populated. Use the placeholder for expected input, not as the label. “Filename or path” and “Place, day or trip” make scope explicit. Name any destination that opens a different search workspace.
+- Use a labeled select for one form value. [Shared controls styling](../frontend/src/styles/controls.css) enhances supporting desktop browsers; touch devices and older webviews can retain the system picker. A check marks the selection; a separate ring marks focus.
+- Keep font weight stable across peer destinations. Mark the current destination with fill and underline. Arrow keys, Home and End navigate command menus; inputs retain their editing keys.
+- Give frequent tasks direct inputs. A capture day requires one date; a month requires one month; a range needs two endpoints. The timeline jumps by file date and does not apply a capture-date filter.
+- From six saved filters, offer local search. Before deleting, name the exact filter in confirmation. Cancel returns focus to the trigger. Deleting a filter does not delete photos.
 
-- **Unterseite** – Personen und Alben verwenden `SectionNavigation` direkt unter dem Titel. Die gemeinsame Fläche endet nach dem letzten Ziel. Innenabstand 4 px, Abstand zwischen Zielen 2 px, Symbol 17 px, Zielhöhe mindestens 36 px und bei Touch 44 px. Eine feine Innenkante und die Auswahlfarbe markieren das aktuelle Ziel. Beim Wechsel bleiben Maße und Schriftgewicht unverändert. Bei knapper Breite zuerst die Symbole ausblenden. Zahlen stehen in gleich breiten Ziffern ohne eigene Fläche neben dem Namen. Ein Strich bezeichnet eine unbekannte Gesamtzahl. Passt die ganze Reihe nicht, öffnet das aktive Ziel ein Menü mit rechtsbündigen Zahlen. Bei sechsstelligen Werten und auf 320 px prüfen. Beim Wechsel bleiben Titel, Leiste und Suche an ihrer Position.
-- **Ansicht** – Zwei kurze gleichrangige Sichten stehen zusammen am Titel. Auf der Karte wechselt nur „Standorte | Verlauf“ die zeitliche Darstellung. Vorrang haben der gewählte Ort oder feste Bereich, dann der gezoomte Ausschnitt, sonst die Weltkarte. Am Ergebnis die Quelle zeigen. Unter „Standorte“ wieder am Ausgangspunkt landen. Die Fotoliste darf Aktionen für alle Treffer und für markierte Fotos anbieten.
-- **Aufgabe** – Der Kopf des Aktivitätenfensters hält Zusammenfassung und Schließen erreichbar. Direkt unter dem Kopf gehören Name, messbarer Fortschritt, verbleibende Zeit und Steuerung zusammen. Ergebnisse direkt der Aufgabe zuordnen. Warteschlange auf eine Zeile mit Anzahl reduzieren. Bei laufender Arbeit auch die Abschlüsse zusammenfassen. Fehler und manuelle Pausen sichtbar lassen. Direkte Sprünge öffnen die Gruppe und fokussieren den Eintrag. Automatisches Warten und eine vom Nutzer gewählte Pause unterscheiden. Keine leere Historie unter einer laufenden Aufgabe.
-- **Abnahme** – Eine laufende Aufgabe und sechs wartende simulieren. Bei einer schmalen Anzeige müssen Ergebnislinks umbrechen dürfen. Eine unterbrochene Verbindung darf keinen falschen Abschluss anzeigen. Unterseiten per Tastatur wechseln, den eingeschränkten Vergleich öffnen und mit Escape schließen. Bei einem gefilterten Kartenbereich Hin- und Rückweg mit demselben Album prüfen.
+**Toolbar states.** Use neutral resting actions, an input border for search and a magnifier on the left. Mark the active destination with selected styling and `aria-current`; hovering another destination changes only its background. View switches use `aria-pressed`. Keyboard focus has its own ring. Compare computed radii after navigating, not just on initial load.
 
-### Zustände planen
+<a id="tastatur-und-suche"></a>
 
-Beim Wechsel bleiben Titel, Unterseitenleiste und Werkzeuge an denselben Positionen. Platz für Zähler, Suchfeld und Kartenkontext von Anfang an reservieren. Scrollposition und Fokus vor dem ersten sichtbaren Bild setzen. Beim Zurückgehen hat die gespeicherte Position Vorrang vor dem Standardziel.
+### Keyboard and search
 
-- Beim ersten Laden die Form der erwarteten Inhalte mit denselben Rastermaßen wie im fertigen Zustand zeigen. Pro Bereich eine Statusmeldung für Screenreader, dekorative Formen ausblenden und keine bedienbar wirkenden Attrappen in die Tabfolge aufnehmen.
-- Bei kurzen Wartezeiten bleiben die Formen ruhig. Nach 250 ms darf sich ihre Deckkraft dreimal über je 1,65 s sanft ändern. Bei reduzierter Bewegung und in inaktiven Ansichten bleiben sie statisch. [Ladezustand im Styleguide ausprobieren](../frontend/styleguide.html).
-- Beim Aktualisieren nutzbare Inhalte stehen lassen. Ergebnisse einer alten Suche bis zum Austausch sichtbar absetzen und gegen Aktionen sperren. Beim Bibliothekswechsel keine alten Daten zeigen.
-- Mit verzögerten Antworten und schmalem Fenster prüfen, ob der erste Inhalt an der vorgesehenen Stelle erscheint. Auch den Rückweg von einer tiefen Scrollposition und direkte Abschnittslinks testen.
+- A shortcut belongs to a visible tool. Update its hint, `aria-keyshortcuts`, help and browser checks together. Alt+K opens shortcut help. Global shortcuts must not activate behind a modal; preserve native keys inside text inputs.
+- Use Left/Right for peer sections and Up/Down in menus. Home/End reach the boundaries. Enter or Space activates the focused command. Escape first clears populated search, then dismisses the top layer and restores focus.
+- Map search handles one intent at a time: **Place** combines location and capture year, **Day** opens a calendar, **Trip** passes the query to suggestions. Keep input and results together. At about 1120 px of workspace width search, map filters and book design can share the title row. Keep criteria legible below it, or show their count on the compact trigger. Result actions apply to the photo list. A marker shows one matching preview and a count; above 32 groups or without a preview, use count markers. Show filenames on hover/focus and persistently on touch.
 
-| Zustand                          | Anzeige                                                     | Nächster Schritt                                          |
-| -------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
-| Leer                             | „Noch keine Bilder“ und ein Einstieg                        | Bilder hinzufügen                                         |
-| Keine Treffer                    | Suchtext, Quelle und Kriterien bleiben stehen               | Eine Einschränkung lösen oder Suche leeren                |
-| Teilweise verfügbar              | Geladenen Anteil von Gesamtzahl unterscheiden               | Weitere laden oder verfügbare Objekte ausdrücklich wählen |
-| Markiert                         | Haken und Rand am Objekt, Anzahl und Umfang in der Leiste   | Ausführen oder Auswahl aufheben                           |
-| In Arbeit                        | Fortschritt am Auslöser, längere Aufgaben unter Aktivitäten | Andere Bereiche weiterbenutzen                            |
-| Fehler oder offline              | Fehler am betroffenen Feld, Ordner oder Foto                | Erneut versuchen, Quelle prüfen oder abbrechen            |
-| Erfolg                           | Kurze Statusmeldung, bei Bedarf Rücknahme                   | Fokus im Arbeitskontext erhalten                          |
-| Konflikt oder Bibliothekswechsel | Betroffene Auswahl nicht mehr ausführbar                    | Aktuellen Stand laden und erneut prüfen                   |
+<a id="unterseiten-ansichten-und-aufgaben"></a>
 
-## Schablonen für Arbeitsbereiche
+### Subpages, views and tasks
 
-| Bereich                                                                                         | Komposition                                                                                                                                                                                                                                                                    | Bei wenig Platz                                                                                                                     |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [Bilder](screenshots/photo-library.webp)                                                        | Titel und Ordnerverwaltung, Suchzeile, Kriterien, dann lückenarmes Raster. Favorit unten rechts. Die Auswahl ersetzt die Suchwerkzeuge.                                                                                                                                        | [Kompakt](screenshots/photo-library-compact.webp) mit zweiter Aktionszeile. Sucharten können hinter Punkten liegen.                 |
-| [Einzelbild](screenshots/photo-gallery.webp) und [Vergleich](screenshots/photo-comparison.webp) | Dunkle Bühne, Bildwechsel am Rand, Details rechts. Aktuelles Bild und Referenz benennen. Gemeinsamen Zoom über beiden zeigen.                                                                                                                                                  | Je ein großes Bild, expliziter Wechsel und gemeinsamer Zoom. Details auf eigener Ebene schließen, bevor die Galerie verlassen wird. |
-| [Personen](screenshots/people-directory.webp)                                                   | Unter „Personen“ folgt die Bereichsleiste, darunter die Suche. Rundes Profilporträt mit Name und Fotoanzahl. Jede Prüfung hat ein festes Ziel in der Bereichsleiste.                                                                                                           | Der aktuelle Bereich öffnet die übrigen Ziele. Im Profil nur Aktionen für diese Person anzeigen.                                    |
-| [Prüfung](screenshots/people-review.webp)                                                       | Bestätigtes Beispiel und Vorschlag voneinander trennen. Rechteckige Ausschnitte zum Vergleichen. Gruppen einer Zielperson zuordnen. Anzahl am jeweiligen Objekt.                                                                                                               | Gruppe einzeln mit Vor und Zurück. Zum Original und in die Ergebnisliste jeweils mit erhaltenem Bezug zurückkehren.                 |
-| [Karte](screenshots/photo-map.webp)                                                             | Standorte und Verlauf beim Titel. Bereich und Filter über der Karte. Eine Werkzeugleiste direkt unter der Karte, rechts Fotos oder Stopps. „Galerie“ bleibt auf der Karte, das Häkchen startet die Auswahl. Unter den drei Punkten übernimmt „In »Bilder« öffnen“ die Treffer. | Fotostreifen unter der Karte. Karte und Treffer wechseln auf derselben Fläche. Stopp, Filter und Ausschnitt behalten.               |
-| [Alben](screenshots/albums.webp)                                                                | Titelsuche und Teilmengen vor dem Titelraster. Das Titelbild öffnet Fotos, der eigene Befehl den Entwurf.                                                                                                                                                                      | [Kompakt](screenshots/albums-compact.webp) unter Mehr, längere Titel dürfen umbrechen.                                              |
-| [Fotobuch](screenshots/photobook.webp)                                                          | Format und Layout gruppieren. Vorschau zentral. Seitenwechsel an der Vorschau, Export als Abschluss.                                                                                                                                                                           | Vorschau und Einstellungen gezielt wechseln. Vor dem Export Seitenzahl und Ziel kontrollieren.                                      |
-| [Dateinamen](screenshots/filenames.webp)                                                        | Namensform und Link zum Schema beim Titel. Filter und Sortierung, dann Auswahl und Prüfung. Aktueller und vorgeschlagener Name nebeneinander, Zeilenaktionen rechts.                                                                                                           | Beide Namen übereinander mit Richtung und lesbarem Pfad. Status pro Datei erhalten.                                                 |
-| [Einstellungen](screenshots/settings.webp)                                                      | Suche über der lokalen Bereichsliste. Rechts genau eine benannte Aufgabe je Gruppe. Sofortige und gespeicherte Änderungen kenntlich machen.                                                                                                                                    | Kategorie als Auswahlfeld. Nach einem Suchtreffer die konkrete Überschrift fokussieren.                                             |
-| [Import](screenshots/import-sources.webp), [Aktivitäten](screenshots/activities.webp)           | Auswahl und Kontrolle im Importdialog. Nach Start Fortschritt rechts oben. Fehler, Wiederholung und betroffene Quelle beieinander.                                                                                                                                             | Menü intern scrollen. Status und letzte Aktion müssen per Tastatur erreichbar sein.                                                 |
-| Einrichtung, Hilfe, Updates und Wiederherstellung                                               | Einrichtung erklärt Voraussetzungen und überspringbare Schritte. Hilfe zeigt auf den echten Auslöser. Bei Wiederherstellung Bibliothek, Sicherung und Folgen vor Bestätigung nennen.                                                                                           | Tour erst nach Schließen einer höheren Ebene fortsetzen. Wartung als eigene Aufgabe mit Rückweg öffnen.                             |
-| [WLAN](screenshots/wlan-mobile.webp)                                                            | Verbindungsstatus und Trennen im Kopf. Darunter drei Bibliotheksziele. Gemeinsame Symbole, Farben, Gesichter und Fotofugen.                                                                                                                                                    | Keine Desktop-Verwaltung einblenden. Bei Verbindungsverlust den Zustand explizit zeigen.                                            |
+Before adding a command, identify the destination, exact affected set and return path. Consolidate duplicate commands with identical effects. If two commands act on different sets, distinguish those sets explicitly in their labels.
 
-## Kopiervorlage für die nächste Änderung
+- **Subpages:** People and Albums use `SectionNavigation` under the title, with a 4 px inset, 2 px gaps, 17 px icons and targets of at least 36 px (44 px for touch). Use a fine inner border and selected fill; do not change font weight or dimensions on activation. Counts use tabular digits without separate badges. A dash means unknown. Hide icons first; if labels still do not fit, show the active name and a menu with aligned counts. Test six-digit counts at 320 px. Preserve title, navigation and search positions across sections.
+- **Views:** put two short peers beside the title. Places and timeline change presentation, not the underlying album/date filters. Prefer the selected location or fixed area, otherwise the viewport, otherwise the world map. Return to Places at the same position. Distinguish all current results from marked photos.
+- **Tasks:** keep Activities summary and Close reachable. Group task name, measured progress, ETA and controls; put result links beside their task. Condense the queue to one count and summarize completed work behind running tasks. Keep failures and manual pauses visible. Deep links open the right group and focus its entry. Never confuse automatic waiting with a user pause.
+- **Acceptance:** simulate one running and six queued tasks. Allow narrow result links to wrap. A lost connection must not announce false completion. Open sections and comparisons by keyboard, close with Escape and return to a filtered map with the same album.
+
+<a id="zustände-planen"></a>
+
+### Plan for states
+
+Keep title, section navigation and tools stable across state changes. Reserve space for counts, search and map context. Restore scroll and focus before showing the first image when possible; a saved return position takes precedence over a default destination.
+
+- On initial load, reserve the expected shape. Announce loading once per area; hide decorative placeholders from assistive technology and tab order.
+- Keep short waits still. After 250 ms, a placeholder may gently pulse three times over 1.65 s per cycle. Keep it static in inactive views and reduced-motion mode. [Try the style-guide example](../frontend/styleguide.html).
+- Keep usable content during refresh. Previous search results may remain visible until replaced, but disable stale operations. Clear old content when the library changes.
+- Test delayed replies, compact windows, returning from a deeply scrolled list and direct section links. Check that the first content appears where reserved.
+
+| Condition                  | Display                                                         | Next step                                      |
+| -------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
+| Empty                      | “No photos yet” and an invitation to add some                   | Add photos                                     |
+| No matches                 | Show query, source and applied criteria                         | Remove a criterion or clear the search         |
+| Partial                    | State loaded and total counts separately                        | Load more or explicitly select available items |
+| Selected                   | Show check/outline on each item and total plus scope in toolbar | Apply to that set or clear it                  |
+| In progress                | Progress on the initiating control; longer tasks in Activities  | Continue to use other areas                    |
+| Error or offline           | Error in the affected field, folder or photo                    | Try again, check source or cancel              |
+| Success                    | Brief status and Undo if available                              | Retain focus in context                        |
+| Conflict or library change | Explain which selected items are no longer available            | Refresh and review the current selection       |
+
+<a id="schablonen-für-arbeitsbereiche"></a>
+
+## Workspace patterns
+
+| Workspace                                                                                      | Composition                                                                                                                                                                                       | Compact behavior                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [Photos](screenshots/photo-library.webp)                                                       | Title, folder management, search and criteria lead into the grid. Favorite sits bottom-right. Selection replaces search tools.                                                                    | [Compact](screenshots/photo-library-compact.webp) uses a second action row; additional search modes may live in overflow. |
+| [Original](screenshots/photo-gallery.webp) and [comparison](screenshots/photo-comparison.webp) | Dark image stage, navigation at the edges, details on the right. Identify reference and candidate; shared zoom belongs to both.                                                                   | Show one large image with explicit switching. Dismiss details before leaving the gallery.                                 |
+| [People](screenshots/people-directory.webp)                                                    | Section navigation, then search. Round portraits show name and photo count. Each review area has a stable destination.                                                                            | The active name opens its peers. A profile offers only actions for that person.                                           |
+| [Face review](screenshots/people-review.webp)                                                  | Separate confirmed examples from suggestions. Show rectangular crops, target person and count for the actual object.                                                                              | Show one group at a time, navigate between groups and return to the original/list without losing context.                 |
+| [Map](screenshots/photo-map.webp)                                                              | Keep Places and timeline beside the title. Put filters above, tools below and photos/stops beside the map. Gallery stays on the map; the check mark selects; overflow can open results in Photos. | Switch between map and results. The strip previews photos. Preserve stop, filters and viewport.                           |
+| [Albums](screenshots/albums.webp)                                                              | Title search and subsets precede the cover grid. The cover opens photos; a separate action opens a draft.                                                                                         | [Compact](screenshots/albums-compact.webp): Albums is under More. Allow long titles to wrap.                              |
+| [Photo book](screenshots/photobook.webp)                                                       | Group format and layout controls. Center the preview, page beside it and export after inspection.                                                                                                 | Switch between preview and editing. Verify page count and target before export.                                           |
+| [Filenames](screenshots/filenames.webp)                                                        | Place naming form and rule link near title, then filter, sort, select and review. Show current and proposed names side by side.                                                                   | Stack names with a clear direction, readable path and per-file result.                                                    |
+| [Settings](screenshots/settings.webp)                                                          | Searchable local section list, then one named task per group. Distinguish instant changes and drafts.                                                                                             | Use a section selector; selecting a match focuses the actual heading.                                                     |
+| [Import](screenshots/import-sources.webp) and [Activities](screenshots/activities.webp)        | Check folders in the importer. Follow active work in Activities. Keep error, retry and affected source together.                                                                                  | Bound/scroll the panel internally. Make the latest status and action keyboard-accessible.                                 |
+| Setup, Help, updates, recovery                                                                 | Explain prerequisites and deferrable choices. Help points to the real control. Name the library, backup and consequences before restoring.                                                        | Do not advance a tour behind a modal. Maintenance tasks need a return path.                                               |
+| [LAN browser](screenshots/wlan-mobile.webp)                                                    | Connection status and disconnect control above three library destinations. Share icon, color, face and grid conventions.                                                                          | Omit desktop administration and explicitly report lost connections.                                                       |
+
+<a id="kopiervorlage-für-die-nächste-änderung"></a>
+
+## Template for the next change
+
+Before choosing a control, use the [task template](information-architecture.md#schablone-für-änderungen-und-abnahme):
+where will someone look, what is affected and how will they get back?
+Prefer an existing action or view when it fits. The following example
+switches between two views of the same result set; it is not a mandatory
+toolbar for every new feature.
 
 ```tsx
-// In der Ansicht bleiben Quelle, Auswahl und der auszuführende Befehl.
+// The feature owns the source, selection and command.
 <ModeSwitch
-  label="Kartenansicht"
+  label="Map view"
   value={pane}
   options={[
-    { value: "map", label: "Karte", controls: "map-panel" },
-    { value: "results", label: "Fotos", controls: "result-panel" },
+    { value: "map", label: "Map", controls: "map-panel" },
+    { value: "results", label: "Photos", controls: "result-panel" },
   ]}
   onChange={setPane}
 />
-<ActionPopover label="Weitere Fotoaktionen">
+<ActionPopover label="More photo actions">
   <ActionButton variant="quiet" icon="album" onClick={openAlbumPicker}>
-    Zu Album hinzufügen
+    Add to album
   </ActionButton>
 </ActionPopover>
 ```
 
-Für jede neue Seite die [Komponentenschablone](design-research.md#schablone-für-eine-neue-oder-überarbeitete-komponente) ausfüllen. Den passenden Bereich oben wählen, die Aktionsreihenfolge vor dem Layout festlegen und erst dann Breiten und Umbrüche bestimmen. Wiederkehrendes im gemeinsamen Baustein korrigieren. Sonderregeln direkt beim fachlichen Inhalt halten.
+Use the [component template](design-research.md#schablone-für-eine-neue-oder-überarbeitete-komponente) for a new page. Decide the sequence of actions before choosing widths and breakpoints. Fix recurring behavior in the shared component; keep domain rules with their feature.
 
-**Abnahme.** 1366 × 768 und 1920 × 1080 mit vielen Einträgen, 390 × 844 und 320 × 568 mit geöffnetem Menü, 640 × 360 mit geringer Höhe. Hell, Dunkel, eigene Akzentfarbe, Tastatur, 200 % Zoom und lange deutsche Texte abdecken. Prüfen, ob das erste Motiv, die Auswahl und der Rückweg erreichbar bleiben. Bei verändertem Verhalten den Browserablauf ergänzen und [Bilder der Tour](screenshots/maintenance.md) aktualisieren.
+**Acceptance.** Compare 1366 × 768 and 1920 × 1080 with populated lists, 390 × 844 and 320 × 568 with a menu open, and 640 × 360 for short height. Cover light/dark, custom accent, keyboard, 200% zoom and long German labels. Check visible subject, selection and return path. Update the affected browser flow and [tour screenshots](screenshots/maintenance.md) when behavior changes.
 
-## Kartengrafik und Ausgabe
+<a id="kartengrafik-und-ausgabe"></a>
 
-Die Standardkarte zeigt regionale Geländedetails aus dem lokalen Kartenbestand. Nahe Ortsnamen bekommen bei übersichtlichen Ausschnitten Platz neben den Fotogruppen. Berührungsflächen und Maßstab bleiben frei. Die Ebenenauswahl zeigt Ausschnitte aus dem jeweiligen Kartenmaterial. Petrol kennzeichnet die Auswahl, die Reise behält auf dem Bildschirm ihre warme Kontrastfarbe.
+## Map artwork and export
 
-Der Fotobuchdruck nutzt standardmäßig eine serifenlose Schrift auf hellem Papier. Die Route erhält dort den dunklen Petrolton für ausreichenden Kontrast. Maßstab und Legende bleiben vom Motiv getrennt. Die Editoransicht und der Druck verwenden dieselben Vektorpfade für Verkehrsmittel. Text oder eine explizite Beschriftung begleitet jedes interaktive Symbol.
+The standard map uses local regional relief and leaves room for nearby place labels beside photo markers. Keep the scale and touch targets clear. Show an actual sample of each layer in the picker. Use teal for selection and a warm contrasting color for the route onscreen.
+
+Default photo book exports to sans-serif text on light paper, with a dark teal route for contrast. Keep scale and legend separate from the subject. Reuse the same transport vector paths in editor and print; every interactive icon has a text label or accessible name.

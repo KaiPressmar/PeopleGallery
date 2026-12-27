@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "../shared/Icon";
 import LoadingStatus from "../shared/LoadingStatus";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,41 +15,28 @@ import {
   sessionEnded,
   type LanClient,
   type LanPage,
+  type LanPermissions,
   type LanPerson,
   type LanPhoto,
 } from "./lanApi";
+import {
+  allowedRoute,
+  map,
+  parseRoute,
+  people,
+  pictures,
+  profilePath,
+  workspacePath,
+} from "./lanRoutes";
 import "../map/map.css";
 import "../map/cartography.css";
 
 const PAGE_SIZE = 24;
-const pictures = "#/bilder";
-const people = "#/gesichter-pruefen/verzeichnis";
-const map = "#/weltkarte";
 const world: MapView = { zoom: 1, longitude: 0, latitude: 0 };
-
-interface LibraryRoute {
-  area: "photos" | "people" | "map";
-  person?: number;
-  photo?: number;
-}
-
-function parseRoute(hash: string): LibraryRoute {
-  const photo = /^#\/(bilder|weltkarte)\/foto\/(\d+)$/.exec(hash);
-  if (photo && Number.isSafeInteger(Number(photo[2]))) {
-    return { area: photo[1] === "weltkarte" ? "map" : "photos", photo: Number(photo[2]) };
-  }
-  if (hash.startsWith("#/gesichter-pruefen")) {
-    const person = Number(/^#\/gesichter-pruefen\/person\/(\d+)$/.exec(hash)?.[1]);
-    return {
-      area: "people",
-      person: Number.isSafeInteger(person) && person > 0 ? person : undefined,
-    };
-  }
-  return { area: hash === map ? "map" : "photos" };
-}
 
 interface LibraryContext {
   client: LanClient;
+  permissions: LanPermissions;
   refresh: number;
   onChange: () => void;
   onSessionEnded: () => void;
@@ -77,6 +65,18 @@ function useResource<T>(
   return result?.path === path ? result : {};
 }
 
+function LoadFailure({ message, retry }: { message: string; retry: () => void }) {
+  const { t } = useTranslation("lan");
+  return (
+    <p className="lan-error" role="alert">
+      {message}{" "}
+      <button type="button" className="secondary-button" onClick={retry}>
+        {t("retry")}
+      </button>
+    </p>
+  );
+}
+
 function Preview({
   id,
   size,
@@ -86,6 +86,8 @@ function Preview({
   size?: "screen";
   context: LibraryContext;
 }) {
+  const { t } = useTranslation("lan");
+
   const [result, setResult] = useState<{ id: number; url?: string }>();
   const anchor = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -129,10 +131,8 @@ function Preview({
 
   if (result?.id !== id)
     return <span className="lan-preview-pending" ref={anchor} aria-hidden="true" />;
-  if (!result.url) return <span className="lan-preview-fallback">Vorschau nicht verfügbar</span>;
-  return (
-    <img alt={size ? "Fotovorschau" : ""} src={result.url} onError={() => setResult({ id })} />
-  );
+  if (!result.url) return <span className="lan-preview-fallback">{t("previewFailed")}</span>;
+  return <img alt={size ? t("preview") : ""} src={result.url} onError={() => setResult({ id })} />;
 }
 
 function Favorite({
@@ -144,9 +144,22 @@ function Favorite({
   context: LibraryContext;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("lan");
+
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const active = photo.is_favorite;
+
+  if (!context.permissions.favorites)
+    return active ? (
+      <span
+        className="lan-favorite"
+        role="img"
+        aria-label={t("favorite", { name: photo.filename })}
+      >
+        <FavoriteHeartIcon filled />
+      </span>
+    ) : null;
 
   async function toggle() {
     if (pending) return;
@@ -172,7 +185,7 @@ function Favorite({
         type="button"
         aria-pressed={active}
         aria-busy={pending || undefined}
-        aria-label={`Favorit: ${photo.filename}`}
+        aria-label={t("favorite", { name: photo.filename })}
         disabled={disabled || pending}
         onClick={() => void toggle()}
       >
@@ -180,7 +193,7 @@ function Favorite({
       </button>
       {error && (
         <span className="lan-error" role="alert">
-          Favorit konnte nicht gespeichert werden.
+          {t("favoriteFailed")}
         </span>
       )}
     </div>
@@ -196,16 +209,18 @@ function Pagination({
   more: boolean;
   onChange: (offset: number) => void;
 }) {
+  const { t } = useTranslation("lan");
+
   if (!offset && !more) return null;
   return (
-    <nav className="lan-actions" aria-label="Ergebnisseiten">
+    <nav className="lan-actions" aria-label={t("pages")}>
       <button
         className="secondary-button"
         type="button"
         disabled={!offset}
         onClick={() => onChange(offset - PAGE_SIZE)}
       >
-        Vorherige Seite
+        {t("previous")}
       </button>
       <button
         className="secondary-button"
@@ -213,13 +228,13 @@ function Pagination({
         disabled={!more}
         onClick={() => onChange(offset + PAGE_SIZE)}
       >
-        Nächste Seite
+        {t("next")}
       </button>
     </nav>
   );
 }
 
-type OpenPhoto = (id: number, siblings: number[]) => void;
+type OpenPhoto = (id: number, siblings: number[], opener: HTMLButtonElement) => void;
 
 function PhotoList({
   filters,
@@ -230,20 +245,14 @@ function PhotoList({
   context: LibraryContext;
   open: OpenPhoto;
 }) {
+  const { t } = useTranslation("lan");
+
   const [offset, setOffset] = useState(0);
   const query = `photos?limit=${PAGE_SIZE}&offset=${offset}&${filters}`;
   const { data, error } = useResource<LanPage<LanPhoto>>(query, context);
-  if (error !== undefined)
-    return (
-      <p className="lan-error" role="alert">
-        Bilder konnten nicht geladen werden.{" "}
-        <button type="button" className="secondary-button" onClick={context.onChange}>
-          Erneut versuchen
-        </button>
-      </p>
-    );
-  if (!data) return <LoadingStatus>Bilder werden geladen …</LoadingStatus>;
-  if (!data.items.length && !offset) return <p>Für diese Auswahl gibt es keine Bilder.</p>;
+  if (error !== undefined) return <LoadFailure message={t("failed")} retry={context.onChange} />;
+  if (!data) return <LoadingStatus>{t("loading")}</LoadingStatus>;
+  if (!data.items.length && !offset) return <p>{t("empty")}</p>;
   const siblings = data.items.map((photo) => photo.id);
   return (
     <>
@@ -253,7 +262,7 @@ function PhotoList({
             <button
               className="lan-photo-link"
               type="button"
-              onClick={() => open(photo.id, siblings)}
+              onClick={(event) => open(photo.id, siblings, event.currentTarget)}
             >
               <span className="lan-photo-preview">
                 <Preview id={photo.id} context={context} />
@@ -270,6 +279,8 @@ function PhotoList({
 }
 
 function Pictures({ context, open }: { context: LibraryContext; open: OpenPhoto }) {
+  const { t } = useTranslation("lan");
+
   const [year, setYear] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
   const [favorites, setFavorites] = useState(false);
@@ -278,7 +289,7 @@ function Pictures({ context, open }: { context: LibraryContext; open: OpenPhoto 
   if (favorites) filters.set("favorites_only", "true");
   return (
     <>
-      <h1>Bilder</h1>
+      <h1>{t("photos")}</h1>
       <form
         className="lan-actions"
         onSubmit={(event) => {
@@ -287,7 +298,7 @@ function Pictures({ context, open }: { context: LibraryContext; open: OpenPhoto 
         }}
       >
         <label>
-          Aufnahmejahr{" "}
+          {t("year")}{" "}
           <input
             type="number"
             inputMode="numeric"
@@ -295,11 +306,11 @@ function Pictures({ context, open }: { context: LibraryContext; open: OpenPhoto 
             max="9999"
             value={year}
             onChange={(event) => setYear(event.target.value)}
-            placeholder="Alle Jahre"
+            placeholder={t("years")}
           />
         </label>
         <button className="secondary-button" type="submit">
-          Anwenden
+          {t("apply")}
         </button>
         <button
           className="secondary-button"
@@ -307,7 +318,7 @@ function Pictures({ context, open }: { context: LibraryContext; open: OpenPhoto 
           aria-pressed={favorites}
           onClick={() => setFavorites((value) => !value)}
         >
-          <FavoriteHeartIcon filled={favorites} /> Favoriten
+          <FavoriteHeartIcon filled={favorites} /> {t("favorites")}
         </button>
       </form>
       <PhotoList
@@ -329,6 +340,8 @@ function People({
   context: LibraryContext;
   open: OpenPhoto;
 }) {
+  const { t } = useTranslation("lan");
+
   const [offset, setOffset] = useState(0);
   const directory = useResource<LanPage<LanPerson>>(
     person ? null : `people?limit=${PAGE_SIZE}&offset=${offset}`,
@@ -339,34 +352,32 @@ function People({
     return (
       <>
         <a className="lan-back" href={people}>
-          Alle Personen
+          {t("allPeople")}
         </a>
-        <h1>{profile.data?.name ?? "Personenprofil"}</h1>
+        <h1>{profile.data?.name ?? t("profile")}</h1>
         {profile.error !== undefined ? (
-          <p role="status">Das Personenprofil ist gerade nicht verfügbar.</p>
+          <LoadFailure message={t("profileFailed")} retry={context.onChange} />
         ) : profile.data ? (
           <PhotoList key={person} filters={`person_id=${person}`} context={context} open={open} />
         ) : (
-          <LoadingStatus>Personenprofil wird geladen …</LoadingStatus>
+          <LoadingStatus>{t("profileLoading")}</LoadingStatus>
         )}
       </>
     );
   return (
     <>
-      <h1>Personen</h1>
+      <h1>{t("people")}</h1>
       {directory.error !== undefined ? (
-        <p role="alert">Personen konnten nicht geladen werden.</p>
+        <LoadFailure message={t("peopleFailed")} retry={context.onChange} />
       ) : !directory.data ? (
-        <LoadingStatus>Personen werden geladen …</LoadingStatus>
+        <LoadingStatus>{t("peopleLoading")}</LoadingStatus>
       ) : (
         <>
-          {!directory.data.items.length && (
-            <p>In dieser Auswahl gibt es keine benannten Personen.</p>
-          )}
+          {!directory.data.items.length && <p>{t("noPeople")}</p>}
           <ul className="lan-person-list">
             {directory.data.items.map((item) => (
               <li key={item.id}>
-                <a href={`#/gesichter-pruefen/person/${item.id}`}>
+                <a href={profilePath(item.id)}>
                   {item.photo_id != null && (
                     <span className="lan-person-preview">
                       <Preview id={item.photo_id} context={context} />
@@ -374,9 +385,7 @@ function People({
                   )}
                   <span>
                     <strong>{item.name}</strong>
-                    <small>
-                      {item.photo_count} {item.photo_count === 1 ? "Foto" : "Fotos"}
-                    </small>
+                    <small>{t("count", { count: item.photo_count })}</small>
                   </span>
                 </a>
               </li>
@@ -396,6 +405,8 @@ function boundsQuery(bounds: MapBounds): string {
 }
 
 function Map({ context, open }: { context: LibraryContext; open: OpenPhoto }) {
+  const { t } = useTranslation("lan");
+
   const [view, setView] = useState(world);
   const [grid, setGrid] = useState<MapGrid | null>(null);
   const [selection, setSelection] = useState<MapBounds | null>(null);
@@ -412,7 +423,7 @@ function Map({ context, open }: { context: LibraryContext; open: OpenPhoto }) {
   const { data, error } = useResource<{ items: MapPoint[]; grid: MapGrid }>(query, context);
   return (
     <>
-      <h1>Weltkarte</h1>
+      <h1>{t("world")}</h1>
       <div className="gps-page" data-small>
         <WorldMap
           view={view}
@@ -436,26 +447,15 @@ function Map({ context, open }: { context: LibraryContext; open: OpenPhoto }) {
         />
       </div>
       {error !== undefined ? (
-        <p className="lan-error" role="alert">
-          Aufnahmeorte konnten nicht geladen werden.{" "}
-          <button type="button" className="secondary-button" onClick={context.onChange}>
-            Erneut versuchen
-          </button>
-        </p>
+        <LoadFailure message={t("placesFailed")} retry={context.onChange} />
       ) : !data ? (
-        <LoadingStatus>Aufnahmeorte werden geladen …</LoadingStatus>
+        <LoadingStatus>{t("placesLoading")}</LoadingStatus>
       ) : (
-        !selection && (
-          <p>
-            {data.items.length
-              ? "Wähle eine Markierung, um ihre Fotos anzusehen."
-              : "Keine Fotostandorte in diesem Ausschnitt."}
-          </p>
-        )
+        !selection && <p>{data.items.length ? t("choose") : t("noPlaces")}</p>
       )}
       {selection ? (
         <>
-          <h2>Fotos im gewählten Bereich</h2>
+          <h2>{t("area")}</h2>
           <PhotoList
             key={boundsQuery(selection)}
             filters={boundsQuery(selection)}
@@ -473,38 +473,43 @@ function PhotoViewer({
   context,
   siblings,
   back,
+  fromProfile,
+  backLink,
 }: {
   id: number;
   context: LibraryContext;
   siblings: number[];
   back: string;
+  fromProfile: boolean;
+  backLink: React.RefObject<HTMLAnchorElement>;
 }) {
+  const { t } = useTranslation("lan");
+
   const { data, error } = useResource<LanPhoto>(`photos/${id}`, context);
   const index = siblings.indexOf(id);
-  const prefix = location.hash.startsWith(map) ? map : pictures;
   const captured = data?.captured_at ? new Date(data.captured_at) : undefined;
   return (
     <>
-      <nav className="lan-actions" aria-label="Galerie">
-        <a className="lan-back" href={back}>
-          Zur Übersicht
+      <nav className="lan-actions" aria-label={t("gallery")}>
+        <a className="lan-back" href={back} ref={backLink}>
+          {t(fromProfile ? "backToProfile" : "overview")}
         </a>
         {index > 0 && (
-          <a className="lan-back" href={`${prefix}/foto/${siblings[index - 1]}`}>
-            Vorheriges Foto
+          <a className="lan-back" href={`${back}/foto/${siblings[index - 1]}`}>
+            {t("previousPhoto")}
           </a>
         )}
         {index >= 0 && index < siblings.length - 1 && (
-          <a className="lan-back" href={`${prefix}/foto/${siblings[index + 1]}`}>
-            Nächstes Foto
+          <a className="lan-back" href={`${back}/foto/${siblings[index + 1]}`}>
+            {t("nextPhoto")}
           </a>
         )}
       </nav>
-      <h1>{data?.filename ?? "Foto"}</h1>
+      <h1>{data?.filename ?? t("photo")}</h1>
       {error !== undefined ? (
-        <p role="status">Dieses Foto ist gerade nicht verfügbar.</p>
+        <LoadFailure message={t("photoFailed")} retry={context.onChange} />
       ) : !data ? (
-        <LoadingStatus>Foto wird geladen …</LoadingStatus>
+        <LoadingStatus>{t("photoLoading")}</LoadingStatus>
       ) : (
         <>
           <div className="lan-screen-preview">
@@ -513,19 +518,17 @@ function PhotoViewer({
           <Favorite key={id} photo={data} context={context} />
           {captured && Number.isFinite(captured.getTime()) && (
             <p>
-              Aufgenommen am{" "}
-              {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(captured)}
+              {t("taken")}{" "}
+              {new Intl.DateTimeFormat(document.documentElement.lang, {
+                dateStyle: "medium",
+              }).format(captured)}
             </p>
           )}
-          {data.people.length > 0 && (
+          {context.permissions.people && data.people.length > 0 && (
             <div className="lan-actions">
-              Personen{" "}
+              {t("people")}{" "}
               {data.people.map((person) => (
-                <a
-                  className="lan-back"
-                  key={person.id}
-                  href={`#/gesichter-pruefen/person/${person.id}`}
-                >
+                <a className="lan-back" key={person.id} href={profilePath(person.id)}>
                   {person.name}
                 </a>
               ))}
@@ -539,14 +542,24 @@ function PhotoViewer({
 
 export default function LanLibrary({
   client,
+  permissions,
   onSessionEnded: endSession,
 }: {
   client: LanClient;
+  permissions: LanPermissions;
   onSessionEnded: (client: LanClient) => void;
 }) {
-  const [route, setRoute] = useState(() => parseRoute(location.hash));
+  const { t } = useTranslation("lan");
+
+  const [requestedRoute, setRoute] = useState(() => parseRoute(location.hash));
+  const route = allowedRoute(requestedRoute, permissions);
   const [refresh, setRefresh] = useState(0);
   const neighbors = useRef<{ ids: number[]; back: string }>();
+  const opener = useRef<HTMLButtonElement>();
+  const backLink = useRef<HTMLAnchorElement>(null);
+  const library = useRef<HTMLElement>(null);
+  const viewingPhoto = route.photo !== undefined;
+  const previouslyViewingPhoto = useRef(false);
   const onSessionEnded = useCallback(() => endSession(client), [client, endSession]);
 
   useEffect(() => {
@@ -554,6 +567,20 @@ export default function LanLibrary({
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+
+  useEffect(() => {
+    if (route.area !== requestedRoute.area) history.replaceState(null, "", pictures);
+  }, [requestedRoute, route.area]);
+
+  useEffect(() => {
+    if (viewingPhoto) backLink.current?.focus();
+    else if (previouslyViewingPhoto.current) {
+      if (opener.current?.isConnected) opener.current.focus();
+      else library.current?.focus();
+      opener.current = undefined;
+    }
+    previouslyViewingPhoto.current = viewingPhoto;
+  }, [viewingPhoto]);
 
   useEffect(() => {
     let revision: number | undefined;
@@ -584,44 +611,55 @@ export default function LanLibrary({
 
   const context = {
     client,
+    permissions,
     refresh,
     onSessionEnded,
     onChange: () => setRefresh((value) => value + 1),
   };
-  const openPhoto: OpenPhoto = (id, ids) => {
-    neighbors.current = { ids, back: location.hash || pictures };
-    location.hash = `${route.area === "map" ? map : pictures}/foto/${id}`;
+  const back = workspacePath(route);
+  const openPhoto: OpenPhoto = (id, ids, button) => {
+    opener.current = button;
+    neighbors.current = { ids, back };
+    location.hash = `${back}/foto/${id}`;
   };
-  const defaultBack = route.area === "map" ? map : pictures;
   const matchingNeighbors =
-    route.photo !== undefined && neighbors.current?.ids.includes(route.photo)
+    route.photo !== undefined &&
+    neighbors.current?.back === back &&
+    neighbors.current.ids.includes(route.photo)
       ? neighbors.current
       : undefined;
-  const workspace =
-    route.photo === undefined ? route : parseRoute(matchingNeighbors?.back ?? defaultBack);
 
   return (
     <>
-      <nav className="lan-navigation" aria-label="Bibliotheksbereiche">
-        <a href={pictures} aria-current={route.area === "photos" ? "page" : undefined}>
-          <Icon name="photos" />
-          Bilder
-        </a>
-        <a href={people} aria-current={route.area === "people" ? "page" : undefined}>
-          <Icon name="people" />
-          Personen
-        </a>
-        <a href={map} aria-current={route.area === "map" ? "page" : undefined}>
-          <Icon name="map" />
-          Weltkarte
-        </a>
-      </nav>
-      <main className="lan-library">
+      {(permissions.people || permissions.locations) && (
+        <nav className="lan-navigation" aria-label={t("sections")}>
+          <a href={pictures} aria-current={route.area === "photos" ? "page" : undefined}>
+            <Icon name="photos" />
+            {t("photos")}
+          </a>
+          {permissions.people && (
+            <a href={people} aria-current={route.area === "people" ? "page" : undefined}>
+              <Icon name="people" />
+              {t("people")}
+            </a>
+          )}
+          {permissions.locations && (
+            <a href={map} aria-current={route.area === "map" ? "page" : undefined}>
+              <Icon name="map" />
+              {t("world")}
+            </a>
+          )}
+        </nav>
+      )}
+      <main className="lan-library" ref={library} tabIndex={-1}>
+        {permissions.restricted && (
+          <p className="lan-scope">{t("sharedSelection", { count: permissions.count })}</p>
+        )}
         <div hidden={route.photo !== undefined}>
-          {workspace.area === "map" ? (
+          {route.area === "map" ? (
             <Map context={context} open={openPhoto} />
-          ) : workspace.area === "people" ? (
-            <People person={workspace.person} context={context} open={openPhoto} />
+          ) : route.area === "people" ? (
+            <People person={route.person} context={context} open={openPhoto} />
           ) : (
             <Pictures context={context} open={openPhoto} />
           )}
@@ -631,7 +669,9 @@ export default function LanLibrary({
             id={route.photo}
             context={context}
             siblings={matchingNeighbors?.ids ?? []}
-            back={matchingNeighbors?.back ?? defaultBack}
+            back={back}
+            fromProfile={route.person !== undefined}
+            backLink={backLink}
           />
         )}
       </main>

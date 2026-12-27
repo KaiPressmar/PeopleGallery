@@ -433,6 +433,20 @@ async function liveAndSystemTasks(browser, errors, newPage, webBase, width, heig
       "The accessible name of the idle trigger changed",
     );
 
+    if (width === 1366) {
+      await page.getByRole("link", { name: "Einstellungen", exact: true }).click();
+      const language = page.locator("#settings-language select");
+      await language.selectOption("en");
+      await page
+        .getByText("All background tasks are complete", { exact: true })
+        .waitFor({ state: "attached" });
+      await language.selectOption("de");
+      await page
+        .getByText("Alle Hintergrundaufgaben abgeschlossen", { exact: true })
+        .waitFor({ state: "attached" });
+      await page.getByRole("link", { name: "Bilder", exact: true }).click();
+    }
+
     // System tasks are stopped, not "cancelled"; imports keep the red "Abbrechen".
     await trigger.click();
     const popup = page.getByRole("region", { name: "Aktivitäten", exact: true });

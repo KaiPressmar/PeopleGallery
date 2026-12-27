@@ -1,3 +1,5 @@
+import locale from "i18next";
+import { useTranslation } from "react-i18next";
 import LoadingStatus from "../shared/LoadingStatus";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useModalFocus } from "../../hooks/useModalFocus";
@@ -23,8 +25,8 @@ import {
 } from "./visualSearchApi";
 import SearchScopeField, { type SearchScopeChoice } from "./SearchScopeField";
 import { useVisualIndexStatus } from "./VisualIndexStatus";
-import { VisualModelSetup } from "../setup/ModelPackageControls";
-import { useModelPackage } from "../setup/useModelPackage";
+import SemanticSearchControls from "./SemanticSearchControls";
+import { useSemanticSearchStatus } from "./useSemanticSearchStatus";
 import { focusRevealedMatch, revealedCountLabel, useRevealedMatches } from "./useRevealedMatches";
 import "./visual-search.css";
 
@@ -45,9 +47,11 @@ interface VisualSearchDialogProps {
 }
 
 function Thumbnail({ url }: { url: string }) {
+  const { t: copy } = useTranslation("workspace");
+
   const [unavailable, setUnavailable] = useState(false);
   return unavailable ? (
-    <span className="visual-search-thumbnail__fallback">Keine Vorschau</span>
+    <span className="visual-search-thumbnail__fallback">{copy("noPreview")}</span>
   ) : (
     <img alt="" src={url} loading="lazy" decoding="async" onError={() => setUnavailable(true)} />
   );
@@ -62,6 +66,8 @@ export default function VisualSearchDialog({
   onClose,
   onOpenPhotos,
 }: VisualSearchDialogProps) {
+  const { t: copy } = useTranslation("workspace");
+
   const navigateToPhotos = useContext(VisualSearchNavigationContext);
   const dialog = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -84,7 +90,8 @@ export default function VisualSearchDialog({
     change: changeIndex,
     refresh: refreshStatus,
   } = useVisualIndexStatus();
-  const model = useModelPackage("visual");
+  const semantic = useSemanticSearchStatus();
+  const installed = status?.model_installed || semantic.status?.model_installed;
   const [settingsError, setSettingsError] = useState("");
   const [settingsAction, setSettingsAction] = useState<SettingsAction>();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -140,7 +147,7 @@ export default function VisualSearchDialog({
       if (action === "disable" || action === "clear") clearResults();
     } catch (error) {
       if (!request.signal.aborted)
-        setSettingsError(reportError(error, "Die Einstellung konnte nicht gespeichert werden."));
+        setSettingsError(reportError(error, copy("couldntSaveThisSetting")));
     } finally {
       if (settingsRequest.current === request) {
         settingsRequest.current = undefined;
@@ -167,11 +174,7 @@ export default function VisualSearchDialog({
   const chooseExample = (file?: File) => {
     if (!file) return;
     if (!file.size || file.size > MAX_VISUAL_EXAMPLE_BYTES) {
-      setFileError(
-        file.size
-          ? "Das Beispielbild darf höchstens 16 MB groß sein."
-          : "Die gewählte Datei ist leer.",
-      );
+      setFileError(file.size ? copy("chooseASampleImageUpTo16") : copy("theSelectedFileIsEmpty"));
       return;
     }
     setFileError("");
@@ -226,7 +229,7 @@ export default function VisualSearchDialog({
           }, 1800);
           return;
         }
-        setSearchError(reportError(error, "Ähnliche Fotos konnten nicht gesucht werden."));
+        setSearchError(reportError(error, copy("couldntSearchForSimilarPhotos")));
       } finally {
         if (!request.signal.aborted && retryTimer === undefined) setSearchStage("idle");
       }
@@ -249,7 +252,7 @@ export default function VisualSearchDialog({
   ]);
 
   const sourcePhoto = reference && "photo" in reference ? reference.photo : undefined;
-  const sourceName = example?.name || sourcePhoto?.filename || "Ausgangsfoto";
+  const sourceName = example?.name || sourcePhoto?.filename || copy("sourcePhoto");
   const sourceUrl = sourcePhoto
     ? imageThumbnailUrl(sourcePhoto)
     : preview?.file === example
@@ -283,7 +286,8 @@ export default function VisualSearchDialog({
     if (firstNewId !== undefined)
       focusRevealedMatch(dialog.current, firstNewId, matchesHeading.current);
   }, [firstNewId]);
-  const photoName = (item: VisualSearchMatch) => item.filename || `Foto ${item.id}`;
+  const photoName = (item: VisualSearchMatch) =>
+    item.filename || copy("photoValue", { value: item.id });
 
   return (
     <div className="visual-search-overlay">
@@ -296,22 +300,20 @@ export default function VisualSearchDialog({
       >
         <header className="visual-search-dialog__header">
           <div>
-            <h2 id={headingId}>Ähnliche Fotos suchen</h2>
-            <p>Vergleiche Bildmotive mit Fotos aus deiner Bibliothek.</p>
+            <h2 id={headingId}>{copy("findSimilarPhotos")}</h2>
+            <p>{copy("compareAPictureWithPhotosInYour")}</p>
           </div>
           <button type="button" className="secondary-button" data-initial-focus onClick={onClose}>
-            Schließen
+            {copy("close")}
           </button>
         </header>
 
-        {!status && !statusError && (
-          <LoadingStatus>Die visuelle Suche wird geladen …</LoadingStatus>
-        )}
+        {!status && !statusError && <LoadingStatus>{copy("loadingVisualSearch")}</LoadingStatus>}
         {statusError && (
           <p className="visual-search-dialog__error" role="alert">
             {statusError}{" "}
             <button type="button" className="secondary-button" onClick={refreshStatus}>
-              Status erneut laden
+              {copy("reloadStatus")}
             </button>
           </p>
         )}
@@ -320,52 +322,45 @@ export default function VisualSearchDialog({
             {settingsError}
           </p>
         )}
-        {status && !model.installed && (
+        {status && !installed && (
           <section className="visual-search-dialog__setup">
-            <h3>Modell für ähnliche Fotos einrichten</h3>
-            <VisualModelSetup
-              model={model}
-              showInstalled={false}
-              onInstalled={refreshStatus}
-              onLeave={onClose}
-            />
+            <h3>{copy("setUpSharedSearchModel")}</h3>
+            <SemanticSearchControls state={semantic} onLeave={onClose} />
           </section>
         )}
         {status && !status.enabled && (
           <section className="visual-search-dialog__setup">
-            <h3>Visuelle Suche aktivieren</h3>
+            <h3>{copy("enableVisualSearch")}</h3>
             <button
               type="button"
               className="neon-button"
-              disabled={!model.installed || indexChangePending || Boolean(settingsAction)}
+              disabled={!installed || indexChangePending || Boolean(settingsAction)}
               onClick={() => void changeSettings("enable")}
             >
-              {settingsAction === "enable" ? "Wird aktiviert …" : "Visuelle Suche aktivieren"}
+              {settingsAction === "enable" ? copy("enabling") : copy("enableVisualSearch")}
             </button>
           </section>
         )}
 
         {status?.enabled && (
           <>
-            <section className="visual-search-dialog__status" aria-label="Vorbereitung der Fotos">
+            <section className="visual-search-dialog__status" aria-label={copy("preparingPhotos")}>
               <div>
                 <p role="status">{visualSearchStatusLabel(status)}</p>
                 {status.total > 0 ? (
                   <>
                     <p>
-                      {status.indexed.toLocaleString("de-DE")} von{" "}
-                      {countWithLabel(status.total, "Foto", "Fotos")} vorbereitet.
+                      {status.indexed.toLocaleString(locale.language)} {copy("of")}{" "}
+                      {countWithLabel(status.total, copy("photo"), copy("photos"))} {copy("ready")}
                     </p>
                     <progress
                       max={status.total}
                       value={status.indexed}
-                      aria-label="Vorbereitete Fotos"
+                      aria-label={copy("photosReady")}
                     />
                   </>
                 ) : (
-                  status.state === "ready" && (
-                    <p>Für die visuelle Suche sind noch keine Fotos verfügbar.</p>
-                  )
+                  status.state === "ready" && <p>{copy("noPhotosAreReadyForVisualSearch")}</p>
                 )}
               </div>
               <button
@@ -374,11 +369,11 @@ export default function VisualSearchDialog({
                 disabled={indexChangePending || Boolean(settingsAction)}
                 onClick={() => void changeSettings(status.paused ? "resume" : "pause")}
               >
-                {status.paused ? "Vorbereitung fortsetzen" : "Vorbereitung pausieren"}
+                {status.paused ? copy("resumePreparation") : copy("pausePreparation")}
               </button>
               {status.state === "unavailable" && (
                 <button type="button" className="secondary-button" onClick={refreshStatus}>
-                  Status prüfen
+                  {copy("checkStatus")}
                 </button>
               )}
             </section>
@@ -389,14 +384,14 @@ export default function VisualSearchDialog({
                 className={reference ? "secondary-button" : "primary-button"}
                 onClick={() => fileInput.current?.click()}
               >
-                {example ? "Anderes Beispielbild wählen" : "Beispielbild wählen"}
+                {example ? copy("chooseAnotherSampleImage") : copy("chooseSampleImage")}
               </button>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 ref={fileInput}
                 hidden
-                aria-label="Beispielbild"
+                aria-label={copy("sampleImage")}
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = "";
@@ -412,7 +407,7 @@ export default function VisualSearchDialog({
                     changeReference({ photo: initialPhoto });
                   }}
                 >
-                  Ausgangsfoto verwenden
+                  {copy("useSourcePhoto")}
                 </button>
               )}
               <SearchScopeField
@@ -430,30 +425,27 @@ export default function VisualSearchDialog({
                 {fileError}
               </p>
             )}
-            {!reference && <p>Wähle ein JPEG-, PNG- oder WebP-Bild von diesem Gerät.</p>}
+            {!reference && <p>{copy("chooseAJPEGPNGOrWebPImage")}</p>}
             {reference &&
               scopeChoice &&
               !canQuery &&
               (status.state === "pending" || status.state === "indexing") && (
-                <p>Die Suche startet, sobald erste Fotos vorbereitet sind.</p>
+                <p>{copy("searchStartsAsSoonAsTheFirst")}</p>
               )}
             {reference && scopeChoice && !canQuery && status.paused && (
-              <p>Setze die Vorbereitung fort, um nach diesem Bild zu suchen.</p>
+              <p>{copy("resumePreparationToSearchForThisImage")}</p>
             )}
             {searchStage === "searching" && (
-              <LoadingStatus>Ähnliche Fotos werden gesucht …</LoadingStatus>
+              <LoadingStatus>{copy("lookingForSimilarPhotos")}</LoadingStatus>
             )}
             {searchStage === "priority" && (
-              <p role="status">
-                Das Ausgangsfoto wird mit Vorrang vorbereitet. Die Suche wird dann einmal
-                wiederholt.
-              </p>
+              <p role="status">{copy("theSourcePhotoIsBeingPreparedFirst")}</p>
             )}
             {searchError && canQuery && (
               <p className="visual-search-dialog__error" role="alert">
                 {searchError}{" "}
                 <button type="button" className="secondary-button" onClick={retrySearch}>
-                  Suche wiederholen
+                  {copy("retrySearch")}
                 </button>
               </p>
             )}
@@ -464,7 +456,7 @@ export default function VisualSearchDialog({
                 aria-labelledby={`${headingId}-comparison`}
               >
                 <h3 ref={comparisonHeading} id={`${headingId}-comparison`} tabIndex={-1}>
-                  {comparison ? "Bildvergleich" : "Suchbild"}
+                  {comparison ? copy("compareImages") : copy("searchImage")}
                 </h3>
                 <div className="visual-search-dialog__pair">
                   <figure>
@@ -484,7 +476,7 @@ export default function VisualSearchDialog({
                     className="secondary-button"
                     onClick={() => comparisonOpener.current?.focus()}
                   >
-                    Zur Trefferliste
+                    {copy("backToResults")}
                   </button>
                 )}
               </section>
@@ -496,20 +488,21 @@ export default function VisualSearchDialog({
                 className="visual-search-dialog__matches"
               >
                 <h3 ref={matchesHeading} id={`${headingId}-matches`} tabIndex={-1}>
-                  Ähnliche Fotos
+                  {copy("similarPhotos")}
                 </h3>
                 <p role="status">
                   {hasMore
                     ? revealedCountLabel(visible.length, items.length)
                     : items.length
-                      ? countWithLabel(items.length, "Treffer", "Treffer")
-                      : "Keine deutliche Bildähnlichkeit gefunden."}
+                      ? countWithLabel(items.length, copy("results"), copy("results"))
+                      : copy("noCloseMatchesFound")}
                 </p>
                 {(partialResult || showCapHint) && (
                   <p>
-                    {partialResult && "Durchsucht wurden die bereits vorbereiteten Fotos."}
+                    {partialResult && copy("onlyPhotosPreparedSoFarWereSearched")}
                     {partialResult && showCapHint && " "}
-                    {showCapHint && `Angezeigt werden die ${MAX_SEARCH_MATCHES} ähnlichsten Fotos.`}
+                    {showCapHint &&
+                      copy("showingTheValueMostSimilarPhotos", { value: MAX_SEARCH_MATCHES })}
                   </p>
                 )}
                 {!!items.length && (
@@ -529,7 +522,9 @@ export default function VisualSearchDialog({
                         >
                           <Thumbnail url={imageThumbnailUrl(item)} />
                           <span>{photoName(item)}</span>
-                          <span className="visual-search-dialog__match-action">Vergleichen</span>
+                          <span className="visual-search-dialog__match-action">
+                            {copy("compare")}
+                          </span>
                         </button>
                         <span className="visual-search-dialog__match-favorite">
                           <FavoriteToggle
@@ -545,7 +540,7 @@ export default function VisualSearchDialog({
                 )}
                 {hasMore && (
                   <button type="button" className="secondary-button" onClick={() => showMore()}>
-                    Weitere Treffer anzeigen
+                    {copy("showMoreResults")}
                   </button>
                 )}
                 <div className="visual-search-dialog__tools">
@@ -559,13 +554,19 @@ export default function VisualSearchDialog({
                       }}
                     >
                       {items.length === 1
-                        ? "1 Treffer in Bilder öffnen"
-                        : `Alle ${countWithLabel(items.length, "Treffer", "Treffer")} in Bilder öffnen`}
+                        ? copy("open1ResultInPhotos")
+                        : copy("openAllValueInPhotos", {
+                            value: countWithLabel(
+                              items.length,
+                              locale.t("workspace:results"),
+                              locale.t("workspace:results"),
+                            ),
+                          })}
                     </button>
                   )}
                   {result && status.indexed > result.status.indexed && (
                     <button type="button" className="secondary-button" onClick={retrySearch}>
-                      Neue Treffer suchen
+                      {copy("findNewResults")}
                     </button>
                   )}
                   {hasOtherResults && !hasMore && (
@@ -578,7 +579,7 @@ export default function VisualSearchDialog({
                         showMore(allItems?.length);
                       }}
                     >
-                      Auch schwächere Ergebnisse zeigen
+                      {copy("includeWeakerMatches")}
                     </button>
                   )}
                 </div>
@@ -586,7 +587,8 @@ export default function VisualSearchDialog({
             )}
 
             <details className="visual-search-dialog__settings">
-              <summary>Visuelle Suche verwalten</summary>
+              <summary>{copy("manageVisualSearch")}</summary>
+              {status.shared_index && <p>{copy("pausingAffectsBothSearchModes")}</p>}
               <div className="visual-search-dialog__tools">
                 <button
                   type="button"
@@ -594,25 +596,28 @@ export default function VisualSearchDialog({
                   disabled={indexChangePending || Boolean(settingsAction)}
                   onClick={() => void changeSettings("disable")}
                 >
-                  Visuelle Suche deaktivieren
+                  {copy("disableVisualSearch")}
                 </button>
-                {!confirmClear && (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={indexChangePending || Boolean(settingsAction) || status.indexed === 0}
-                    onClick={() => setConfirmClear(true)}
-                  >
-                    Suchindex löschen
-                  </button>
+                {status.shared_index && semantic.status?.enabled ? (
+                  <p>{copy("disableContentSearchFirstToDeleteThe")}</p>
+                ) : (
+                  !confirmClear && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={
+                        indexChangePending || Boolean(settingsAction) || status.indexed === 0
+                      }
+                      onClick={() => setConfirmClear(true)}
+                    >
+                      {copy("deleteSearchIndex")}
+                    </button>
+                  )
                 )}
               </div>
               {confirmClear && (
                 <div>
-                  <p>
-                    Die vorhandenen Suchdaten werden gelöscht. Du kannst die Vorbereitung
-                    anschließend neu starten.
-                  </p>
+                  <p>{copy("existingSearchDataWillBeDeletedYou")}</p>
                   <div className="visual-search-dialog__tools">
                     <button
                       type="button"
@@ -620,7 +625,7 @@ export default function VisualSearchDialog({
                       disabled={indexChangePending || Boolean(settingsAction)}
                       onClick={() => setConfirmClear(false)}
                     >
-                      Abbrechen
+                      {copy("cancel")}
                     </button>
                     <button
                       type="button"
@@ -628,7 +633,7 @@ export default function VisualSearchDialog({
                       disabled={indexChangePending || Boolean(settingsAction)}
                       onClick={() => void changeSettings("clear")}
                     >
-                      Suchindex jetzt löschen
+                      {copy("deleteSearchIndexNow")}
                     </button>
                   </div>
                 </div>

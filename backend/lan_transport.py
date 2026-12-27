@@ -3,6 +3,7 @@
 import asyncio
 import ipaddress
 import json
+import os
 import socket
 from collections import deque
 from dataclasses import dataclass
@@ -17,11 +18,14 @@ from aioquic.h3.events import DataReceived, HeadersReceived, WebTransportStreamD
 from aioquic.h3.exceptions import H3Error
 from aioquic.quic.configuration import QuicConfiguration
 from aioquic.quic.events import ConnectionTerminated, ProtocolNegotiated, StopSendingReceived, StreamReset
+from aioquic.quic.exceptions import StreamStateError
 from aioquic.quic.packet import pull_quic_header
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+from .lan_network import bind_windows_listener
 
 _MAX_CONNECTIONS = 16
 _MAX_STREAMS = 32
@@ -240,7 +244,11 @@ class _LanProtocol(QuicConnectionProtocol):
             self.disconnect()
             return
         header = json.dumps({"status": status, "contentType": content_type}, separators=(",", ":")).encode()
-        self._quic.send_stream_data(stream_id, header + b"\n" + body, end_stream=True)
+        try:
+            self._quic.send_stream_data(stream_id, header + b"\n" + body, end_stream=True)
+        except StreamStateError:
+            # The browser can reset an obsolete preview before cancellation reaches this task.
+            return
         self.transmit()
 
     def _finish(self) -> None:
@@ -290,9 +298,19 @@ async def start_transport(access, interface: ipaddress.IPv4Interface, port: int,
     def protocol(*args, **kwargs):
         return _LanProtocol(*args, access=access, browser_origin=origin, authority=authority, **kwargs)
 
-    _, server = await asyncio.get_running_loop().create_datagram_endpoint(
-        lambda: _LanQuicServer(network=interface.network, configuration=config, create_protocol=protocol, retry=True),
-        local_addr=(str(interface.ip), port),
-        family=socket.AF_INET,
-    )
+    def factory():
+        return _LanQuicServer(network=interface.network, configuration=config, create_protocol=protocol, retry=True)
+
+    loop = asyncio.get_running_loop()
+    if os.name == "nt" and not interface.ip.is_loopback:
+        sock = bind_windows_listener(interface, port)
+        try:
+            _, server = await loop.create_datagram_endpoint(factory, sock=sock)
+        except BaseException:
+            sock.close()
+            raise
+    else:
+        _, server = await loop.create_datagram_endpoint(
+            factory, local_addr=(str(interface.ip), port), family=socket.AF_INET
+        )
     return server, pin

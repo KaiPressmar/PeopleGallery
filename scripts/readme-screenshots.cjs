@@ -28,6 +28,36 @@ const EILEEN = fixture.persons.eileen;
 const debugDir = process.env.README_SCREENSHOT_DEBUG_DIR;
 let lastPage;
 
+// The setup steps use the existing German selectors. Render the documentation
+// in English via the real picker, then restore the language for the next step.
+async function captureEnglish(page, name, { element, clip } = {}) {
+  const target = element ? await element.elementHandle() : page;
+  const switchTo = async (language) => {
+    await page.evaluate((choice) => window.chooseReadmeLanguage(choice), language);
+    await page.locator('html[lang|="' + language + '"]').waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+  };
+  try {
+    await switchTo("en");
+    const save = (directory) =>
+      target.screenshot({
+        path: path.join(directory, name + ".png"),
+        ...(!element && clip ? { clip } : {}),
+      });
+    await save(pngDir);
+    if (process.env.README_SCREENSHOT_LIGHT_OUT) {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.locator('html[data-color-scheme="light"]').waitFor({ state: "attached" });
+      await page.waitForTimeout(300);
+      await save(process.env.README_SCREENSHOT_LIGHT_OUT);
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
+  } finally {
+    await switchTo("de");
+  }
+}
+
 async function apiJson(route, init) {
   const response = await fetch(`${api}${route}`, init);
   if (!response.ok) throw new Error(`${route}: HTTP ${response.status}`);
@@ -44,14 +74,17 @@ async function waitFor(check, label, timeout = 120000) {
 }
 
 /** Wait until the background work the screenshots depend on has been published. */
-async function waitForLibrary() {
-  await waitFor(async () => {
-    const response = await fetch(`${api}/person-batch-suggestions?limit=10`);
-    return (
-      response.headers.get("x-person-batch-suggestions-reviewable") === "1" &&
-      (await response.json()).items.length > 0
-    );
-  }, "Pro Person suggestions");
+async function waitForLibrary(selected) {
+  if (selected.some((name) => name.startsWith("people-suggestion"))) {
+    await waitFor(async () => {
+      const response = await fetch(`${api}/person-batch-suggestions?limit=10`);
+      return (
+        response.headers.get("x-person-batch-suggestions-reviewable") === "1" &&
+        (await response.json()).items.length > 0
+      );
+    }, "Pro Person suggestions");
+  }
+  if (!selected.some((name) => name.startsWith("people-"))) return;
   await waitFor(
     async () => (await apiJson("/assignment-review/status")).complete,
     "assignment review",
@@ -122,7 +155,7 @@ async function newPage(browser, viewport, { dpr = 1 } = {}) {
 
 async function open(page, hash) {
   await page.goto(`${web}/${hash}`);
-  await page.locator(".topbar-theme__trigger").waitFor();
+  await page.locator("header.topbar").waitFor();
 }
 
 /** No API request in flight, visible images decoded and no loading indicator, all stable for a moment. */
@@ -196,7 +229,7 @@ async function capture(page, name, { element, clip, from, size, pad = 16, live =
       await page.waitForTimeout(400);
     }
   }
-  const file = path.join(pngDir, `${name}.png`);
+
   if (from) {
     const box = await from.boundingBox();
     const viewport = page.viewportSize();
@@ -209,22 +242,13 @@ async function capture(page, name, { element, clip, from, size, pad = 16, live =
       height: Math.min(size.height, viewport.height - y),
     };
   }
-  if (element) await element.screenshot({ path: file });
-  else await page.screenshot({ path: file, ...(clip ? { clip } : {}) });
-  if (process.env.README_SCREENSHOT_LIGHT_OUT) {
-    // Recheck the same state and viewport in light mode, including any open panel.
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.locator('html[data-color-scheme="light"]').waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    const lightFile = path.join(process.env.README_SCREENSHOT_LIGHT_OUT, `${name}.png`);
-    if (element) await element.screenshot({ path: lightFile });
-    else await page.screenshot({ path: lightFile, ...(clip ? { clip } : {}) });
-    await page.emulateMedia({ colorScheme: "dark" });
-  }
+  await captureEnglish(page, name, { element, clip });
   console.log(`captured ${name}`);
 }
 
 async function openThemeMenu(page) {
+  if (await page.locator("html[data-workspace-tight]").count())
+    await page.locator(".workflow-sidebar__more").click();
   await page.locator(".topbar-theme__trigger").click();
   await page.getByRole("menuitemradio", { name: "Dunkel" }).waitFor();
 }
@@ -360,6 +384,8 @@ async function photobookScrollTo(locator) {
 
 // Scenes run in this order; the ones that change the library come last.
 const scenes = {
+  ...require("./readme-face-scenes.cjs")({ newPage, open, capture, DESKTOP, COMPACT, fixture }),
+  ...require("./readme-video-scenes.cjs")({ newPage, open, capture, DESKTOP, COMPACT, fixture }),
   async appearance(browser) {
     const page = await newPage(browser, { width: 1440, height: 1000 });
     await open(page, "#/einstellungen");
@@ -584,6 +610,10 @@ const scenes = {
     await capture(page, "people-correction-overview");
   },
   async "photo-map"(browser) {
+    const overview = await newPage(browser, { width: 1366, height: 768 });
+    await open(overview, "#/weltkarte");
+    await overview.locator(".gps-map__terrain image").first().waitFor({ state: "attached" });
+    await capture(overview, "photo-map-overview");
     const page = await newPage(browser, { width: 1440, height: 940 });
     await open(page, `#/weltkarte/album/${fixture.album_id}`);
     await page.getByRole("button", { name: "Galerie öffnen", exact: true }).first().waitFor();
@@ -723,6 +753,7 @@ const scenes = {
     const compact = await newPage(browser, COMPACT);
     await open(compact, "#/alben/vorschlaege");
     await compact.getByRole("combobox", { name: "Aufnahmejahr" }).selectOption("2025");
+    await compact.getByRole("combobox", { name: "Vorschlagstyp" }).selectOption("trip");
     await compact
       .getByRole("button", { name: /^Vorschlag .+ prüfen$/ })
       .first()
@@ -767,12 +798,69 @@ const scenes = {
           },
         }),
       );
+      await page.route("**/api/ui-preferences", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), model_setup_v3_dismissed: false },
+        });
+      });
       await page.route("**/api/setup/face-model", (route) =>
         route.fulfill({ json: { installed: false, operation: null } }),
       );
       await open(page, "#/bilder");
-      const dialog = page.getByRole("dialog", { name: "Modelle einrichten" });
+      const dialog = page.getByRole("dialog", { name: "Fotosuche einrichten" });
       await dialog.getByRole("button", { name: "Später einrichten" }).waitFor();
+      await capture(page, name);
+    }
+  },
+  async "model-upgrade"(browser) {
+    for (const [name, viewport] of [
+      ["model-upgrade", DESKTOP],
+      ["model-upgrade-compact", COMPACT],
+    ]) {
+      const page = await newPage(browser, viewport);
+      await page.route("**/api/ui-preferences", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), model_setup_v3_dismissed: false },
+        });
+      });
+      await page.route("**/api/setup/face-model", (route) =>
+        route.fulfill({
+          json: {
+            installed: false,
+            opencv_installed: false,
+            buffalo_installed: true,
+            legacy_cleanup_available: true,
+            migration: { required: true, complete: false, pending: 1250, unavailable: 0 },
+          },
+        }),
+      );
+      for (const mode of ["visual", "semantic"]) {
+        await page.route("**/api/" + mode + "-search/status", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: {
+              ...(await response.json()),
+              enabled: true,
+              paused: false,
+              migration_required: true,
+              migration_active: false,
+              model_installed: true,
+              model_health: "ready",
+              model_bytes: 377366538,
+              shared_index: true,
+            },
+          });
+        });
+      }
+      await open(page, "#/bilder");
+      await page.getByRole("button", { name: "Modelle aktualisieren", exact: true }).click();
+      const dialog = page.getByRole("complementary", { name: "Modelle aktualisieren" });
+      await dialog.getByRole("button", { name: "Automatisch aktualisieren" }).waitFor();
       await capture(page, name);
     }
   },
@@ -802,12 +890,48 @@ const scenes = {
     await page.getByRole("slider", { name: "Bildgröße im Raster" }).waitFor();
     await capture(page, "photo-view");
   },
+  async "settings-grouping"(browser) {
+    const page = await newPage(browser, DESKTOP);
+    await open(page, "#/einstellungen/erkennung");
+    await page.locator(".settings-grouping-toggle").waitFor();
+    await capture(page, "settings-grouping");
+    for (const [view, name] of [
+      [page, "recognition-quality"],
+      [await newPage(browser, COMPACT), "recognition-quality-compact"],
+    ]) {
+      if (view !== page) await open(view, "#/einstellungen/erkennung");
+      const quality = view.locator(".recognition-quality");
+      await quality.locator("summary").click();
+      await quality.locator("strong").waitFor();
+      if (view !== page)
+        await quality.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await capture(view, name);
+    }
+  },
+  async "settings-models"(browser) {
+    const page = await newPage(browser, DESKTOP);
+    await open(page, "#/einstellungen/modelle");
+    await page.getByRole("button", { name: "Suchmodell laden und aktivieren" }).waitFor();
+    await capture(page, "settings-models");
+  },
+  async "local-health"(browser) {
+    for (const [name, viewport] of [
+      ["local-health", DESKTOP],
+      ["local-health-compact", COMPACT],
+    ]) {
+      const page = await newPage(browser, viewport);
+      await open(page, "#/einstellungen/daten");
+      await page.locator(".settings-local-health details > summary").click();
+      await scrollToTop(page.locator("#settings-diagnostics"), 8);
+      await capture(page, name);
+    }
+  },
   async "settings-tasks"(browser) {
     const page = await newPage(browser, DESKTOP);
     await open(page, "#/einstellungen/daten");
     await page.getByText("Bibliothek verwalten", { exact: true }).first().waitFor();
     await capture(page, "settings-tasks");
-    await page.getByRole("searchbox", { name: "Einstellungen finden" }).fill("Modell");
+    await page.getByRole("searchbox", { name: "Einstellungen finden" }).fill("Model");
     await capture(page, "settings-find");
   },
   async settings(browser) {
@@ -901,7 +1025,7 @@ const scenes = {
     await open(page, "#/einstellungen/erkennung");
     await page.getByRole("button", { name: /Mehr/ }).first().click();
     await page
-      .getByText(/^Face Manager \d/)
+      .getByText(/^PeopleGallery \d/)
       .first()
       .waitFor();
     await capture(page, "navigation-compact");
@@ -1008,6 +1132,8 @@ const scenes = {
       await rows.nth(0).check();
       await rows.nth(1).check();
       await capture(page, "filenames");
+      await page.setViewportSize(COMPACT);
+      await capture(page, "filenames-compact");
     } finally {
       await putNameForm("full");
     }
@@ -1113,11 +1239,18 @@ const scenes = {
           latest_version: next,
           update_available: true,
           download_available: true,
-          release_url: `https://github.com/KaiPressmar/face-manager/releases/tag/v${next}`,
+          release_url: `https://github.com/KaiPressmar/PeopleGallery/releases/tag/v${next}`,
           published_at: "2026-12-01T09:00:00Z",
           sections: [
             {
               title: "Verbessert",
+              english: {
+                title: "Improved",
+                items: [
+                  "Sort people by name or number of faces.",
+                  "Content and similarity searches show up to 200 results.",
+                ],
+              },
               items: [
                 "Die Personenliste lässt sich nach Name oder nach Anzahl der Gesichter sortieren.",
                 "Die Suche nach Inhalt und nach ähnlichen Fotos zeigt bis zu 200 Treffer.",
@@ -1296,7 +1429,7 @@ const scenes = {
     await openProPerson(page);
     await page.getByRole("button", { name: "Weitere Vorschlagsaktionen" }).click();
     await page.getByRole("button", { name: /^Alle .* der Auswahl zuordnen/ }).click();
-    // Face Manager asks before it also assigns faces that are not loaded yet.
+    // PeopleGallery asks before it also assigns faces that are not loaded yet.
     await page
       .getByRole("dialog", { name: "Ganze Auswahl zuordnen?" })
       .getByRole("button", { name: /^Alle .* zuordnen$/ })
@@ -1632,10 +1765,7 @@ const indexingScenes = {
       ["photo-index-activities-compact", COMPACT],
     ]) {
       const page = await newPage(browser, viewport);
-      for (const [kind, indexed] of [
-        ["visual", 89],
-        ["semantic", 76],
-      ]) {
+      for (const kind of ["visual", "semantic"]) {
         const status = await apiJson(`/${kind}-search/status`);
         await page.route(`**/api/${kind}-search/status`, (route) =>
           route.fulfill({
@@ -1645,7 +1775,10 @@ const indexingScenes = {
               paused: false,
               state: "indexing",
               phase: "indexing",
-              indexed,
+              indexed: 89,
+              shared_index: true,
+              model_installed: true,
+              model_health: "ready",
               total: 155,
               unavailable: 0,
               blocked_reason: null,
@@ -1657,8 +1790,7 @@ const indexingScenes = {
       }
       await open(page, "#/bilder");
       const panel = await openActivities(page);
-      await panel.getByText("Inhaltssuche", { exact: true }).waitFor();
-      await panel.getByText("Bildähnlichkeit", { exact: true }).waitFor();
+      await panel.getByText("Bildähnlichkeit und Inhaltssuche", { exact: true }).waitFor();
       await capture(page, name, { element: panel });
     }
   },
@@ -1666,7 +1798,7 @@ const indexingScenes = {
 
 // The WLAN scenes pair real browsers with the desktop dialog (scripts/lan-ui-fixture.py serves API and phone page).
 const lanBase = api.replace(/\/api$/, "");
-const BOOTSTRAP = "https://kaipressmar.github.io/face-manager/";
+const BOOTSTRAP = "https://kaipressmar.github.io/PeopleGallery/";
 
 async function lanControl(command, method = "POST") {
   const response = await fetch(`${lanBase}/_test/lan/${command}`, { method });
@@ -1725,13 +1857,15 @@ async function pairPhone(browser, desktop, device, name) {
   await phone.getByText("Über WLAN verbunden").waitFor({ timeout: 60000 });
   // Headless Chromium sends no recognisable browser name over the WLAN connection; a phone shows e.g. „Safari auf
   // iPhone“. Where the app could not tell, name the device through the dialog's own „Umbenennen“.
-  const unnamed = desktop.getByRole("button", { name: /^Browser auf .* umbenennen$/ });
+  const unnamed = desktop
+    .locator(".lan-access__dialog")
+    .getByRole("button", { name: / umbenennen$/ });
   await unnamed
     .first()
     .waitFor({ timeout: 15000 })
     .catch(() => {});
   if (await unnamed.count()) {
-    await unnamed.first().click();
+    await unnamed.last().click();
     await desktop.getByLabel("Gerätename").fill(name);
     await desktop.getByRole("button", { name: "Speichern" }).click();
     await desktop.getByText(name, { exact: true }).waitFor();
@@ -1744,9 +1878,13 @@ const wlanScenes = {
     const desktop = await newDesktopPage(browser, { width: 1440, height: 960 });
     await open(desktop, "#/weltkarte");
     await desktop.locator(".lan-access-trigger").click();
+    await desktop.getByLabel("Ich vertraue diesem Netzwerk").check();
+    await desktop.getByLabel("Personen und ihre Namen anzeigen").check();
+    await desktop.getByLabel("Aufnahmeorte und Karte anzeigen").check();
+    await desktop.getByLabel("Änderungen an Favoriten erlauben").check();
     await desktop.getByRole("button", { name: "Freigabe starten" }).click();
     await desktop.getByRole("button", { name: /Link kopieren/ }).waitFor();
-    const iphone = await pairPhone(browser, desktop, "iPhone 13", "Safari auf iPhone");
+    const iphone = await pairPhone(browser, desktop, "iPhone 13", "Safari · iPhone");
     await iphone.phone.getByRole("heading", { name: "Weltkarte" }).waitFor();
     await iphone.phone.getByRole("button", { name: /30/ }).first().click();
     await iphone.phone
@@ -1758,15 +1896,15 @@ const wlanScenes = {
       Array.from(document.images).every((image) => image.complete && image.naturalWidth > 0),
     );
     await iphone.phone.waitForTimeout(1500);
-    await iphone.phone.screenshot({ path: path.join(pngDir, "wlan-mobile.png") });
+    await captureEnglish(iphone.phone, "wlan-mobile");
     console.log("captured wlan-mobile");
     // A second invitation next to the connected device, as in the pairing dialog's usual state.
     await desktop.getByRole("button", { name: "Weiteres Gerät verbinden" }).click();
     await desktop.getByRole("button", { name: /Link kopieren/ }).waitFor();
-    await desktop.getByText("Safari auf iPhone").waitFor();
+    await desktop.getByText("Safari · iPhone").waitFor();
     await capture(desktop, "wlan-access", { live: true });
     // Narrow desktop window with a second, meanwhile disconnected device.
-    const ipad = await pairPhone(browser, desktop, "iPad Pro 11", "Safari auf iPad");
+    const ipad = await pairPhone(browser, desktop, "iPad Pro 11", "Safari · iPad");
     await ipad.context.close();
     const compact = await newDesktopPage(browser, COMPACT);
     await open(compact, "#/weltkarte");
@@ -1805,7 +1943,7 @@ const phaseScenes = phases[phase];
   let failed = 0;
   try {
     const selected = wanted(phaseScenes);
-    if (selected.length && phase !== "recovery") await waitForLibrary();
+    if (selected.length && phase !== "recovery") await waitForLibrary(selected);
     for (const name of selected) {
       try {
         if (phase !== "recovery") await waitForIdle();

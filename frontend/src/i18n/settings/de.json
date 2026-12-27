@@ -626,5 +626,54 @@
     "bytes_other": "Byte",
     "transferTotal": "{{received}} von {{total}} {{unit}} heruntergeladen",
     "transfer": "{{received}} {{unit}} heruntergeladen"
+  },
+  "health": {
+    "about": "Face Manager prüft die Bibliothek im Hintergrund und behebt kleinere Probleme automatisch. Die Diagnose bleibt auf diesem Gerät.",
+    "loading": "Diagnose wird geladen …",
+    "failed": "Die Diagnose ist gerade nicht verfügbar. Face Manager versucht es gleich erneut.",
+    "summary": {
+      "review": "Hinweise zur Prüfung",
+      "pending": "Erste Prüfung steht aus",
+      "checking": "Dateisuche wird überprüft",
+      "repaired": "Automatisch repariert",
+      "clear": "Bisher keine Probleme erkannt"
+    },
+    "checks": {
+      "database": "Bibliothekszugriff",
+      "search": "Dateisuche",
+      "previews": "Vorschauspeicher",
+      "hardware": "Hardwarebeschleunigung",
+      "analysis": "Fotoanalyse",
+      "imports": "Importe",
+      "recognition": "Gesichtserkennung"
+    },
+    "states": {
+      "ok": "In Ordnung",
+      "unknown": "Noch kein Ergebnis",
+      "repaired": "Automatisch repariert",
+      "checking": "Prüfung läuft",
+      "attention": "Bitte prüfen",
+      "slow": "Verlangsamt",
+      "repeated": "Wiederholte Fehler",
+      "declined": "Weniger zuverlässig",
+      "fallback": "Beschleunigung ausgefallen"
+    },
+    "advice": {
+      "database": "Pausiere Importe und bewahre vorhandene Sicherungen auf. Prüfe, ob das Laufwerk erreichbar ist.",
+      "search": "Prüfe den freien Speicherplatz und starte Face Manager neu, wenn die Suche unvollständig bleibt.",
+      "previews": "Prüfe den freien Speicherplatz und die Speichergrenze unter „Speicherorte und Vorschauen“.",
+      "hardware": "Die Analyse läuft ohne die gewohnte Beschleunigung weiter. Prüfe bei Bedarf, ob es neue Grafiktreiber gibt.",
+      "analysis": "Die Analyse dauert länger. Schließe bei Bedarf andere rechenintensive Programme.",
+      "imports": "Der Import einer Datei ist wiederholt fehlgeschlagen. Prüfe in den Aktivitäten, welche Datei betroffen ist.",
+      "recognition": "Die Erkennung war im Vergleich weniger zuverlässig. Bestätige passende Gesichter und korrigiere falsche Zuordnungen."
+    },
+    "preview": "Diagnosebericht ansehen",
+    "checked": "Letzte Prüfung am {{time}}",
+    "privacy": "Der Bericht enthält nur die oben gezeigte Version und die Prüfergebnisse. Er wird nicht versendet.",
+    "save": "Als Text speichern",
+    "copy": "Bericht kopieren",
+    "copied": "Bericht kopiert.",
+    "copyFailed": "Kopieren fehlgeschlagen. Markiere und kopiere den Text in der Vorschau.",
+    "saveFailed": "Speichern fehlgeschlagen. Du kannst den Bericht kopieren."
   }
 }

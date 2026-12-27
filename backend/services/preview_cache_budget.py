@@ -48,6 +48,7 @@ _Policy = tuple[int | None, str | None, bool]
 _policies: dict[Path, _Policy] = {}
 _policy_stamps: dict[Path, tuple[int, ...] | None] = {}
 _scheduled: dict[Path, tuple[object, Timer]] = {}
+_cleanup_result: dict[Path, tuple[_Policy, str]] = {}
 _last_completed: dict[Path, float] = {}
 _under_pressure: dict[Path, bool] = {}
 _writes_during_sweep: set[Path] = set()
@@ -529,6 +530,27 @@ def prune_preview_cache(
     return removed, total
 
 
+def preview_health() -> str:
+    """Observe the managed sweep and retry failed cleanup after a cooldown."""
+    root = get_data_root() / "thumbnails"
+    with _lock:
+        policy = _policy_locked(root)
+        limit, _, unreadable = policy
+        if unreadable:
+            return "attention"
+        if limit is None:
+            return "ok"
+        previous, status = _cleanup_result.get(root, (None, "unknown"))
+        if previous != policy:
+            status = "unknown"
+        if status == "repaired" and time.monotonic() - _last_completed.get(root, 0) >= 1800:
+            return "ok"
+        if status in ("unknown", "attention") and root not in _running and root not in _scheduled:
+            if time.monotonic() - _last_completed.get(root, float("-inf")) >= 300:
+                _schedule_locked(root)
+        return status
+
+
 def _sweep(root: Path, token: object | None = None) -> None:
     with _lock:
         if token is not None:
@@ -543,12 +565,16 @@ def _sweep(root: Path, token: object | None = None) -> None:
         _running.add(root)
     needs_followup = False
     try:
-        _, total = prune_preview_cache(root, _expected_policy=policy)
+        removed, total = prune_preview_cache(root, _expected_policy=policy)
         needs_followup = total > limit * _MIB
         with _lock:
             if _policy_locked(root) == policy:
+                status = "attention" if needs_followup else "repaired" if removed else "ok"
+                _cleanup_result[root] = policy, status
                 _under_pressure[root] = total >= limit * _MIB * 0.9
     except Exception:
+        with _lock:
+            _cleanup_result[root] = policy, "attention"
         logger.exception("Could not prune the local preview cache")
     finally:
         with _lock:

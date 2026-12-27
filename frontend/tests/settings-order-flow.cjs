@@ -12,6 +12,27 @@ async function settingsOrder(browser, errors, newPage, webBase) {
       reclusters.push(route.request().method());
       return route.fulfill({ status: 202, json: { scheduled: true, status: "running" } });
     });
+    let libraryId;
+    await page.route("**/api/maintenance/local-health", async (route) => {
+      const response = await route.fetch();
+      const health = await response.json();
+      libraryId = health.library_id;
+      await route.fulfill({
+        response,
+        json: {
+          ...health,
+          version: "/PRIVATE/photo.jpg",
+          checks: {
+            database: "ok",
+            search: "repaired",
+            imports: "repeated",
+            hardware: "PRIVATE",
+            PRIVATE: "ok",
+          },
+          log: "PRIVATE",
+        },
+      });
+    });
     await page.goto(`${webBase}/#/einstellungen`);
     await page.getByRole("heading", { name: "Einstellungen", exact: true }).waitFor();
     await page.locator("#settings-darstellung").waitFor();
@@ -80,6 +101,23 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     await taskSearch.fill("Fehlerprotokoll");
     await taskSearch.press("Enter");
     await page.locator("#settings-diagnostics:focus").waitFor();
+    const health = page.locator(".settings-local-health");
+    await health.getByRole("listitem").filter({ hasText: "Importe" }).waitFor();
+    const preview = health.locator("summary");
+    await preview.press("Enter");
+    const report = await health.locator("pre").innerText();
+    assert.match(report, /^Face Manager [0-9]+\.[0-9]+\.[0-9]+/);
+    assert.match(report, /Dateisuche — Automatisch repariert/);
+    assert.match(report, /Hardwarebeschleunigung — Noch kein Ergebnis/);
+    assert.ok(libraryId && !(await health.innerText()).includes(libraryId));
+    assert.doesNotMatch(await health.innerText(), /PRIVATE/);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      health.getByRole("button", { name: "Als Text speichern" }).press("Enter"),
+    ]);
+    assert.equal(download.suggestedFilename(), "face-manager-report.txt");
+    assert.equal(await require("node:fs/promises").readFile(await download.path(), "utf8"), report);
+    await preview.press("Enter");
     await taskSearch.fill("Backup");
     await taskSearch.press("Enter");
     await page

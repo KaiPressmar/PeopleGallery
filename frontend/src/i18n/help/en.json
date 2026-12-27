@@ -101,7 +101,7 @@
   "open_maintenance": "Open data and maintenance and continue",
   "settings_backup_title": "Create a backup",
   "settings_backup_text": "In the desktop app, choose where to save the backup. Open its folder afterwards. When restoring, inspect the filename, date and counts in the preview; cancel to leave the current library unchanged.",
-  "settings_backup_note": "A backup includes names, assignments and settings. Back up your original photos separately. A damaged library is not silently replaced by an empty one.",
+  "settings_backup_note": "A backup includes names, assignments and settings. Back up your original photos separately. A damaged library is not silently replaced by an empty one. Open “Diagnostics” to see suggestions and automatic repairs. “Preview report” shows exactly what you can save or copy. Face Manager never sends diagnostic data.",
   "settings_models_title": "Models and search",
   "settings_models_text": "Opening setup does not download anything. Set up photo search for word and image search only; add people search to download face models too. GitHub receives your IP address and request details, not your photos. You can defer and continue browsing. Automatic future downloads require a separate choice.",
   "settings_models_note": "In Settings → Models and search, choose Manual only to stop future automatic downloads without removing installed models. An update reuses verified files and leaves disabled searches off. Check progress in Activities. Remove obsolete files only after the replacement is ready; your photos and assignments are kept.",

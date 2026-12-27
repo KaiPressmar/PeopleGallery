@@ -9,6 +9,14 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+### Verbessert
+
+### Behoben
+
+## [0.34.0] - 2026-12-27
+
+### Neu
+
 - PeopleGallery prüft deine Bibliothek im Leerlauf, repariert fehlerhafte Sucheinträge und zeigt Hinweise in den Einstellungen. Der Diagnosebericht bleibt auf deinem Gerät.
 - Prüfe, welche Fotos noch zu einer Reise passen, auch wenn ein Datum fehlt. Du kannst deine Auswahl merken oder rückgängig machen. Die Originale bleiben unverändert.
 - Auf dem Handy kannst du ein Foto, eine Auswahl oder die ganze Bibliothek ansehen. Du bestimmst die Dauer und ob du Namen, Orte oder Änderungen an Favoriten freigibst.

@@ -6,6 +6,14 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### New
 
+### Improved
+
+### Fixed
+
+## [0.34.0] - 2026-12-27
+
+### New
+
 - PeopleGallery checks your library while idle, repairs incorrect search entries and shows advice in Settings. The diagnostic report stays on your device.
 - Review possible additions to a trip, including photos without a date. Save your choices or undo a decision without changing the originals.
 - On your phone, view just one photo, a selection or the whole library. Choose how long to share and whether to include names, locations or changes to favorites.

@@ -23,6 +23,7 @@ import numpy as np
 from ..db import schema
 from ..db.schema import FACE_REVIEW_STATUS_ACTIVE
 from .assignment_review_metadata import assignment_metadata_available
+from .clustering_profile import clustering_profile_is_manual
 from .comparable_embeddings import active_embedding_space
 from .storage import get_clustering_profile
 
@@ -33,7 +34,7 @@ _CHUNK = 4096
 _FACE_INPUTS = """
     SELECT f.id, f.cluster_id, c.person_id, {trust} AS trusted_person_id, {rejects} AS rejects_label,
            f.embedding_space, length(f.embedding), substr(f.embedding, 1, 16),
-           f.bbox_x, f.bbox_y, f.bbox_w, f.bbox_h, f.image_id, i.content_hash, i.visual_hash, i.directory,
+           f.bbox_x, f.bbox_y, f.bbox_w, f.bbox_h, f.image_id, i.content_hash, i.visual_hash, i.directory, i.latitude, i.longitude,
            {suppressed} THEN NULL ELSE i.captured_at END, {suppressed} THEN NULL ELSE i.captured_at_utc END
     {source} JOIN image i ON i.id = f.image_id {join}
     WHERE f.review_status = ? {named}
@@ -112,7 +113,11 @@ def _table_rows(conn, table, columns, where="") -> tuple:
 
 
 def suggestion_settings(conn) -> tuple:
-    return tuple(sorted(get_clustering_profile(conn).items())), active_embedding_space()
+    return (
+        tuple(sorted(get_clustering_profile(conn).items())),
+        active_embedding_space(),
+        clustering_profile_is_manual(conn),
+    )
 
 
 def read_suggestion_inputs(conn, epoch: str, generation: int, can_continue=None) -> SuggestionInputs | None:

@@ -895,6 +895,18 @@ const scenes = {
     await open(page, "#/einstellungen/erkennung");
     await page.locator(".settings-grouping-toggle").waitFor();
     await capture(page, "settings-grouping");
+    for (const [view, name] of [
+      [page, "recognition-quality"],
+      [await newPage(browser, COMPACT), "recognition-quality-compact"],
+    ]) {
+      if (view !== page) await open(view, "#/einstellungen/erkennung");
+      const quality = view.locator(".recognition-quality");
+      await quality.locator("summary").click();
+      await quality.locator("strong").waitFor();
+      if (view !== page)
+        await quality.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await capture(view, name);
+    }
   },
   async "settings-models"(browser) {
     const page = await newPage(browser, DESKTOP);

@@ -3288,19 +3288,6 @@ button:disabled {
   line-height: 1.55;
 }
 
-.settings-clustering-details__values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.settings-clustering-details__values span {
-  padding: 5px 9px;
-  border: 1px solid var(--wash-4);
-  border-radius: 999px;
-  background: var(--wash-1);
-}
-
 .settings-clustering-recluster {
   display: flex;
   align-items: center;

@@ -3,7 +3,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -134,3 +134,102 @@ class AdaptiveGroupingTest(unittest.TestCase):
         self.assertTrue(clustering_profile_is_manual())
         self.assertFalse(adaptive.refresh_automatic_profile(lambda: True))
         self.assertAlmostEqual(storage.get_clustering_profile()["strictness"], 0.65)
+
+    def test_stratified_sampling_keeps_older_people_and_early_and_late_captures(self):
+        # The very last person has enough imports to hide all older identities
+        # under a newest-rows limit. The dates are in reverse import order.
+        self.conn.execute(
+            """WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<2050)
+               INSERT INTO image(path, directory, filename, captured_at, capture_time_source)
+               SELECT '/extra-'||n, '/', 'extra-'||n, date('2020-01-01', '-'||n||' days'), 'exif'
+               FROM seq"""
+        )
+        self.conn.execute(
+            """INSERT INTO face(image_id, cluster_id, embedding, embedding_space, bbox_x, bbox_y, bbox_w, bbox_h)
+               SELECT i.id, 16, f.embedding, f.embedding_space, 0,0,40,40
+               FROM image i JOIN face f ON f.id=32 WHERE i.id>32"""
+        )
+        self.conn.execute(
+            """INSERT INTO face_assignment_metadata(face_id, trusted_person_id)
+               SELECT id, 16 FROM face WHERE id>32"""
+        )
+        self.conn.execute("UPDATE image SET captured_at='2018-01-01', capture_time_source='exif' WHERE id IN (31,32)")
+        self.conn.commit()
+        with patch.object(adaptive, "_rejected_distances") as rejects:
+            self.assertFalse(adaptive.refresh_automatic_profile(Mock(side_effect=[True, False])))
+            rejects.assert_not_called()
+        self.assertEqual(adaptive._previous_report(self.conn, active_embedding_space()), {})
+        training, holdout = adaptive._sample(self.conn, active_embedding_space())
+        people = {row["person_id"] for row in training} | {e.person_id for e in holdout}
+        self.assertEqual(people, set(range(1, 17)))
+        selected = {row["face_id"] for row in training} | {e.id for e in holdout}
+        self.assertEqual(len(selected), 15 * 2 + adaptive._MAX_PER_PERSON)
+        self.assertTrue({33, 2082} <= selected)
+
+    def test_people_cap_is_spread_across_the_library(self):
+        with patch.object(adaptive, "_MAX_PEOPLE", 4):
+            training, holdout = adaptive._sample(self.conn, active_embedding_space())
+        people = {row["person_id"] for row in training} | {e.person_id for e in holdout}
+        self.assertEqual(len(people), 4)
+        self.assertTrue({1, 16} <= people)
+
+    def test_rejection_for_an_unknown_face_blocks_wider_threshold_until_withdrawn(self):
+        vector = np.zeros(512, dtype=np.float32)
+        vector[1] = 0.75
+        vector[116] = np.sqrt(1 - 0.75**2)
+        face = self.conn.execute(
+            """INSERT INTO face(image_id, embedding, embedding_space, bbox_x, bbox_y, bbox_w, bbox_h)
+               VALUES (2,?,?,40,40,40,40)""",
+            (vector.tobytes(), active_embedding_space()),
+        ).lastrowid
+        self.conn.execute("INSERT INTO face_person_rejection VALUES (?, 1)", (face,))
+        self.conn.commit()
+        self.assertFalse(adaptive.refresh_automatic_profile(lambda: True))
+        report = adaptive._previous_report(self.conn, active_embedding_space())
+        self.assertEqual(report["outcome"], "kept")
+        self.assertEqual(report["errors_before"], report["errors_after"])
+        self.assertAlmostEqual(storage.get_cluster_distance_threshold(), 0.2)
+        self.conn.execute("DELETE FROM face_person_rejection WHERE face_id=?", (face,))
+        self.conn.commit()
+        self.assertTrue(adaptive.refresh_automatic_profile(lambda: True))
+        updated = adaptive._previous_report(self.conn, active_embedding_space())
+        self.assertEqual(updated["outcome"], "applied")
+        self.assertEqual(updated["previous_errors"], report["errors_after"])
+        self.assertEqual(updated["previous_pairs"], report["pairs"])
+
+    def test_metrics_use_the_same_unseen_people_and_survive_restart(self):
+        self.assertTrue(adaptive.refresh_automatic_profile(lambda: True))
+        report = adaptive._previous_report(self.conn, active_embedding_space())
+        self.assertEqual(report["sampled_faces"], 32)
+        self.assertEqual(report["sampled_people"], 16)
+        self.assertEqual(report["pairs"], 120)
+        self.assertEqual(report["errors_before"], 8)
+        self.assertLessEqual(report["errors_after"], report["errors_before"])
+        self.assertEqual(report["outcome"], "applied")
+        self.assertIsNone(report["previous_pairs"])
+        self.assertEqual(adaptive._previous_report(self.conn, "foreign"), {})
+        adaptive._checked = None
+        with patch.object(adaptive, "_sample") as sample:
+            self.assertFalse(adaptive.refresh_automatic_profile(lambda: True))
+            sample.assert_not_called()
+        set_trusted_person(self.conn, [1], 1, False)
+        self.conn.commit()
+        self.assertFalse(adaptive.refresh_automatic_profile(lambda: True))
+        sparse = adaptive._previous_report(self.conn, active_embedding_space())
+        self.assertEqual(sparse["outcome"], "insufficient")
+        self.assertEqual(sparse["pairs"], 0)
+        self.assertIsNone(sparse["errors_after"])
+        self.assertEqual(sparse["previous_pairs"], report["pairs"])
+        self.assertEqual(sparse["_generation"], adaptive._generation(self.conn))
+
+    def test_explicit_rejection_overrides_trusted_evidence_until_withdrawn(self):
+        self.conn.execute("INSERT INTO face_person_rejection VALUES (1, 1)")
+        self.conn.commit()
+        self.assertFalse(adaptive.refresh_automatic_profile(lambda: True))
+        report = adaptive._previous_report(self.conn, active_embedding_space())
+        self.assertEqual(report["outcome"], "insufficient")
+        self.assertEqual(report["sampled_people"], 15)
+        self.conn.execute("DELETE FROM face_person_rejection WHERE face_id=1 AND person_id=1")
+        self.conn.commit()
+        self.assertTrue(adaptive.refresh_automatic_profile(lambda: True))
+        self.assertEqual(adaptive._previous_report(self.conn, active_embedding_space())["sampled_people"], 16)

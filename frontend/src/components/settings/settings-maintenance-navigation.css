@@ -168,10 +168,6 @@
   border-radius: var(--radius-control);
 }
 
-.settings-page .settings-clustering-details__values > span {
-  border-radius: var(--radius-sm);
-}
-
 .settings-page :is(.settings-meta, .settings-clustering-details) > summary {
   width: fit-content;
   min-block-size: 36px;

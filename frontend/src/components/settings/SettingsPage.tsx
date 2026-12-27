@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "../../i18n/LanguagePicker";
 import { workspaceLayoutScale } from "../../utils/workspaceZoom";
 import { useUnsavedSettings } from "./useUnsavedSettings";
+import RecognitionQuality from "./RecognitionQuality";
 import SettingsNavigation from "./SettingsNavigation";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -1667,6 +1668,13 @@ const SettingsPage: React.FC<{
                   {savingAction === "grouping" && (
                     <span role="status">{t("grouping.pending")}</span>
                   )}
+                  {automaticGrouping && settings && (
+                    <RecognitionQuality
+                      key={settings.library_id}
+                      active={active}
+                      libraryId={settings.library_id}
+                    />
+                  )}
                   {!automaticGrouping && (
                     <div className="settings-clustering-control">
                       <label className="settings-field">
@@ -1718,32 +1726,10 @@ const SettingsPage: React.FC<{
                       </span>
                     </div>
                   )}
-                  {settings && (
+                  {!automaticGrouping && (
                     <details className="settings-clustering-details">
                       <summary>{t("grouping.details")}</summary>
                       <p>{t("grouping.rules")}</p>
-                      <p>{t("grouping.why")}</p>
-                      <div className="settings-clustering-details__values">
-                        <span>
-                          {t("grouping.similarity")}{" "}
-                          {settings.clustering_profile.neighbor_threshold.toFixed(2)}
-                        </span>
-                        <span>
-                          {t("grouping.cohesion")}{" "}
-                          {settings.clustering_profile.cohesion_threshold.toFixed(2)}
-                        </span>
-                        <span>
-                          {t("grouping.assignment")}{" "}
-                          {settings.clustering_profile.person_anchor_threshold.toFixed(2)}
-                        </span>
-                        <span>
-                          {t("grouping.required", {
-                            percent: Math.round(
-                              settings.clustering_profile.cluster_support_ratio * 100,
-                            ),
-                          })}
-                        </span>
-                      </div>
                     </details>
                   )}
 

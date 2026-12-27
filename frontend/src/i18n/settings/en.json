@@ -324,6 +324,20 @@
     "policy": "Changes take effect when saved.",
     "saveError": "Could not save the log level."
   },
+  "quality": {
+    "title": "Recognition quality",
+    "loading": "Loading results…",
+    "failed": "Could not load the results.",
+    "retry": "Try again",
+    "waiting": "Face Manager checks your assignments in the background.",
+    "insufficient": "Face Manager needs more examples.",
+    "kept": "The current settings still fit.",
+    "applied": "Face Manager adjusted recognition.",
+    "checked": "Last checked on {{date}}",
+    "advice": "Keep using Face Manager as usual. Confirming people adds new examples.",
+    "examples": "These people have just one confirmed photo each. Additional photos can help.",
+    "sample": "{{faces}} faces across {{people}} people"
+  },
   "grouping": {
     "precision": "How similar must grouped faces be?",
     "about": "Increase precision if different people end up together. Lower it if you see too many small groups.",
@@ -337,21 +351,16 @@
     "saved": "Changes are saved automatically.",
     "details": "How does grouping work?",
     "rules": "Face Manager checks how similar faces are and how well they fit the group. Uncertain matches stay unassigned.",
-    "similarity": "Similarity",
-    "cohesion": "Group consistency",
-    "assignment": "Person assignment",
-    "required": "{{percent}}% required agreement",
     "regroup": "Regroup existing faces",
     "when": "This setting applies to new faces. You can also review existing groups again. Confirmed assignments are preserved.",
     "start": "Regroup faces now",
     "starting": "Starting…",
-    "why": "Regrouping checks unassigned faces and subgroups of confirmed people. After manual assignments, this check usually runs when Face Manager is idle.",
     "confirm": "Regroup faces now?",
     "confirmButton": "Regroup now",
     "duration": "In large libraries with tens of thousands of photos this can take minutes to hours. You can keep working. Confirmed people are protected.",
     "stop": "If assigning faces interrupts the reorder, it does not restart automatically.",
     "automatic": "Optimize automatically",
-    "adaptive": "When idle, Face Manager adjusts grouping and person suggestions once you’ve confirmed enough photos of different people."
+    "adaptive": "Face Manager learns from your confirmations and corrections and adjusts suggestions in the background."
   },
   "paths": {
     "title": "Check photo locations",

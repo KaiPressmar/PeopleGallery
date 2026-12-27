@@ -596,7 +596,11 @@ If photo preparation stops unexpectedly, the import pauses. Read its notice in *
 
 Choose a task on the left or use **Find settings**. Try “dark mode” or “change language”. Press **Ctrl+F** to search, then use the arrow keys to browse results. Enter opens a single match. In narrow windows, the magnifier also opens the search. A dot marks sections with unsaved edits. In narrow windows their names appear above the section picker. Settings starts with **Appearance**, then **Models and search**, **Filenames**, **Face recognition and grouping**, **Updates**, and **Data and maintenance**. The last section groups library management, search and diagnostics.
 
-In **Face recognition and grouping**, **Optimize automatically** adapts grouping and person suggestions in the background as you confirm photos of different people. New libraries start in automatic mode. A previous manual setting stays in effect until you enable the option. Turn it off to adjust precision yourself. Expand **How does grouping work?** for details. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library.
+In **Face recognition and grouping**, **Optimize automatically** adapts grouping and person suggestions in the background as you confirm photos of different people. New libraries start in automatic mode. A previous manual setting stays in effect until you enable the option. Turn it off to adjust precision yourself. In manual mode, expand **How does grouping work?** for details. Regrouping existing faces requires confirmation because it can take minutes to hours in a large library.
+
+In automatic mode, Face Manager samples confirmed photos across your library, including earlier years. Rejected matches can prevent similar suggestions. Capture dates, nearby places and familiar companions can help sort existing suggestions. Face Manager leaves confirmed assignments in place. There is nothing to configure.
+
+Open **Recognition quality** to see the last check and find people who could benefit from another confirmed photo. [See the result](docs/screenshots/recognition-quality.webp) or [view a narrow window](docs/screenshots/recognition-quality-compact.webp).
 
 ![Grouping precision and controls for existing groups](docs/screenshots/settings-grouping.webp)
 

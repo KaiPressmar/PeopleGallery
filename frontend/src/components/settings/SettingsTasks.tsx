@@ -53,7 +53,7 @@ const terms: Record<SettingsTarget, string> = {
   dateinamen:
     "umbenennen namen personen vorname nachname spitzname format trennzeichen benennungsschema rename name person nickname separator filename",
   erkennung:
-    "cluster gesichter neu ordnen genauigkeit schwelle schwellenwert präzision ähnlichkeit recognition grouping precision threshold faces personenerkennung personenvorschläge automatisch optimieren automatic tuning optimize person matching",
+    "cluster gesichter neu ordnen genauigkeit schwelle schwellenwert präzision ähnlichkeit recognition grouping precision threshold faces erkennungsqualität recognition quality personenerkennung personenvorschläge automatisch optimieren automatic tuning optimize person matching",
   updates: "version aktualisierung automatische suchen updates check automatically",
   daten: "bibliotheksstatus library status maintenance",
   sicherung: "backup export wiederherstellen restore sicherung",

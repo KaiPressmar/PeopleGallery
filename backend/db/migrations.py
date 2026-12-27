@@ -392,6 +392,33 @@ def _add_trip_reviews(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS trip_choice_image ON trip_choice(image_id)")
 
 
+def _refresh_adaptive_suggestions(conn):
+    """Expire machine proposals once, retaining accepted and dismissed decisions."""
+    for name, event in (
+        ("separation_insert", "AFTER INSERT ON face_pair_separation"),
+        ("separation_delete", "AFTER DELETE ON face_pair_separation"),
+        ("separation_update", "AFTER UPDATE ON face_pair_separation"),
+        ("mode_insert", "AFTER INSERT ON app_settings WHEN NEW.key = 'cluster_profile_source'"),
+        ("mode_delete", "AFTER DELETE ON app_settings WHEN OLD.key = 'cluster_profile_source'"),
+        (
+            "mode_update",
+            """AFTER UPDATE ON app_settings
+            WHEN (NEW.key = 'cluster_profile_source' OR OLD.key = 'cluster_profile_source')
+            AND (NEW.key IS NOT OLD.key OR NEW.value IS NOT OLD.value)""",
+        ),
+        (
+            "location",
+            """AFTER UPDATE OF latitude, longitude ON image
+            WHEN (NEW.latitude IS NOT OLD.latitude OR NEW.longitude IS NOT OLD.longitude)
+            AND EXISTS (SELECT 1 FROM face WHERE image_id = NEW.id AND review_status = 'active')""",
+        ),
+    ):
+        conn.execute(f"""CREATE TRIGGER IF NOT EXISTS person_suggestion_{name} {event}
+            BEGIN UPDATE person_suggestion_state SET generation = generation + 1 WHERE id = 1; END""")
+    conn.execute("DELETE FROM cluster_person_suggestion WHERE status = 'pending'")
+    conn.execute("UPDATE person_suggestion_state SET generation = generation + 1 WHERE processed_generation > 0")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -409,6 +436,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(13, "Keep album categories and suggestion links", _add_album_suggestion_metadata),
     Migration(14, "Prepare the local face model upgrade", _prepare_face_upgrade),
     Migration(15, "Preserve explicit album suggestion reviews", _add_trip_reviews),
+    Migration(16, "Reassess person suggestions using confirmed examples", _refresh_adaptive_suggestions),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

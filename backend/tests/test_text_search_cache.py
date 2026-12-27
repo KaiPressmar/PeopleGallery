@@ -236,6 +236,17 @@ class TextSearchCacheTest(unittest.TestCase):
         self.assertEqual(after_delete["candidates"], len(ids))
         self.assertNotIn(added, [item["id"] for item in after_delete["items"]])
 
+    def test_committed_delete_invalidates_results_and_matrix_even_with_identical_file_stamps(self):
+        ids, _ = self.scoped_library()
+        with patch.object(self.service, "_search_signature", return_value=("unchanged",)):
+            self.assertEqual(self.service.search_text("Rot")["candidates"], len(ids))
+            with closing(schema.get_conn()) as conn, conn:
+                conn.execute("DELETE FROM image WHERE id = ?", (ids[0],))
+            for text in ("Rot", "Rot und mehr"):
+                result = self.service.search_text(text)
+                self.assertEqual(result["candidates"], len(ids) - 1)
+                self.assertNotIn(ids[0], [item["id"] for item in result["items"]])
+
     def test_matrix_too_large_for_the_budget_falls_back_to_the_sql_ranking(self):
         self.scoped_library()
         self.service._vector_cache.max_bytes = 1024

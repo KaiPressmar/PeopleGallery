@@ -235,6 +235,14 @@ class SequenceRun:
 
     # ------------------------------------------------------------------ lifecycle
     def __enter__(self):
+        # A trailing regroup notification reads the person revision from SQLite.
+        # Publish it on the queue worker so stop_background_tasks() also waits for
+        # the last read, even after a second full regroup in the same step.
+        progress = app._publish_recluster_progress_throttled
+        progress.flush()
+        immediate = patch.object(progress, "_interval", 0.0)
+        immediate.start()
+        self._stack.append(immediate.stop)
         folder = tempfile.TemporaryDirectory()
         self._stack.append(folder.cleanup)
         database = patch.object(schema, "DB_PATH", str(Path(folder.name) / "library.sqlite"))

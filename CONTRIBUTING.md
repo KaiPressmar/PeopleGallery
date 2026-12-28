@@ -5,6 +5,8 @@ The [CI workflow](.github/workflows/ci.yml), [main-branch policy](.github/workfl
 and [release workflow](.github/workflows/release.yml) are the executable source
 of truth if this document and automation ever disagree.
 
+For Codex Cloud, follow the [installation and startup guide](scripts/cloud/README.md).
+
 ## Workflow Overview
 
 ```text

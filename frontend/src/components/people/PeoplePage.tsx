@@ -57,6 +57,7 @@ import { FavoriteHeartIcon } from "../shared/FavoriteToggle";
 import { useBoundedPanel } from "../layout/useBoundedPanel";
 import { lanApi, openLanAccess } from "../layout/LanAccessButton";
 
+const Discovery = lazy(() => import("../phone/Discovery"));
 const SemanticSearchDialog = lazy(() => import("../visual-search/SemanticSearchDialog"));
 const VisualSearchDialog = lazy(() => import("../visual-search/VisualSearchDialog"));
 
@@ -277,6 +278,8 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
   const searchModesId = useId();
   const searchModesButton = useRef<HTMLButtonElement>(null);
   const searchModesPanel = useRef<HTMLDivElement>(null);
+  const [discover, setDiscover] = useState(false);
+  const [findTrips, setFindTrips] = useState(false);
   const [searchModesOpen, setSearchModesOpen] = useState(false);
   useBoundedPanel(searchModesOpen, searchModesButton, searchModesPanel);
   const [showFolderFilter, setShowFolderFilter] = useState(false);
@@ -853,6 +856,8 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
       setImages([]);
       setDisplayedQueryKey("");
       setShowAlbumLibrary(false);
+      setDiscover(false);
+      setFindTrips(false);
       setAlbumPickerIds(null);
       setSelectedAlbumImages(null);
       setAlbumStatus(undefined);
@@ -1386,6 +1391,17 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
   const pageHeader = (
     <header ref={pageHeaderRef} className="people-page-heading people-page-heading--with-actions">
       <h1>{t("photos")}</h1>
+      {!photoSelectionActive && (
+        <button
+          type="button"
+          className="secondary-button photo-discover"
+          aria-haspopup="dialog"
+          onClick={() => setDiscover(true)}
+        >
+          <Icon name="photos" />
+          {t("discover.title")}
+        </button>
+      )}
       <button
         type="button"
         className="secondary-button"
@@ -1831,6 +1847,30 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
   };
   const albumDialogs = (
     <>
+      {active && discover && (
+        <Suspense fallback={null}>
+          <Discovery
+            initialText={photoSearchDraft}
+            onClose={() => setDiscover(false)}
+            onOpen={(ids) => {
+              checkpoint();
+              setDiscover(false);
+              resetFilters();
+              onChangeGeoSelection({ image_ids: ids, album_suggestion_label: t("discover.title") });
+            }}
+            onAlbum={(ids) => {
+              setDiscover(false);
+              setFindTrips(false);
+              setAlbumPickerIds(ids);
+            }}
+            onTrips={(ids) => {
+              setDiscover(false);
+              setFindTrips(true);
+              setAlbumPickerIds(ids);
+            }}
+          />
+        </Suspense>
+      )}
       {albumRemoval && (
         <ConfirmActionDialog
           title={t("removePhotosFromAlbum")}
@@ -1863,8 +1903,13 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
       {albumPickerIds !== null && (
         <AlbumPickerDialog
           imageIds={albumPickerIds}
-          onClose={() => setAlbumPickerIds(null)}
+          initialFind={findTrips}
+          onClose={() => {
+            setAlbumPickerIds(null);
+            setFindTrips(false);
+          }}
           onSaved={(album, { created }) => {
+            setFindTrips(false);
             cancelSelectAll();
             const empty = albumPickerIds.length === 0;
             if (empty) setAlbumFilter(album, true);

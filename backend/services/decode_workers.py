@@ -89,6 +89,7 @@ def decode_file(path, identity=None, *, describe: bool = False) -> Decoded:
     ``ImageDecodeError`` for unreadable image data, and ``OSError`` with an
     error number for I/O failures.
     """
+    from . import photo_formats  # noqa: F401 - register HEIC in isolated helpers too
     from .photo_identity import file_identity, visual_photo_hash
     from .preview_cache import get_image_geometry
 

@@ -272,7 +272,7 @@
   "trackProgressInActivity": "Den Fortschritt findest du unter Aktivitäten.",
   "howImportingWorks": "So funktioniert der Import",
   "whatHappensToYourPhotos": "Was passiert mit deinen Bildern?",
-  "faceManagerImportsJPEGPNGWebPAVIF": "PeopleGallery importiert JPEG, PNG, WebP, AVIF, GIF, TIFF und BMP sowie MP4, MOV, M4V und WebM aus den gewählten Ordnern und ihren Unterordnern. Übersprungene Formate findest du unter „Aktivitäten“.",
+  "faceManagerImportsJPEGPNGWebPAVIF": "PeopleGallery importiert JPEG, PNG, WebP, AVIF, HEIC, HEIF, GIF, TIFF und BMP sowie MP4, MOV, M4V und WebM aus den gewählten Ordnern und ihren Unterordnern. Übersprungene Formate findest du unter „Aktivitäten“.",
   "filesStayWhereTheyAreIdenticalFiles": "Die Dateien bleiben an ihren Speicherorten. Identische Dateien erscheinen als ein Bild mit mehreren Speicherorten.",
   "findYourSavedFoldersUnderPhotosManage": "Die Bilderordner bleiben unter Bilder → Ordner verwalten gespeichert. Den automatischen Import neuer Fotos kannst du dort einschalten.",
   "faceManagerDetectsFacesAndGroupsSimilar": "Gesichter werden erkannt und ähnliche Gesichter gruppiert. Du kannst die Gruppen prüfen und Personen benennen.",

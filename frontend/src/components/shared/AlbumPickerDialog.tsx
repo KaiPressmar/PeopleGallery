@@ -82,6 +82,7 @@ function AlbumDialog({
 }
 
 interface AlbumPickerProps {
+  initialFind?: boolean;
   imageIds?: readonly number[];
   selection?: GeoPhotoSelection;
   scopeLabel?: string;
@@ -94,6 +95,7 @@ interface AlbumPickerProps {
 }
 
 export default function AlbumPickerDialog({
+  initialFind = false,
   imageIds,
   selection,
   scopeLabel,
@@ -106,7 +108,7 @@ export default function AlbumPickerDialog({
   const { t: copy } = useTranslation("workspace");
 
   const { t } = useTranslation("map");
-  const [find, setFind] = useState(false);
+  const [find, setFind] = useState(initialFind);
   const [trip, setTrip] = useState<FoundTrip>();
   const [snapshot, setSnapshot] = useState<{
     selection: GeoPhotoSelection;

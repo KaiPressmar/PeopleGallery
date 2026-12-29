@@ -24,6 +24,7 @@ Sources: `backend/requirements.txt`, `backend/requirements-desktop-gpu.txt` and 
 | onnxruntime-ep-openvino | MIT for the plugin code only; for bundled OpenVINO libraries, see “OpenVINO” | Verified (Windows wheel metadata for 1.8.1) |
 | opentelemetry-api | Apache-2.0 | Verified |
 | pillow | MIT-CMU | Verified |
+| pi-heif | BSD-3-Clause (Python code), LGPLv3 (decoder wheels with [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265)) | Verified (1.4.0 wheel metadata and LICENSES_bundled.txt) |
 | psutil | BSD-3-Clause | Verified |
 | pywebview | BSD-3-Clause | Verified (PyPI metadata for 5.4) |
 | tokenizers | Apache-2.0 | Verified |

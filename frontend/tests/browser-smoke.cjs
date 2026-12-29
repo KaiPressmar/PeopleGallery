@@ -4252,6 +4252,8 @@ async function suggestionRefreshFlow(browser, errors) {
             reviewPersonSearch: (browser, errors) =>
               reviewPersonSearchFlow(browser, errors, newPage, webBase),
             suggestionRefreshFlow,
+            discovery: (browser, errors) =>
+              require("./discovery-flow.cjs")(browser, errors, newPage, webBase),
             albumLibrary: (browser, errors) => albumLibraryFlow(browser, errors, newPage, webBase),
             importReview: (browser, errors) => importReviewFlow(browser, errors, newPage, webBase),
             faceOriginalAssignment: (browser, errors) =>

@@ -6,6 +6,7 @@ import { describeJourneyPlaces, loadJourneyPlaces, type JourneyPlace } from "./j
 import { kilometers } from "./journeyTrips";
 import { suggestJourneyTransport } from "./journeyTransport";
 import { JourneyTransportIcon } from "./JourneyTransportIcon";
+import "./MapJourney.css";
 
 export function journeyTime(value: string, locale = "de-DE") {
   const date = new Date(value.slice(0, 19) + "Z");

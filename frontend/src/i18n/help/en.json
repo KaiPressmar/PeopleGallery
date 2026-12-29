@@ -65,7 +65,7 @@
   "people_assign_note": "Discard a group or a face as an unknown person or a false detection. Revisit the decision in discarded faces; undo eligible changes with Ctrl+Z or in history. To add a missing face, open its photo and draw a face box.",
   "mapTitle": "Find photos on the map",
   "map_locations_title": "Explore photo locations",
-  "map_locations_text": "Select Locations and choose a marker or photo preview to see photos taken there. Map position moves to a country; it does not select those photos. Map appearance controls online details. When enabled, tile providers receive the requested area and your IP address as you zoom. Pinch with two fingers on a touchscreen.",
+  "map_locations_text": "In wide windows, use the layout button next to Map filters to show photos beside or below the map. Select Locations and choose a marker or photo preview to see photos taken there. Map position moves to a country; it does not select those photos. Map appearance controls online details. When enabled, tile providers receive the requested area and your IP address as you zoom. Pinch with two fingers on a touchscreen.",
   "map_time_title": "Filter by capture date",
   "map_time_text": "Open Map filters and choose a capture year or a custom date range.",
   "map_places_title": "Find a place or trip",

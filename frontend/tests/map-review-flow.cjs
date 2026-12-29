@@ -182,7 +182,9 @@ async function checkJourney(page) {
     .getByRole("region", { name: "Ausgewählte Reise" })
     .getByRole("button", { name: "Zurück zu den Reisen" })
     .waitFor();
-  await page.getByText("37 Stopps", { exact: false }).first().waitFor();
+  // The Provence fixture has 37 stops. Trip discovery excludes seven uncertain stops.
+  await page.getByText("30 Stopps · 193 Fotos", { exact: true }).waitFor();
+  assert.equal(await list.getByRole("button").count(), 30);
   await page.getByRole("button", { name: "Route einpassen" }).click();
   const framed = await map.getAttribute("viewBox");
   await map.press("ArrowRight");
@@ -199,7 +201,7 @@ async function checkJourney(page) {
   assert.ok(selection.bounds, "The location viewport must still restrict the selected IDs");
   await page.getByRole("button", { name: "Reisefilter entfernen" }).waitFor();
   await page.getByRole("button", { name: "Verlauf", exact: true }).click();
-  await page.getByText(/37 Stopps ·/).waitFor();
+  await page.getByText(/30 Stopps · 193 Fotos/).waitFor();
   await list.getByRole("button").first().click();
   await page.getByRole("button", { name: "Stopp auf Karte zeigen", exact: true }).waitFor();
   await page.getByLabel("Stoppabstand", { exact: true }).selectOption("city");
@@ -210,7 +212,7 @@ async function checkJourney(page) {
     "Changing the stop spacing should keep the selected stop in a street-level view",
   );
   await page.getByLabel("Stoppabstand", { exact: true }).selectOption("trip");
-  await page.getByText(/37 Stopps ·/).waitFor();
+  await page.getByText(/30 Stopps · 193 Fotos/).waitFor();
   await page.locator(".gps-page__header").scrollIntoViewIfNeeded();
   await screenshot(page, "route-provence");
   console.log(
@@ -254,9 +256,9 @@ async function checkPhotobook(page) {
     .getByRole("status")
     .filter({ hasText: /Stopps? im Kartenausschnitt/ })
     .textContent();
-  assert.ok(Number(cropped.match(/^\d+/)[0]) < 37, "The custom frame did not crop the route");
+  assert.ok(Number(cropped.match(/^\d+/)[0]) < 30, "The custom frame did not crop the route");
   await dialog.getByRole("button", { name: "Ganze Auswahl einrahmen", exact: true }).click();
-  await dialog.getByText("37 von 37 Stopps im Kartenausschnitt", { exact: true }).waitFor();
+  await dialog.getByText("30 von 30 Stopps im Kartenausschnitt", { exact: true }).waitFor();
   await screenshot(page, "fotobuch-randlos");
   const bleedDownload = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "PNG speichern", exact: true }).click();

@@ -1,4 +1,6 @@
 {
+  "photosBelow": "Show photos below the map",
+  "photosBeside": "Show photos beside the map",
   "mapTitle": "Photo map",
   "locations": "Places",
   "timeline": "Timeline",

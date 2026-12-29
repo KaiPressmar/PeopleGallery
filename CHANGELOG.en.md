@@ -6,16 +6,20 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### New
 
+- In wide windows you can show photos beside or below the map without losing your map position or filters.
 - Choose your date format and decimal separator independently of the language in Settings → Appearance.
 
 ### Improved
 
+- Opening the map from an album leaves more room for the map on small screens.
+- Gallery and Visits are easier to read on laptops.
 - In Photos, find albums under Filters and face markers under View, leaving more room for photos in narrow windows.
 - The selection toolbar shows the total number of matches and offers a direct comparison when you select two photos.
 - Use the menu on a photo to copy its path or open its folder, including on touchscreens.
 
 ### Fixed
 
+- The actions at the bottom of the trip timeline no longer cover stops.
 - Escape now exits photo selection immediately after you start it, and you can close the filter panel in small windows.
 
 ## [0.34.0] - 2026-12-27

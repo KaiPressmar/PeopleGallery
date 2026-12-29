@@ -9,16 +9,20 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- In breiten Fenstern kannst du die Fotos neben oder unter der Karte anzeigen, ohne Ausschnitt oder Filter zu ändern.
 - Unter „Einstellungen → Darstellung“ kannst du Datumsformat und Dezimaltrennzeichen unabhängig von der Sprache wählen.
 
 ### Verbessert
 
+- Öffnest du die Karte aus einem Album, bleibt auf kleinen Bildschirmen mehr Platz für die Karte.
+- Auf Laptops sind „Galerie“ und „Besuche“ leichter lesbar.
 - In „Bilder“ findest du Alben unter „Filter“ und Gesichtsmarkierungen unter „Ansicht“. So bleibt auch in schmalen Fenstern mehr Platz für Fotos.
 - Die Auswahlleiste zeigt die Gesamtzahl der Treffer und bietet bei zwei Fotos direkt den Vergleich an.
 - Über das Menü am Foto kannst du auch per Touch den Pfad kopieren oder den Ordner öffnen.
 
 ### Behoben
 
+- Die Aktionsleiste im Reiseverlauf verdeckt keine Stopps mehr.
 - Escape beendet die Fotoauswahl auch direkt nach dem Start, und der Filter lässt sich in kleinen Fenstern wieder schließen.
 
 ## [0.34.0] - 2026-12-27

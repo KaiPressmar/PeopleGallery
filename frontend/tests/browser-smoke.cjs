@@ -3867,7 +3867,7 @@ async function denseJourneyReview(browser, errors) {
     assert.equal(await printDetails.isChecked(), false);
     assert.equal(await satelliteDetails.isChecked(), false);
     await printStop.selectOption(movedId);
-    assert.equal(await album.getByLabel("Breitengrad").inputValue(), "48.21");
+    assert.equal(await album.getByLabel("Breitengrad").inputValue(), "48,21");
     assert.equal(
       await album.getByLabel("Eigener Ortsname").inputValue(),
       "Unser Wiener Kaffeehaus",

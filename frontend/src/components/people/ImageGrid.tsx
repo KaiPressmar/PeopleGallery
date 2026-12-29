@@ -138,8 +138,8 @@ const ImageCard = React.memo(function ImageCard({
   onTogglePhoto,
   selecting,
   selected,
-  copyImagePath,
-  revealImage,
+  onOpenMenu,
+  menuOpen,
   previews,
   onPreviewRatioChanged,
 }: {
@@ -154,8 +154,8 @@ const ImageCard = React.memo(function ImageCard({
   onTogglePhoto: (imageId: number, extend: boolean) => void;
   selecting: boolean;
   selected: boolean;
-  copyImagePath: (event: React.MouseEvent<HTMLButtonElement>, image: FaceImage) => Promise<void>;
-  revealImage: (event: React.MouseEvent<HTMLButtonElement>, image: FaceImage) => Promise<void>;
+  onOpenMenu: (target: EventTarget) => void;
+  menuOpen: boolean;
   previews: Map<string, CachedPreview>;
   onPreviewRatioChanged: () => void;
 }) {
@@ -220,6 +220,7 @@ const ImageCard = React.memo(function ImageCard({
   const sourceSize =
     imageSize && size?.w === imageSize.w && size?.h === imageSize.h ? imageSize : null;
   const aspectRatio = size ? `${size.w} / ${size.h}` : "1/1";
+  const previewStatusId = useId();
   const pendingAnalysisId = useId();
   const showPendingAnalysis = img.face_analysis_pending && !selecting;
   const isVideo = img.media_type === "video";
@@ -231,9 +232,12 @@ const ImageCard = React.memo(function ImageCard({
       className={`image-gallery-card${isVideo ? " image-gallery-card--video" : ""}${selected ? " image-gallery-card--selected" : ""}`}
       style={{ aspectRatio }}
     >
-      {preview === "error" ? (
-        <span className="image-gallery-card__error">{t("previewUnavailable")}</span>
-      ) : (
+      {!preview && (
+        <span id={previewStatusId} className="image-gallery-card__loading loading-placeholder">
+          {t("loadingPreview")}
+        </span>
+      )}
+      {preview !== "error" && (
         <img
           key={previewSrc}
           src={previewSrc}
@@ -261,7 +265,12 @@ const ImageCard = React.memo(function ImageCard({
               ? t("playVideo", { name: img.filename || t("video") })
               : t("openImage", { name: img.filename || t("image") })
         }
-        aria-describedby={showPendingAnalysis ? pendingAnalysisId : undefined}
+        aria-keyshortcuts="Shift+F10"
+        aria-describedby={
+          [!previewSize && previewStatusId, showPendingAnalysis && pendingAnalysisId]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         aria-pressed={selecting ? selected : undefined}
         disabled={interactionsDisabled}
         onClick={(event) => {
@@ -292,42 +301,44 @@ const ImageCard = React.memo(function ImageCard({
         />
       )}
       {preview === "error" && (
-        <button
-          type="button"
-          className="secondary-button image-gallery-card__retry"
-          disabled={interactionsDisabled}
-          aria-label={t("retryImage", { name: img.filename || t("image") })}
-          onClick={retryPreview}
-        >
-          {t("reloadPreview")}
-        </button>
+        <div className="image-gallery-card__error">
+          <span id={previewStatusId}>{t("previewUnavailable")}</span>
+          <button
+            type="button"
+            className="secondary-button image-gallery-card__retry"
+            disabled={interactionsDisabled}
+            aria-label={t("retryImage", { name: img.filename || t("image") })}
+            title={t("reloadPreview")}
+            onClick={retryPreview}
+          >
+            <Icon name="refresh" size={16} />
+            <span>{t("reloadPreview")}</span>
+          </button>
+        </div>
       )}
 
       {!selecting && (
-        <div className="image-file-actions">
-          <button
-            type="button"
-            disabled={interactionsDisabled}
-            tabIndex={-1}
-            title={t("copyFullFilePath")}
-            aria-label={t("copyImagePath", { name: img.filename || t("image") })}
-            onClick={(event) => void copyImagePath(event, img)}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            {t("path")}
-          </button>
-          <button
-            type="button"
-            disabled={interactionsDisabled}
-            tabIndex={-1}
-            title={t("showFileInFileManager")}
-            aria-label={t("revealImage", { name: img.filename || t("image") })}
-            onClick={(event) => void revealImage(event, img)}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            {t("folder")}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="image-gallery-card__actions"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label={`${t("photoActions")} · ${img.filename || t("image")}`}
+          title={t("photoActions")}
+          disabled={interactionsDisabled}
+          // The photo itself exposes the same menu via Shift+F10, without a third tab stop.
+          tabIndex={-1}
+          onPointerDown={(event) => {
+            if (menuOpen) {
+              // Let the click toggle the menu before any outside press or blur dismisses it.
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          onClick={(event) => onOpenMenu(event.currentTarget)}
+        >
+          <Icon name="more" size={20} />
+        </button>
       )}
 
       {img.location_count > 1 && (
@@ -532,26 +543,34 @@ const ImageGrid: React.FC<ImageGridProps> = ({
     };
   }, [dismissPhotoMenu, photoMenu]);
 
-  const openPhotoMenu = (target: EventTarget | null, x?: number, y?: number) => {
-    if (!active || interactionsDisabled || !(target instanceof Element)) return false;
-    const card = target.closest<HTMLElement>("[data-image-id]");
-    const opener = card?.querySelector<HTMLButtonElement>(".image-gallery-card__open");
-    if (!card || !opener) return false;
-    const bounds = opener.getBoundingClientRect();
-    const scale = workspaceLayoutScale();
-    const inline = (x ?? bounds.left) / scale;
-    const block = (y ?? bounds.bottom) / scale;
-    const id = Number(card.dataset.imageId);
-    // Items are 36px high; the multi-selection entries add a row and may wrap.
-    const menuHeight = photoSelection?.has(id) && photoSelection.size > 1 ? 330 : 265;
-    setPhotoMenu({
-      id,
-      opener,
-      x: Math.max(4, Math.min(inline, window.innerWidth / scale - 226)),
-      y: Math.max(4, Math.min(block, window.innerHeight / scale - menuHeight)),
-    });
-    return true;
-  };
+  const openPhotoMenu = useCallback(
+    (target: EventTarget | null, x?: number, y?: number) => {
+      if (!active || interactionsDisabled || !(target instanceof Element)) return false;
+      const card = target.closest<HTMLElement>("[data-image-id]");
+      const trigger = target.closest<HTMLButtonElement>(".image-gallery-card__actions");
+      const opener = trigger ?? card?.querySelector<HTMLButtonElement>(".image-gallery-card__open");
+      if (!card || !opener) return false;
+      const bounds = opener.getBoundingClientRect();
+      const scale = workspaceLayoutScale();
+      const inline = (x ?? bounds.left) / scale;
+      const block = (y ?? bounds.bottom) / scale;
+      const id = Number(card.dataset.imageId);
+      // Items are 36px high; the multi-selection entries add a row and may wrap.
+      const menuHeight = photoSelection?.has(id) && photoSelection.size > 1 ? 330 : 265;
+      setPhotoMenu((current) =>
+        trigger && current?.id === id && x === undefined
+          ? undefined
+          : {
+              id,
+              opener,
+              x: Math.max(4, Math.min(inline, window.innerWidth / scale - 226)),
+              y: Math.max(4, Math.min(block, window.innerHeight / scale - menuHeight)),
+            },
+      );
+      return true;
+    },
+    [active, interactionsDisabled, photoSelection],
+  );
 
   const currentImagesRef = useRef(images);
   const [fileActionMessage, setFileActionMessage] = useState<string | null>(null);
@@ -593,6 +612,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
     );
     const pinned = new Set([
       focusedPhotoId,
+      photoMenu?.id ?? null,
       galleryImageId === null ? closingGalleryOpener : galleryOpenerId.current,
     ]);
     // Tab and Shift+Tab continue in list order: keep the neighbours of the focused photo mounted, too.
@@ -611,6 +631,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
   }, [
     closingGalleryOpener,
     focusedPhotoId,
+    photoMenu?.id,
     galleryImageId,
     images,
     positioned,
@@ -895,7 +916,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
   if (images.length === 0) {
     return (
       <div className="empty-image-state">
-        <span className="folder-icon" aria-hidden="true" />
+        <Icon name="photos" size={32} />
         <h3>{emptyState?.title ?? t("noPhotosInThisSelection")}</h3>
         {(!emptyState || emptyState.text) && (
           <p>{emptyState?.text ?? t("changeTheActiveFiltersToSee")}</p>
@@ -920,8 +941,8 @@ const ImageGrid: React.FC<ImageGridProps> = ({
         onTogglePhoto={onToggleSelection}
         selecting={photoSelection !== undefined}
         selected={photoSelection?.has(img.id) ?? false}
-        copyImagePath={copyImagePath}
-        revealImage={revealImage}
+        onOpenMenu={openPhotoMenu}
+        menuOpen={photoMenu?.id === img.id}
         previews={previews.current}
         onPreviewRatioChanged={onPreviewRatioChanged}
       />
@@ -1016,7 +1037,11 @@ const ImageGrid: React.FC<ImageGridProps> = ({
             className="photo-context-menu"
             role="menu"
             aria-label={t("photoActions")}
-            style={{ left: photoMenu.x, top: photoMenu.y }}
+            style={{
+              left: photoMenu.x,
+              top: photoMenu.y,
+              maxHeight: `calc(100dvh / var(--app-view-scale, 1) - ${photoMenu.y + 4}px)`,
+            }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) dismissPhotoMenu();
             }}

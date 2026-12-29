@@ -1,4 +1,13 @@
 {
+  "dateFormat": "Datumsformat",
+  "decimalSeparator": "Dezimaltrennzeichen",
+  "comma": "Komma",
+  "decimalPoint": "Punkt",
+  "formatsHint": "Diese Formate gelten unabhängig von der Sprache für Datumsangaben in der Suche, Fotobuchmaße und Koordinaten.",
+  "formatSaveFailed": "Die Eingabeformate konnten nicht gespeichert werden.",
+  "invalidInputDate": "Gib ein gültiges Datum ein, zum Beispiel {{example}}.",
+  "inputDateExample": "Beispiel für die Eingabe – {{example}}",
+  "openDatePicker": "Kalender öffnen",
   "appDescription": "Finde Fotos auf deinem PC nach Personen.",
   "language": "Sprache",
   "system": "System",

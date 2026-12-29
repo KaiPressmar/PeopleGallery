@@ -71,6 +71,13 @@ import { useFavoritesRefresh } from "../../utils/favorites";
 import { FavoriteHeartIcon } from "../shared/FavoriteToggle";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useUiPreferences } from "../../hooks/useUiPreferences";
+import {
+  type DateInputFormat,
+  formatInputDate,
+  inputDateHint,
+  parseInputDate,
+  resolveDateFormat,
+} from "../../i18n/inputFormats";
 import "./map.css";
 import "./cartography.css";
 import "./map-workspace.css";
@@ -89,6 +96,8 @@ const EMPTY_POINTS: MapPoint[] = [];
 const EMPTY_IMAGES: MapImage[] = [];
 type MapResult<T> = { key: string; data: T | null; error: string };
 type DateFields = { from: string; to: string };
+// Keep the format with the draft so changing preferences cannot reinterpret an ambiguous date.
+type DateDraft = DateFields & { format: DateInputFormat };
 type MapPane = "map" | "results";
 type DateError = { field: keyof DateFields | "both"; text: string };
 const reversedDates: DateError = {
@@ -138,7 +147,7 @@ interface MapWorkspace {
   fromDate: string;
   toDate: string;
   datePreset: string;
-  dateDraft?: DateFields;
+  dateDraft?: DateDraft;
   dateEntryError?: DateError;
   albumId: string;
   favoritesOnly?: boolean;
@@ -220,7 +229,12 @@ const MapPage: React.FC<Props> = ({
   const [view, setView] = useState<MapView>(INITIAL_VIEW);
   const [mode, setMode] = useState<"locations" | "journey">("locations");
   const {
-    values: { map_style: mapStyle, map_country_names: showNames, map_online_details: allowDetails },
+    values: {
+      map_style: mapStyle,
+      map_country_names: showNames,
+      map_online_details: allowDetails,
+      date_input_format: dateInputFormat,
+    },
     loading: preferencesLoading,
     failure: preferenceFailure,
     setPreference,
@@ -258,7 +272,7 @@ const MapPage: React.FC<Props> = ({
   const [selectMode, setSelectMode] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [dateDraft, setDateDraft] = useState<DateFields>();
+  const [dateDraft, setDateDraft] = useState<DateDraft>();
   const [dateEntryError, setDateEntryError] = useState<DateError>();
   const [datePreset, setDatePreset] = useState("all");
   const [mapYears, setMapYears] = useState<{ key: string; years: string[] }>();
@@ -488,7 +502,14 @@ const MapPage: React.FC<Props> = ({
     : REGIONS.find((item) => JSON.stringify(item.view) === JSON.stringify(view))?.label || "custom";
   const queryFrom = trip?.day || fromDate;
   const queryTo = trip?.day || toDate;
-  const shownDates = dateDraft ?? { from: formatDay(fromDate), to: formatDay(toDate) };
+  const preferredFormat = useMemo(() => resolveDateFormat(dateInputFormat), [dateInputFormat]);
+  const format = dateDraft?.format ?? preferredFormat;
+  const example = inputDateHint(format);
+  const shownDates = dateDraft ?? {
+    from: formatInputDate(fromDate, format),
+    to: formatInputDate(toDate, format),
+    format,
+  };
   const dates = {
     from_date: queryFrom || undefined,
     to_date: queryTo || undefined,
@@ -1017,9 +1038,9 @@ const MapPage: React.FC<Props> = ({
     hasExtendedResults,
   ]);
 
-  const commitDates = useCallback((draft: DateFields) => {
-    const from = parseMapDate(draft.from);
-    const to = parseMapDate(draft.to);
+  const commitDates = useCallback((draft: DateDraft) => {
+    const from = parseInputDate(draft.from, draft.format);
+    const to = parseInputDate(draft.to, draft.format);
     if (from === null || to === null) {
       setDateEntryError(
         from === null && to === null
@@ -2510,6 +2531,7 @@ const MapPage: React.FC<Props> = ({
             active={active && placesOpen}
             compact={compactLayout}
             searchField={placeInput}
+            format={preferredFormat}
             scope={[
               region && t("allPlaces"),
               dateLabel,
@@ -2708,10 +2730,9 @@ const MapPage: React.FC<Props> = ({
                       <span>{label}</span>
                       <input
                         type="text"
-                        inputMode="numeric"
                         autoComplete="off"
                         maxLength={10}
-                        placeholder={t("datePlaceholder")}
+                        placeholder={example}
                         value={shownDates[field]}
                         aria-invalid={invalid}
                         aria-describedby={`gps-date-help${invalid ? " gps-date-error" : ""}`}
@@ -2726,17 +2747,14 @@ const MapPage: React.FC<Props> = ({
               {(datePreset === "custom" || dateDraft) && (
                 <div className="gps-page__date-actions">
                   <p id="gps-date-help" className="gps-page__date-help">
-                    {t("dateHelp")}
+                    {t("dateHelp", { example })}
                   </p>
                   {dateDraft && (
                     <button
                       type="button"
                       className="secondary-button"
                       onClick={() => {
-                        if (
-                          parseMapDate(dateDraft.from) === "" &&
-                          parseMapDate(dateDraft.to) === ""
-                        )
+                        if (!dateDraft.from.trim() && !dateDraft.to.trim())
                           filterPanel.current
                             ?.querySelector<HTMLSelectElement>('[data-help-anchor="map-period"]')
                             ?.focus();

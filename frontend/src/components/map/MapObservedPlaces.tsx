@@ -2,7 +2,9 @@ import { mapMessage } from "./mapMessages";
 import { useTranslation } from "react-i18next";
 import SearchField from "../shared/SearchField";
 import { useEffect, useMemo, useRef, useState, type RefObject, type KeyboardEvent } from "react";
-import { formatMapDate, parseMapDate } from "./mapDates";
+import { formatMapDate } from "./mapDates";
+import { type DateInputFormat, inputDateHint, parseInputDate } from "../../i18n/inputFormats";
+import DateInput from "../shared/DateInput";
 import { ModeSwitch } from "../shared/ModeSwitch";
 import { Icon } from "../shared/Icon";
 import { API_BASE, apiFetch, readApiError } from "../../utils/api";
@@ -34,6 +36,7 @@ type PlacePage = {
 
 const PAGE_SIZE = 300;
 const RESULTS_PER_PAGE = 30;
+const RESULT_CONTROLS = 'button:enabled, input:enabled:not([type="hidden"], [tabindex="-1"])';
 const coord = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 const nameKey = (value: string) =>
   value
@@ -114,6 +117,7 @@ interface Props {
   active: boolean;
   compact: boolean;
   searchField: RefObject<HTMLInputElement>;
+  format: DateInputFormat;
   scope: string;
   onOpen: () => void;
   onClose: () => void;
@@ -128,10 +132,41 @@ interface Props {
   onSetHome?: (place: TravelHome) => void;
 }
 
+function CalendarSearch({
+  initialDay,
+  onDay,
+  hint,
+}: {
+  initialDay: string;
+  onDay: (day: string) => void;
+  hint: string;
+}) {
+  const { t } = useTranslation("map");
+  const [value, setValue] = useState(initialDay);
+  return (
+    <form
+      className="gps-observed-places__calendar"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (value) onDay(value);
+      }}
+    >
+      {hint && (
+        <p role="status" className="gps-observed-places__hint">
+          {hint}
+        </p>
+      )}
+      <DateInput label={t("captureDay")} name="day" required value={value} onChange={setValue} />
+      <button type="submit">{t("show")}</button>
+    </form>
+  );
+}
+
 export default function MapObservedPlaces({
   active,
   compact,
   searchField,
+  format,
   scope: scopeLabel,
   onOpen,
   onClose,
@@ -153,10 +188,16 @@ export default function MapObservedPlaces({
   const results = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<SearchMode>("place");
   // Place and trip searches share their text. The calendar keeps a separate draft.
-  const [text, setText] = useState("");
-  const [dateText, setDateText] = useState("");
-  const query = mode === "day" ? dateText : text;
-  const setQuery = mode === "day" ? setDateText : setText;
+  const [text, setText] = useState({ value: "", format });
+  const [dateText, setDateText] = useState({ value: "", format });
+  const draft = mode === "day" ? dateText : text;
+  const query = draft.value;
+  const queryFormat = query ? draft.format : format;
+  const example = inputDateHint(queryFormat);
+  const setQuery = (value: string) => {
+    const update = mode === "day" ? setDateText : setText;
+    update({ value, format: queryFormat });
+  };
   const [pages, setPages] = useState<{ latest?: PlacePage; complete?: PlacePage }>({});
   const [manualRequest, setManualRequest] = useState<{ key: string; offset: number }>();
   const [failure, setFailure] = useState<{ key: string; offset: number; message: string }>();
@@ -166,8 +207,9 @@ export default function MapObservedPlaces({
   const requestKey = JSON.stringify([scope, revision]);
   const latest = pages.latest?.scope === scope ? pages.latest : undefined;
   const current = latest?.revision === revision ? latest : undefined;
-  const day = parseMapDate(query);
-  const looksLikeDate = /^(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{8})$/.test(query.trim());
+  const day = parseInputDate(query, queryFormat);
+  const looksLikeDate =
+    Boolean(day) || /^(?:\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2}|\d{8})$/.test(query.trim());
   const selectedMode = mode === "place" && looksLikeDate ? "day" : mode;
   const showPlaces = active && selectedMode === "place";
   const searchTerm = nameKey(query.trim());
@@ -291,8 +333,8 @@ export default function MapObservedPlaces({
 
   const reset = () => {
     setMode("place");
-    setText("");
-    setDateText("");
+    setText({ value: "", format });
+    setDateText({ value: "", format });
     setVisibleLimit(RESULTS_PER_PAGE);
   };
   const chooseDay = (value: string) => {
@@ -306,11 +348,11 @@ export default function MapObservedPlaces({
 
   const switchMode = (next: SearchMode) => {
     if (next === "day" && mode !== "day" && looksLikeDate) {
-      setDateText(query);
-      setText("");
+      setDateText(draft);
+      setText({ value: "", format });
     }
-    if (next === "place" && mode !== "day" && looksLikeDate) setText("");
-    if (mode === "day" && next === "trip" && day) setText(formatMapDate(day, i18n.language));
+    if (next === "place" && mode !== "day" && looksLikeDate) setText({ value: "", format });
+    if (mode === "day" && next === "trip" && day) setText(draft);
     setMode(next);
     setVisibleLimit(RESULTS_PER_PAGE);
     results.current?.scrollTo(0, 0);
@@ -329,10 +371,10 @@ export default function MapObservedPlaces({
       return;
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    if (event.target instanceof HTMLInputElement && event.target.type === "date") return;
+    if (event.target instanceof HTMLInputElement && event.target !== searchField.current) return;
     event.preventDefault();
     if (!active) return onOpen();
-    const rows = Array.from(results.current?.querySelectorAll<HTMLElement>("button, input") ?? []);
+    const rows = Array.from(results.current?.querySelectorAll<HTMLElement>(RESULT_CONTROLS) ?? []);
     const currentIndex = rows.findIndex((row) => row === event.target);
     const next =
       event.key === "ArrowDown"
@@ -354,7 +396,7 @@ export default function MapObservedPlaces({
           selectedMode === "trip"
             ? t("tripPlaceholder")
             : selectedMode === "day"
-              ? t("datePlaceholder")
+              ? example
               : t("placePlaceholder")
         }
         inputRef={searchField}
@@ -367,7 +409,7 @@ export default function MapObservedPlaces({
           else if (day) chooseDay(day);
           else if (showPlaces && searchAll && visible.length && !partialSearch)
             choose(visible[0].place);
-          else results.current?.querySelector<HTMLElement>("button, input")?.focus();
+          else results.current?.querySelector<HTMLElement>(RESULT_CONTROLS)?.focus();
         }}
         onChange={(value) => {
           onOpen();
@@ -417,32 +459,14 @@ export default function MapObservedPlaces({
               {t("showDate", { day: formatMapDate(day, i18n.language) })}
             </button>
           ) : (
-            <form
-              className="gps-observed-places__calendar"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const value = new FormData(event.currentTarget).get("day");
-                if (typeof value === "string" && parseMapDate(value)) chooseDay(value);
-              }}
-            >
-              {searchAll && (
-                <p role="status" className="gps-observed-places__hint">
-                  {looksLikeDate ? t("invalidDay") : t("dateSearchHint")}
-                </p>
-              )}
-              <label>
-                {t("captureDay")}
-                <input
-                  type="date"
-                  name="day"
-                  required
-                  key={searchAll ? "draft" : "current"}
-                  defaultValue={!searchAll && from && from === to ? from : ""}
-                  max="9999-12-31"
-                />
-              </label>
-              <button type="submit">{t("show")}</button>
-            </form>
+            <CalendarSearch
+              key={searchAll ? "draft" : "current"}
+              initialDay={!searchAll && from === to ? from : ""}
+              onDay={chooseDay}
+              hint={
+                searchAll ? t(looksLikeDate ? "invalidDay" : "dateSearchHint", { example }) : ""
+              }
+            />
           ))}
         {selectedMode === "trip" && (
           <>

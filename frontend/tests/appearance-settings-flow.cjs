@@ -54,7 +54,20 @@ module.exports = async function appearanceSettingsFlow(browser, errors, newPage,
       await description.getAttribute("content"),
       require("../src/i18n/common/de.json").appDescription,
     );
+    const dates = appearance.getByRole("combobox", { name: /Datumsformat|Date format/ });
+    const decimals = appearance.getByRole("combobox", {
+      name: /Dezimaltrennzeichen|Decimal separator/,
+    });
+    await dates.selectOption("mdy");
+    await decimals.selectOption("comma");
     await language.selectOption("en");
+    assert.equal(await dates.inputValue(), "mdy");
+    assert.equal(await decimals.inputValue(), "comma");
+    await dates.selectOption("iso");
+    assert.equal(await language.inputValue(), "en");
+    assert.equal(await decimals.inputValue(), "comma");
+    await dates.selectOption("system");
+    await decimals.selectOption("system");
     assert.equal(
       await description.getAttribute("content"),
       require("../src/i18n/common/en.json").appDescription,

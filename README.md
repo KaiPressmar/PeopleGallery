@@ -76,6 +76,8 @@ Open **Help** to start a seven-step tour that highlights the controls as you go.
 
 Choose **System**, **English** or **Deutsch** under **Settings → Appearance → Language**. The language is a preference for this device, not for the shared library. A paired browser has its own language selection. Names, paths and other library data are not translated.
 
+In **Settings → Appearance**, choose **Date format** and **Decimal separator** independently of the language. The examples show the order for date filters in Photos and Map and the separator for photo book dimensions and coordinates. System follows the device. Changing the format keeps saved dates and measurements intact.
+
 Choose **Collapse sidebar**, beside the history arrows, to hide its text labels. **Expand sidebar** brings them back. A navigation item opens that workspace’s default view; choose it again to reset details and filters. **Back** and **Forward** restore the filters and selections of earlier views. In narrow windows, **More** contains **Albums**, **Filenames** and **Settings**.
 
 [Navigation menu in a narrow window](docs/screenshots/navigation-compact.webp)
@@ -101,7 +103,7 @@ The portraits and trip photos in this earlier walkthrough, recorded under the Fa
 
 Choose **Add photos** and select one or more folders. The import button shows how many you selected. While the import runs you can open newly added photos and review existing faces. In **Photos**, search filenames and folder paths, then narrow the results by person, folder or capture date. If you choose several people, all of them must appear in the same photo.
 
-Under **Filters → Date range**, choose a day, range or month. Pick the capture day for a day trip, both endpoints to include the first and last days of a vacation, or a calendar month to include every day in it.
+Open **Filters** to pick an album, folder or saved search. Expand **Media type** for photos or videos. Under **Filters → Date range**, choose a day, range or month. Pick the capture day for a day trip, both endpoints to include the first and last days of a vacation, or a calendar month to include every day in it.
 
 Import JPEG (JPG, JPEG, JFIF), PNG, WebP, AVIF, GIF, TIFF (TIF, TIFF) and BMP images, or MP4, MOV, M4V and WebM videos. GIFs play in the gallery. Face detection uses the first frame of an animated image or the first page of a multipage TIFF. For formats that an older import skipped, open **Photos → Manage folders**, check for new files and import the newly found photos.
 
@@ -111,7 +113,7 @@ The **Timeline** jumps to a month using the file date by which the list is sorte
 
 In **View**, group photos by file year, month or day. Undated files appear under **No date**. When sorted by folder (A–Z or Z–A), use folder names as headings instead. PeopleGallery remembers the two grouping choices separately. Turn off grouping to return to a continuous grid.
 
-The face icon toggles face markers across the grid, galleries and manual face marking. Its arrow lets you choose all faces or assigned faces only; the same options appear under **View → Face markers**. When several unnamed faces would obscure a photo, a single count such as “12 faces” opens that photo in the gallery.
+In **View → Face markers**, show all faces, assigned faces only or no markers. The gallery and manual face marking share this setting. When several unnamed faces would obscure a photo, a single count such as “12 faces” opens that photo in the gallery.
 
 Select a face in a photo or its portrait in **Image details** to assign or mark just that face as unknown. **Open face group** lets you work on the whole group. Editors opened from the grid follow the app’s color scheme; gallery editors retain the gallery’s dark background.
 
@@ -119,7 +121,7 @@ Select a face in a photo or its portrait in **Image details** to assign or mark 
 
 ![Sorting, grouping, thumbnail size and face markers](docs/screenshots/photo-view.webp)
 
-Select two photos and choose **Compare photos**. A profile comparison can also open the two originals directly. Zoom each photo separately or link zoom and position. Narrow windows let you switch between **A** and **B**. Right-click a photo for actions on the current selection. Save recurring photo searches and review filters under **Saved filters**.
+Select two photos and choose **Compare photos**. A profile comparison can also open the two originals directly. Zoom each photo separately or link zoom and position. Narrow windows let you switch between **A** and **B**. Open the three-dot menu on a photo to copy its path or open its folder. Right-click or press **Shift+F10** for actions on the current selection. Save recurring photo searches and review filters under **Saved filters**.
 
 If an original is unavailable, the comparison loads its preview. The other photo remains usable. Retry just the affected image with **Reload original**.
 
@@ -127,9 +129,9 @@ If an original is unavailable, the comparison loads its preview. The other photo
 
 [Photo comparison in a narrow window](docs/screenshots/photo-comparison-compact.webp)
 
-Use **Select photos** to collect photos for an album. The selection toolbar replaces search and filters but keeps the active scope visible. Shift-click selects a range. Open an individual photo with its arrow, then return to the same selection. **Clear selection** clears the marks. Under **More**, choose just the loaded photos or all matching results, including those not yet shown. If there are more than 2,000 matches, the action selects the first 2,000 and says so. Cancel loading to keep your previous selection.
+Use **Select photos** to collect photos for an album. The selection toolbar replaces search and filters but keeps the active scope visible. Shift-click selects a range. Open an individual photo with its arrow, then return to the same selection. **Clear selection** clears the marks. The toolbar shows the selected count and total. Select all matches directly, including those still loading, or use **More** to select only loaded photos. Press **Escape** to exit selection. If there are more than 2,000 matches, the action selects the first 2,000 and says so. Cancel loading to keep your previous selection.
 
-Use the heart on a tile or **Favorite** in the gallery; the **F** key also toggles a favorite in the gallery. To change several photos, select them and use the toolbar or right-click menu. **Favorites**, next to the album filter, shows only favorites and combines with text, people, folders, date ranges and albums. Save that combination as a filter. Person profiles, the map and image or content searches can also show only favorites. Favorites are local to your library and are not synced through shared folders.
+Use the heart on a tile or **Favorite** in the gallery; the **F** key also toggles a favorite in the gallery. To change several photos, select them and use the toolbar or right-click menu. **Favorites**, beside **Filters**, shows only favorites and combines with text, people, folders, date ranges and albums. Save that combination as a filter. Person profiles, the map and image or content searches can also show only favorites. Favorites are local to your library and are not synced through shared folders.
 
 ![Show favorites in the photo grid](docs/screenshots/photo-favorites.webp)
 
@@ -457,7 +459,7 @@ Open trip discovery to search by place and trip year, then choose the order of s
 
 ### Find and create albums
 
-Open **Albums** in the sidebar or under **More** in a narrow window. Search by part of the title or trip name and either the first or last year of the trip. Manage albums to rename or delete one. Filter to trip albums or photo book drafts. The cover opens the album’s photos, the map action opens its stops, and the draft action opens the editor. Back restores your filtered directory. When already searching in Photos, the album filter narrows the current search. On small screens open **All albums** for the collection picker.
+Open **Albums** in the sidebar or under **More** in a narrow window. Search by part of the title or trip name and either the first or last year of the trip. Manage albums to rename or delete one. Filter to trip albums or photo book drafts. The cover opens the album’s photos, the map action opens its stops, and the draft action opens the editor. Back restores your filtered directory. Use **Photos → Filters → Album filter** to narrow the current search. On small screens open **All albums** for the collection picker.
 
 ![Browse photo and trip albums](docs/screenshots/albums.webp)
 

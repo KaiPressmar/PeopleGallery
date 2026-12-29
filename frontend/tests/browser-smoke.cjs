@@ -349,6 +349,13 @@ async function previewFlow(browser, errors) {
     const touchPage = await newPage(browser, 390, 844, errors, { hasTouch: true, isMobile: true });
     try {
       await touchPage.goto(`${webBase}/#/bilder`);
+      const actions = touchPage.getByRole("button", { name: /^Fotoaktionen · / }).first();
+      await actions.tap();
+      const photoMenu = touchPage.getByRole("menu", { name: "Fotoaktionen" });
+      await photoMenu.getByRole("menuitem", { name: "Dateipfad kopieren" }).waitFor();
+      await photoMenu.getByRole("menuitem", { name: "Im Ordner anzeigen" }).waitFor();
+      await touchPage.keyboard.press("Escape");
+      await actions.and(touchPage.locator(":focus")).waitFor();
       await touchPage.locator(".image-gallery-card__open").first().tap();
       await touchPage.getByRole("dialog", { name: "Bildansicht" }).waitFor();
     } finally {
@@ -2180,13 +2187,13 @@ async function pagedLibraryFacesFlow(browser, errors) {
     await visibility.click();
     assert.equal(await gallery.locator(".hologram-box").count(), 0);
     await gallery.getByRole("button", { name: "Galerie schließen" }).click();
-    const gridToggle = page.getByRole("button", { name: "Gesichtsmarkierungen", exact: true });
-    assert.equal(await gridToggle.getAttribute("aria-pressed"), "false");
+    await page.getByRole("button", { name: "Ansicht", exact: true }).click();
+    const markers = page.getByRole("group", { name: "Gesichtsmarkierungen", exact: true });
+    await markers.getByRole("button", { name: "Keine Markierungen", pressed: true }).waitFor();
     assert.equal(await card.locator(".hologram-box").count(), 0);
-    await gridToggle.click();
-    await page.getByRole("button", { name: "Angezeigte Gesichter" }).click();
-    await page.getByRole("button", { name: "Nur zugeordnete Gesichter", pressed: true }).waitFor();
-    await page.getByRole("button", { name: "Alle Gesichter", exact: true }).click();
+    await markers.getByRole("button", { name: "Nur zugeordnete Gesichter" }).click();
+    await markers.getByRole("button", { name: "Alle Gesichter", exact: true }).click();
+    await page.keyboard.press("Escape");
     await scrollToCard(target.id);
     await card.scrollIntoViewIfNeeded();
     await box.waitFor();
@@ -3033,7 +3040,7 @@ async function responsiveFlow(browser, errors) {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(`${webBase}/#/bilder`);
     await page.locator("[data-image-id]").first().waitFor();
-    await page.getByText("85 Bilder", { exact: true }).first().waitFor();
+    await page.getByText("85 Bilder", { exact: true }).filter({ visible: true }).first().waitFor();
     const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
     assert.ok(await nav.evaluate((element) => element.scrollWidth <= element.clientWidth));
     await page.getByRole("button", { name: "Bilder hinzufügen", exact: true }).waitFor();

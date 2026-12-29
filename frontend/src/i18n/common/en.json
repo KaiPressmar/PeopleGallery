@@ -1,4 +1,13 @@
 {
+  "dateFormat": "Date format",
+  "decimalSeparator": "Decimal separator",
+  "comma": "Comma",
+  "decimalPoint": "Point",
+  "formatsHint": "These formats apply to search dates, photo book dimensions and coordinates independently of the language.",
+  "formatSaveFailed": "Could not save your input formats.",
+  "invalidInputDate": "Enter a valid date, for example {{example}}.",
+  "inputDateExample": "Example entry – {{example}}",
+  "openDatePicker": "Open calendar",
   "appDescription": "Find photos by person on your PC.",
   "language": "Language",
   "system": "System",

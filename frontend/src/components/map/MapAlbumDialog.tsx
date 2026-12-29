@@ -17,6 +17,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { systemLocale } from "../../i18n/inputFormats";
+import { useUiPreferences } from "../../hooks/useUiPreferences";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { beginOperationActivity } from "../import/operationActivity";
 import { mapViewportWidth, subscribeToMapViewport } from "./mapViewport";
@@ -304,6 +306,26 @@ function albumPeriod(opening: MapAlbumOpening, locale: string) {
   return undefined;
 }
 
+// Keep editable values ungrouped and preserve intermediate input such as "12,".
+function useBookDecimals() {
+  const { decimal_separator: separator } = useUiPreferences().values;
+  const locale = separator === "system" ? systemLocale() : separator === "comma" ? "de" : "en";
+  const millimeters = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }),
+    [locale],
+  );
+  const comma = millimeters.format(1.5).includes(",");
+  const display = (value: string) => value.replace(/[.,]/g, comma ? "," : ".");
+  const pair = (latitude: string, longitude: string) =>
+    [display(latitude), display(longitude)].join(comma ? "; " : ", ");
+  return { display, pair, millimeters };
+}
+
+// A text field must reject non-decimal Number() forms such as hexadecimal.
+function millimeterValue(value: string) {
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : Number.NaN;
+}
+
 export default function MapAlbumDialog({
   opening: initialOpening,
   onClose,
@@ -314,10 +336,7 @@ export default function MapAlbumDialog({
   onSaveDraft?: (draft: AlbumDraft) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation("map");
-  const millimeters = useMemo(
-    () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }),
-    [i18n.language],
-  );
+  const { display, pair, millimeters } = useBookDecimals();
   const dialog = useRef<HTMLElement>(null);
   const previewArea = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -473,8 +492,8 @@ export default function MapAlbumDialog({
     () =>
       sizeUnit === "mm"
         ? {
-            width: Math.round((Number(width) * dpi) / MM_PER_INCH),
-            height: Math.round((Number(height) * dpi) / MM_PER_INCH),
+            width: Math.round((millimeterValue(width) * dpi) / MM_PER_INCH),
+            height: Math.round((millimeterValue(height) * dpi) / MM_PER_INCH),
           }
         : { width: Number(width), height: Number(height) },
     [dpi, height, sizeUnit, width],
@@ -1071,7 +1090,7 @@ export default function MapAlbumDialog({
   const changeSizeUnit = (unit: "px" | "mm") => {
     if (unit === sizeUnit) return;
     const convert = (value: string, pixels: number) =>
-      value
+      value && Number.isFinite(pixels)
         ? String(unit === "px" ? pixels : Number(((pixels * MM_PER_INCH) / dpi).toFixed(2)))
         : "";
     setWidth(convert(width, dimensions.width));
@@ -1707,14 +1726,14 @@ export default function MapAlbumDialog({
                     <label>
                       {t("book.width", { unit: sizeUnit })}
                       <input
-                        type="number"
+                        type={sizeUnit === "mm" ? "text" : "number"}
                         inputMode={sizeUnit === "mm" ? "decimal" : "numeric"}
-                        min={sizeUnit === "px" ? 1200 : 0}
+                        min={sizeUnit === "px" ? 1200 : undefined}
                         max={sizeUnit === "px" ? 4800 : undefined}
-                        step={sizeUnit === "px" ? 1 : 0.01}
-                        value={width}
+                        step={sizeUnit === "px" ? 1 : undefined}
+                        value={sizeUnit === "mm" ? display(width) : width}
                         onChange={(event) => {
-                          setWidth(event.target.value);
+                          setWidth(event.target.value.replace(",", "."));
                         }}
                         aria-invalid={!size}
                         aria-describedby={!size ? "gps-album-dimensions-error" : undefined}
@@ -1723,14 +1742,14 @@ export default function MapAlbumDialog({
                     <label>
                       {t("book.height", { unit: sizeUnit })}
                       <input
-                        type="number"
+                        type={sizeUnit === "mm" ? "text" : "number"}
                         inputMode={sizeUnit === "mm" ? "decimal" : "numeric"}
-                        min={sizeUnit === "px" ? 1200 : 0}
+                        min={sizeUnit === "px" ? 1200 : undefined}
                         max={sizeUnit === "px" ? 4800 : undefined}
-                        step={sizeUnit === "px" ? 1 : 0.01}
-                        value={height}
+                        step={sizeUnit === "px" ? 1 : undefined}
+                        value={sizeUnit === "mm" ? display(height) : height}
                         onChange={(event) => {
-                          setHeight(event.target.value);
+                          setHeight(event.target.value.replace(",", "."));
                         }}
                         aria-invalid={!size}
                         aria-describedby={!size ? "gps-album-dimensions-error" : undefined}
@@ -2391,7 +2410,7 @@ export default function MapAlbumDialog({
                           <p>
                             {stopOverrides[id].hidden ? t("book.hidden") : t("book.moved")}
                             {stopOverrides[id].latitude !== undefined &&
-                              ` · ${stopOverrides[id].latitude}, ${stopOverrides[id].longitude}`}
+                              ` · ${pair(String(stopOverrides[id].latitude), String(stopOverrides[id].longitude))}`}
                           </p>
                           <button
                             type="button"
@@ -2520,8 +2539,8 @@ export default function MapAlbumDialog({
                       />
                     </label>
                     <p>
-                      {t("book.detectedPosition")} {stopToName.latitude.toFixed(5)},{" "}
-                      {stopToName.longitude.toFixed(5)}
+                      {t("book.detectedPosition")}{" "}
+                      {pair(stopToName.latitude.toFixed(5), stopToName.longitude.toFixed(5))}
                     </p>
                     <fieldset
                       className="gps-album-dialog__stop-overrides"
@@ -2804,6 +2823,7 @@ function PrintStopPosition({
   const { t } = useTranslation("map");
   const errorId = useId();
   const applyButton = useRef<HTMLButtonElement>(null);
+  const { display, pair } = useBookDecimals();
   const [north, setNorth] = useState(String(latitude));
   const [east, setEast] = useState(String(longitude));
   const [invalid, setInvalid] = useState(false);
@@ -2851,7 +2871,7 @@ function PrintStopPosition({
                 <option value="">{t("book.useSuggested")}</option>
                 {suggestions.map(([lat, lon, name], index) => (
                   <option key={index} value={index}>
-                    {name} · {lat.toFixed(2)}, {lon.toFixed(2)}
+                    {name} · {pair(lat.toFixed(2), lon.toFixed(2))}
                   </option>
                 ))}
               </select>
@@ -2866,7 +2886,7 @@ function PrintStopPosition({
         <input
           type="text"
           inputMode="decimal"
-          value={north}
+          value={display(north)}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
           onChange={(event) => {
@@ -2880,7 +2900,7 @@ function PrintStopPosition({
         <input
           type="text"
           inputMode="decimal"
-          value={east}
+          value={display(east)}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
           onChange={(event) => {

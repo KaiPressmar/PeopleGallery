@@ -94,6 +94,17 @@ class UiPreferencesTest(unittest.TestCase):
         self.update({"map_style": "satellite"})
         self.assertIs(self.read()["map_online_details"], False)
 
+    def test_input_formats_are_independent_installation_preferences(self):
+        self.update({"date_input_format": "dmy"})
+        self.update({"decimal_separator": "point"})
+        self.assertEqual(self.read(), {"date_input_format": "dmy", "decimal_separator": "point"})
+        for key in ("date_input_format", "decimal_separator"):
+            with self.assertRaises(HTTPException) as raised:
+                self.update({key: "de"})
+            self.assertEqual(raised.exception.status_code, 422)
+        self.update({"date_input_format": "system"})
+        self.assertEqual(self.read()["decimal_separator"], "point")
+
     def test_photo_grouping_preferences_are_independent(self):
         self.update({"photo_folder_grouping": True})
         for mode in ("none", "year", "month", "day"):

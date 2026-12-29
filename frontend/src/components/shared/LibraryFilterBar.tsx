@@ -97,6 +97,8 @@ interface LibraryFilterBarProps {
   onFaceStatusesChange?: (statuses: string[]) => void;
   onResetFilters?: () => void;
   photoSearch?: React.ReactNode;
+  filterButtonRef?: React.RefObject<HTMLButtonElement>;
+  albumFilter?: { name?: string; onOpen: () => void };
   photoSelectionActive?: boolean;
   actions?: React.ReactNode;
   photoTools?: React.ReactNode;
@@ -130,6 +132,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   onFaceStatusesChange,
   onResetFilters,
   photoSearch,
+  filterButtonRef,
+  albumFilter,
   photoSelectionActive = false,
   actions,
   photoTools,
@@ -155,7 +159,8 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
   const chipButtons = useRef(new Map<string, HTMLButtonElement>());
   const filtersId = useId();
   const filtersPanel = useRef<HTMLDivElement>(null);
-  const filtersToggle = useRef<HTMLButtonElement>(null);
+  const fallbackToggle = useRef<HTMLButtonElement>(null);
+  const filtersToggle = filterButtonRef ?? fallbackToggle;
   const photoPanel = Boolean(photoSearch);
   useBoundedPanel(filtersOpen, filtersToggle, filtersPanel);
 
@@ -181,7 +186,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       document.removeEventListener("pointerdown", dismissOutside);
       document.removeEventListener("focusin", dismissOutside);
     };
-  }, [filtersOpen]);
+  }, [filtersOpen, filtersToggle]);
 
   const dismissFilters = () => {
     filtersToggle.current?.focus({ preventScroll: true });
@@ -403,6 +408,151 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       }}
     />
   );
+  const peopleOptions = (
+    <div className="filter-bar__person-options">
+      <div
+        className="filter-bar__chips"
+        role="group"
+        aria-label={t("filterPeople")}
+        onKeyDown={moveChipFocus}
+        onFocus={(event) => {
+          const name = chipOrder.find(
+            (entry) => chipButtons.current.get(entry) === (event.target as Element),
+          );
+          if (name !== undefined) setRovingChip(name);
+        }}
+      >
+        <div className="filter-person-heading">
+          <span className="filter-bar__row-label">{t("people")}</span>
+          {selectedPersons.length > 0 && (
+            <span>
+              {selectedPersons.length === 1
+                ? copy("show1Selected")
+                : copy("allValueInOnePhoto", { value: selectedPersons.length })}
+            </span>
+          )}
+        </div>
+        {orderedPersons.length > 4 && (
+          <SearchField
+            className="filter-bar__person-search"
+            label={t("searchPeople")}
+            clearLabel={t("clearPeople")}
+            onChange={(value) => {
+              setPersonLimit(PERSON_BATCH);
+              setSearch(value);
+            }}
+            value={search}
+          />
+        )}
+        <div className="filter-person-list">
+          <button
+            ref={chipRef("")}
+            tabIndex={chipStop === "" ? 0 : -1}
+            className={
+              selectedPersons.length === 0
+                ? "person-filter__chip person-filter__chip--active"
+                : "person-filter__chip"
+            }
+            onClick={() => onPersonsChange([])}
+            aria-pressed={selectedPersons.length === 0}
+            aria-label={t("allPeople")}
+            type="button"
+          >
+            {t("all")}
+          </button>
+
+          {showUnassignedChip && (
+            <button
+              ref={chipRef(UNASSIGNED_FILTER_VALUE)}
+              tabIndex={chipStop === UNASSIGNED_FILTER_VALUE ? 0 : -1}
+              className={`person-filter__chip${
+                selectedSet.has(UNASSIGNED_FILTER_VALUE) ? " person-filter__chip--active" : ""
+              }`}
+              onClick={() => togglePerson(UNASSIGNED_FILTER_VALUE)}
+              aria-pressed={selectedSet.has(UNASSIGNED_FILTER_VALUE)}
+              title={t("unassignedFaces")}
+              type="button"
+            >
+              {t("unassigned")}
+            </button>
+          )}
+          {visiblePersons.map((person) => {
+            const names = chipNames(person);
+            return (
+              <button
+                key={person}
+                ref={chipRef(person)}
+                tabIndex={chipStop === person ? 0 : -1}
+                onClick={() => togglePerson(person)}
+                aria-pressed={selectedSet.has(person)}
+                className={`person-filter__chip${
+                  selectedSet.has(person) ? " person-filter__chip--active" : ""
+                }`}
+                title={names.title}
+                aria-label={names.title ? names.accessible : undefined}
+                type="button"
+              >
+                {names.label}
+              </button>
+            );
+          })}
+
+          {additionalCount > 0 && (
+            <button
+              className="person-filter__chip person-filter__chip--more"
+              onClick={() => setPersonLimit((limit) => limit + PERSON_BATCH)}
+              type="button"
+            >
+              {Math.min(additionalCount, PERSON_BATCH)} {copy("showMore")}
+            </button>
+          )}
+
+          {query && filteredPersons.length === 0 && (
+            <span className="filter-bar__hint">
+              {copy("noPersonMatches")}
+              {search}“.
+            </span>
+          )}
+        </div>
+      </div>
+
+      {faceStatuses && onFaceStatusesChange && (
+        <div className="filter-bar__archive">
+          <span className="filter-bar__row-label">
+            {REVIEW_TERMS.archivedFaces.label}
+            {faceStatuses.length > 0 && ` (${faceStatuses.length})`}
+          </span>
+          <div
+            className="filter-bar__categories"
+            role="group"
+            aria-label={REVIEW_TERMS.archivedFaces.label}
+          >
+            {STATUS_FILTERS.map((status) => {
+              const isActive = faceStatuses.includes(status.value);
+              return (
+                <button
+                  key={status.value}
+                  className={`person-filter__chip${isActive ? " person-filter__chip--active" : ""}`}
+                  onClick={() =>
+                    onFaceStatusesChange(
+                      isActive
+                        ? faceStatuses.filter((entry) => entry !== status.value)
+                        : [...faceStatuses, status.value],
+                    )
+                  }
+                  title={status.hint}
+                  aria-pressed={isActive}
+                  type="button"
+                >
+                  {status.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
   const filterToggle = (
     <button
       ref={filtersToggle}
@@ -415,9 +565,7 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
       aria-expanded={filtersOpen}
       aria-controls={filtersId}
       aria-description={
-        activeFilterCount > 0
-          ? countWithLabel(activeFilterCount, "aktiver Filter", "aktive Filter")
-          : undefined
+        activeFilterCount > 0 ? copy("filterCountActive", { count: activeFilterCount }) : undefined
       }
       onClick={() => setFiltersOpen((open) => !open)}
     >
@@ -484,11 +632,15 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
               </span>
             )}
           </strong>
+          {photoPanel && resultCount !== null && !resultsUnavailable && (
+            <span className="photo-filter-count">
+              {countWithLabel(resultCount, resultSingular, resultNoun, i18n.language)}
+            </span>
+          )}
           <button type="button" className="filter-bar__control" onClick={dismissFilters}>
             {t("close")}
           </button>
         </div>
-        {dateFilter}
         <div className="filter-bar__tools">
           <button
             type="button"
@@ -501,153 +653,45 @@ const LibraryFilterBar: React.FC<LibraryFilterBarProps> = ({
             {t("folder")}
             {selectedFolderCount > 0 && <b>{selectedFolderCount}</b>}
           </button>
+          {albumFilter && (
+            <button
+              type="button"
+              className="filter-bar__control"
+              aria-label={t("albumFilter")}
+              title={t("searchOneAlbum")}
+              aria-description={albumFilter.name || t("limitThisSearchToOneAlbum")}
+              aria-haspopup="dialog"
+              onClick={() => {
+                dismissFilters();
+                albumFilter.onOpen();
+              }}
+            >
+              <Icon name="album" />
+              {t("albumFilter")}
+              {albumFilter.name && <span className="photo-filter-album">{albumFilter.name}</span>}
+            </button>
+          )}
           {photoTools}
         </div>
-        <div className="filter-bar__person-options">
-          <div
-            className="filter-bar__chips"
-            role="group"
-            aria-label={t("filterPeople")}
-            onKeyDown={moveChipFocus}
-            onFocus={(event) => {
-              const name = chipOrder.find(
-                (entry) => chipButtons.current.get(entry) === (event.target as Element),
-              );
-              if (name !== undefined) setRovingChip(name);
-            }}
-          >
-            <div className="filter-person-heading">
-              <span className="filter-bar__row-label">{t("people")}</span>
-              {selectedPersons.length > 0 && (
-                <span>
-                  {selectedPersons.length === 1
-                    ? copy("show1Selected")
-                    : copy("allValueInOnePhoto", { value: selectedPersons.length })}
-                </span>
-              )}
-            </div>
-            {orderedPersons.length > 4 && (
-              <SearchField
-                className="filter-bar__person-search"
-                label={t("searchPeople")}
-                clearLabel={t("clearPeople")}
-                onChange={(value) => {
-                  setPersonLimit(PERSON_BATCH);
-                  setSearch(value);
-                }}
-                value={search}
-              />
-            )}
-            <div className="filter-person-list">
-              <button
-                ref={chipRef("")}
-                tabIndex={chipStop === "" ? 0 : -1}
-                className={
-                  selectedPersons.length === 0
-                    ? "person-filter__chip person-filter__chip--active"
-                    : "person-filter__chip"
-                }
-                onClick={() => onPersonsChange([])}
-                aria-pressed={selectedPersons.length === 0}
-                aria-label={t("allPeople")}
-                type="button"
-              >
-                {t("all")}
-              </button>
-
-              {showUnassignedChip && (
-                <button
-                  ref={chipRef(UNASSIGNED_FILTER_VALUE)}
-                  tabIndex={chipStop === UNASSIGNED_FILTER_VALUE ? 0 : -1}
-                  className={`person-filter__chip${
-                    selectedSet.has(UNASSIGNED_FILTER_VALUE) ? " person-filter__chip--active" : ""
-                  }`}
-                  onClick={() => togglePerson(UNASSIGNED_FILTER_VALUE)}
-                  aria-pressed={selectedSet.has(UNASSIGNED_FILTER_VALUE)}
-                  title={t("unassignedFaces")}
-                  type="button"
-                >
-                  {t("unassigned")}
-                </button>
-              )}
-              {visiblePersons.map((person) => {
-                const names = chipNames(person);
-                return (
-                  <button
-                    key={person}
-                    ref={chipRef(person)}
-                    tabIndex={chipStop === person ? 0 : -1}
-                    onClick={() => togglePerson(person)}
-                    aria-pressed={selectedSet.has(person)}
-                    className={`person-filter__chip${
-                      selectedSet.has(person) ? " person-filter__chip--active" : ""
-                    }`}
-                    title={names.title}
-                    aria-label={names.title ? names.accessible : undefined}
-                    type="button"
-                  >
-                    {names.label}
-                  </button>
-                );
-              })}
-
-              {additionalCount > 0 && (
-                <button
-                  className="person-filter__chip person-filter__chip--more"
-                  onClick={() => setPersonLimit((limit) => limit + PERSON_BATCH)}
-                  type="button"
-                >
-                  {Math.min(additionalCount, PERSON_BATCH)} {copy("showMore")}
-                </button>
-              )}
-
-              {query && filteredPersons.length === 0 && (
-                <span className="filter-bar__hint">
-                  {copy("noPersonMatches")}
-                  {search}“.
-                </span>
-              )}
-            </div>
-          </div>
-
-          {faceStatuses && onFaceStatusesChange && (
-            <div className="filter-bar__archive">
-              <span className="filter-bar__row-label">
-                {REVIEW_TERMS.archivedFaces.label}
-                {faceStatuses.length > 0 && ` (${faceStatuses.length})`}
+        {dateFilter}
+        {photoPanel ? (
+          <details className="photo-filter-section" open>
+            <summary>
+              {copy("peopleAndFaces")}
+              <span>
+                {[
+                  ...selectedPersons.map((name) =>
+                    name === UNASSIGNED_FILTER_VALUE ? t("unassigned") : labelOf(name),
+                  ),
+                  ...activeStatuses.map((status) => status.label),
+                ].join(", ") || t("all")}
               </span>
-              <div
-                className="filter-bar__categories"
-                role="group"
-                aria-label={`${REVIEW_TERMS.archivedFaces.label} filtern`}
-              >
-                {STATUS_FILTERS.map((status) => {
-                  const isActive = faceStatuses.includes(status.value);
-                  return (
-                    <button
-                      key={status.value}
-                      className={`person-filter__chip${
-                        isActive ? " person-filter__chip--active" : ""
-                      }`}
-                      onClick={() =>
-                        onFaceStatusesChange(
-                          isActive
-                            ? faceStatuses.filter((entry) => entry !== status.value)
-                            : [...faceStatuses, status.value],
-                        )
-                      }
-                      title={status.hint}
-                      aria-pressed={isActive}
-                      type="button"
-                    >
-                      {status.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+            </summary>
+            {peopleOptions}
+          </details>
+        ) : (
+          peopleOptions
+        )}
       </div>
       {photoPanel ? (
         <>

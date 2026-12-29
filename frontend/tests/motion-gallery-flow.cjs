@@ -139,6 +139,7 @@ module.exports = async function motionGalleryFlow(browser, errors, newPage, webB
     });
     await page.goto(`${webBase}/#/bilder`);
     await page.getByRole("button", { name: "Filter", exact: true }).click();
+    await page.locator("summary").filter({ hasText: "Medientyp" }).click();
     await page
       .getByRole("group", { name: "Medientyp" })
       .getByRole("button", { name: "Videos", exact: true })

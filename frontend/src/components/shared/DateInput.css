@@ -1,0 +1,51 @@
+.calendar-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: var(--font-control);
+}
+.calendar-field__controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.calendar-field__controls input[type="text"] {
+  width: 9rem;
+  min-width: 0;
+}
+.calendar-field__controls:has(.calendar-field__open) input[type="text"] {
+  padding-inline-end: 38px;
+  width: 10rem;
+}
+.app-shell .calendar-field__controls .calendar-field__open {
+  position: absolute;
+  inset-inline-end: 1px;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--theme-action);
+  border: 0;
+  background: transparent;
+}
+.app-shell .calendar-field__controls .calendar-field__open:hover {
+  background: var(--theme-group);
+}
+.app-shell .calendar-field__controls input.calendar-field__picker {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.calendar-field [role="alert"] {
+  color: var(--theme-danger);
+  max-width: 22ch;
+}

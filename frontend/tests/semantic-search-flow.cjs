@@ -140,6 +140,7 @@ module.exports = async function semanticSearchFlow(browser, errors, newPage, web
       }),
     );
     await page.goto(`${webBase}/#/bilder`);
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
     await page.getByRole("button", { name: "Albumfilter", exact: true }).click();
     await page
       .getByRole("button", { name: "Album Inhaltssuche Testalbum anzeigen", exact: true })

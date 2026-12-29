@@ -6,11 +6,13 @@
   inset-inline: 0;
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.75rem;
   margin: 0;
   color: var(--theme-text);
   font-size: var(--font-section);
-  font-weight: 600;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
 .image-window__heading span {
@@ -461,6 +463,7 @@
 }
 
 .image-gallery-card {
+  container-type: size;
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -493,14 +496,17 @@
   .image-gallery-card__open {
     transition: box-shadow var(--dur-fast) var(--ease);
   }
-  .image-gallery-card:not(.image-gallery-card--selected) .image-gallery-card__open:enabled:hover {
+  .image-gallery-card:not(.image-gallery-card--selected)
+    .image-gallery-card__open:enabled:hover:not(:focus-visible) {
     box-shadow:
       inset 0 0 0 1px var(--media-focus-dark),
       inset 0 0 0 2px var(--media-focus-light);
   }
 }
 
-.image-gallery-card__open:focus-visible ~ .image-open-cue {
+.image-gallery-card:not(:has(.hologram-count-chip))
+  .image-gallery-card__open:focus-visible
+  ~ .image-open-cue {
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
 }
@@ -542,20 +548,71 @@
   inset-block-end: 36px;
 }
 
-.image-gallery-card__retry {
+.image-gallery-card__loading,
+.image-gallery-card__error {
   position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px;
+  color: var(--theme-text-secondary);
+  font-size: var(--font-meta);
+  text-align: center;
+  pointer-events: none;
+}
+
+.image-gallery-card__error {
   z-index: 6;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 16px);
+  padding-block-start: 42px;
+}
+
+.image-gallery-card__retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
   min-height: 44px;
+  pointer-events: auto;
+}
+
+@container (max-width: 210px) or (max-height: 165px) {
+  .image-gallery-card__retry {
+    inline-size: 44px;
+    padding: 0;
+  }
+
+  .image-gallery-card__retry span {
+    display: none;
+  }
+}
+
+@container (max-height: 130px) {
+  .image-gallery-card__error > span,
+  .image-gallery-card__loading {
+    font-size: 0;
+  }
+
+  .image-gallery-card__error {
+    gap: 0;
+    padding-block: 0;
+  }
 }
 
 .image-gallery-card__open:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -3px;
+  outline: 3px solid var(--media-focus-light);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 7px var(--media-focus-dark);
+}
+
+.image-gallery-card--selected .image-gallery-card__open:focus-visible {
+  outline-offset: -9px;
+  box-shadow:
+    inset 0 0 0 4px var(--theme-action),
+    inset 0 0 0 11px var(--media-focus-dark);
 }
 
 .image-gallery-card__open[aria-pressed] {
@@ -654,14 +711,88 @@
 }
 
 .image-gallery-card .hologram-label {
+  z-index: 75;
   backdrop-filter: none;
 }
 
-@media (hover: none) and (pointer: coarse) {
-  .image-gallery-card .image-file-actions {
-    display: none;
+/* Subdue the frame while leaving the name and the full face target intact. */
+.image-gallery-card
+  .hologram-overlay:not(:hover, :focus-within, [data-preview])
+  .hologram-box::before {
+  --arm: min(24px, 22%);
+  opacity: 0.8;
+}
+
+.image-gallery-card__actions {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  z-index: 74;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 50%;
+  color: var(--media-focus-light);
+  background: rgb(10 10 16 / 0.7);
+  cursor: pointer;
+}
+
+.image-gallery-card__actions:is(:hover, [aria-expanded="true"]) {
+  background: var(--media-focus-dark);
+}
+
+.image-gallery-card__actions:focus-visible {
+  outline: 2px solid var(--media-focus-light);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .image-gallery-card:not(:hover, :focus-within)
+    .image-gallery-card__actions[aria-expanded="false"] {
+    opacity: 0;
+    pointer-events: none;
   }
 }
+
+@media (pointer: coarse) {
+  .image-gallery-card__actions,
+  .image-gallery-card .favorite-toggle--overlay {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+.image-gallery-card .image-location-count {
+  max-width: calc(100% - 72px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-shell--photos .empty-image-state {
+  margin-block-start: 0;
+  padding: 1rem;
+  min-height: clamp(8rem, 26dvh, 18rem);
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--theme-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.app-shell--photos .empty-image-state :is(h3, p) {
+  margin: 0;
+}
+
+.app-shell--photos .empty-image-state p {
+  max-inline-size: 55ch;
+  font-size: var(--font-control);
+  line-height: 1.5;
+}
+
 .collection-start__albums {
   min-height: 36px;
   padding-inline: 0.65rem;
@@ -759,7 +890,7 @@
 
 @media (min-width: 1041px) {
   :root:not([data-workspace-compact]) .app-shell--photos .filter-bar.filter-bar--photos {
-    grid-template-columns: minmax(0, min(35%, 38rem)) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, min(42%, 38rem)) auto minmax(0, 1fr);
     grid-template-areas:
       "search toggle actions"
       "matching matching matching";
@@ -770,7 +901,7 @@
   :root:not([data-workspace-compact])
     .app-shell--photos
     .filter-bar.filter-bar--photos:not(:has(.library-active-filters)) {
-    grid-template-columns: minmax(0, min(35%, 38rem)) auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, min(42%, 38rem)) auto minmax(0, 1fr) auto;
     grid-template-areas: "search toggle actions matching";
   }
 }
@@ -799,8 +930,8 @@
 
 :root[data-workspace-tight] .app-shell--photos .filter-bar--photos > .filter-bar__panel {
   /* Keep the image grid in place while making room to edit dates and search names. */
-  inset-block: -3rem auto;
-  max-block-size: clamp(9rem, calc(100dvh / var(--app-view-scale, 1) - 18rem), 32rem);
+  inset-block: 0 auto;
+  max-block-size: clamp(110px, calc(100dvh / var(--app-view-scale, 1) - 325px), 30rem);
   scroll-padding-block-start: 3.75rem;
 }
 
@@ -878,7 +1009,7 @@
 }
 
 /* Short controls keep room to type at narrow widths or large text sizes. */
-@container (max-width: 16rem) {
+@container (max-width: 20rem) {
   .app-shell--photos .filter-bar--photos .photo-library-search__modes > button {
     inline-size: 44px;
     min-height: 44px;
@@ -934,7 +1065,9 @@
   z-index: 100;
   display: grid;
   width: 222px;
-  max-width: calc(100vw - 8px);
+  max-width: calc(100vw / var(--app-view-scale, 1) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px;
   border: 1px solid var(--border-solid);
   border-radius: var(--radius-sm);
@@ -953,12 +1086,18 @@
   text-align: start;
 }
 
+@media (pointer: coarse) {
+  .photo-context-menu > button {
+    min-height: 44px;
+  }
+}
+
 .photo-context-menu > button:hover,
 .photo-context-menu > button:focus-visible {
   background: var(--surface-2);
 }
 
-/* Favorite heart: bottom-right (top-right holds the location count, top-left the file actions). */
+/* Keep the favorite opposite the photo menu. */
 .image-gallery-card__favorite {
   position: absolute;
   inset-block-end: 10px;
@@ -1019,11 +1158,7 @@
 }
 
 /* Narrow cards: keep the open cue's arrow only, so it never overlaps the heart (bottom-right). */
-.image-gallery-card {
-  container-type: inline-size;
-}
-
-@container (max-width: 220px) {
+@container (max-width: 260px) {
   .image-open-cue > span:not(.image-open-cue__icon) {
     display: none;
   }
@@ -1215,26 +1350,18 @@
 :root[data-workspace-tight] .filter-bar__browse-actions .review-action-popover > button span {
   display: none;
 }
-:root[data-workspace-tight]
-  .filter-bar__browse-actions
-  :is(.filter-bar__control--favorites, .filter-bar__control--album)
-  > span {
+:root[data-workspace-tight] .filter-bar__browse-actions .filter-bar__control--favorites > span {
   display: none;
 }
 :root[data-workspace-tight]
   .filter-bar__browse-actions
-  :is(
-    .filter-bar__control--favorites,
-    .filter-bar__control--album,
-    .review-action-popover > button
-  ) {
+  :is(.filter-bar__control--favorites, .review-action-popover > button) {
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
 }
 @media (max-width: 720px), (min-width: 1041px) and (max-width: 1340px) {
   .filter-bar__browse-actions .review-action-popover > button span,
-  .filter-bar__browse-actions .filter-bar__control--album > span,
   .filter-bar__browse-actions .filter-bar__control--favorites > span {
     display: none;
   }

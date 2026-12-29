@@ -369,6 +369,7 @@ module.exports = async function visualSearchFlow(browser, errors, newPage, webBa
     });
     assert.ok(created.ok(), await created.text());
     albumId = (await created.json()).id;
+    await page.getByRole("button", { name: "Filter", exact: true }).click();
     await page.getByRole("button", { name: "Albumfilter", exact: true }).click();
     await page.getByRole("button", { name: `Album ${albumName} anzeigen`, exact: true }).click();
     await openExampleSearch();

@@ -372,7 +372,7 @@ module.exports = async function importReviewFlow(browser, errors, newPage, webBa
     assert.equal(await activeReview.getAttribute("href"), reviewHash);
     await panel.getByRole("link", { name: "Fotos ansehen" }).click();
     await page.waitForURL(`**/#/bilder/import/${jobId}`);
-    await page.getByText("3 Bilder", { exact: true }).waitFor();
+    await page.locator(".filter-bar__result").getByText("3 Bilder", { exact: true }).waitFor();
     assert.ok(requestedImportPhotos, "The gallery did not request photos scoped to this import");
 
     const partialPage = await newPage(browser, 390, 844, errors);

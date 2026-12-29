@@ -1,0 +1,25 @@
+.photo-selection-toolbar__total {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.app-shell--photos .photo-selection-toolbar:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: -2px;
+}
+
+/* Let individual actions wrap into the available space before starting another row. */
+@media (min-width: 661px) {
+  .app-shell--photos .photo-selection-toolbar {
+    align-items: flex-start;
+  }
+  .app-shell--photos .photo-selection-toolbar__actions {
+    display: contents;
+  }
+}
+
+@media (max-width: 660px) {
+  .app-shell--photos .photo-selection-toolbar__count {
+    overflow-wrap: anywhere;
+  }
+}

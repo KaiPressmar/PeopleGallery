@@ -27,9 +27,9 @@ import type { GeoPhotoSelection } from "../../utils/geoPhotoSelection";
 import { Icon } from "../shared/Icon";
 import { OptionGroup } from "../shared/OptionGroup";
 import { useFaceOptions } from "./FaceVisibilityControl";
-import { FaceVisibility } from "./FaceVisibility";
 import LibraryFilterBar from "../shared/LibraryFilterBar";
 import ImageGrid, { type FaceOverlayMode, type ImageGridSize } from "./ImageGrid";
+import "./PhotoSelection.css";
 import PhotoTimelineFilter, { monthLabel } from "./PhotoTimelineFilter";
 import { SELECT_ALL_CAP, useSelectAllPhotos, type PhotoListQuery } from "./useSelectAllPhotos";
 import ConfirmActionDialog from "../shared/ConfirmActionDialog";
@@ -292,7 +292,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
     name: string;
     ids: number[];
   } | null>(null);
-  const albumLibraryButton = useRef<HTMLButtonElement>(null);
+  const photoFiltersButton = useRef<HTMLButtonElement>(null);
   const albumSelectionButton = useRef<HTMLButtonElement>(null);
   const albumSelectionToolbar = useRef<HTMLDivElement>(null);
   const albumSelectionScopeId = useId();
@@ -1747,7 +1747,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
     const target =
       images.length > 0 && !staleResults && !isLoading && !loadError
         ? albumSelectionButton.current
-        : albumLibraryButton.current;
+        : photoFiltersButton.current;
     selectionReturnFocus.current = target ?? undefined;
     selectionAnchor.current = null;
     cancelSelectAll();
@@ -1837,7 +1837,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           confirmLabel={t("removePhotos")}
           onConfirm={() => updateActiveAlbum(albumRemoval)}
           onClose={() => setAlbumRemoval(null)}
-          returnFocusRef={albumLibraryButton}
+          returnFocusRef={photoFiltersButton}
           errorMessage={t("couldNotRemovePhotosFromThis")}
         >
           <p>
@@ -1884,7 +1884,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                       run: () => {
                         setAlbumStatus(undefined);
                         setAlbumFilter(album, true);
-                        albumLibraryButton.current?.focus({ preventScroll: true });
+                        photoFiltersButton.current?.focus({ preventScroll: true });
                       },
                     },
             });
@@ -2145,22 +2145,42 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         faceStatuses={faceStatuses}
         onFaceStatusesChange={setFaceStatuses}
         onResetFilters={hasActiveFilters ? resetFilters : undefined}
+        filterButtonRef={photoFiltersButton}
+        albumFilter={{ name: activeAlbum?.name, onOpen: openAlbumLibrary }}
         dateFilter={
           <>
-            <OptionGroup
-              label={t("mediaType")}
-              value={mediaType ?? "all"}
-              options={[
-                { value: "all", label: t("allMedia") },
-                { value: "photo", label: t("photosLabel") },
-                { value: "video", label: t("videos") },
-              ]}
-              onChange={(value) => changeMediaType(value === "all" ? undefined : value)}
-            />
-            <PhotoDateFilter from={startDate} to={endDate} onApply={setDateRange} />
-            <a href={navigationHash({ page: "albums", albumSuggestions: true })}>
-              {t("selectAnEventTripOrVacation")}
-            </a>
+            <details className="photo-filter-section">
+              <summary>
+                {t("mediaType")}
+                <span>
+                  {mediaType === "video"
+                    ? t("videos")
+                    : mediaType === "photo"
+                      ? t("photosLabel")
+                      : t("allMedia")}
+                </span>
+              </summary>
+              <OptionGroup
+                label={t("mediaType")}
+                value={mediaType ?? "all"}
+                options={[
+                  { value: "all", label: t("allMedia") },
+                  { value: "photo", label: t("photosLabel") },
+                  { value: "video", label: t("videos") },
+                ]}
+                onChange={(value) => changeMediaType(value === "all" ? undefined : value)}
+              />
+            </details>
+            <details className="photo-filter-section" open>
+              <summary>
+                {copy("dateRange")}
+                <span>{dateRange || t("all")}</span>
+              </summary>
+              <PhotoDateFilter from={startDate} to={endDate} onApply={setDateRange} />
+              <a href={navigationHash({ page: "albums", albumSuggestions: true })}>
+                {t("selectAnEventTripOrVacation")}
+              </a>
+            </details>
           </>
         }
         photoTools={
@@ -2223,20 +2243,6 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
         photoScopeFilterCount={photoScopeFilterCount}
         quickFilters={
           <>
-            <FaceVisibility />
-            <button
-              type="button"
-              className={`filter-bar__control filter-bar__control--album${albumId ? " filter-bar__control--active" : ""}`}
-              aria-haspopup="dialog"
-              aria-label={t("albumFilter")}
-              title={t("searchOneAlbum")}
-              aria-description={t("limitThisSearchToOneAlbum")}
-              ref={albumLibraryButton}
-              onClick={openAlbumLibrary}
-            >
-              <Icon name="album" />
-              <span>{t("albumFilter")}</span>
-            </button>
             <button
               type="button"
               className={`filter-bar__control filter-bar__control--favorites${favoritesOnly ? " filter-bar__control--active" : ""}`}
@@ -2256,6 +2262,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             <button
               type="button"
               className="filter-bar__control photo-library-select"
+              aria-label={t("selectPhotos")}
               ref={albumSelectionButton}
               aria-pressed={selectedAlbumImages !== null}
               disabled={albumPending || staleResults || isLoading || loadError}
@@ -2268,6 +2275,9 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             >
               <Icon name="select" />
               <span>{t("selectPhotos")}</span>
+              <span className="photo-library-select__short" aria-hidden="true">
+                {copy("shortSelect")}
+              </span>
             </button>
           )
         }
@@ -2352,16 +2362,32 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           role="group"
           aria-label={t("photoSelection")}
           aria-describedby={selectionScope ? albumSelectionScopeId : undefined}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            event.stopPropagation();
+            endSelection();
+          }}
           tabIndex={-1}
         >
           <div className="photo-selection-toolbar__context">
             <span className="photo-selection-toolbar__count" role="status">
-              {selectAllProgress
-                ? t("selectProgress", {
-                    loaded: selectAllProgress.loaded,
-                    total: selectAllProgress.total,
-                  })
-                : t("selected", { count: selectedCount })}
+              {selectAllProgress ? (
+                t("selectProgress", {
+                  loaded: selectAllProgress.loaded,
+                  total: selectAllProgress.total,
+                })
+              ) : (
+                <>
+                  <span>{t("selected", { count: selectedCount })}</span>
+                  {!selectionBlocked && totalImages >= selectedCount && (
+                    <span className="photo-selection-toolbar__total">
+                      {" "}
+                      {t("selectionTotal", { total: totalImages })}
+                    </span>
+                  )}
+                </>
+              )}
             </span>
             {selectionScope && (
               <span
@@ -2373,11 +2399,6 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
               </span>
             )}
           </div>
-          {selectAllProgress && (
-            <button type="button" className="secondary-button" onClick={cancelSelectAll}>
-              {t("cancel")}
-            </button>
-          )}
           <button
             type="button"
             className="neon-button photo-selection-toolbar__album"
@@ -2387,6 +2408,34 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
             <span>{t("addToAlbum")}</span>
           </button>
           <div className="photo-selection-toolbar__actions">
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={selectionBlocked && !selectAllProgress}
+              onClick={
+                selectAllProgress
+                  ? cancelSelectAll
+                  : totalImages > images.length
+                    ? selectAllHits
+                    : selectShown
+              }
+            >
+              {selectAllProgress
+                ? t("cancel")
+                : totalImages > SELECT_ALL_CAP && totalImages > images.length
+                  ? t("selectFirst", { count: SELECT_ALL_CAP })
+                  : t("selectAll", { count: totalImages })}
+            </button>
+            {!comparisonHint && (
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={bulkActionsBlocked}
+                onClick={() => setComparison([comparisonPhotos[0], comparisonPhotos[1]])}
+              >
+                {t("comparePhotos")}
+              </button>
+            )}
             <button
               type="button"
               className="secondary-button"
@@ -2466,21 +2515,6 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                     {t("openOnAnotherDevice")}
                   </button>
                 )}
-                {totalImages > images.length && (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={bulkActionsBlocked}
-                    onClick={() => {
-                      selectAllHits();
-                      closeSelectionMore();
-                    }}
-                  >
-                    {totalImages > SELECT_ALL_CAP
-                      ? t("selectFirst", { count: SELECT_ALL_CAP })
-                      : t("selectAll", { count: totalImages })}
-                  </button>
-                )}
                 <button
                   type="button"
                   className="secondary-button"
@@ -2503,28 +2537,20 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                 >
                   {t("removeFavorites")}
                 </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  aria-disabled={Boolean(comparisonHint) || undefined}
-                  aria-describedby={comparisonHint ? "compare-photos-hint" : undefined}
-                  title={comparisonHint}
-                  disabled={
-                    selectedCount === 2 && (bulkActionsBlocked || comparisonPhotos.length !== 2)
-                  }
-                  onClick={() => {
-                    if (selectedCount === 2 && comparisonPhotos.length === 2) {
-                      setComparison([comparisonPhotos[0], comparisonPhotos[1]]);
-                      closeSelectionMore();
-                    }
-                  }}
-                >
-                  {t("comparePhotos")}
-                </button>
                 {comparisonHint && (
-                  <span id="compare-photos-hint" className="photo-selection-toolbar__hint">
-                    {comparisonHint}
-                  </span>
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      aria-disabled="true"
+                      aria-describedby="compare-photos-hint"
+                    >
+                      {t("comparePhotos")}
+                    </button>
+                    <span id="compare-photos-hint" className="photo-selection-toolbar__hint">
+                      {comparisonHint}
+                    </span>
+                  </>
                 )}
                 {albumId && selectedCount === 1 && (
                   <button
@@ -2636,7 +2662,7 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
           onOpenPhotoMap={onOpenPhotoMap}
           visualSearchScope={visualSearchScope}
           onGalleryOpenChange={onGalleryOpenChange}
-          galleryReturnFocusRef={albumLibraryButton}
+          galleryReturnFocusRef={photoFiltersButton}
           onLoadMore={loadMoreImages}
           onImageGeometryNeeded={requestImageGeometry}
           emptyState={
@@ -2654,7 +2680,12 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                   : {
                       title: copy("noFavoritesYetSelectTheHeartOn"),
                     }
-                : undefined
+                : displayedPhotoSearch
+                  ? {
+                      title: t("noPhotosInThisSelection"),
+                      text: copy("emptyFileSearch", { value: displayedPhotoSearch }),
+                    }
+                  : undefined
           }
           photoSelection={selectedAlbumImages ?? undefined}
           selectionActionsBlocked={selectAllProgress !== null}

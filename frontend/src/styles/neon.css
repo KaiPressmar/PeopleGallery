@@ -1287,17 +1287,6 @@ button.folder-expand-button:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.image-gallery-card__error {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 12px;
-  color: var(--text-muted);
-  font-size: 12px;
-  text-align: center;
-}
-
 .image-open-cue {
   position: absolute;
   left: 50%;
@@ -1326,64 +1315,6 @@ button.folder-expand-button:hover:not(:disabled) {
   line-height: 1;
 }
 
-.image-file-actions {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 74;
-  display: flex;
-  gap: 5px;
-  opacity: 0;
-  /* Invisible chips must not swallow clicks meant for the face labels below. */
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease);
-}
-
-.image-gallery-card:hover .image-file-actions,
-.image-gallery-card:focus-within .image-file-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Face labels are the main content of a card: they stay readable above the file chips,
-   which step aside while a label is hovered or focused. */
-.image-gallery-card .hologram-label {
-  z-index: 75;
-}
-
-.image-gallery-card:has(.hologram-label:hover, .hologram-label:focus-visible) .image-file-actions {
-  opacity: 0;
-  pointer-events: none;
-}
-
-@media (hover: none) {
-  .image-file-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.image-file-actions button {
-  min-height: 28px;
-  padding: 5px 7px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: rgb(17 19 24 / 0.9);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.image-file-actions button:hover {
-  background: #323746;
-}
-
-.image-file-actions button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -3px;
-}
-
 .image-grid-file-toast {
   position: fixed;
   left: 50%;
@@ -1397,12 +1328,6 @@ button.folder-expand-button:hover:not(:disabled) {
   box-shadow: var(--shadow-floating);
   font-size: 11px;
   transform: translateX(-50%);
-}
-
-.image-gallery-card:hover .image-open-cue,
-.image-gallery-card:focus-visible .image-open-cue {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
 }
 
 .fullscreen-gallery {

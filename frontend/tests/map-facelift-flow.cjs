@@ -110,6 +110,11 @@ async function checkMapPilot(browser, errors, newPage, webBase, screenshot) {
 
     // Resize an open search, without dropping the query or stranding keyboard focus.
     const search = page.getByRole("searchbox", { name: "Find photo locations" });
+    // A British system uses day-first entry even when map labels use English.
+    await search.fill("31.02.2025");
+    await page.getByRole("status").filter({ hasText: "31.12.2025" }).waitFor();
+    await search.fill("05.07.2025");
+    await page.getByRole("button", { name: "Show 2025-07-05", exact: true }).waitFor();
     await search.fill("Paris");
     await page.setViewportSize({ width: 390, height: 844 });
     await search.and(page.locator(":focus")).waitFor();
@@ -994,6 +999,7 @@ async function verifyDraftSaveAndClose(page, webBase, apiBase, albumRoute, album
 
   await page.getByRole("link", { name: "Bilder", exact: true }).click();
   await page.locator(".topbar-import-notice").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("button", { name: "Albumfilter", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Fotoalben" });
   await library.getByText("Reise · 12 Fotos · 01.01.2025 – 31.12.2025", { exact: true }).waitFor();

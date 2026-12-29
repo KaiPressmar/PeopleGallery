@@ -52,9 +52,9 @@ module.exports = async function photoSearchFlow(browser, errors, newPage, webBas
     );
 
     const favorites = page.getByRole("button", { name: "Favoriten", exact: true });
-    const albumFilter = page.getByRole("button", { name: "Albumfilter", exact: true });
+
     const view = page.getByRole("button", { name: "Ansicht", exact: true });
-    assert.ok((await albumFilter.boundingBox()).x < (await favorites.boundingBox()).x);
+    assert.ok((await search.boundingBox()).x < (await favorites.boundingBox()).x);
     assert.ok((await favorites.boundingBox()).x < (await view.boundingBox()).x);
     await view.click();
     const sorting = page.getByRole("group", { name: "Sortierung", exact: true });
@@ -137,6 +137,7 @@ module.exports = async function photoSearchFlow(browser, errors, newPage, webBas
     await page.keyboard.press("Escape");
     await toggle.and(page.locator(":focus")).waitFor();
     await toggle.click();
+    await panel.getByRole("button", { name: "Albumfilter", exact: true }).waitFor();
     await chips.first().waitFor();
     await panel.getByRole("button", { name: "Als unbekannt aussortiert", exact: true }).waitFor();
     await panel.getByLabel("Aufgenommen ab").waitFor();
@@ -197,15 +198,29 @@ module.exports = async function photoSearchFlow(browser, errors, newPage, webBas
         resultBox.y + resultBox.height <= browseBox.y + browseBox.height,
       "The unfiltered result count fits on the same row as the browse actions",
     );
+    assert.ok(
+      (await page.locator(".image-window__card").first().boundingBox()).y <= 260,
+      "Two compact rows leave room for photos",
+    );
+    await page.setViewportSize({ width: 400, height: 680 });
+    await toggle.click();
+    await panel.getByRole("button", { name: "Schließen", exact: true }).click({ trial: true });
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
     const modes = page.getByRole("button", { name: "Sucharten", exact: true });
     await modes.click();
     await page.getByRole("link", { name: /Auf Karte suchen/ }).waitFor();
     await page.getByRole("button", { name: "Dateiname oder Pfad", exact: true }).click();
     await search.and(page.locator(":focus")).waitFor();
     await toggle.click();
+    await panel.getByRole("button", { name: "Tag", exact: true }).click();
+    const dayInput = panel.getByLabel("Aufgenommen am", { exact: true });
+    await dayInput.fill("29.02.2025");
+    await dayInput.press("Enter");
+    await panel.getByRole("alert").filter({ hasText: "31.12.2025" }).waitFor();
     for (const [mode, field, value, from, to] of [
-      ["Tag", "Aufgenommen am", "2024-02-29", "2024-02-29", "2024-02-29"],
-      ["Monat", "Aufnahmemonat", "2024-02", "2024-02-01", "2024-02-29"],
+      ["Tag", "Aufgenommen am", "29.02.2024", "2024-02-29", "2024-02-29"],
+      ["Monat", "Aufnahmemonat", "02.2024", "2024-02-01", "2024-02-29"],
     ]) {
       await panel.getByRole("button", { name: mode, exact: true }).click();
       await panel.getByLabel(field, { exact: true }).fill(value);

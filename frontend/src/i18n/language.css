@@ -25,3 +25,11 @@
 .language-picker [role="alert"] {
   color: var(--theme-danger);
 }
+
+.settings-language .input-formats {
+  margin-block-start: 0.5rem;
+}
+.settings-language .language-picker select {
+  max-inline-size: 100%;
+  min-inline-size: min(100%, 12rem);
+}

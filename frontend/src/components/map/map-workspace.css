@@ -1815,6 +1815,8 @@
   padding-inline: 8px;
 }
 .gps-page__inspect-view {
+  border: 1px solid transparent;
+  font-size: var(--font-control);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1863,5 +1865,85 @@
   }
   .gps-page:not([data-compact]) .gps-page__header .mode-switch svg {
     display: none;
+  }
+}
+
+/* Keep map navigation distinct from filtering and opening photos. */
+.gps-page__fit-photos,
+.gps-page__area-notice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-block-size: var(--map-control-height);
+  min-inline-size: var(--map-control-height);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--theme-control-border);
+  color: var(--theme-text);
+  background: var(--theme-panel);
+  font-size: var(--font-control);
+  font-weight: var(--control-weight);
+}
+.gps-page__fit-photos {
+  margin-inline-start: auto;
+}
+.gps-page__top:has(.gps-page__workspace-popover:not([hidden])) .gps-page__fit-photos {
+  visibility: hidden;
+}
+.gps-page__fit-photos:hover,
+.gps-page__area-notice button:hover,
+.gps-page__inspect-view:hover {
+  border-color: var(--theme-action);
+  background: var(--theme-action);
+  color: var(--theme-on-action);
+}
+.gps-page__area-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  margin-block-end: 8px;
+  border-inline-start: 3px solid var(--theme-action);
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+  font-size: var(--font-control);
+}
+.gps-page__current-selection[data-fixed] .gps-page__selection-scope > span:first-child {
+  color: var(--theme-text);
+  font-weight: var(--control-weight);
+}
+.gps-page[data-compact] .gps-page__selection-scope > span:first-child:has(svg) {
+  display: block;
+}
+.gps-page[data-compact] .gps-page__selection-scope svg {
+  vertical-align: middle;
+  margin-inline-end: 4px;
+}
+/* On phones prioritize the photo count and a named zoom action. */
+@container (max-width: 35rem) {
+  .gps-page__selection-information:has(.gps-page__fit-photos)
+    .gps-page__selection-scope
+    > span:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+  }
+  .gps-page__selection-information:has(.gps-page__fit-photos) .gps-page__selection-count {
+    grid-column: 1/-1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gps-page__fit-photos {
+    max-inline-size: 65%;
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+  .gps-page__fit-photos svg {
+    flex-shrink: 0;
   }
 }

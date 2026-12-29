@@ -971,8 +971,9 @@ async function mapFlow(browser, errors) {
 
     const selectArea = page.getByRole("button", { name: "Bereich zeichnen", exact: true });
     await selectArea.press("Enter");
-    await page.locator(".gps-map__svg").press("Escape");
-    await selectArea.waitFor();
+    await page.locator(".gps-map__svg:focus").waitFor();
+    await page.keyboard.press("Escape");
+    await selectArea.and(page.locator(":focus")).waitFor();
     await selectArea.press("Enter");
     await page.getByRole("button", { name: "Ausschnitt fixieren" }).press("Enter");
     await waitForCount(85);

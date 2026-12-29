@@ -9,11 +9,14 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- „Fotoorte einpassen“ zoomt zu den sichtbaren Fotoorten und lässt dich zum vorherigen Ausschnitt zurückkehren.
 - In breiten Fenstern kannst du die Fotos neben oder unter der Karte anzeigen, ohne Ausschnitt oder Filter zu ändern.
 - Unter „Einstellungen → Darstellung“ kannst du Datumsformat und Dezimaltrennzeichen unabhängig von der Sprache wählen.
 
 ### Verbessert
 
+- Die Kartensuche hebt den ersten Treffer hervor und zeigt die Fotoanzahl pro Aufnahmejahr.
+- Liegt der feste Bereich außerhalb der Karte, führt ein Hinweis direkt zurück.
 - Öffnest du die Karte aus einem Album, bleibt auf kleinen Bildschirmen mehr Platz für die Karte.
 - Auf Laptops sind „Galerie“ und „Besuche“ leichter lesbar.
 - In „Bilder“ findest du Alben unter „Filter“ und Gesichtsmarkierungen unter „Ansicht“. So bleibt auch in schmalen Fenstern mehr Platz für Fotos.
@@ -22,6 +25,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Behoben
 
+- „Fotos hier ansehen“ öffnet die Galerie, ohne den Kartenausschnitt zu fixieren.
 - Die Aktionsleiste im Reiseverlauf verdeckt keine Stopps mehr.
 - Escape beendet die Fotoauswahl auch direkt nach dem Start, und der Filter lässt sich in kleinen Fenstern wieder schließen.
 

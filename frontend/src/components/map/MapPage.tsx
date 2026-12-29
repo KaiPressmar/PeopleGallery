@@ -140,6 +140,7 @@ interface Props {
 }
 
 interface MapWorkspace {
+  photosBelow?: boolean;
   view: MapView;
   mode: "locations" | "journey";
   region: MapBounds | null;
@@ -199,6 +200,19 @@ function viewForBounds(bounds: MapBounds): MapView {
   });
 }
 
+// Frame the full marker extents, including photos hidden inside grouped pins.
+// Cap the zoom for a single photo and normalize the center again near world edges.
+function photoFrame(points: MapPoint[]): MapView | undefined {
+  if (!points.length) return;
+  const frame = viewForBounds({
+    west: Math.min(...points.map((point) => point.west)),
+    east: Math.max(...points.map((point) => point.east)),
+    north: Math.max(...points.map((point) => point.north)),
+    south: Math.min(...points.map((point) => point.south)),
+  });
+  return normalizedView({ ...frame, zoom: Math.min(frame.zoom, OFFLINE_PLACE_ZOOM) });
+}
+
 function journeyView(journey: Journey, detail: JourneyDetail) {
   return viewForBounds(
     fitAlbumJourney(journey.stops, journey.connections, detail === "city" ? 0.008 : 0.08),
@@ -227,6 +241,7 @@ const MapPage: React.FC<Props> = ({
   const fitAlbumOnOpen = useRef<string>();
   const [showPreviews, setShowPreviews] = useState(true);
   const [view, setView] = useState<MapView>(INITIAL_VIEW);
+  const [fit, setFit] = useState<{ before: MapView; after: MapView }>();
   const [mode, setMode] = useState<"locations" | "journey">("locations");
   const {
     values: {
@@ -301,6 +316,7 @@ const MapPage: React.FC<Props> = ({
   const photobookButton = useRef<HTMLButtonElement>(null);
   const mapPaneButton = useRef<HTMLButtonElement>(null);
   const resultsPaneButton = useRef<HTMLButtonElement>(null);
+  const drawButton = useRef<HTMLButtonElement>(null);
   const mapPanelRef = useRef<HTMLElement>(null);
   const focusResults = useRef(false);
   const savedResultScroll = useRef(0);
@@ -403,6 +419,7 @@ const MapPage: React.FC<Props> = ({
 
   const { checkpoint } = useWorkspaceNavigation<MapWorkspace>("map", {
     capture: () => ({
+      photosBelow,
       view,
       mode,
       region,
@@ -435,9 +452,10 @@ const MapPage: React.FC<Props> = ({
     }),
     restore: (saved) => {
       fitAlbumOnOpen.current = undefined;
+      setFit(undefined);
       setView(saved?.view ?? INITIAL_VIEW);
       setMode(saved?.mode ?? "locations");
-      setPhotosBelow(undefined);
+      setPhotosBelow(saved?.photosBelow);
       setRegion(saved?.region ?? null);
       setRegionName(saved?.regionName ?? "");
       setFromDate(saved?.fromDate ?? "");
@@ -581,6 +599,16 @@ const MapPage: React.FC<Props> = ({
   const imageResult = showImages && imagesResult?.key === filterKey ? imagesResult : null;
   const points = pointResult?.data;
   const collection = pointsResult?.data;
+  const fitted = fit?.after === view;
+  const frame = useMemo(() => points && photoFrame(points.points), [points]);
+  const canFit = frame && frame.zoom > view.zoom * 1.01 && !pointResult?.error;
+  const emptyView =
+    !isJourney &&
+    !region &&
+    !pointResult?.error &&
+    points?.total === 0 &&
+    !points.indexing &&
+    view.zoom > 1;
   // Only frame a newly opened album, never a restored view or a manual pan.
   useLayoutEffect(() => {
     if (!albumId || fitAlbumOnOpen.current !== albumId) return;
@@ -590,15 +618,8 @@ const MapPage: React.FC<Props> = ({
     }
     if (!points) return;
     fitAlbumOnOpen.current = undefined;
-    if (!points.points.length) return;
-    const frame = viewForBounds({
-      west: Math.min(...points.points.map((p) => p.west)),
-      east: Math.max(...points.points.map((p) => p.east)),
-      north: Math.max(...points.points.map((p) => p.north)),
-      south: Math.min(...points.points.map((p) => p.south)),
-    });
-    if (frame.zoom > 1) setView({ ...frame, zoom: Math.min(frame.zoom, OFFLINE_PLACE_ZOOM) });
-  }, [albumId, view, region, isJourney, fromDate, toDate, points, pointResult?.error]);
+    if (frame && frame.zoom > 1) setView(frame);
+  }, [albumId, view, region, isJourney, fromDate, toDate, points, frame, pointResult?.error]);
   const images = imageResult?.data?.items ?? EMPTY_IMAGES;
   const imageTotal = imageResult?.data?.total ?? 0;
   const nextCursor = imageResult?.data?.nextCursor;
@@ -1169,7 +1190,6 @@ const MapPage: React.FC<Props> = ({
     setSelectMode(false);
   };
   const reset = () => {
-    setPhotosBelow(undefined);
     if (albumId) onAlbumChange?.(undefined);
     else checkpoint();
     openedAlbumRoute.current = undefined;
@@ -2184,9 +2204,11 @@ const MapPage: React.FC<Props> = ({
     canArrangePhotos &&
     (photosBelow ?? (!region && !albumId && !openAlbumId && !trip && !openPhotoId));
   const layoutLabel = overview ? t("photosBeside") : t("photosBelow");
+  const fitLabel = fitted ? t("previousFrame") : emptyView ? t("searchWorldwide") : t("fitPhotos");
   const selectionControls = (
     <section
       className="gps-page__selection gps-page__current-selection"
+      data-fixed={!isJourney && region ? true : undefined}
       aria-label={t("mapContext")}
       ref={selectionSummary}
       tabIndex={-1}
@@ -2196,7 +2218,7 @@ const MapPage: React.FC<Props> = ({
           <>
             <div className="gps-page__selection-scope">
               <span>
-                {!compactLayout && (
+                {(!compactLayout || (region && !isJourney)) && (
                   <Icon name={isJourney ? "route" : region ? "lock" : "frame"} size={16} />
                 )}
                 {journeyStop
@@ -2233,17 +2255,35 @@ const MapPage: React.FC<Props> = ({
               <button
                 type="button"
                 className="gps-page__inspect-view"
-                onClick={() => {
-                  checkpoint();
-                  setPhotosBelow(undefined);
-                  selectRegion(viewport);
-                  requestAnimationFrame(() => resultsRef.current?.focus({ preventScroll: true }));
-                }}
+                aria-haspopup="dialog"
+                onClick={(event) => openGallery(event.currentTarget, null)}
               >
                 <Icon name="grid" size={16} /> {t("inspectView", { count: imageTotal })}
               </button>
             )}
             {!compactLayout && filterChips}
+            {!isJourney && !region && (fitted || canFit || emptyView) && (
+              <button
+                type="button"
+                className="gps-page__fit-photos"
+                data-fitted={fitted || undefined}
+                title={fitLabel}
+                aria-label={fitLabel}
+                onClick={() => {
+                  if (fitted || emptyView) {
+                    setView(fitted ? fit.before : INITIAL_VIEW);
+                    setFit(undefined);
+                    selectionSummary.current?.focus({ preventScroll: true });
+                  } else if (frame) {
+                    setFit({ before: view, after: frame });
+                    setView(frame);
+                  }
+                }}
+              >
+                <Icon name={fitted ? "back" : emptyView ? "globe" : "frame"} size={18} />
+                <span>{fitLabel}</span>
+              </button>
+            )}
           </>
         )}
       </div>
@@ -2254,13 +2294,14 @@ const MapPage: React.FC<Props> = ({
     <div className="gps-page__map-actions" role="group" aria-label={t("mapSelection")}>
       <button
         type="button"
+        ref={drawButton}
         data-help-anchor="map-area"
         title={t("dragHint")}
         className={selectMode ? "gps-page__tool--active" : ""}
         aria-pressed={selectMode}
-        onClick={() => {
+        onClick={(event) => {
           setSelectMode(!selectMode);
-          if (!selectMode && compactLayout)
+          if (!selectMode && (compactLayout || event.detail === 0))
             requestAnimationFrame(() => {
               const canvas = mapPanelRef.current?.querySelector<SVGSVGElement>(".gps-map__svg");
               canvas?.focus({ preventScroll: true });
@@ -2296,11 +2337,7 @@ const MapPage: React.FC<Props> = ({
           <Icon name="unlock" size={16} /> {t("releaseArea")}
         </button>
       )}
-      {!areaInView && !selectMode && (
-        <button type="button" onClick={showArea}>
-          <Icon name="frame" size={16} /> {t("showFilterArea")}
-        </button>
-      )}
+
       {isJourney && Boolean(journey?.stops.length) && (
         <button
           type="button"
@@ -2928,6 +2965,22 @@ const MapPage: React.FC<Props> = ({
           </button>
         </div>
       )}
+      {!areaInView && !selectMode && (!compactLayout || !showResultsPane) && (
+        <div className="gps-page__area-notice">
+          <span role="status">{t("areaOutside")}</span>
+          <button
+            type="button"
+            onClick={() => {
+              showArea();
+              mapPanelRef.current
+                ?.querySelector<SVGSVGElement>(".gps-map__svg")
+                ?.focus({ preventScroll: true });
+            }}
+          >
+            <Icon name="frame" size={16} /> {t("showFilterArea")}
+          </button>
+        </div>
+      )}
       <div className="gps-page__layout" data-overview={overview || undefined}>
         <section
           ref={mapPanelRef}
@@ -2967,7 +3020,10 @@ const MapPage: React.FC<Props> = ({
             onJourneyStopClick={selectJourneyStop}
             onJourneyGroupClick={showStopGroup}
             onSelectionChange={selectRegion}
-            onCancelSelection={() => setSelectMode(false)}
+            onCancelSelection={() => {
+              setSelectMode(false);
+              drawButton.current?.focus();
+            }}
             previewUrl={
               active && showPreviews && !isJourney && (!compactLayout || !showResultsPane)
                 ? imageThumbnailUrl
@@ -2976,6 +3032,11 @@ const MapPage: React.FC<Props> = ({
             onMarkerClick={handleMarkerClick}
             selectionMode={selectMode}
           />
+          {emptyView && !selectMode && (
+            <div className="gps-page__map-foot" role="status">
+              {t("emptyViewport")}
+            </div>
+          )}
           {(selectMode || (region && pointsLoading && !isJourney)) && (
             <div className="gps-page__map-foot" role="status">
               {selectMode ? t("drawInstruction") : t("updatingMap")}

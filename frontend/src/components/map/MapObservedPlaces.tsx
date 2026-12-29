@@ -370,6 +370,22 @@ export default function MapObservedPlaces({
       results.current?.scrollTo(0, 0);
       return;
     }
+    // Let keyboard users compare years without taking arrow keys from text fields.
+    if (
+      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+      event.target instanceof HTMLButtonElement &&
+      event.target.closest(".gps-observed-places__years")
+    ) {
+      const next =
+        event.key === "ArrowRight"
+          ? event.target.nextElementSibling
+          : event.target.previousElementSibling;
+      if (next instanceof HTMLButtonElement) {
+        event.preventDefault();
+        next.focus();
+      }
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (event.target instanceof HTMLInputElement && event.target !== searchField.current) return;
     event.preventDefault();
@@ -492,7 +508,7 @@ export default function MapObservedPlaces({
               </LoadingStatus>
             )}
             <div>
-              {visiblePlaces.map(({ key, place, count }) => {
+              {visiblePlaces.map(({ key, place, count }, index) => {
                 const years = searchYear ? [searchYear] : Object.keys(place.years).sort().reverse();
                 const hasYearChoice =
                   years.length > 1 ||
@@ -511,6 +527,9 @@ export default function MapObservedPlaces({
                       <button
                         type="button"
                         className="gps-observed-places__main"
+                        data-enter-target={
+                          (searchAll && index === 0 && !partialSearch) || undefined
+                        }
                         aria-disabled={partialSearch || undefined}
                         onClick={() => choose(place)}
                       >
@@ -520,7 +539,7 @@ export default function MapObservedPlaces({
                         </strong>{" "}
                         <small>
                           {partialSearch ? t("countingPhotos") : photoCount(count)}
-                          {years.length === 1 ? ` · ${years[0]}` : ""}
+                          {years.length === 1 && !hasYearChoice ? ` · ${years[0]}` : ""}
                         </small>
                       </button>
                       {onSetHome && (
@@ -544,11 +563,16 @@ export default function MapObservedPlaces({
                             type="button"
                             key={year}
                             aria-label={t("placeYear", { place: place.name, year })}
+                            aria-description={
+                              partialSearch
+                                ? t("countingPhotos")
+                                : photoCount(place.years[year].count)
+                            }
                             aria-disabled={partialSearch || undefined}
                             onClick={() => choose(place, year)}
                           >
-                            {year}
-                            {!partialSearch && ` · ${photoCount(place.years[year].count)}`}
+                            <strong>{year}</strong>{" "}
+                            {!partialSearch && <span>{photoCount(place.years[year].count)}</span>}
                           </button>
                         ))}
                       </div>

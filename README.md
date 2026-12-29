@@ -413,13 +413,17 @@ The map starts without an empty photo panel. Choose a photo location to see its 
 
 ![Map overview with place markers](docs/screenshots/photo-map-overview.webp)
 
-Open **Map → Places** and search by location, day or trip. Combine a place and year, for example “Moab 2025”. In narrow windows the magnifier opens search. Use the day calendar or choose trip search, enter “Paris 2025” and press Enter. In place search, use the arrows to move between matches and years. Choose a year beside a place to apply both filters. The date range also accepts a capture year or custom dates.
+Choose **Fit photo locations** to zoom in on the photos in view. **Previous view** takes you back. In the overview, **View photos here** opens the gallery and leaves the area free to move. Only fixing an area or selecting a place limits the results as you pan.
+
+![Map zoomed to the locations of the matching photos](docs/screenshots/photo-map-fitted.webp)
+
+Open **Map → Places** and search by location, day or trip. Combine a place and year, for example “Moab 2025”. In narrow windows the magnifier opens search. Use the day calendar or choose trip search, enter “Paris 2025” and press Enter. Enter opens the highlighted place. Use ↑ and ↓ to move between matches and ← and → to compare years at a place. Choose a year beside a place to apply both filters. The date range also accepts a capture year or custom dates.
 
 ![Find photos taken at a place across several years](docs/screenshots/photo-map-place-years.webp)
 
 Active filters sit above the map. The result count appears beside the photos on wide screens and above the map in narrow windows. Results follow the visible area when the map comes to rest unless you have selected a fixed area. The photo list loads more as you scroll. **Gallery** opens the results without leaving the map. Use the check mark to select individual photos. The three-dot menu lets you open the map results in **Photos** for further filtering or add them to an album.
 
-Shift-drag a rectangle to select an area; **Esc** cancels. With the map focused, use the arrow keys to pan and **Shift+Enter** to fix the visible area. You can also fix the current view or draw a rectangle from the toolbar. Release the area to let results follow the map again. Show the selected photos’ locations to center the map; in narrow windows this also returns focus to the map. Switch from **Places** to the timeline to see stops in time order. It uses the chosen place or fixed area first, otherwise the visible map (the whole map at world scale). Date, album and favorites filters stay active. For a restricted area you can include matching photos without coordinates. Return to **Places** for the previous view. Favorites also restrict the timeline and photo books made from it.
+Shift-drag a rectangle to select an area; **Esc** cancels. With the map focused, use the arrow keys to pan and **Shift+Enter** to fix the visible area. You can also fix the current view or draw a rectangle from the toolbar. If the fixed area moves out of view, use the button above the map to bring it back. Release the area to let results follow the map again. Show the selected photos’ locations to center the map; in narrow windows this also returns focus to the map. Switch from **Places** to the timeline to see stops in time order. It uses the chosen place or fixed area first, otherwise the visible map (the whole map at world scale). Date, album and favorites filters stay active. For a restricted area you can include matching photos without coordinates. Return to **Places** for the previous view. Favorites also restrict the timeline and photo books made from it.
 
 ![Photos from the selected location](docs/screenshots/photo-map-place-selection.webp)
 

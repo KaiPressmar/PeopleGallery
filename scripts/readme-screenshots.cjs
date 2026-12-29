@@ -615,6 +615,11 @@ const scenes = {
     await open(overview, "#/weltkarte");
     await overview.locator(".gps-map__terrain image").first().waitFor({ state: "attached" });
     await capture(overview, "photo-map-overview");
+    await overview.locator(".gps-page__fit-photos").click();
+    await overview.locator('.gps-page__fit-photos[data-fitted="true"]').waitFor();
+    await overview.locator('.gps-map__marker .gps-map__preview[opacity="1"]').nth(1).waitFor();
+    await overview.mouse.move(0, 0);
+    await capture(overview, "photo-map-fitted");
     const page = await newPage(browser, { width: 1440, height: 940 });
     await open(page, `#/weltkarte/album/${fixture.album_id}`);
     await page.getByRole("button", { name: "Galerie öffnen", exact: true }).first().waitFor();

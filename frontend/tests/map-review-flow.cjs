@@ -40,7 +40,26 @@ async function checkLocations(page) {
   const points = await mapPoints(page);
   assert.equal(points.total, manifest.with_gps);
   await page.locator(".gps-map__marker").first().waitFor();
+  // The full library spans the date line. The 2021 photos fit a smaller viewport.
   await selectYear(page, 2021);
+  await setMapFilters(page, false);
+  const map = page.locator(".gps-map__svg");
+  const world = await map.getAttribute("viewBox");
+  const fit = page.getByRole("button", { name: "Fotoorte einpassen" });
+  await fit.press("Enter");
+  const undo = page.getByRole("button", { name: "Vorheriger Ausschnitt" });
+  await undo.and(page.locator(":focus")).waitFor();
+  assert.notEqual(await map.getAttribute("viewBox"), world);
+  await page.locator(".gps-map__marker").first().waitFor();
+  const gallery = page.locator(".gps-page__inspect-view");
+  await gallery.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Fotos der Kartenauswahl" });
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await gallery.and(page.locator(":focus")).waitFor();
+  assert.equal(await page.getByRole("button", { name: /Bereichsfilter entfernen/ }).count(), 0);
+  await undo.click();
+  assert.equal(await map.getAttribute("viewBox"), world);
   await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
 
   const offsets = [];
@@ -57,7 +76,7 @@ async function checkLocations(page) {
   const years = page.getByRole("group", { name: "Aufnahmejahre in Marseille" });
   const yearChip = (year) =>
     years.getByRole("button", { name: `Marseille im Jahr ${year} anzeigen` });
-  await yearChip(2021).and(page.locator(":enabled")).waitFor();
+  await yearChip(2021).and(page.locator('button:not([aria-disabled="true"])')).waitFor();
   assert.deepEqual(
     await years
       .getByRole("button")
@@ -69,6 +88,11 @@ async function checkLocations(page) {
     offsets.some((offset) => offset > 0),
     "The search stopped at the first result page",
   );
+  await yearChip(2026).press("ArrowRight");
+  await yearChip(2025).and(page.locator(":focus")).waitFor();
+  assert.equal(await yearChip(2025).getAttribute("aria-description"), "31 Fotos");
+  await yearChip(2025).press("ArrowLeft");
+  await yearChip(2026).and(page.locator(":focus")).waitFor();
   await screenshot(page, "marseille-aufnahmejahre");
   await yearChip(2025).click();
   assert.equal(await page.getByLabel("Von", { exact: true }).inputValue(), "01.01.2025");
@@ -122,7 +146,10 @@ async function checkLocations(page) {
     "Pins outside the fixed photo selection were counted",
   );
   await results.getByText("31 Fotos", { exact: true }).waitFor();
+  await page.locator(".gps-page__area-notice").waitFor();
   await page.getByRole("button", { name: "Filterbereich zeigen", exact: true }).click();
+  await map.and(page.locator(":focus")).waitFor();
+  await page.locator(".gps-page__area-notice").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Verlauf", exact: true }).click();
   await page.getByText(/Stopps · 31 Fotos/).waitFor();
   await results.getByRole("button", { name: "Reisealbum erstellen", exact: true }).waitFor();

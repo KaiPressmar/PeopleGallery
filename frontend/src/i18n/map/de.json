@@ -1,4 +1,8 @@
 {
+  "fitPhotos": "Fotoorte einpassen",
+  "previousFrame": "Vorheriger Ausschnitt",
+  "areaOutside": "Der feste Bereich liegt ganz oder teilweise außerhalb der Karte.",
+  "emptyViewport": "Keine passenden Fotos im sichtbaren Ausschnitt.",
   "photosBelow": "Fotos unter der Karte anzeigen",
   "photosBeside": "Fotos neben der Karte anzeigen",
   "mapTitle": "Fotokarte",

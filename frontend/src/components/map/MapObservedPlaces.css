@@ -22,13 +22,14 @@
 .gps-observed-places__results {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 3px;
-  margin: -3px;
+  padding: 5px;
+  margin: -5px;
+  scroll-padding-block: 5px;
+  min-block-size: min(5rem, 24dvh);
 }
 
 .gps-observed-places__tools,
 .gps-observed-places__actions,
-.gps-observed-places__years,
 .gps-observed-places__calendar,
 .gps-observed-places__main,
 .gps-observed-places__action {
@@ -82,9 +83,37 @@
   margin: 0;
 }
 
+/* Let labels wrap at larger text sizes without truncating years or counts. */
 .gps-observed-places__years {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: 6px;
+  padding: 4px 4px 10px;
+}
+.gps-observed-places__years button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  padding: 0 8px 6px;
+  gap: 2px 6px;
+}
+.gps-observed-places__years button span {
+  color: var(--theme-text-secondary);
+}
+.gps-observed-places__years button:is(:hover, :focus-visible) span,
+.gps-observed-places__main:is(:hover, :focus-visible) small {
+  color: inherit;
+}
+/* While typing, show the result Enter will open. The actual focus ring stays on the input. */
+.gps-page__workspace-controls:has(.map-search-field input:focus) [data-enter-target] {
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}
+.gps-page__workspace-controls:has(.map-search-field input:focus) [data-enter-target] small {
+  color: inherit;
+}
+.gps-observed-places__place {
+  padding-block-start: 4px;
 }
 .gps-observed-places__years button,
 .gps-observed-places__actions > button + button {
@@ -136,6 +165,11 @@
   text-align: center;
 }
 @media (pointer: coarse) {
+  .gps-observed-places__tools button,
+  .gps-observed-places__results button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
   .gps-observed-places__keys {
     display: none;
   }
@@ -159,9 +193,6 @@
 .gps-observed-places__main small,
 .gps-observed-places__years {
   font-variant-numeric: tabular-nums;
-}
-.gps-observed-places__results {
-  min-block-size: min(5rem, 24dvh);
 }
 @media (max-height: 500px) {
   .gps-observed-places__keys {

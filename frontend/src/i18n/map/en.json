@@ -1,4 +1,8 @@
 {
+  "fitPhotos": "Fit photo locations",
+  "previousFrame": "Previous view",
+  "areaOutside": "Part or all of the fixed area is outside the current view.",
+  "emptyViewport": "No matching photos in this view.",
   "photosBelow": "Show photos below the map",
   "photosBeside": "Show photos beside the map",
   "mapTitle": "Photo map",

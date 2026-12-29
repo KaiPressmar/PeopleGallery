@@ -432,6 +432,50 @@ def _add_discovery(conn):
     )""")
 
 
+def _add_discovery_index(conn):
+    # All rows are derived. Cover preferences and category edits remain in discovery_choice.
+    conn.execute("""CREATE TABLE IF NOT EXISTS discovery_index (
+        image_id INTEGER PRIMARY KEY REFERENCES image(id) ON DELETE CASCADE,
+        content_hash TEXT, visual_hash TEXT, version INTEGER NOT NULL,
+        filename TEXT NOT NULL, directory TEXT NOT NULL, inputs TEXT NOT NULL,
+        quality REAL NOT NULL, kinds TEXT NOT NULL,
+        signature BLOB, bucket INTEGER, instant REAL,
+        stack INTEGER REFERENCES discovery_index(image_id) ON DELETE SET NULL,
+        stack_kind TEXT NOT NULL, split INTEGER NOT NULL,
+        unavailable INTEGER NOT NULL, retry_after INTEGER NOT NULL,
+        live_id BLOB
+    )""")
+    for field in ("stack", "content_hash", "visual_hash", "bucket", "instant", "live_id"):
+        conn.execute(f"CREATE INDEX IF NOT EXISTS idx_discovery_{field} ON discovery_index({field})")
+    conn.execute("""CREATE TABLE IF NOT EXISTS discovery_motion (
+        image_id INTEGER PRIMARY KEY REFERENCES image(id) ON DELETE CASCADE,
+        content_hash TEXT, directory TEXT NOT NULL, filename TEXT NOT NULL,
+        live_id BLOB, retry_after INTEGER NOT NULL
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_discovery_motion ON discovery_motion(live_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_discovery_directory ON discovery_motion(directory,live_id)")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS discovery_member_deleted AFTER DELETE ON discovery_index
+        WHEN OLD.stack IS NOT NULL AND OLD.stack!=OLD.image_id BEGIN
+            UPDATE discovery_index SET stack_kind=''
+            WHERE image_id=OLD.stack AND NOT EXISTS (
+                SELECT 1 FROM discovery_index peer WHERE peer.stack=OLD.stack AND peer.image_id!=OLD.stack);
+        END""")
+    # Keep manual category changes and splits effective even while analysis is paused.
+    for name, event, changed, record in (
+        ("create", "INSERT", "NEW.split OR NEW.category IS NOT NULL", "NEW"),
+        ("update", "UPDATE", "NEW.split!=OLD.split OR NEW.category IS NOT OLD.category", "NEW"),
+        ("reset", "DELETE", "OLD.split OR OLD.category IS NOT NULL", "OLD"),
+    ):
+        conn.execute(f"""CREATE TRIGGER IF NOT EXISTS discovery_choice_{name}
+            AFTER {event} ON discovery_choice WHEN {changed} BEGIN
+                DELETE FROM discovery_index WHERE image_id={record}.image_id;
+            END""")
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS discovery_motion_deleted AFTER DELETE ON discovery_motion
+        WHEN OLD.live_id IS NOT NULL BEGIN
+            DELETE FROM discovery_index WHERE live_id=OLD.live_id;
+        END""")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -451,6 +495,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(15, "Preserve explicit album suggestion reviews", _add_trip_reviews),
     Migration(16, "Reassess person suggestions using confirmed examples", _refresh_adaptive_suggestions),
     Migration(17, "Remember photo discovery choices and searches", _add_discovery),
+    Migration(18, "Index photo discovery evidence and motion companions", _add_discovery_index),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

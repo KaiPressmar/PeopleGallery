@@ -4,7 +4,20 @@ module.exports = async function discovery(browser, errors, newPage, webBase) {
   try {
     await page.goto(webBase + "/#/bilder");
     const start = page.getByRole("button", { name: "Entdecken", exact: true });
+    const search = page.getByRole("searchbox", { name: "Fotos suchen" });
+    await search.fill("Zeig mir meine fünf besten Bilder ohne Screenshots");
+    await search.press("Shift+Enter");
+    await page.getByText("Erkannt", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Treffer dieser Seite öffnen (5)" }).waitFor();
+    await page.getByRole("button", { name: "Analyse pausieren" }).click();
+    await page.getByRole("button", { name: "Analyse fortsetzen" }).waitFor();
+    await page.getByRole("checkbox", { name: "Nur Dateiname" }).check();
+    await page.getByText("Keine Treffer", { exact: false }).first().waitFor();
+    await page.keyboard.press("Escape");
+    await search.clear();
     await start.click();
+    await page.getByRole("button", { name: "Analyse fortsetzen" }).click();
+    await page.getByRole("button", { name: "Analyse pausieren" }).waitFor();
     const photos = page.locator(".discover__image");
     await photos.first().waitFor();
     await photos.first().click();

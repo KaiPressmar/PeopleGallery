@@ -101,3 +101,48 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(self.search()["total"], 3)
         self.assertEqual(self.search()["preferred"], 1)
         self.assertEqual(self.search(include=["favorite"])["photos"][0]["id"], 1)
+
+    def test_global_results_include_older_matches_before_paging(self):
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("""WITH RECURSIVE n(i) AS (SELECT 4 UNION ALL SELECT i+1 FROM n WHERE i<514)
+                INSERT INTO image(id,path,directory,filename,captured_at)
+                SELECT i,'/test/'||i||'.jpg','/test',i||'.jpg','2026-02-01' FROM n""")
+            conn.execute(
+                "INSERT INTO image_location(image_id,path,directory,filename) SELECT id,path,directory,filename FROM image WHERE id>=4"
+            )
+        self.change("prefer")
+        self.assertEqual(self.search(text="Zeig mir mein bestes Foto")["photos"][0]["id"], 2)
+        self.assertEqual(self.search(text="Show me the screenshots")["photos"][0]["id"], 2)
+        self.assertEqual(self.search(text="Screenshot_", literal=True)["photos"][0]["id"], 2)
+        page = self.search()
+        self.assertEqual(page["total"], 514)
+        self.assertTrue(page["hasMore"])
+        self.assertEqual(self.search(offset=500)["scanned"], 14)
+
+    def test_people_names_and_semantic_subject_restrict_the_same_scope(self):
+        from unittest.mock import Mock
+
+        with closing(schema.get_conn()) as conn, conn:
+            for i, name in enumerate(("Lea Bauer", "Max Klein", "Lea Rot"), 1):
+                conn.execute("INSERT INTO person(id,name) VALUES(?,?)", (i, name))
+                conn.execute("INSERT INTO cluster(id,person_id) VALUES(?,?)", (i, i))
+                conn.execute("INSERT INTO face(image_id,cluster_id) VALUES(?,?)", (i, i))
+            conn.execute("INSERT INTO face(image_id,cluster_id) VALUES(1,2)")
+        semantic = Mock(enabled=True)
+        semantic.search_text.return_value = {"items": [{"id": 1}, {"id": 2}]}
+        search = next(route.endpoint for route in create_discovery_router(semantic).routes if route.name == "search")
+        result = search(DiscoveryQuery(text="Zeig mir Bilder von Lea Bauer und Max am See im Sommer 2025"), Response())
+        semantic.search_text.assert_called_once_with("See", limit=200, eligible_ids={1})
+        self.assertEqual([r["id"] for r in result["photos"]], [1])
+        self.assertEqual(self.search(text="Fotos mit Lea")["photos"], [])
+        self.assertEqual(self.search(text="Max ohne Lea Bauer")["photos"][0]["id"], 2)
+        self.assertEqual(self.search(text="Max or Lea Rot")["total"], 3)
+
+    def test_old_smart_album_remains_removable(self):
+        from backend.api.discovery import Saved
+
+        query = DiscoveryQuery(text="summer")
+        with closing(schema.get_conn()) as conn, conn:
+            conn.execute("INSERT INTO discovery_search VALUES(?)", (query.model_dump_json(exclude={"literal"}),))
+        self.routes["save"](Saved(library_id=self.epoch, query=query, remove=True))
+        self.assertEqual(self.search()["saved"], [])

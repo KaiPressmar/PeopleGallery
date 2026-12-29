@@ -3,6 +3,8 @@
   "filterCountActive_other": "{{count, number}} active filters",
   "peopleAndFaces": "People and faces",
   "shortSelect": "Select",
+  "describeLibrary": "Entire library · Shift+Enter",
+  "tryDescription": "Search the library by description",
   "emptyFileSearch": "Try a shorter filename or path, or clear “{{value}}” in the search field.",
   "canvasIsNotSupported": "Canvas is not supported.",
   "pngConversionFailed": "PNG conversion failed.",

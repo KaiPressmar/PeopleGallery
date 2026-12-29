@@ -25,7 +25,7 @@ export default function Discovery({
   onOpen,
   initialText,
 }: Pick<PhoneProps, "onClose" | "onTrips" | "onAlbum" | "onOpen"> & { initialText: string }) {
-  const [query, setQuery] = useState({ ...initialQuery, text: initialText.slice(0, 160) });
+  const [query, setQuery] = useState({ ...initialQuery, text: initialText.slice(0, 512) });
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);

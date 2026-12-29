@@ -28,6 +28,7 @@ export interface Photo {
   people: string[];
 }
 export interface Query {
+  literal: boolean;
   subject: string;
   text: string;
   include: Kind[];
@@ -39,6 +40,7 @@ export interface Query {
   personalized: boolean;
 }
 export const initialQuery: Query = {
+  literal: false,
   subject: "",
   text: "",
   include: [],
@@ -49,7 +51,25 @@ export const initialQuery: Query = {
   ocr: false,
   personalized: true,
 };
+export interface Interpretation {
+  start: string | null;
+  end: string | null;
+  months: number[];
+  include: Kind[];
+  exclude: Kind[];
+  people: string[];
+  any_people: string[];
+  without_people: string[];
+  without_terms: string[];
+  ambiguous: string[];
+  subject: string;
+  literal: string;
+  count: number | null;
+  highlights: boolean;
+  fallback: boolean;
+}
 export interface Result {
+  interpretation: Interpretation | null;
   photos: Photo[];
   total: number;
   scanned: number;

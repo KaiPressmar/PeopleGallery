@@ -275,6 +275,29 @@
     overflow: visible;
   }
 }
-.discover p.discover__scope {
+.discover__scope,
+.discover__analysis {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  color: var(--theme-text-secondary);
+  font-size: var(--font-meta);
+}
+.discover__scope {
+  justify-content: space-between;
   margin-block: 0 10px;
+}
+.discover__analysis .action-button {
+  font-size: inherit;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.discover__meaning {
+  border-inline-start: 3px solid var(--theme-action);
+  padding-inline-start: 10px;
+  margin: 8px 0 12px;
+}
+.discover__meaning strong {
+  margin-inline-end: 6px;
 }

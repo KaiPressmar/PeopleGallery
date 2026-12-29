@@ -65,25 +65,31 @@ def _movie_identifier(source: BinaryIO, size: int) -> bytes | None:
     return None
 
 
+def content_identifier(path: str) -> bytes | None:
+    """Read the Apple content identifier without decoding the image or video."""
+    suffix = Path(path).suffix.lower()
+    motion = suffix == ".mov"
+    if not motion and suffix not in _STILLS:
+        return None
+    local = filesystem_path(path)
+    if not stat.S_ISREG(os.stat(local).st_mode):
+        return None
+    with open(local, "rb") as source:
+        size = os.fstat(source.fileno()).st_size
+        identifier = (_movie_identifier if motion else _still_identifier)(source, size)
+    return identifier.lower() if identifier and _IDENTIFIER.fullmatch(identifier) else None
+
+
 def paired_ids(items: Iterable[tuple[int, str]]) -> set[int]:
     """Return both halves of matching Live Photos among the supplied local candidates."""
     by_kind: dict[bool, dict[bytes, set[int]]] = {True: {}, False: {}}
     for image_id, path in items:
-        suffix = Path(path).suffix.lower()
-        motion = suffix == ".mov"
-        if not motion and suffix not in _STILLS:
-            continue
         try:
-            local = filesystem_path(path)
-            if not stat.S_ISREG(os.stat(local).st_mode):
-                continue
-            with open(local, "rb") as source:
-                size = os.fstat(source.fileno()).st_size
-                identifier = (_movie_identifier if motion else _still_identifier)(source, size)
+            identifier = content_identifier(path)
         except (OSError, ValueError, OverflowError):
             continue
-        if identifier and _IDENTIFIER.fullmatch(identifier):
-            by_kind[motion].setdefault(identifier.lower(), set()).add(image_id)
+        if identifier:
+            by_kind[Path(path).suffix.lower() == ".mov"].setdefault(identifier, set()).add(image_id)
     return {
         image_id
         for key in by_kind[True].keys() & by_kind[False].keys()

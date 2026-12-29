@@ -1,9 +1,8 @@
-"""Reversible suggestions for one bounded review batch, using cached thumbnails only."""
+"""Reversible photo suggestions based on metadata and verified previews."""
 
 from __future__ import annotations
 
 import re
-from collections import Counter
 
 import numpy as np
 from PIL import Image
@@ -84,6 +83,25 @@ def _rank(row):
     )
 
 
+def analyze_photo(row):
+    """Populate raw discovery metrics and return a small comparison signature."""
+    kinds = _metadata(row)
+    quality, signature = _inspect(row.get("thumbnail"), kinds)
+    row["quality"] = round(quality * (0.85 if "lowres" in kinds else 1), 4)
+    row["kinds"] = sorted(kinds)
+    return signature
+
+
+def effective_kinds(row):
+    """A manual category also governs whether a picture may be stacked visually."""
+    kinds = set(row["kinds"])
+    if category := row.get("category"):
+        kinds.difference_update({"screenshot", "document", "chat"})
+        if category != "personal":
+            kinds.add(category)
+    return kinds
+
+
 def analyze(rows: list[dict]) -> None:
     """Annotate in place. Compare against fixed exemplars, never the previous match."""
     anchors = []
@@ -91,19 +109,11 @@ def analyze(rows: list[dict]) -> None:
     copies = {}
     groups = []
     for row in sorted(rows, key=lambda item: (item.get("captured") or "", item["id"])):
-        kinds = _metadata(row)
-        quality, signature = _inspect(row.get("thumbnail"), kinds)
-        # A manual category also governs whether a picture may be stacked visually.
-        if category := row.get("category"):
-            kinds.difference_update({"screenshot", "document", "chat"})
-            if category != "personal":
-                kinds.add(category)
-        # One line can distinguish two tickets, receipts or chat messages.
-        # Keep these separate unless there is exact identity evidence.
+        signature = analyze_photo(row)
+        kinds = effective_kinds(row)
+        row["kinds"] = sorted(kinds)
         if kinds & {"document", "screenshot"}:
             signature = None
-        row["quality"] = round(quality * (0.85 if "lowres" in kinds else 1), 4)
-        row["kinds"] = sorted(kinds)
         if row.get("split"):
             row.update(stack=row["id"], stack_kind="")
             continue
@@ -151,31 +161,38 @@ def highlights(rows: list[dict], count: int) -> list[int]:
         if not row.get("dismissed"):
             eligible.setdefault(row["stack"], row)
 
-    days, hours, places = Counter(), Counter(), Counter()
+    if not eligible:
+        return []
+    # Encode time and place once. Vectorized updates avoid rescoring every
+    # dictionary for each pick in a library of tens of thousands of photos.
+    candidates = list(eligible.values())
+    groups = {}
 
-    def place(row):
-        if row.get("latitude") is not None and row.get("longitude") is not None:
-            return round(row["latitude"], 2), round(row["longitude"], 2)
-        return None
+    def group(value):
+        return groups.setdefault(value, len(groups))
 
-    result = []
-
-    def score(row):
+    day, hour, place, priority, base = [], [], [], [], []
+    for row in candidates:
         timestamp = row.get("captured") or ""
-        day, hour = timestamp[:10], timestamp[:13]
-        penalty = 0.22 * days[day] + 0.12 * hours[hour]
-        if (location := place(row)) is not None:
-            penalty += 0.15 * places[location]
-        if any(k in row["kinds"] for k in ("document", "screenshot")):
-            penalty += 0.45
-        return bool(row.get("preferred")), bool(row.get("favorite")), row["quality"] + row.get("affinity", 0) - penalty
-
-    while eligible and len(result) < count:
-        pick = max(eligible.values(), key=score)
-        timestamp = pick.get("captured") or ""
-        places[place(pick)] += 1
-        days[timestamp[:10]] += 1
-        hours[timestamp[:13]] += 1
-        result.append(pick["id"])
-        del eligible[pick["stack"]]
+        day.append(group(timestamp[:10]))
+        hour.append(group(timestamp[:13]))
+        if row.get("latitude") is not None and row.get("longitude") is not None:
+            place.append(group((round(row["latitude"], 2), round(row["longitude"], 2))))
+        else:
+            place.append(-1)
+        priority.append(2 * bool(row.get("preferred")) + bool(row.get("favorite")))
+        penalty = 0.45 if "document" in row["kinds"] or "screenshot" in row["kinds"] else 0
+        base.append(row["quality"] + row.get("affinity", 0) + row.get("relevance", 0) - penalty)
+    tiers = np.asarray(priority)
+    days, hours, places = np.asarray(day), np.asarray(hour), np.asarray(place)
+    scores = np.asarray(base, dtype=float)
+    result = []
+    for _ in range(min(count, len(candidates))):
+        index = int(np.argmax(np.where(tiers == tiers.max(), scores, -np.inf)))
+        result.append(candidates[index]["id"])
+        tiers[index] = -1
+        scores[days == days[index]] -= 0.22
+        scores[hours == hours[index]] -= 0.12
+        if places[index] >= 0:
+            scores[places == places[index]] -= 0.15
     return result

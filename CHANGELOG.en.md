@@ -6,6 +6,8 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### New
 
+- Describe what you are looking for in Discover and check which people, dates and subjects the app recognized.
+- The app now checks your photos in the background. Highlights and similar shots draw from your entire library. You can pause and resume analysis.
 - Use Photos → Discover to browse your last import, memories and personal highlights, compare similar photos and add picks to an album.
 - Combine people, capture dates and suggested categories such as screenshots, documents or chat images, then save the search as a smart album.
 - Import HEIC and HEIF photos and find matching Live Photos by their shared identifier.

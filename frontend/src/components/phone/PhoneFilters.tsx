@@ -49,6 +49,7 @@ export function PhoneFilters({
       t(`discover.scope.${q.scope}`),
       q.scope === "highlights" || q.scope === "memories" ? q.count : null,
       !q.personalized ? t("discover.noAffinity") : null,
+      q.literal ? t("discover.literal") : null,
       q.text,
       q.subject,
       ...q.include.map((k) => t(`discover.kind.${k}`)),
@@ -112,7 +113,7 @@ export function PhoneFilters({
                 type="checkbox"
                 checked={draft.ocr}
                 disabled={!result?.ocrAvailable && !draft.ocr}
-                onChange={(e) => setDraft({ ...draft, ocr: e.target.checked })}
+                onChange={(e) => setDraft({ ...draft, literal: false, ocr: e.target.checked })}
               />
               {t("discover.ocr")}
             </label>

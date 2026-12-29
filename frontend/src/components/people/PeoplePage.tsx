@@ -1381,10 +1381,11 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
     IMAGE_GRID_SIZE_OPTIONS.findIndex((option) => option.value === imageGridSize),
   );
 
-  const openPhotoSearchMode = (mode: "visual" | "semantic") => {
+  const openPhotoSearchMode = (mode: "visual" | "semantic" | "describe") => {
     searchModesButton.current?.focus({ preventScroll: true });
     setSearchModesOpen(false);
-    if (mode === "visual") setShowVisualSearch(true);
+    if (mode === "describe") setDiscover(true);
+    else if (mode === "visual") setShowVisualSearch(true);
     else setShowSemanticSearch(true);
   };
 
@@ -2069,8 +2070,13 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                   maxLength={PHOTO_SEARCH_MAX_LENGTH}
                   placeholder={t("filenameOrPath")}
                   title={t("searchByFilenameOrFolderPath")}
-                  aria-keyshortcuts="Control+F"
+                  aria-keyshortcuts="Control+F Shift+Enter"
                   onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.shiftKey && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      setDiscover(true);
+                      return;
+                    }
                     if (
                       event.key !== "Escape" ||
                       !photoSearchDraft ||
@@ -2150,6 +2156,18 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                   <span>
                     {t("filenameOrPath")}
                     <small>{t("typeInTheSearchField")}</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("discover.search")}
+                  aria-haspopup="dialog"
+                  onClick={() => openPhotoSearchMode("describe")}
+                >
+                  <Icon name="suggestion" />
+                  <span>
+                    {t("discover.search")}
+                    <small>{copy("describeLibrary")}</small>
                   </span>
                 </button>
                 <button
@@ -2729,6 +2747,16 @@ const PeoplePage: React.FC<PeoplePageProps> = ({
                   ? {
                       title: t("noPhotosInThisSelection"),
                       text: copy("emptyFileSearch", { value: displayedPhotoSearch }),
+                      action: !photoSelectionActive && (
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          aria-haspopup="dialog"
+                          onClick={() => setDiscover(true)}
+                        >
+                          {copy("tryDescription")}
+                        </button>
+                      ),
                     }
                   : undefined
           }

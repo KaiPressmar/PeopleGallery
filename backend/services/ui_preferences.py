@@ -9,6 +9,8 @@ from ..config import get_data_root
 UiPreferences = dict[str, str | bool]
 
 _PREFERENCE_CHOICES = {
+    "date_input_format": ("system", "dmy", "mdy", "iso"),
+    "decimal_separator": ("system", "comma", "point"),
     "map_style": ("standard", "landscape", "satellite"),
     "map_online_details": (False, True),
     "map_country_names": (False, True),

@@ -435,7 +435,9 @@ async function liveAndSystemTasks(browser, errors, newPage, webBase, width, heig
 
     if (width === 1366) {
       await page.getByRole("link", { name: "Einstellungen", exact: true }).click();
-      const language = page.locator("#settings-language select");
+      const language = page
+        .locator("#settings-language")
+        .getByRole("combobox", { name: /^(Sprache|Language)$/ });
       await language.selectOption("en");
       await page
         .getByText("All background tasks are complete", { exact: true })

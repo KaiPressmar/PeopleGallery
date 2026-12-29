@@ -1,3 +1,4 @@
+import type { DatePreference, DecimalPreference } from "../i18n/inputFormats";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { PhotoGrouping } from "../components/people/photoGridLayout";
 import type { MapStyle } from "../components/map/WorldMap";
@@ -9,6 +10,8 @@ export type IntroductionStep =
 export const INTRODUCTION_STEP_COUNT = 7;
 
 interface UiPreferences {
+  date_input_format: DatePreference;
+  decimal_separator: DecimalPreference;
   map_style: MapStyle;
   map_country_names: boolean;
   map_online_details: boolean;
@@ -30,6 +33,8 @@ type PreferenceFailure = "load" | "save" | "library-recovery";
 const PREFERENCE_TIMEOUT_MS = 5000;
 
 const defaults: UiPreferences = {
+  date_input_format: "system",
+  decimal_separator: "system",
   map_style: "standard",
   map_country_names: false,
   map_online_details: true,

@@ -1,3 +1,4 @@
+import InputFormats from "./InputFormats";
 import translations from "i18next";
 import { SettingsLoading } from "../shared/WorkspaceLoading";
 import { useTranslation } from "react-i18next";
@@ -1293,6 +1294,7 @@ const SettingsPage: React.FC<{
                   </div>
                   <div className="settings-language" id="settings-language">
                     <LanguagePicker />
+                    <InputFormats />
                   </div>
                   <AccentSettings />
                   {themeSaveFailed && (

@@ -164,6 +164,15 @@ module.exports = async function albumDraftAnnotationsFlow(
     const width = book.getByLabel("Breite (px)", { exact: true });
     await width.fill("3200");
     await checkPreview('width="3200"');
+    const units = book.getByRole("combobox", { name: "Einheit der Bildgröße", exact: true });
+    await units.selectOption("mm");
+    const widthMm = book.getByLabel("Breite (mm)", { exact: true });
+    assert.equal(await widthMm.inputValue(), "270,93");
+    await widthMm.fill("270,9,3");
+    assert.equal(await widthMm.getAttribute("aria-invalid"), "true");
+    await widthMm.fill("270,93");
+    await units.selectOption("px");
+    assert.equal(await width.inputValue(), "3200");
     await width.fill("999999");
     await format.selectOption("book-spread");
     await checkPreview('width="6614" height="2480"');
@@ -186,12 +195,12 @@ module.exports = async function albumDraftAnnotationsFlow(
       .getByText(/Gib einen Breitengrad/)
       .waitFor();
     await latitude.fill("45,25");
-    await longitude.fill("-105,5");
+    await longitude.fill("-105.5");
     await applyPosition.click();
     await originalPosition.waitFor();
-    assert.equal(await latitude.inputValue(), "45.25");
-    assert.equal(await longitude.inputValue(), "-105.5");
-    await book.getByText("Ermittelte Position: 42.00000, -109.00000", { exact: true }).waitFor();
+    assert.equal(await latitude.inputValue(), "45,25");
+    assert.equal(await longitude.inputValue(), "-105,5");
+    await book.getByText("Ermittelte Position: 42,00000; -109,00000", { exact: true }).waitFor();
     await checkRoutePreview({ westbound: true });
     await stopSelect.selectOption(String(originalTo));
     await hidden.check();
@@ -226,7 +235,7 @@ module.exports = async function albumDraftAnnotationsFlow(
     await foldGuide.check();
     assert.equal(await foldWidth.inputValue(), "30");
     await foldGuide.uncheck();
-    assert.equal(await latitude.inputValue(), "45.25");
+    assert.equal(await latitude.inputValue(), "45,25");
     await checkRoutePreview({ hiddenStop: String(olderTo) });
     await page.setViewportSize({ width: 320, height: 680 });
     await book.getByRole("button", { name: "Gestaltung", exact: true }).click();

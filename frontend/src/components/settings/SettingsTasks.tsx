@@ -69,7 +69,7 @@ const terms: Record<SettingsTarget, string> = {
   "model-download-policy":
     "fehlende modelle beim start laden automatisch automatische downloads herunterladen nur manuell automatic download missing models startup manual policy",
   "settings-language":
-    "sprache ändern wechseln deutsch englisch change switch language german english system",
+    "sprache ändern wechseln deutsch englisch change switch language german english system eingabeformate datumsformat dezimaltrennzeichen komma punkt input formats date format decimal separator comma point",
 };
 
 const searchKey = (text: string) =>

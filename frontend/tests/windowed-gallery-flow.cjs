@@ -902,24 +902,27 @@ async function photoNavigationFlow(browser, errors, newPage, webBase) {
 
     // Select the photos shown so far, then start a bulk selection.
     const selecting = page.getByRole("button", { name: "Fotos auswählen", exact: true });
+    const toolbar = page.getByRole("group", { name: "Fotoauswahl", exact: true });
+    await selecting.press("Enter");
+    await toolbar.and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Escape");
+    await selecting.and(page.locator(":focus")).waitFor();
     await selecting.click();
     const more = page.getByRole("button", { name: "Mehr", exact: true });
     const menu = page.getByRole("group", { name: "Weitere Auswahlaktionen" });
     await more.click();
     await menu.getByRole("button", { name: "Geladene Fotos wählen (120)", exact: true }).click();
-    await page.getByRole("status").filter({ hasText: "120 ausgewählt" }).waitFor();
+    await page.getByRole("status").filter({ hasText: "120 ausgewählt von 400" }).waitFor();
     const progress = page.getByRole("status").filter({ hasText: "200 von 400 werden gewählt …" });
     const noSelection = page.getByRole("status").filter({ hasText: "0 ausgewählt" });
     const startBulkSelection = async () => {
-      await more.click();
-      await menu.getByRole("button", { name: "Alle 400 Treffer wählen", exact: true }).click();
+      await toolbar.getByRole("button", { name: "Alle 400 Treffer wählen", exact: true }).click();
     };
     const first = pauseSelectionPage();
     listRequests.length = 0;
     await startBulkSelection();
     await first.requested;
     await progress.waitFor();
-    const toolbar = page.getByRole("group", { name: "Fotoauswahl", exact: true });
     assert.ok(
       await toolbar.getByRole("button", { name: "Zum Album hinzufügen", exact: true }).isDisabled(),
     );

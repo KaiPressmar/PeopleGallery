@@ -6,9 +6,17 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### New
 
+- Choose your date format and decimal separator independently of the language in Settings → Appearance.
+
 ### Improved
 
+- In Photos, find albums under Filters and face markers under View, leaving more room for photos in narrow windows.
+- The selection toolbar shows the total number of matches and offers a direct comparison when you select two photos.
+- Use the menu on a photo to copy its path or open its folder, including on touchscreens.
+
 ### Fixed
+
+- Escape now exits photo selection immediately after you start it, and you can close the filter panel in small windows.
 
 ## [0.34.0] - 2026-12-27
 

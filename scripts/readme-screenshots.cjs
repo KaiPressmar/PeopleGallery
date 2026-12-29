@@ -316,6 +316,7 @@ async function clickTile(page, name) {
 
 async function openPortraitAlbum(page) {
   await open(page, "#/bilder");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("button", { name: "Albumfilter", exact: true }).click();
   await page.getByRole("button", { name: "Album Porträts und Gruppen anzeigen" }).click();
   await page.getByRole("button", { name: "Fotos auswählen" }).click();
@@ -879,6 +880,7 @@ const scenes = {
         await page.getByRole("button", { name: "Filter", exact: true }).click();
         await page.getByRole("button", { name: "Tag", exact: true }).click();
         await page.getByLabel("Aufgenommen am", { exact: true }).fill("2025-09-10");
+        await page.getByLabel("Aufgenommen am", { exact: true }).blur();
       }
       await capture(page, name);
     }
@@ -1076,10 +1078,6 @@ const scenes = {
       await openPortraitAlbum(page);
       for (const file of fixture.group_photos["grace-1"].slice(0, 2))
         await clickTile(page, `${file} auswählen`);
-      await page
-        .getByRole("group", { name: "Fotoauswahl" })
-        .getByRole("button", { name: "Mehr", exact: true })
-        .click();
       await page.getByRole("button", { name: "Fotos vergleichen" }).click();
       await page.getByRole("heading", { name: "Fotos vergleichen" }).waitFor();
       await capture(page, name);

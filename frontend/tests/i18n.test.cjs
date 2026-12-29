@@ -49,3 +49,28 @@ test("photo counts use the selected language and grouping", () => {
     );
   }
 });
+
+test("date entry follows regional preferences, keeps ISO values and validates calendar days", () => {
+  const { formatInputDate, parseInputDate, resolveDateFormat } = load("src/i18n/inputFormats.ts");
+  assert.equal(resolveDateFormat("system", "en-GB"), "dmy");
+  assert.equal(resolveDateFormat("system", "en-US"), "mdy");
+  assert.equal(resolveDateFormat("iso", "de-DE"), "iso");
+  for (const [format, day, month] of [
+    ["dmy", "29.02.2024", "02.2024"],
+    ["mdy", "02/29/2024", "02/2024"],
+    ["iso", "2024-02-29", "2024-02"],
+  ]) {
+    assert.equal(formatInputDate("2024-02-29", format), day);
+    assert.equal(formatInputDate("2024-02", format), month);
+    assert.equal(parseInputDate(day, format), "2024-02-29");
+    assert.equal(parseInputDate(day.replace(/\D/g, ""), format), "2024-02-29");
+    assert.equal(parseInputDate(month, format, true), "2024-02");
+    assert.equal(parseInputDate("2025-02-29", format), null);
+    assert.equal(parseInputDate("2025-13", format, true), null);
+    assert.equal(parseInputDate("2024-07-05", format), "2024-07-05");
+    assert.equal(parseInputDate("", format), "");
+  }
+  assert.equal(parseInputDate("01022025", "mdy"), "2025-01-02");
+  assert.equal(parseInputDate("01022025", "dmy"), "2025-02-01");
+  assert.equal(parseInputDate("03.04.2025", "mdy"), null);
+});

@@ -1,3 +1,4 @@
+import DateInput from "../shared/DateInput";
 import locale from "i18next";
 import { useTranslation } from "react-i18next";
 import { useId, useState } from "react";
@@ -100,43 +101,35 @@ export default function PhotoDateFilter({
         }}
       >
         {mode === "month" ? (
-          <label>
-            {copy("monthTaken")}
-            <input
-              type="month"
-              required
-              pattern="[0-9]{4}-(0[1-9]|1[0-2])"
-              placeholder={copy("yyyyMM")}
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-            />
-          </label>
+          <DateInput
+            key="month"
+            label={copy("monthTaken")}
+            monthOnly
+            required
+            value={month}
+            onChange={setMonth}
+          />
         ) : (
-          <label>
-            {mode === "day" ? copy("takenOn") : copy("takenFrom")}
-            <input
-              type="date"
-              name="from"
-              required={mode === "day"}
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-              aria-invalid={rangeError || undefined}
-              aria-describedby={rangeError ? errorId : undefined}
-            />
-          </label>
+          <DateInput
+            key="from"
+            label={mode === "day" ? copy("takenOn") : copy("takenFrom")}
+            name="from"
+            required={mode === "day"}
+            value={start}
+            onChange={setStart}
+            invalid={rangeError}
+            describedBy={rangeError ? errorId : undefined}
+          />
         )}
         {mode === "range" && (
-          <label>
-            {copy("takenUntil")}
-            <input
-              type="date"
-              name="to"
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-              aria-invalid={rangeError || undefined}
-              aria-describedby={rangeError ? errorId : undefined}
-            />
-          </label>
+          <DateInput
+            label={copy("takenUntil")}
+            name="to"
+            value={end}
+            onChange={setEnd}
+            invalid={rangeError}
+            describedBy={rangeError ? errorId : undefined}
+          />
         )}
         <button type="submit" className="secondary-button">
           {mode === "day"

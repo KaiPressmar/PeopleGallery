@@ -74,6 +74,8 @@ async function settingsOrder(browser, errors, newPage, webBase) {
     for (const [query, target] of [
       ["Dunkler Modus", "darstellung"],
       ["Sprache ändern", "settings-language"],
+      ["Datumsformat", "settings-language"],
+      ["decimal separator", "settings-language"],
       ["automatic updates", "updates"],
       ["Personenerkennung", "erkennung"],
       ["face detection", "modelle"],

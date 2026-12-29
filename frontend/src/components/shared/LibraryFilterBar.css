@@ -143,3 +143,95 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.photo-filter-section {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--theme-border);
+}
+.photo-filter-section > summary {
+  cursor: pointer;
+  padding: 10px 6px;
+  min-block-size: 40px;
+  font-weight: 600;
+  border-radius: var(--radius-control);
+}
+.photo-filter-section > summary:hover {
+  background: var(--theme-group);
+}
+.photo-filter-section > summary > span,
+.photo-filter-album {
+  display: inline-block;
+  max-inline-size: 46%;
+  vertical-align: bottom;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--theme-text-secondary);
+  font-weight: 400;
+  margin-inline-start: 8px;
+}
+.photo-filter-album {
+  max-inline-size: 10rem;
+}
+.photo-filter-section > a {
+  display: inline-block;
+  padding: 8px;
+  color: var(--theme-action);
+  overflow-wrap: anywhere;
+}
+.photo-filter-section .option-group__label,
+.photo-filter-section .library-date-filter h3 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.filter-bar .photo-filter-section .filter-bar__person-options {
+  padding-block-start: 0;
+  border: none;
+}
+.photo-filter-count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-text-secondary);
+}
+.filter-bar--photos .filter-bar__panel-header {
+  flex-wrap: wrap;
+}
+.filter-bar--photos .filter-bar__tools > button {
+  max-width: 100%;
+}
+.photo-library-select__short {
+  display: none;
+}
+:root[data-workspace-tight] .photo-library-select__short {
+  display: inline;
+}
+:root[data-workspace-tight] .photo-library-select span:not(.photo-library-select__short) {
+  display: none;
+}
+:root[data-workspace-tight] .app-shell--photos .filter-bar.filter-bar--photos {
+  margin-block-end: 6px;
+}
+:root[data-workspace-tight]
+  .app-shell--photos
+  .people-page-heading.people-page-heading--with-actions {
+  margin-block: 0 2px;
+}
+:root[data-workspace-tight] .app-shell--photos .filter-bar__browse-actions {
+  min-inline-size: 0;
+}
+@container library-filters (max-width: 20rem) {
+  .photo-filter-count {
+    display: none;
+  }
+  .photo-filter-section > summary > span {
+    max-inline-size: 100%;
+    margin-inline-start: 4px;
+  }
+}
+
+:root[data-workspace-tight] .app-shell--photos [data-workspace-page="people"] > .page-content {
+  padding-block-start: 2px;
+}

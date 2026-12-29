@@ -127,7 +127,8 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     const comparison = page.getByRole("dialog", { name: "Fotos vergleichen" });
     // One pane can fall back and retry without interrupting the other original.
     try {
-      await moreAction("Fotos vergleichen");
+      const compare = page.getByRole("button", { name: "Fotos vergleichen", exact: true });
+      await compare.press("Enter");
       const affected = comparison
         .getByRole("region")
         .filter({ has: page.locator(`img[src*="/images/${fallbackId}/"]`) });
@@ -185,7 +186,7 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
 
       await page.keyboard.press("Escape");
       await comparison.waitFor({ state: "hidden" });
-      await more.and(page.locator(":focus")).waitFor();
+      await compare.and(page.locator(":focus")).waitFor();
       await page.setViewportSize({ width: 1280, height: 900 });
     } finally {
       releasePreview();
@@ -419,10 +420,12 @@ async function albumLibraryFlow(browser, errors, newPage, webBase) {
     await removePhotos.click();
     await removalDialog.getByRole("button", { name: "Fotos entfernen", exact: true }).click();
     await removalDialog.waitFor({ state: "hidden" });
-    await albumButton.and(page.locator(":focus")).waitFor();
+    const filterToggle = page.getByRole("button", { name: "Filter", exact: true });
+    await filterToggle.and(page.locator(":focus")).waitFor();
     await filters.locator(".filter-bar__result").getByText("1", { exact: true }).waitFor();
 
     await page.setViewportSize({ width: 320, height: 315 });
+    await filterToggle.click();
     await albumButton.click();
     const search = albumFilter.getByRole("searchbox", { name: "Album suchen" });
     await search.fill("wege Sommer");

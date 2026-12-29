@@ -1,4 +1,9 @@
 {
+  "filterCountActive_one": "{{count, number}} aktiver Filter",
+  "filterCountActive_other": "{{count, number}} aktive Filter",
+  "peopleAndFaces": "Personen und Gesichter",
+  "shortSelect": "Auswählen",
+  "emptyFileSearch": "Versuche einen kürzeren Dateinamen oder Pfad oder lösche „{{value}}“ im Suchfeld.",
   "canvasIsNotSupported": "Canvas wird nicht unterstützt.",
   "pngConversionFailed": "PNG-Konvertierung fehlgeschlagen.",
   "closeGallery": "Galerie schließen",

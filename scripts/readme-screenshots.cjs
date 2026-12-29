@@ -624,7 +624,9 @@ const scenes = {
       .waitFor({ state: "attached" });
     await page.locator(".gps-map__place-label--nearby").first().waitFor();
     await capture(page, "photo-map");
-    await page.getByRole("button", { name: "Besuche", exact: true }).click();
+    // Visits captures the current selection label when the dialog opens.
+    await page.evaluate(() => window.chooseReadmeLanguage("en"));
+    await page.getByRole("button", { name: "Visits", exact: true }).click();
     await page.locator(".map-visits__list button").first().waitFor();
     await capture(page, "photo-map-visits");
   },

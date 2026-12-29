@@ -1,0 +1,43 @@
+/* A narrow trip inspector needs space for the first stop even when the trip
+   name, date or action labels wrap. Keep the footer in flow so it never
+   covers a focused stop when the inspector itself has to scroll. */
+.gps-page:not([data-compact]) .gps-page__results[data-stop-list] {
+  scroll-padding-block: 8px;
+  padding-inline: min(12px, var(--map-panel-inset));
+}
+.gps-page__results[data-stop-list] > .gps-page__travel-tools {
+  position: static;
+}
+.gps-page:not([data-compact]) .gps-page__results[data-stop-list] > .gps-page__stops {
+  min-block-size: 12rem;
+  padding-block: 6px;
+  scroll-padding-block: 6px;
+}
+.gps-page__results[data-stop-list] > .gps-page__trip-context {
+  margin-block-start: 8px;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.gps-page__results[data-stop-list] > .gps-map-trips:not([open]) {
+  margin-block: 6px;
+  border: 0;
+  padding: 0;
+}
+.gps-page__results[data-stop-list] > .gps-page__field--detail {
+  margin-block: 0 6px;
+}
+.gps-page__results[data-stop-list] > .gps-page__field--detail select {
+  flex-basis: 10.5rem;
+}
+.gps-page__results[data-stop-list] > .gps-page__photobook {
+  padding-inline: 6px;
+  margin-block: 0 2px;
+}
+
+.gps-journey__stops button > span:last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.gps-journey .gps-journey__stop-number {
+  flex-shrink: 0;
+}

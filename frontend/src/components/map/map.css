@@ -532,7 +532,7 @@
   min-height: 34px;
 }
 :where(.gps-page[data-laptop]) .gps-page__layout {
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
+  grid-template-columns: minmax(0, 1fr) minmax(284px, 32%);
 }
 
 :where(.gps-page[data-compact]) .gps-page__layout {

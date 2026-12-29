@@ -280,7 +280,7 @@ const MapPage: React.FC<Props> = ({
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const compactLayout = workspaceWidth ? workspaceWidth < 780 : viewportWidth <= 960;
-  const wideHeader = workspaceWidth >= 1120;
+  const [photosBelow, setPhotosBelow] = useState<boolean>();
   const wasCompact = useRef(compactLayout);
   const [compactPane, setCompactPane] = useState<MapPane>("map");
   const [queryPanel, setQueryPanel] = useState<"filters" | "places">();
@@ -437,6 +437,7 @@ const MapPage: React.FC<Props> = ({
       fitAlbumOnOpen.current = undefined;
       setView(saved?.view ?? INITIAL_VIEW);
       setMode(saved?.mode ?? "locations");
+      setPhotosBelow(undefined);
       setRegion(saved?.region ?? null);
       setRegionName(saved?.regionName ?? "");
       setFromDate(saved?.fromDate ?? "");
@@ -1168,6 +1169,7 @@ const MapPage: React.FC<Props> = ({
     setSelectMode(false);
   };
   const reset = () => {
+    setPhotosBelow(undefined);
     if (albumId) onAlbumChange?.(undefined);
     else checkpoint();
     openedAlbumRoute.current = undefined;
@@ -2177,8 +2179,11 @@ const MapPage: React.FC<Props> = ({
         {t("loadingAlbum")}
       </p>
     ));
+  const canArrangePhotos = !compactLayout && !isJourney;
   const overview =
-    !compactLayout && !isJourney && !region && !albumId && !openAlbumId && !trip && !openPhotoId;
+    canArrangePhotos &&
+    (photosBelow ?? (!region && !albumId && !openAlbumId && !trip && !openPhotoId));
+  const layoutLabel = overview ? t("photosBeside") : t("photosBelow");
   const selectionControls = (
     <section
       className="gps-page__selection gps-page__current-selection"
@@ -2224,12 +2229,13 @@ const MapPage: React.FC<Props> = ({
                 </span>
               )}
             </div>
-            {overview && imageTotal > 0 && (
+            {overview && !region && imageTotal > 0 && (
               <button
                 type="button"
                 className="gps-page__inspect-view"
                 onClick={() => {
                   checkpoint();
+                  setPhotosBelow(undefined);
                   selectRegion(viewport);
                   requestAnimationFrame(() => resultsRef.current?.focus({ preventScroll: true }));
                 }}
@@ -2410,7 +2416,6 @@ const MapPage: React.FC<Props> = ({
     <div
       ref={workspaceRef}
       className="gps-page"
-      data-wide={wideHeader || undefined}
       data-compact={compactLayout || undefined}
       data-narrow={viewportWidth <= 540 || undefined}
       data-small={viewportWidth <= 620 || undefined}
@@ -2430,7 +2435,7 @@ const MapPage: React.FC<Props> = ({
               <span>{returnToPhotoLabel ?? t("backToPhotos")}</span>
             </button>
           )}
-          <h1>{t("mapTitle")}</h1>
+          <h1 aria-label={t("mapTitle")}>{viewportWidth <= 420 ? t("map") : t("mapTitle")}</h1>
           <ModeSwitch
             label={t("mapMode")}
             className="gps-map-options__modes"
@@ -2608,6 +2613,18 @@ const MapPage: React.FC<Props> = ({
             <span className="gps-page__tool-label">{t("mapFilters")}</span>
             {activeFilterCount > 0 && <span aria-hidden="true">{activeFilterCount}</span>}
           </button>
+          {canArrangePhotos && (
+            <button
+              type="button"
+              className="gps-page__arrange"
+              aria-label={layoutLabel}
+              title={layoutLabel}
+              aria-controls="gps-map-results"
+              onClick={() => setPhotosBelow(!overview)}
+            >
+              <Icon name="panel" size={18} />
+            </button>
+          )}
           {showActionsMenu && (
             <button
               type="button"

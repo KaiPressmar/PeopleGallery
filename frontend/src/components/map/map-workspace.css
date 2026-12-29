@@ -29,13 +29,13 @@
 }
 .gps-page:not([data-compact]) .gps-page__top {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 16px;
+  gap: 2px 14px;
   margin-bottom: 8px;
 }
-.gps-page:not([data-compact]) .gps-page__header {
-  grid-column: 1/-1;
+.gps-page:not([data-compact]) .gps-page__current-selection {
+  grid-column: 1 / -1;
 }
 .gps-page__header .gps-page__photobook {
   margin-inline-start: auto;
@@ -397,9 +397,6 @@
 .gps-page:not([data-compact]) .gps-page__selection-popover {
   inset-inline: auto 0;
 }
-.gps-page:not([data-compact]) .gps-page__selection-information {
-  justify-content: flex-end;
-}
 .gps-page:not([data-compact]) .gps-page__layout {
   margin-top: 0;
 }
@@ -423,7 +420,7 @@
   inline-size: 340px;
 }
 .gps-page[data-laptop] .gps-page__workspace-popover {
-  inline-size: max(240px, 30cqw);
+  inline-size: max(284px, 32cqw);
 }
 .gps-page[data-laptop] .gps-page__sources .gps-page__field {
   flex: 1 1 100%;
@@ -1657,30 +1654,6 @@
   border-radius: var(--radius-control);
 }
 
-/* One row for navigation and search, one stable row for the active scope. */
-@container (min-width: 1120px) {
-  .gps-page[data-wide] .gps-page__top {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 2px 14px;
-  }
-  .gps-page:not([data-compact]) .gps-page__header {
-    grid-column: 1;
-  }
-  .gps-page:not([data-compact]) .gps-page__workspace-controls {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .gps-page__top > .gps-page__photobook {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .gps-page:not([data-compact]) .gps-page__current-selection {
-    grid-column: 1 / -1;
-  }
-  .gps-page:not([data-compact]) .gps-page__selection-information {
-    justify-content: flex-start;
-  }
-}
 .gps-page__header .mode-switch button:has(svg),
 .gps-page__header .gps-page__return,
 .gps-page__map-actions button,
@@ -1747,14 +1720,31 @@
   padding-inline: 8px;
 }
 .gps-page[data-compact] .gps-page__return {
-  order: 1;
+  min-inline-size: 44px;
+  padding-inline: 8px;
+}
+@container (max-width: 340px) {
+  .gps-page[data-narrow] .gps-page__header:has(.gps-page__return) h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+  }
+  .gps-page[data-narrow] .gps-page__header .gps-page__return {
+    margin-inline-end: auto;
+  }
+}
+.gps-page[data-narrow] .gps-page__header {
+  margin-block-end: 2px;
+}
+.gps-page[data-compact] .gps-page__workspace-controls {
+  margin-block-end: 0;
 }
 .gps-page[data-laptop] .gps-page__header {
   gap: 8px;
 }
-.gps-page[data-laptop] .gps-page__return span,
-.gps-page[data-laptop] .gps-page__current-selection .gps-page__reset span,
-.gps-page[data-wide] .gps-page__return span {
+.gps-page[data-narrow] .gps-page__return span,
+.gps-page:not([data-compact]) .gps-page__return span {
   display: none;
 }
 .gps-page[data-laptop] .gps-page__results {
@@ -1774,7 +1764,7 @@
   font: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(22ch, 18cqw);
+  max-width: min(26ch, 26cqw);
 }
 .gps-page__album-chip button + button {
   border-start-start-radius: 0;
@@ -1798,8 +1788,7 @@
   min-width: 0;
 }
 
-/* Browse geography first. A place or filter brings its photos alongside the map.
-   Without a fixed scope the photo collection follows below, not in an inspector. */
+/* Full-width map with its gallery below. */
 .gps-page__layout[data-overview] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -1813,6 +1802,7 @@
 .gps-page__layout[data-overview] .gps-page__results .gps-page__photo-actions {
   display: flex;
   position: static;
+  flex-wrap: wrap;
 }
 .gps-page__layout[data-overview] .gps-page__grid {
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
@@ -1834,4 +1824,44 @@
   color: var(--theme-selected-text);
   background: var(--theme-selected);
   font-weight: var(--control-weight);
+}
+
+.gps-page__arrange {
+  inline-size: max(40px, var(--map-control-height));
+  background: var(--theme-group);
+  color: var(--theme-text);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+.gps-page__arrange:hover {
+  background: var(--theme-selected);
+  color: var(--theme-selected-text);
+}
+.gps-page__arrange svg {
+  transform: rotate(-90deg);
+}
+.gps-page:has([data-overview]) .gps-page__arrange svg {
+  transform: rotate(180deg);
+}
+.gps-page__layout[data-overview]
+  .gps-page__photo-actions
+  > :is(.gps-page__mark-photos, .review-action-popover) {
+  inline-size: max(40px, var(--map-control-height));
+}
+.gps-page__layout[data-overview] .gps-page__photo-actions > .gps-page__mark-photos {
+  block-size: auto;
+}
+@container (max-width: 960px) {
+  .gps-page:not([data-compact]) .gps-page__header {
+    gap: 6px;
+  }
+  .gps-page:not([data-compact]) .gps-page__header h1 {
+    font-size: 1.375rem;
+  }
+  .gps-page:not([data-compact]) .gps-page__header .mode-switch button {
+    padding-inline: 6px;
+  }
+  .gps-page:not([data-compact]) .gps-page__header .mode-switch svg {
+    display: none;
+  }
 }

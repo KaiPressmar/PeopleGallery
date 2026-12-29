@@ -624,6 +624,15 @@ async function verifyPlaceJourneyScope(page, webBase) {
     .getByRole("button", { name: "Zeitfilter entfernen: 05.07.2025", exact: true })
     .waitFor();
   assert.deepEqual(await canvas.boundingBox(), initialFrame, "The first date chip moved the map");
+  const beside = page.getByRole("button", { name: "Fotos neben der Karte anzeigen" });
+  await beside.press("Enter");
+  const below = page.getByRole("button", { name: "Fotos unter der Karte anzeigen" });
+  await below.and(page.locator(":focus")).waitFor();
+  assert.ok((await canvas.boundingBox()).width < initialFrame.width);
+  assert.equal(await canvas.locator("svg").getAttribute("viewBox"), initialView);
+  await below.press("Space");
+  await beside.and(page.locator(":focus")).waitFor();
+  assert.deepEqual(await canvas.boundingBox(), initialFrame);
   await page.getByRole("button", { name: "Zeitfilter entfernen: 05.07.2025", exact: true }).click();
   await finder.click();
   const menu = page.getByRole("region", { name: "Kartensuche", exact: true });

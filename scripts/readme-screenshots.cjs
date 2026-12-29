@@ -787,6 +787,21 @@ const scenes = {
       await setPreferences({ photo_date_grouping: "none" });
     }
   },
+  async "photo-discover"(browser) {
+    for (const [name, viewport] of [
+      ["photo-discover", DESKTOP],
+      ["photo-discover-compact", COMPACT],
+    ]) {
+      const page = await newPage(browser, viewport);
+      await open(page, "#/bilder");
+      await page.locator(".photo-discover").click();
+      const dialog = page.locator(".discover");
+      await dialog.locator(".discover__image").first().waitFor();
+      await dialog.locator(".discover__toolbar select").first().selectOption("highlights");
+      await dialog.locator(".discover__image").first().waitFor();
+      await capture(page, name);
+    }
+  },
   async "model-setup"(browser) {
     // Simulate an empty library in this browser context without clearing the seeded collection.
     for (const [name, viewport] of [

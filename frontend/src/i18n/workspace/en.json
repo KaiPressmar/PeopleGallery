@@ -272,7 +272,7 @@
   "trackProgressInActivity": "Track progress in Activity.",
   "howImportingWorks": "How importing works",
   "whatHappensToYourPhotos": "What happens to your photos?",
-  "faceManagerImportsJPEGPNGWebPAVIF": "PeopleGallery imports JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP, MP4, MOV, M4V and WebM files from the selected folders and their subfolders. See Activity for skipped formats.",
+  "faceManagerImportsJPEGPNGWebPAVIF": "PeopleGallery imports JPEG, PNG, WebP, AVIF, HEIC, HEIF, GIF, TIFF, BMP, MP4, MOV, M4V and WebM files from the selected folders and their subfolders. See Activity for skipped formats.",
   "filesStayWhereTheyAreIdenticalFiles": "Files stay where they are. Identical files appear as one photo with multiple locations.",
   "findYourSavedFoldersUnderPhotosManage": "Find your saved folders under Photos → Manage folders. You can turn on automatic imports there.",
   "faceManagerDetectsFacesAndGroupsSimilar": "PeopleGallery detects faces and groups similar ones. Review the groups and name people.",

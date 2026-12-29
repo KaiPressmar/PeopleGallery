@@ -6,6 +6,9 @@ These notes describe changes you can see in PeopleGallery. For technical details
 
 ### New
 
+- Use Photos → Discover to browse your last import, memories and personal highlights, compare similar photos and add picks to an album.
+- Combine people, capture dates and suggested categories such as screenshots, documents or chat images, then save the search as a smart album.
+- Import HEIC and HEIF photos and find matching Live Photos by their shared identifier.
 - Choose the Atlas palette for photobook maps with cream paper, ochre land and copper routes and save it with your draft.
 - Use “Fit photo locations” to zoom in on visible photo locations and return to the previous view.
 - In wide windows you can show photos beside or below the map without losing your map position or filters.

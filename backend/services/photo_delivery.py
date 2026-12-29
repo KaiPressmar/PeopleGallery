@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from PIL import Image
 from starlette.concurrency import run_in_threadpool
 
+from .photo_formats import SUPPORTED_PHOTO_SUFFIXES
 from .photo_identity import RegisteredPhotoChanged, file_identity
 from .preview_cache import get_image_geometry, orient_image
 
@@ -17,6 +18,8 @@ _PHOTO_MEDIA_TYPES = {
     ".avif": "image/avif",
     ".bmp": "image/bmp",
     ".gif": "image/gif",
+    ".heic": "image/heic",
+    ".heif": "image/heif",
     ".jfif": "image/jpeg",
     ".m4v": "video/mp4",
     ".mov": "video/quicktime",
@@ -26,7 +29,7 @@ _PHOTO_MEDIA_TYPES = {
     ".webp": "image/webp",
     ".webm": "video/webm",
 }
-_CONVERT_FOR_BROWSER = {".avif", ".bmp", ".gif", ".tif", ".tiff"}
+_CONVERT_FOR_BROWSER = SUPPORTED_PHOTO_SUFFIXES & {".avif", ".bmp", ".gif", ".heic", ".heif", ".tif", ".tiff"}
 _BROWSER_MAX_SIDE = 4096
 _BROWSER_MAX_DECODE_PIXELS = 64_000_000
 

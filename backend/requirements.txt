@@ -8,6 +8,8 @@ numpy>=1.26,<3
 opentelemetry-api<1.46
 # AVIF wheels and consistent TIFF size/orientation before and after decoding.
 pillow>=12.3,<13
+# HEVC still-image decoder only. No HEVC encoder required.
+pi-heif==1.4.0
 psutil>=5.9,<8
 tokenizers==0.22.2
 uvicorn[standard]>=0.49.0,<1

@@ -9,6 +9,9 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Unter „Bilder → Entdecken“ kannst du den letzten Import, Erinnerungen und persönliche Highlights ansehen, ähnliche Bilder vergleichen und deine Auswahl in ein Album übernehmen.
+- Kombiniere Personen, Aufnahmezeiten und Hinweise auf Screenshots, Dokumente oder Chatbilder und speichere die Suche als smartes Album.
+- Du kannst HEIC- und HEIF-Fotos importieren und zusammengehörige Live Photos anhand ihrer Kennung finden.
 - Für Fotobuchkarten kannst du die Farbwelt „Atlas“ mit cremefarbenem Papier, ockerfarbenem Land und kupferroten Routen wählen und im Entwurf speichern.
 - „Fotoorte einpassen“ zoomt zu den sichtbaren Fotoorten und lässt dich zum vorherigen Ausschnitt zurückkehren.
 - In breiten Fenstern kannst du die Fotos neben oder unter der Karte anzeigen, ohne Ausschnitt oder Filter zu ändern.

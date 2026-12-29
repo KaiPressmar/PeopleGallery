@@ -44,6 +44,7 @@ from .api.face_rectangles import (
     raw_manual_face_box as _raw_manual_face_box,
 )
 from .api.image_renames import create_image_renames_router
+from .api.discovery import create_discovery_router
 from .api.images import create_images_router
 from .api.person_batch import create_person_batch_router
 from .api.persons import create_persons_router
@@ -1846,6 +1847,7 @@ _READ_ONLY_POSTS = _INTERACTIVE_SEARCH_POSTS | {
     "/api/albums/photo-selection",
     "/api/geo/visits",
     "/api/images/search",
+    "/api/discovery/search",
     "/api/map/images/selection",
     "/api/map/points/selection",
 }
@@ -4648,6 +4650,7 @@ app.include_router(
         group_image_rows=_group_image_rows,
     )
 )
+app.include_router(create_discovery_router(semantic_search))
 app.include_router(create_images_router(get_display_platform, _group_image_rows))
 app.include_router(create_motion_media_router(_open_verified_photo, _run_source_work))
 

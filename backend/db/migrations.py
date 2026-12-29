@@ -419,6 +419,19 @@ def _refresh_adaptive_suggestions(conn):
     conn.execute("UPDATE person_suggestion_state SET generation = generation + 1 WHERE processed_generation > 0")
 
 
+def _add_discovery(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS discovery_choice (
+        image_id INTEGER PRIMARY KEY REFERENCES image(id) ON DELETE CASCADE,
+        preference INTEGER NOT NULL DEFAULT 0,
+        split INTEGER NOT NULL DEFAULT 0,
+        category TEXT,
+        signals TEXT NOT NULL DEFAULT '[]'
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS discovery_search (
+        query TEXT PRIMARY KEY
+    )""")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "Record the embedding space of stored faces", _add_face_embedding_space),
     Migration(3, "Track photos whose analysis ended the app", _add_import_crash_tracking),
@@ -437,6 +450,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(14, "Prepare the local face model upgrade", _prepare_face_upgrade),
     Migration(15, "Preserve explicit album suggestion reviews", _add_trip_reviews),
     Migration(16, "Reassess person suggestions using confirmed examples", _refresh_adaptive_suggestions),
+    Migration(17, "Remember photo discovery choices and searches", _add_discovery),
 )
 SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else BASELINE_SCHEMA_VERSION
 

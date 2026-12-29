@@ -230,6 +230,8 @@ export function layoutMapLabels(
     top: y - MARKER_HIT_RADIUS,
     bottom: y + MARKER_HIT_RADIUS,
   }));
+  // The distance scale is positioned over the lower left of the map.
+  occupied.push({ left: 0, right: 125, top: size.height - 42, bottom: size.height });
   const labels = candidates
     .filter(
       (label) =>
@@ -267,15 +269,20 @@ export function layoutMapLabels(
     // Place a nearby name next to its photo group, leaving the full hit area clear.
     if (localNames.has(label.name)) continue;
     if (label.kind === "nearby") {
-      const half = label.name.length * 3.8 + 5;
+      const half = label.name.length * 4 + 5;
       for (const [cx, cy] of [
         [x, y + 34],
         [x, y - 34],
         [x + 25 + half, y],
         [x - 25 - half, y],
+        // A route may cross all four cardinal positions close to a stop.
+        [x + 16 + half, y - 34],
+        [x - 16 - half, y - 34],
+        [x + 16 + half, y + 34],
+        [x - 16 - half, y + 34],
       ]) {
         const box = { left: cx - half, right: cx + half, top: cy - 10, bottom: cy + 10 };
-        if (!fits(box) || (box.bottom > size.height - 42 && box.left < 125)) continue;
+        if (!fits(box)) continue;
         occupied.push(box);
         localNames.add(label.name);
         visible.push({ ...label, x: cx, y: cy });
@@ -283,7 +290,7 @@ export function layoutMapLabels(
       }
       continue;
     }
-    const textWidth = label.name.length * (label.kind === "country" ? 7.4 : 6.5);
+    const textWidth = label.name.length * (label.kind === "country" ? 7.8 : 7.1);
     const [left, right] =
       label.kind === "country"
         ? [x - textWidth / 2 - 4, x + textWidth / 2 + 4]
@@ -598,6 +605,7 @@ const WorldMap: React.FC<Props> = ({
     [locale],
   );
   const landClipId = `gps-map-land-${useId()}`;
+  const coastId = `${landClipId}-coast`;
   const landscape = style === "landscape";
   const satellite = style === "satellite";
   const [satelliteState, setSatelliteState] = useState<"loading" | "ready" | "failed">("loading");
@@ -1263,12 +1271,22 @@ const WorldMap: React.FC<Props> = ({
               className="gps-map__graticule"
             />
           ))}
-          <path d={coastPath} className="gps-map__land" fillRule="evenodd" />
+          <defs>
+            <path
+              id={coastId}
+              d={coastPath}
+              fillRule="evenodd"
+              clipRule="evenodd"
+              vectorEffect="non-scaling-stroke"
+            />
+          </defs>
+          {!satellite && <use href={`#${coastId}`} className="gps-map__coast" />}
+          <use href={`#${coastId}`} className="gps-map__land" />
           {!satellite && (
             <g aria-hidden="true" className={landscape ? "gps-map__relief" : "gps-map__terrain"}>
               <defs>
                 <clipPath id={landClipId}>
-                  <path d={coastPath} clipRule="evenodd" />
+                  <use href={`#${coastId}`} clipRule="evenodd" />
                 </clipPath>
               </defs>
               {regional && terrain?.bounds === bounds ? (
@@ -1282,7 +1300,7 @@ const WorldMap: React.FC<Props> = ({
                       height={side}
                       href={dataUrl}
                       preserveAspectRatio="none"
-                      style={{ opacity: Math.min(0.44, overviewPixels * 2.3) }}
+                      style={{ opacity: Math.min(landscape ? 0.44 : 0.32, overviewPixels * 2.3) }}
                     />
                   ))}
                 </g>
@@ -1410,7 +1428,7 @@ const WorldMap: React.FC<Props> = ({
                     <line x1={x1} y1={y1} x2={x2} y2={y2} className="gps-map__journey-line" />
                     {Math.hypot(dx, dy) >= 42 && (
                       <path
-                        d="M-4,-4 L3,0 L-4,4"
+                        d="M-6,-5 L6,0 L-6,5 L-3,0 Z"
                         className="gps-map__journey-direction"
                         transform={`translate(${x1 + (x2 - x1) * 0.62} ${y1 + (y2 - y1) * 0.62}) scale(${scaleX} ${scaleY}) rotate(${angle})`}
                       />
@@ -1487,6 +1505,7 @@ const WorldMap: React.FC<Props> = ({
             const first = stops[0];
             const markerKey = `stop:${first.id}`;
             const grouped = stops.length > 1;
+            const stopLabel = grouped ? `×${stops.length}` : String(first.number);
             const label = grouped
               ? t("groupStops", { count: stops.length })
               : t("tripStop", { number: first.number });
@@ -1499,6 +1518,7 @@ const WorldMap: React.FC<Props> = ({
                 key={markerKey}
                 data-map-marker={activate ? markerKey : undefined}
                 className="gps-map__marker gps-map__journey-stop"
+                data-grouped={grouped || undefined}
                 transform={`translate(${x} ${y}) scale(${scaleX} ${scaleY})`}
                 role={activate ? "button" : undefined}
                 tabIndex={!selectionMode && activate && markerKey === tabStop ? 0 : -1}
@@ -1513,8 +1533,12 @@ const WorldMap: React.FC<Props> = ({
                 <circle r={MARKER_HIT_RADIUS} className="gps-map__marker-hit" fill="transparent" />
                 <circle r={JOURNEY_STOP_RADIUS + 3} className="gps-map__journey-stop-halo" />
                 <circle r={JOURNEY_STOP_RADIUS} className="gps-map__journey-stop-core" />
-                <text textAnchor="middle" dominantBaseline="central" fontSize={11}>
-                  {grouped ? `×${stops.length}` : first.number}
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={Math.min(12, 36 / stopLabel.length)}
+                >
+                  {stopLabel}
                 </text>
               </g>
             );

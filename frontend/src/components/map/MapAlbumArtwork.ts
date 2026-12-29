@@ -149,6 +149,22 @@ interface Frame extends Pixel {
 }
 
 const palettes = {
+  atlas: {
+    paper: "#faf5e8",
+    ink: "#162f43",
+    muted: "#42596a",
+    rule: "#c5b99c",
+    routeInk: "#aa4227",
+    mapInk: "#973c25",
+    sea: "#8ebfca",
+    land: "#f6e8ca",
+    reliefLand: "#f2e7cb",
+    lake: "#83bac8",
+    river: "#477f9b",
+    shore: "#326c82",
+    border: "#8d7256",
+    labelHalo: "#fffaf0",
+  },
   sand: {
     paper: "#faf9f4",
     ink: "#142e31",
@@ -734,11 +750,13 @@ function northMark(x: number, y: number, ink: string, accent: string) {
       : `<path transform="rotate(${15 * i})" d="M0 -83V${i % 6 ? -75 : -65}" stroke="${ink}" stroke-width="${i % 6 ? 2 : 4}"/>`,
   );
   return `<g data-album-north="true" transform="translate(${x} ${y})">
+    <circle r="84" fill="none" stroke="${ink}" stroke-opacity=".38" stroke-width="2"/>
     ${ticks.join("")}
     ${text(0, -64, "N", `text-anchor="middle" fill="${ink}" font-size="32" font-weight="700" font-family="${sans}"`)}
     <path d="M0 -53L28 29 0 16 -28 29Z" fill="${accent}"/>
     <path d="M0 -53V16L-28 29Z" fill="${ink}" opacity=".58"/>
-    <path d="M-16 30L0 57 16 30 0 23Z" fill="${ink}" opacity=".4"/>
+    <path d="M-16 30L0 57 16 30 0 23Z" fill="${ink}" opacity=".48"/>
+    <circle r="5" fill="${ink}" stroke="white" stroke-width="2"/>
   </g>`;
 }
 
@@ -767,7 +785,8 @@ function header(
     : { lines: [], size: 0 };
   const dateAtRight = Boolean(period && title && spread);
   const dateWidth = textSpace - (dateAtRight ? compass : 0);
-  const dateSize = Math.min(51, dateWidth / Math.max(1, textWidth(period ?? "", 1)));
+  const dateRule = period && title && !centered && !dateAtRight ? 116 : 0;
+  const dateSize = Math.min(49, (dateWidth - dateRule) / Math.max(1, textWidth(period ?? "", 1)));
   const titleTop = period && !dateAtRight ? 179 : 119;
   const titleBaseline = titleTop + size * (1 + (lines.length - 1) * 1.02);
   const subtitleSize = Math.min(51, textSpace / Math.max(1, textWidth(subtitle ?? "", 1)));
@@ -778,10 +797,11 @@ function header(
   return {
     mapTop,
     svg: `${background}
+      ${dateRule ? `<path d="M${x} 130h86" stroke="${accent}" stroke-width="7"/>` : ""}
       ${
         period
           ? text(
-              dateAtRight ? width - margin - compass : x,
+              dateAtRight ? width - margin - compass : x + dateRule,
               dateAtRight ? titleBaseline : 147,
               period,
               `data-album-period="true" fill="${accent}" font-family="${sans}" font-size="${number(dateSize)}" font-weight="700" ${dateAtRight ? 'text-anchor="end"' : textAnchor}`,
@@ -915,12 +935,12 @@ function baseMap(
   const scale = 360 / (bounds.east - bounds.west);
   const landscape = style === "landscape";
   const satellite = style === "satellite";
-  const reliefOpacity = number(0.57 * Math.min(1, Math.sqrt(6 / scale)));
+  const reliefOpacity = number(0.44 * Math.min(1, Math.sqrt(6 / scale)));
   const waters = [...overviewWater.rivers, ...detail.rivers]
     .filter(({ minZoom }) => minZoom <= scale * 1.7)
     .map(
       ({ path }) =>
-        `<path d="${path}" fill="none" stroke="${palette.river}" stroke-opacity=".68" stroke-width="2" vector-effect="non-scaling-stroke"/>`,
+        `<path d="${path}" fill="none" stroke="${palette.river}" stroke-opacity=".76" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`,
     )
     .join("");
   const lakes = [...overviewWater.lakes, ...detail.lakes]
@@ -929,11 +949,12 @@ function baseMap(
     .join("");
   const base = satellite
     ? `<image data-album-satellite="true" href="${raster}" width="${atlasWidth}" height="${atlasHeight}" preserveAspectRatio="none"/>`
-    : `<use href="#album-land" fill="${landscape ? palette.reliefLand : palette.land}" stroke="${palette.shore}" stroke-width="2.4"/>
+    : `<use href="#album-land" fill="none" stroke="${palette.shore}" stroke-opacity=".22" stroke-width="14" stroke-linejoin="round"/>
+      <use href="#album-land" fill="${landscape ? palette.reliefLand : palette.land}" stroke="${palette.shore}" stroke-width="2.4"/>
       ${raster ? `<image href="${raster}" width="${atlasWidth}" height="${atlasHeight}" preserveAspectRatio="none" clip-path="url(#album-land-clip)" opacity="${reliefOpacity}" style="mix-blend-mode:multiply"/>` : ""}`;
   const border = satellite || satelliteTiles.length ? "#f2e8c8" : palette.border;
   const borders = `<g id="album-atlas-borders">
-    <path d="${detail.borders.international}" fill="none" stroke="${border}" stroke-opacity=".75" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="${detail.borders.international}" fill="none" stroke="${border}" stroke-opacity=".64" stroke-width="2" vector-effect="non-scaling-stroke"/>
     <path d="${detail.borders.other}" fill="none" stroke="${border}" stroke-opacity=".58" stroke-width="1.7" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>
   </g>`;
   const minTile = Math.floor((bounds.west + 180) / 360);
@@ -963,7 +984,7 @@ function baseMap(
               ({ x: tileX, y, side, dataUrl }) =>
                 `<rect x="${tileX - x}" y="${y}" width="${side}" height="${side}" fill="${palette.reliefLand}"/>
             <image x="${tileX - x}" y="${y}" width="${side}" height="${side}" href="${xml(dataUrl)}" preserveAspectRatio="none"
-              opacity=".56" style="mix-blend-mode:multiply"/>`,
+              opacity=".43" style="mix-blend-mode:multiply"/>`,
             )
             .join("")}
         </g>`
@@ -1110,8 +1131,8 @@ function journeyLines(
             }),
             svg: duplicate
               ? ""
-              : `${line} stroke="${underlay}" stroke-width="25" stroke-opacity=".92" stroke-linecap="round"/>
-          ${line} data-album-connection="true" stroke="${routeInk}" stroke-width="14" stroke-linecap="round"
+              : `${line} stroke="${underlay}" stroke-width="23" stroke-opacity=".91" stroke-linecap="round"/>
+          ${line} data-album-connection="true" stroke="${routeInk}" stroke-width="12" stroke-linecap="round"
           ${length > 135 ? `stroke-dasharray="${number(step * 0.64)} ${number(step * 0.36)}" stroke-dashoffset="${number(step * 0.32)}"` : ""}/>`,
           },
         ];
@@ -1201,7 +1222,7 @@ function albumMarkers(
     input.showRoute !== false &&
     Boolean(input.connections?.length) &&
     groups.length > 1;
-  const labels: { x: number; y: number; title: string; visits: number }[] = [];
+  const labels: { x: number; y: number; title: string; visits: number; custom: boolean }[] = [];
   const svg = groups
     .map(({ members, origin }) => {
       const first = members[0];
@@ -1243,7 +1264,7 @@ function albumMarkers(
         placeName &&
         (renamed || members.every((point) => point.placeName === placeName))
       ) {
-        labels.push({ x, y, title: placeName, visits });
+        labels.push({ x, y, title: placeName, visits, custom: Boolean(renamed) });
       }
       const fontSize = Math.min(radius * 1.18, (radius * 2.55) / label.length);
       const grouped =
@@ -1277,12 +1298,12 @@ function albumMarkers(
             mapPixel(bounds, frame, start + direction(from.longitude, to.longitude), to.latitude),
           ] as const;
         });
-  const labelSize = labels.length <= 12 ? 56 : 44;
+  const labelSize = labels.length <= 12 ? 52 : 44;
   const labelBoxes: Frame[] = [];
   const placeLabels = labels
-    .sort((a, b) => b.visits - a.visits)
+    .sort((a, b) => Number(b.custom) - Number(a.custom) || b.visits - a.visits)
     .map(({ x, y, title }) => {
-      const width = textWidth(title, labelSize) + 16;
+      const width = textWidth(title, labelSize) + 24;
       const height = labelSize + 8;
       const offsets = [
         { x: x + radius + 12, y: y - height / 2 },
@@ -1357,22 +1378,40 @@ function albumMarkers(
   };
 }
 
+// Background names share a collision index. Reserve photo locations and captions
+// first, followed by local street names and then the wider geographic context.
+interface LabelBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function reserveLabel(occupied: LabelBox[], next: LabelBox) {
+  if (
+    occupied.some(
+      (box) =>
+        next.left < box.right &&
+        next.right > box.left &&
+        next.top < box.bottom &&
+        next.bottom > box.top,
+    )
+  )
+    return false;
+  occupied.push(next);
+  return true;
+}
+
 function countryNames(
   bounds: MapBounds,
   frame: Frame,
-  markers: readonly (Pixel & { radius: number })[],
+  occupied: LabelBox[],
   { labelInk, labelHalo }: Palette,
   locale: string,
 ) {
   const names = new Intl.DisplayNames(locale, { type: "region", fallback: "none" });
   const center = (bounds.west + bounds.east) / 2;
   const zoom = 360 / (bounds.east - bounds.west);
-  const used = markers.map(({ x, y, radius }) => ({
-    left: x - radius - 12,
-    right: x + radius + 12,
-    top: y - radius - 12,
-    bottom: y + radius + 12,
-  }));
   return [...countries]
     .sort((left, right) => right.priority - left.priority)
     .map((country) => {
@@ -1385,29 +1424,19 @@ function countryNames(
       );
       const code = country.aliases.find((alias) => /^[A-Z]{2}$/.test(alias));
       const label = (!locale.startsWith("de") && code && names.of(code)) || country.label;
-      const halfWidth = textWidth(label, 35) / 2 + 11;
+      const halfWidth = (textWidth(label, 35) + label.length * 3) / 2 + 11;
       const box = { left: x - halfWidth, right: x + halfWidth, top: y - 22, bottom: y + 22 };
       if (
         !inside({ x: box.left, y: box.top }, frame, 11) ||
         !inside({ x: box.right, y: box.bottom }, frame, 11)
       )
         return "";
-      if (
-        used.some(
-          (area) =>
-            box.left < area.right &&
-            box.right > area.left &&
-            box.top < area.bottom &&
-            box.bottom > area.top,
-        )
-      )
-        return "";
-      used.push(box);
+      if (!reserveLabel(occupied, box)) return "";
       return text(
         x,
         y + 11,
         label,
-        `fill="${labelInk}" paint-order="stroke" stroke="${labelHalo}" stroke-width="6"
+        `data-album-country="true" letter-spacing="3" fill="${labelInk}" paint-order="stroke" stroke="${labelHalo}" stroke-width="7"
       stroke-linejoin="round" text-anchor="middle" font-family="${sans}" font-weight="600" font-size="35"`,
       );
     })
@@ -1493,7 +1522,7 @@ function printStreetArtwork(
   bounds: MapBounds,
   frame: Frame,
   palette: Palette,
-  markers: readonly (Pixel & { radius: number })[],
+  occupied: LabelBox[],
 ) {
   const scaleX = (frame.width * 360) / (1000 * (bounds.east - bounds.west));
   const scaleY = (frame.height * 180) / (500 * (bounds.north - bounds.south));
@@ -1519,12 +1548,6 @@ function printStreetArtwork(
         .join("")}</g></g>`;
     })
     .join("");
-  const boxes = markers.map(({ x, y, radius }) => ({
-    left: x - radius - 36,
-    right: x + radius + 36,
-    top: y - radius - 12,
-    bottom: y + radius + 12,
-  }));
   const names = new Set<string>();
   const labels: string[] = [];
   const center = (bounds.west + bounds.east) / 2;
@@ -1546,16 +1569,9 @@ function printStreetArtwork(
       box.top < frame.y ||
       box.right > frame.x + frame.width ||
       box.bottom > frame.y + frame.height ||
-      boxes.some(
-        (other) =>
-          box.left < other.right &&
-          box.right > other.left &&
-          box.top < other.bottom &&
-          box.bottom > other.top,
-      )
+      !reserveLabel(occupied, box)
     )
       continue;
-    boxes.push(box);
     names.add(label.name);
     labels.push(
       text(
@@ -1715,8 +1731,22 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
   const clipFrame = cropJourney
     ? { ...cropStart, width: cropEnd.x - cropStart.x, height: cropEnd.y - cropStart.y }
     : frame;
+  const occupied: LabelBox[] = [
+    ...markers.positions.map(({ x, y, radius }) => ({
+      left: x - radius - 36,
+      right: x + radius + 36,
+      top: y - radius - 12,
+      bottom: y + radius + 12,
+    })),
+    ...markers.labelBoxes.map(({ x, y, width, height }) => ({
+      left: x - 8,
+      right: x + width + 8,
+      top: y - 8,
+      bottom: y + height + 8,
+    })),
+  ];
   const streetArtwork = loadedStreet
-    ? printStreetArtwork(loadedStreet.tiles, bounds, frame, palette, markers.positions)
+    ? printStreetArtwork(loadedStreet.tiles, bounds, frame, palette, occupied)
     : "";
   const onlineDetail = input.loadDetails
     ? !loadedStreet
@@ -1770,7 +1800,7 @@ export async function buildMapAlbumArtwork(input: MapAlbumArtworkInput): Promise
   const plate = `<defs><clipPath id="album-map-clip">${frameShape(frame, "", !input.fullBleed)}</clipPath></defs>
     <g clip-path="url(#album-map-clip)">
       ${baseMap(detail, frame, bounds, style, raster, mapPalette, satelliteTiles, loadedRelief?.tiles)}${wash}${streetArtwork}
-      ${input.showCountryNames ? countryNames(bounds, frame, markers.positions, mapPalette, locale) : ""}
+      ${input.showCountryNames ? countryNames(bounds, frame, occupied, mapPalette, locale) : ""}
       ${input.showRoute === false ? "" : journeyLines(connections, bounds, frame, palette, clipFrame, markers)}${markers.svg}
     </g>
     ${input.fullBleed ? "" : frameShape(frame, `fill="none" stroke="${palette.rule}" stroke-width="3"`)}`;

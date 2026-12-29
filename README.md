@@ -526,6 +526,10 @@ Under **Layout**, choose a single-page map with space for a title, a borderless 
 
 ![Create a printable trip map](docs/screenshots/photobook.webp)
 
+Choose **Atlas** for cream paper, ochre land, blue water and copper routes. The color samples reflect your custom colors. Save the draft to keep the palette. Sand remains the default. Softer terrain shading helps the route stand out, and stop captions take priority over street and country names.
+
+![Photobook route in the Atlas palette](docs/screenshots/photobook-atlas.webp)
+
 <a id="ausschnitt-und-beschriftung-gestalten"></a>
 
 ### Adjust the crop and captions

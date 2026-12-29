@@ -282,6 +282,7 @@ class AlbumsTest(unittest.TestCase):
             )
         framed = {
             **draft,
+            "palette": "atlas",
             "fullBleed": True,
             "framing": {"zoom": 160, "horizontal": 18, "vertical": -9},
             "useViewport": True,

@@ -9,12 +9,14 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Für Fotobuchkarten kannst du die Farbwelt „Atlas“ mit cremefarbenem Papier, ockerfarbenem Land und kupferroten Routen wählen und im Entwurf speichern.
 - „Fotoorte einpassen“ zoomt zu den sichtbaren Fotoorten und lässt dich zum vorherigen Ausschnitt zurückkehren.
 - In breiten Fenstern kannst du die Fotos neben oder unter der Karte anzeigen, ohne Ausschnitt oder Filter zu ändern.
 - Unter „Einstellungen → Darstellung“ kannst du Datumsformat und Dezimaltrennzeichen unabhängig von der Sprache wählen.
 
 ### Verbessert
 
+- Ruhigere Geländeschatten und klarere Küstenlinien machen Routen und Stopps auf der Karte und im Fotobuch leichter erkennbar.
 - Die Kartensuche hebt den ersten Treffer hervor und zeigt die Fotoanzahl pro Aufnahmejahr.
 - Liegt der feste Bereich außerhalb der Karte, führt ein Hinweis direkt zurück.
 - Öffnest du die Karte aus einem Album, bleibt auf kleinen Bildschirmen mehr Platz für die Karte.
@@ -25,6 +27,7 @@ Requests, nicht in diese Versionshinweise.
 
 ### Behoben
 
+- Straßen- und Ländernamen überdecken im Fotobuch seltener die Beschriftungen deiner Stopps.
 - „Fotos hier ansehen“ öffnet die Galerie, ohne den Kartenausschnitt zu fixieren.
 - Die Aktionsleiste im Reiseverlauf verdeckt keine Stopps mehr.
 - Escape beendet die Fotoauswahl auch direkt nach dem Start, und der Filter lässt sich in kleinen Fenstern wieder schließen.

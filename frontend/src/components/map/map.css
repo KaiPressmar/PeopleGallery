@@ -190,18 +190,25 @@
   cursor: crosshair;
 }
 .gps-map__sea {
-  fill: #152e3b;
+  fill: #142f40;
 }
 .gps-map__graticule {
-  stroke: #648196;
+  stroke: var(--map-grid);
   stroke-opacity: 0.16;
-  stroke-width: 0.6;
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
+}
+.gps-map__coast {
+  fill: none;
+  stroke: var(--map-coast);
+  stroke-width: 6;
+  stroke-opacity: 0.24;
+  stroke-linejoin: round;
 }
 .gps-map__land {
-  fill: #365955;
-  stroke: #80a78f;
+  fill: #355852;
+  stroke: #a0bcac;
   stroke-width: 0.5;
-  vector-effect: non-scaling-stroke;
 }
 .gps-map__selection {
   fill: rgba(29, 224, 228, 0.18);
@@ -216,10 +223,10 @@
   cursor: pointer;
 }
 .gps-map__marker-halo {
-  fill: rgba(13, 215, 220, 0.3);
+  fill: rgb(5 42 47 / 35%);
 }
 .gps-map__marker-core {
-  fill: #00b8c9;
+  fill: #74dfce;
   stroke: #dcffff;
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
@@ -750,8 +757,8 @@
 
 .gps-map__frame {
   fill: #fff;
-  stroke: #172f32;
-  stroke-width: 1;
+  stroke: #183839;
+  stroke-width: 1.5;
 }
 .gps-map__preview image {
   clip-path: inset(0 round 7px) fill-box;

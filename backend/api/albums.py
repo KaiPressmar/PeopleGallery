@@ -158,7 +158,7 @@ class _AlbumLayoutDraftBody(_AlbumDraftOptions):
     foldWidth: Annotated[int, Field(ge=4, le=30, multiple_of=2)] | None = None
     dimensions: _AlbumDraftDimensions | None = None
     dpi: Literal[150, 240, 300, 400] | None = None
-    palette: Literal["sand", "coast", "ink"] | None = None
+    palette: Literal["sand", "coast", "ink", "atlas"] | None = None
     accent: Literal["automatic", "rust", "ocean", "pine", "plum"] | None = None
     colors: _AlbumDraftColors | None = None
     formatting: _AlbumDraftFormatting | None = None

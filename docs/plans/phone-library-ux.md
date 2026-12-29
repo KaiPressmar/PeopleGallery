@@ -4,11 +4,11 @@ Design proposal for PeopleGallery at 881e7af. This is a hypothesis from a walkth
 
 ## Shipped scope for initial validation
 
-[Discover](../screenshots/photo-discover.webp) is a focused dialog in Photos. It uses a batch of up to 500 stills and animations, or 12 images with optional Tesseract. **Last import** uses the most recent completed job. Capture date order applies in Discover and the existing file timeline remains unchanged. Choose up to 48 undated photos for trip review. No import task starts that review automatically.
+[Discover](../screenshots/photo-discover.webp) is a focused dialog in Photos. It shows up to 500 matches per page. The background worker indexes the full visible library. Optional Tesseract searches remain on demand in batches of 12. **Last import** uses the most recent completed job. Capture date order applies in Discover and the existing file timeline remains unchanged. Choose up to 48 undated photos for trip review. No import task starts that review automatically.
 
-The first version uses thumbnail comparisons, capture evidence and deterministic quality heuristics. A subject field combines the optional local model with explicit filters. Smart albums store criteria. Preferences, exclusions, corrections and separated frames are persistent. The optional ranking adjustment uses category feedback only. Counts record corrections and choices, not measured accuracy.
+The worker persists thumbnail comparisons, capture evidence and deterministic quality heuristics. An offline interpreter extracts constraints from German and English requests and passes remaining visual descriptions to the optional local model. A subject field combines the optional local model with explicit filters. Smart albums store criteria. Preferences, exclusions, corrections and separated frames are persistent. The optional ranking adjustment uses category feedback only. Counts record corrections and choices, not measured accuracy.
 
-The following proposals include further work. In particular, automatic interpretation of arbitrary sentences, whole-library visual grouping across batches, a persistent text index, automatic multi-batch trip review and a user study are outside this first implementation.
+The following proposals include further work. In particular, unrestricted dialogue, a persistent text index, automatic multi-batch trip review and a user study are outside this first implementation.
 
 ## Product decision
 

@@ -165,6 +165,7 @@ from .services.filename_format import (
 )
 from .services.filesystem_paths import filesystem_path
 from .services.photo_data_backfill import PhotoDataBackfill
+from .services.discovery_index import DiscoveryIndex
 from .services.embedding_refresh import EmbeddingRefresh
 from .services.photo_delivery import OriginalPhotoResponse, browser_photo_response
 from .services.motion_media import write_motion_thumbnail
@@ -640,6 +641,8 @@ def notify_clusters_changed(reason: str, *, source: str | None = None) -> None:
     Args:
         reason: Short label describing what triggered the change.
     """
+    if reason in {"database_import", "import_completed", "image_deleted"}:
+        discovery_index.wake()
     if reason in {"manual_face_created", "face_rectangle_changed"}:
         embedding_refresh.wake()
     if reason != "background_progress":
@@ -1425,6 +1428,7 @@ def _photo_source_returned(generation: int, root: str) -> None:
         import_queue.retry_waiting_sources(root)
         import_sources.retry_offline_sources(root)
         photo_data_backfill.wake()
+        discovery_index.wake(retry=True)
         embedding_refresh.wake()
         geo_backfill.retry_unavailable(root)
         face_thumbnail_warmup_queue.retry_gallery_source(root)
@@ -1483,6 +1487,17 @@ photo_data_backfill = PhotoDataBackfill(
     on_unavailable=photo_source_monitor.observe_failure,
 )
 geo_backfill.on_unavailable = photo_source_monitor.observe_failure
+
+discovery_index = DiscoveryIndex(
+    generation=library.get_generation,
+    write_lock=library.write_lock,
+    work_slot=lambda: photo_work.slot(
+        "photo-discovery",
+        lambda: is_backend_idle_for_thumbnail_warmup() and not photo_work.boosted(),
+        cost=WorkCost(memory_mib=192, io=1),
+    ),
+    source_available=lambda path: not photo_source_monitor.is_unavailable(path),
+)
 
 
 def _embedding_refresh_progress() -> None:
@@ -1583,6 +1598,7 @@ def _stop_background_workers(assist_thread: threading.Thread | None, timeout: fl
         face_thumbnail_warmup_queue,
         shared_library_preview,
         photo_data_backfill,
+        discovery_index,
         embedding_refresh,
         photo_source_monitor,
     )
@@ -1637,6 +1653,7 @@ async def lifespan(_app: FastAPI):
         import_sources.start()
         photo_source_monitor.start()
         photo_data_backfill.start()
+        discovery_index.start()
         embedding_refresh.start()
         if not schedule_version_clustering_upgrade():
             run_startup_repairs()
@@ -4650,7 +4667,7 @@ app.include_router(
         group_image_rows=_group_image_rows,
     )
 )
-app.include_router(create_discovery_router(semantic_search))
+app.include_router(create_discovery_router(semantic_search, discovery_index))
 app.include_router(create_images_router(get_display_platform, _group_image_rows))
 app.include_router(create_motion_media_router(_open_verified_photo, _run_source_work))
 

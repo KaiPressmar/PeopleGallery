@@ -7,6 +7,8 @@ import DialogFrame from "../shared/DialogFrame";
 import { Icon } from "../shared/Icon";
 import LoadingStatus from "../shared/LoadingStatus";
 import SearchField from "../shared/SearchField";
+import { DiscoveryProgress } from "./DiscoveryProgress";
+import { SearchInterpretation } from "./SearchInterpretation";
 import { PhoneFilters } from "./PhoneFilters";
 import { PhoneReview } from "./PhoneReview";
 import { initialQuery, type Query, type Photo, type PhoneProps } from "./types";
@@ -26,7 +28,7 @@ export default function PhoneDialog(props: PhoneProps) {
     setFilters(false);
     setSelected([]);
     setPrevious([]);
-    onQuery({ ...q, offset: 0 });
+    onQuery({ ...initialQuery, ...q, offset: 0 });
   };
   const update = (patch: Partial<Query>) => apply({ ...query, text: draft.trim(), ...patch });
   const photos = result?.photos ?? [];
@@ -52,7 +54,7 @@ export default function PhoneDialog(props: PhoneProps) {
     ...(!query.personalized ? [t("discover.noAffinity")] : []),
     ...(query.ocr ? [t("discover.ocr")] : []),
   ];
-  const hasQuery = activeFilters.length > 0 || query.text || query.scope !== "all";
+  const hasQuery = query.literal || activeFilters.length > 0 || query.text || query.scope !== "all";
   const modified = query.text !== draft.trim();
   const smart = { ...query, offset: 0 };
   const isSaved = props.saved.some(
@@ -75,7 +77,13 @@ export default function PhoneDialog(props: PhoneProps) {
           }
         >
           <div className="discover__scroll">
-            <p className="discover__scope">{t("discover.library")}</p>
+            <div className="discover__scope">
+              <span>{t("discover.library")}</span>
+              <DiscoveryProgress
+                blocked={!!selected.length || unavailable || filters || !!review || query.ocr}
+                refresh={() => onQuery({ ...query })}
+              />
+            </div>
             <form
               className="discover__toolbar"
               onSubmit={(e) => {
@@ -110,11 +118,11 @@ export default function PhoneDialog(props: PhoneProps) {
               <SearchField
                 className="discover__search"
                 label={t("discover.search")}
-                placeholder={t("discover.example")}
+                placeholder={t(query.literal ? "discover.nameHint" : "discover.example")}
                 value={draft}
-                maxLength={160}
+                maxLength={512}
                 onChange={setDraft}
-                onClear={() => update({ text: "" })}
+                onClear={() => update({ text: "", literal: false })}
               />
               <ActionButton type="submit" icon="search">
                 {t("discover.go")}
@@ -124,6 +132,16 @@ export default function PhoneDialog(props: PhoneProps) {
               </ActionButton>
             </form>
             <div className="discover__context">
+              {(draft.trim() || query.literal) && !query.ocr && (
+                <label className="discover__check">
+                  <input
+                    type="checkbox"
+                    checked={query.literal}
+                    onChange={(e) => update({ literal: e.target.checked })}
+                  />
+                  {t("discover.literal")}
+                </label>
+              )}
               {activeFilters.length > 0 && <strong>{activeFilters.join(" · ")}</strong>}
               {hasQuery && (
                 <ActionButton variant="quiet" onClick={() => apply(initialQuery)}>
@@ -153,9 +171,12 @@ export default function PhoneDialog(props: PhoneProps) {
             ) : (
               result && (
                 <div key={JSON.stringify(query)}>
+                  {!modified && result.interpretation && (
+                    <SearchInterpretation plan={result.interpretation} />
+                  )}
                   <div className="discover__context">
                     <span role="status">
-                      {t("discover.progress", {
+                      {t(query.ocr ? "discover.ocrProgress" : "discover.progress", {
                         hits: photos.length,
                         start: result.scanned ? query.offset + 1 : 0,
                         end: query.offset + result.scanned,
@@ -174,7 +195,10 @@ export default function PhoneDialog(props: PhoneProps) {
                       </label>
                     )}
                   </div>
-                  {query.subject && (
+                  {(query.subject ||
+                    (result.interpretation?.subject &&
+                      !result.interpretation.fallback &&
+                      result.semanticAvailable)) && (
                     <p>
                       {t(result.semanticAvailable ? "discover.subjectHint" : "discover.noSubject")}
                     </p>
@@ -189,7 +213,7 @@ export default function PhoneDialog(props: PhoneProps) {
                     </p>
                   )}
                   {modified && <p role="status">{t("discover.pending")}</p>}
-                  {photos.length === 0 ? (
+                  {result.interpretation?.ambiguous.length ? null : photos.length === 0 ? (
                     <div className="discover__empty">
                       <Icon name="photos" size={40} />
                       <h3>{t("discover.empty")}</h3>

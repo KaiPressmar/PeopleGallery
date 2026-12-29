@@ -88,7 +88,7 @@ interface ImageGridProps {
   onEndSelection: () => void;
   onAddToAlbum: (ids: number[]) => void;
   /** Replaces the generic empty message, e.g. for the favorites filter. */
-  emptyState?: { title: string; text?: string };
+  emptyState?: { title: string; text?: string; action?: React.ReactNode };
 }
 
 const BREAKPOINT_COLUMNS: Record<ImageGridSize, Record<string, number>> = {
@@ -921,6 +921,7 @@ const ImageGrid: React.FC<ImageGridProps> = ({
         {(!emptyState || emptyState.text) && (
           <p>{emptyState?.text ?? t("changeTheActiveFiltersToSee")}</p>
         )}
+        {emptyState?.action}
       </div>
     );
   }

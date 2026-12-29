@@ -9,6 +9,8 @@ Requests, nicht in diese Versionshinweise.
 
 ### Neu
 
+- Unter „Entdecken“ kannst du deine Suche in eigenen Worten beschreiben und prüfen, welche Personen, Zeiträume und Motive erkannt wurden.
+- Die App prüft deine Bilder im Hintergrund. Highlights und ähnliche Aufnahmen berücksichtigen jetzt die ganze Bibliothek. Du kannst die Analyse pausieren und fortsetzen.
 - Unter „Bilder → Entdecken“ kannst du den letzten Import, Erinnerungen und persönliche Highlights ansehen, ähnliche Bilder vergleichen und deine Auswahl in ein Album übernehmen.
 - Kombiniere Personen, Aufnahmezeiten und Hinweise auf Screenshots, Dokumente oder Chatbilder und speichere die Suche als smartes Album.
 - Du kannst HEIC- und HEIF-Fotos importieren und zusammengehörige Live Photos anhand ihrer Kennung finden.

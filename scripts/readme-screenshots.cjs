@@ -788,6 +788,10 @@ const scenes = {
     }
   },
   async "photo-discover"(browser) {
+    await waitFor(async () => {
+      const status = await apiJson("/discovery/status");
+      return status.total > 0 && status.pending === 0;
+    }, "discovery analysis");
     for (const [name, viewport] of [
       ["photo-discover", DESKTOP],
       ["photo-discover-compact", COMPACT],
@@ -797,7 +801,11 @@ const scenes = {
       await page.locator(".photo-discover").click();
       const dialog = page.locator(".discover");
       await dialog.locator(".discover__image").first().waitFor();
-      await dialog.locator(".discover__toolbar select").first().selectOption("highlights");
+      const search = dialog.getByRole("searchbox");
+      await search.fill("Show my 10 best photos");
+      await search.press("Enter");
+      await dialog.locator(".discover__meaning").waitFor();
+      await search.blur();
       await dialog.locator(".discover__image").first().waitFor();
       await capture(page, name);
     }

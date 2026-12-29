@@ -1310,6 +1310,13 @@ const scenes = {
     await openPhotobook(page);
     await capture(page, "photobook");
   },
+  async "photobook-atlas"(browser) {
+    const page = await newPage(browser, { width: 1440, height: 1000 });
+    const dialog = await openPhotobook(page);
+    await dialog.getByLabel("Farbwelt", { exact: true }).selectOption("atlas");
+    await photobookPreview(page);
+    await capture(page, "photobook-atlas", { element: dialog });
+  },
   async "photobook-transport"(browser) {
     const page = await newPage(browser, { width: 1440, height: 1000 });
     const dialog = await openPhotobook(page);

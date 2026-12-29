@@ -744,6 +744,36 @@ test("street coverage is independent of geometry and label-only tiles preserve a
   assert.match(labelOnly.svg, /OpenStreetMap-Mitwirkende/);
 });
 
+test("Atlas keeps photo captions clear while retaining nearby street names", async () => {
+  const label = (name, longitude) => ({
+    name,
+    priority: 2,
+    x: ((longitude + 180) * 1000) / 360,
+    y: ((90 - 52) * 500) / 180,
+  });
+  const [page] = await buildMapAlbumArtwork({
+    ...artwork,
+    palette: "atlas",
+    bounds: { west: 12.9, east: 13.1, north: 52.1, south: 51.9 },
+    points: [{ latitude: 52, longitude: 13, count: 7, placeName: "Meine Promenade" }],
+    loadDetails: async () => ({
+      tiles: [
+        {
+          key: "valid",
+          rectangle: { x: 535, y: 104, width: 2, height: 2 },
+          paths: {},
+          labels: [label("Obscured", 13.025), label("Freier Platz", 12.94)],
+        },
+      ],
+      partial: false,
+    }),
+  });
+  assert.match(page.svg, /#faf5e8/);
+  assert.match(page.svg, /data-album-place-label="true"[^>]*>Meine Promenade/);
+  assert.doesNotMatch(page.svg, /Obscured/);
+  assert.match(page.svg, /Freier Platz/);
+});
+
 test("high-resolution landscape relief is independent of the unavailable overview", async () => {
   // The missing browser raster decoder forces the overview into its failure path.
   const tile = { x: 500, y: 100, side: 10, dataUrl: "data:image/webp;base64,abc=" };

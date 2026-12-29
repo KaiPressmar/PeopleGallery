@@ -260,7 +260,7 @@ function readAlbumDraft(value: unknown) {
     ),
     dimensions: albumOutputSize("custom", dpi, draft.dimensions) ?? defaultCustomDimensions,
     style: isChoice(["standard", "landscape", "satellite"], draft.style) ? draft.style : undefined,
-    palette: isChoice(["coast", "ink"], draft.palette) ? draft.palette : ("sand" as const),
+    palette: isChoice(["coast", "ink", "atlas"], draft.palette) ? draft.palette : ("sand" as const),
     accent: isChoice(Object.keys(albumAccents) as AlbumAccent[], draft.accent)
       ? draft.accent
       : ("automatic" as const),
@@ -1984,13 +1984,23 @@ export default function MapAlbumDialog({
                 disabled={busy}
               >
                 <label>
-                  <span id="gps-album-palette">{t("book.palette")}</span>
+                  <span id="gps-album-palette" className="gps-album-dialog__palette">
+                    {t("book.palette")}
+                    <span aria-hidden="true">
+                      {availableColorFields.map(([field]) => (
+                        <span
+                          key={field}
+                          style={{ backgroundColor: validColors[field] ?? defaultColors[field] }}
+                        />
+                      ))}
+                    </span>
+                  </span>
                   <select
                     aria-labelledby="gps-album-palette"
                     value={palette}
                     onChange={(event) => {
                       setPalette(
-                        isChoice(["coast", "ink"], event.target.value)
+                        isChoice(["coast", "ink", "atlas"], event.target.value)
                           ? event.target.value
                           : "sand",
                       );
@@ -1999,6 +2009,7 @@ export default function MapAlbumDialog({
                     <option value="sand">{t("book.sand")}</option>
                     <option value="coast">{t("book.coast")}</option>
                     <option value="ink">{t("book.ink")}</option>
+                    <option value="atlas">{t("book.atlas")}</option>
                   </select>
                 </label>
               </fieldset>

@@ -305,10 +305,12 @@ async function checkPhotobook(page) {
   await area.selectOption({ label: "Ganze Auswahl einrahmen" });
   await dialog.getByLabel("Format", { exact: true }).selectOption("a4");
   await dialog.getByLabel("Titel", { exact: true }).fill("Provence und Côte d’Azur · 2025");
-  await dialog.getByLabel("Farbwelt", { exact: true }).selectOption("coast");
+  await dialog.getByLabel("Farbwelt", { exact: true }).selectOption("atlas");
   await showPreview.click();
   await preview.waitFor();
   const image = await currentSvg();
+  assert.match(image, /fill="#faf5e8"/);
+  assert.match(image, /data-album-connection="true" stroke="#aa4227"/);
   assert.match(image, /Provence und Côte d’Azur · 2025/);
   assert.ok(await dialog.evaluate((element) => element.scrollWidth === element.clientWidth));
   await screenshot(page, "fotobuch-mobil");

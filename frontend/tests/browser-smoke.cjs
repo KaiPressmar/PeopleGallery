@@ -3549,6 +3549,7 @@ async function denseJourneyReview(browser, errors) {
     const map = page.getByRole("group", { name: "Weltkarte mit Fotostandorten" });
     await map.press("ArrowRight");
     assert.equal(await scope.inputValue(), "Europa", "Panning changed the fixed area filter");
+    await setMapFilters(page, false);
     await page.getByRole("button", { name: "Filterbereich zeigen" }).click();
     await results.getByRole("button", { name: /Bei Lyon/ }).click();
     await results.getByRole("heading", { name: "Fotos von Stopp 2" }).waitFor();
@@ -3732,7 +3733,7 @@ async function denseJourneyReview(browser, errors) {
       "Wiener Spaziergang",
     );
     await album.getByLabel("Format", { exact: true }).selectOption("book-landscape");
-    await album.getByLabel("Farbwelt", { exact: true }).selectOption("ink");
+    await album.getByLabel("Farbwelt", { exact: true }).selectOption("atlas");
     await album.getByLabel("Layout", { exact: true }).selectOption("list");
     await album.getByText("Stopps beschriften", { exact: true }).click();
     const printStop = album.getByLabel("Stopp", { exact: true });
@@ -3865,6 +3866,7 @@ async function denseJourneyReview(browser, errors) {
     await page.getByRole("button", { name: "Fotobuchentwurf öffnen" }).click();
     await album.getByText("Stopps beschriften", { exact: true }).click();
     await album.getByText("Darstellung", { exact: true }).click();
+    assert.equal(await album.getByLabel("Farbwelt", { exact: true }).inputValue(), "atlas");
     assert.equal(await printDetails.isChecked(), false);
     assert.equal(await satelliteDetails.isChecked(), false);
     await printStop.selectOption(movedId);

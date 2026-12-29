@@ -1,4 +1,9 @@
 .gps-map__svg {
+  --map-grid: #91bfc9;
+  --map-coast: #66b2b4;
+  --map-route: #ffcf82;
+  --map-route-case: #37261e;
+  --map-stop-ink: #3a2417;
   --map-lake: #244659;
   --map-river: #718ea0;
   --map-label: #e0e8d9;
@@ -8,6 +13,7 @@
 }
 
 .gps-map__svg--landscape {
+  --map-coast: #9dc9c2;
   --map-lake: #426a79;
   --map-river: #759cac;
   --map-label: #f2ead8;
@@ -131,7 +137,7 @@
 .gps-map__place-label text {
   fill: var(--map-label);
   stroke: var(--map-label-outline);
-  stroke-width: 2.3;
+  stroke-width: 2.8;
   stroke-linejoin: round;
   paint-order: stroke;
   font-family: Inter, system-ui, sans-serif;
@@ -153,45 +159,54 @@
 }
 
 .gps-map__place-label--city text {
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.gps-map__place-label--city circle {
+  stroke: var(--map-label-outline);
+  stroke-width: 1;
 }
 
 .gps-map__journey-line,
 .gps-map__journey-line-outline {
   stroke-linecap: round;
-  stroke-dasharray: 6 6;
+  stroke-dasharray: 7 6;
   vector-effect: non-scaling-stroke;
 }
 
 .gps-map__journey-line-outline {
-  stroke: #3b2b27;
-  stroke-opacity: 0.7;
-  stroke-width: 4;
+  stroke: var(--map-route-case);
+  stroke-opacity: 0.9;
+  stroke-width: 5;
 }
 
 .gps-map__journey-line {
-  stroke: #ffda92;
+  stroke: var(--map-route);
   stroke-width: 2.5;
 }
 
 .gps-map__journey-direction {
-  fill: none;
-  stroke: #fff2d5;
-  stroke-width: 2;
-  stroke-linecap: round;
+  fill: var(--map-route);
+  stroke: var(--map-route-case);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 
 .gps-map__journey-stop-halo {
-  fill: #ffd895;
-  opacity: 0.25;
+  fill: var(--map-route-case);
+  opacity: 0.38;
+}
+.gps-map__journey-stop[data-grouped] .gps-map__journey-stop-halo {
+  opacity: 1;
+  stroke: var(--map-route);
+  stroke-width: 1.5;
 }
 
 .gps-map__journey-stop-core {
-  fill: #ffd895;
-  stroke: #fff4dc;
-  stroke-width: 1.4;
+  fill: var(--map-route);
+  stroke: var(--map-route-case);
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 
@@ -199,26 +214,41 @@
 .gps-map__journey-stop:focus-visible .gps-map__journey-stop-core,
 .gps-map__journey-stop[aria-pressed="true"] .gps-map__journey-stop-core {
   fill: #fff4dc;
+  stroke: #392316;
   stroke-width: 2.6;
 }
 
 .gps-map__marker.gps-map__journey-stop text {
-  fill: #51331a;
+  fill: var(--map-stop-ink);
+  font-variant-numeric: tabular-nums;
+}
+.gps-map__marker.gps-map__journey-stop:is(:hover, :focus-visible, [aria-pressed="true"]) text {
+  fill: #392316;
+}
+.gps-map__journey-stop:is(:focus-visible, [aria-pressed="true"]) .gps-map__journey-stop-halo {
+  opacity: 1;
+  stroke: #fff;
+  stroke-width: 2.5;
 }
 
 :root[data-color-scheme="light"]
   .gps-map__svg:not(.gps-map__svg--landscape, .gps-map__svg--satellite) {
+  --map-grid: #507e8d;
+  --map-coast: #4594a0;
+  --map-route: #9a4025;
+  --map-route-case: #fff9eb;
+  --map-stop-ink: #fffaf0;
   --map-lake: #93c9d6;
   --map-river: #4a9bac;
   --map-label: #243f44;
   --map-city-label: #28444b;
   --map-label-outline: #f7fbf9;
   .gps-map__sea {
-    fill: #afd7e1;
+    fill: #b7dce5;
   }
   .gps-map__land {
-    fill: #c4d7c7;
-    stroke: #8eac98;
+    fill: #d7e2ce;
+    stroke: #749d92;
   }
   .gps-map__terrain image {
     mix-blend-mode: multiply;
